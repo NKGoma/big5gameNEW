@@ -1,0 +1,60 @@
+# Open questions
+
+Research decisions (`TO VERIFY` in the PRD) and implementation choices the research team should
+confirm. Each is implemented as configuration or a documented default; none is final.
+
+## Research decisions (PRD §18)
+
+| #   | Question                                                                                  | Current default                                                                                                                  | Where                                                              |
+| --- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 1   | Exact rating question, scale anchors and counter display (Chamorro-Premuzic et al., 2009) | "How much do you like this painting?"; 1 = "Dislike very much", 4 = "Neither like nor dislike", 7 = "Like very much"; counter on | `research.config.json` → `ratingScale`                             |
+| 2   | Final 24 public-domain/CC0 artworks with consensual complexity pre-ratings                | 24 generated placeholders, `complexity: null`                                                                                    | `app/public/artworks/manifest.json`                                |
+| 3   | Plaques (title/artist) in the walkthrough                                                 | on                                                                                                                               | `showPlaquesInWalkthrough`                                         |
+| 4   | Idle threshold                                                                            | 15,000 ms                                                                                                                        | `idleThresholdMs`                                                  |
+| 5   | Device policy for the pilot (PRD recommends desktop only)                                 | desktop + mobile                                                                                                                 | `allowedDevices`                                                   |
+| 6   | Consent text and debrief wording                                                          | placeholder text, `consentVersion: "TO_VERIFY"`                                                                                  | `app/src/modes/ConsentScreen.tsx`, `consentVersion`                |
+| 7   | Recruitment platform and completion redirect URL                                          | none (`""`)                                                                                                                      | `completionRedirectUrl` (supports `{pid}`, `{study}`, `{session}`) |
+| 8   | Hosting and data-retention rules for the logging server                                   | local NDJSON files under `server/data/`                                                                                          | `server/` (`DATA_DIR`)                                             |
+
+## Implementation choices to confirm
+
+- **Placeholder artworks show id and style.** PRD §6.4 asks for this, but it conflicts with
+  guardrail 9 if ever shown to participants. They are development-only; `validate-manifest`
+  warns while they are present.
+- **Logging before consent.** Events are recorded in memory from page load (so `session_start`
+  and `device_info` exist), but nothing is sent or written to `localStorage` until consent is
+  given. If consent is declined, everything is discarded. Exception: when the device is not
+  allowed (`allowedDevices`), `session_start` + `device_info` are sent without consent, as
+  PRD §11 asks ("log device_info only"). Ethics board to confirm.
+- **Declining consent.** A "No, thanks" option shows a neutral "You can close this window"
+  screen. No redirect. Does the platform need a separate decline URL?
+- **Idle model.** An idle period starts `idleThresholdMs` after the last input (the threshold is
+  a grace period, so looking at a painting without input counts as active up to the threshold).
+  Regaining window focus counts as input. `idle_start`/`idle_end` are logged for every
+  active ↔ inactive transition (input timeout, blur, or hidden tab); `visibility_change` is
+  logged additionally when the tab is hidden/shown.
+- **Seed.** `hash(studyId + ":" + participantId)` (FNV-1a → mulberry32). The separator avoids
+  collisions such as `"ab"+"c"` vs `"a"+"bc"`. Without `?pid=` the participant id is
+  `anon-<sessionId>`, so the order differs per load.
+- **Rating latency** is measured from the image's `load` event to the **first** selection. A
+  change within 300 ms sets `changedWithin300ms` and the final value is logged. The scale is
+  disabled until the image has loaded.
+- **Inspect on rating screens (Modes A and B).** `artwork_open` (source `thumb`) is logged when
+  each rating screen's image is shown and `artwork_close` when it is rated, in both A and B,
+  so viewing is comparable. Analysis must treat rating-phase opens as required, not voluntary.
+- **`walkthrough_skip`** is logged when the player skips the opening animation (visitors). The
+  walkthrough pan itself has no skip; its buttons are always available.
+- **Keyboard placement.** Enter on a thumbnail opens the inspect view (same as a click). "Place
+  on wall" opens the slot picker; choosing a slot with the keyboard logs `source: "keyboard"`,
+  with a pointer `source: "tap"`. Moving a displayed artwork to another slot (drag or picker)
+  logs `slot_swap` (target may be empty).
+- **Long-press to favorite** (P1) is not implemented on touch because it conflicts with
+  touch-drag; right-click favorites on desktop. Favorites are always available in the inspect view.
+- **Audio** is synthesized with the Web Audio API instead of Howler.js sound files (no
+  third-party audio assets to license). Effects default on, ambient room tone default off.
+- **Mobile e2e** runs in Chromium with mobile device emulation (Pixel 7), not WebKit: only
+  Chromium is available in the build environment. Add WebKit in CI if needed.
+- **Server file date** is the UTC date the server received the batch.
+- **bfcache.** On `pagehide` the client logs `session_end {reason: "pagehide"}` and beacons the
+  queue. If the page is restored from the back/forward cache, the same session continues (seq
+  continues); analysis should use the last `session_end`.

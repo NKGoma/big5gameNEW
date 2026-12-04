@@ -1,0 +1,9 @@
+node_modules
+dist
+package-lock.json
+app/public/artworks
+server/data
+analysis/sample_data
+test-results
+playwright-report
+PRD.md

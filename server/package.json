@@ -1,0 +1,17 @@
+{
+  "name": "@tiny-museum/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^10.3.0",
+    "@tiny-museum/schema": "*",
+    "fastify": "^5.12.8",
+    "tsx": "^4.23.15"
+  }
+}
