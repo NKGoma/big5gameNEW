@@ -118,7 +118,9 @@ export function RatingSequence({ variant, onComplete }: Props) {
           onLoad={markLoaded}
           onError={markLoaded}
           className="rating-image"
-          style={{ width: `min(100%, calc(var(--rating-max-h) * ${art.width / art.height}))` }}
+          // Same size formula in Modes A and B (the crate frame sits outside it), so the artwork is
+          // displayed at the same size in both modes.
+          style={{ width: `min(var(--rating-max-w), calc(var(--rating-max-h) * ${art.width / art.height}))` }}
         />
       </div>
       <RatingScale value={value} disabled={!loaded} onSelect={onSelect} variant={variant} />

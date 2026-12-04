@@ -20,7 +20,8 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --rating-max-h: min(80vh, calc(100dvh - 240px));
+  --rating-max-h: min(80vh, calc(100dvh - 280px));
+  --rating-max-w: min(calc(100vw - 96px), 1060px);
   color-scheme: light;
 }
 
@@ -474,7 +475,7 @@ img {
 
 @media (max-width: 640px) {
   :root {
-    --rating-max-h: min(60vh, calc(100dvh - 280px));
+    --rating-max-h: min(60vh, calc(100dvh - 310px));
   }
   .rating-anchor {
     font-size: 0.68rem;

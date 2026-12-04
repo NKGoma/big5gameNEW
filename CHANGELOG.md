@@ -1,5 +1,15 @@
 # Changelog
 
+## M5 — Mode B
+
+- Rating phase styled as crates in the museum archive (lid slide, frame-sticker scale points)
+  using the same `RatingSequence` and the same `config.ratingScale` as Mode A; then the museum
+  flow identical to Mode C.
+- The artwork is displayed with the same size formula in A and B (the crate frame sits outside).
+- Property test (`modeB.no-dependency.test.tsx`): six rating vectors (all 1s, all 7s, random)
+  give identical museum state, archive, customization options, auto-fill and museum-phase events.
+- e2e: Mode B end to end on desktop and mobile; all three modes pass.
+
 ## M4 — Customization
 
 - Customize panel: 4 wall colors, 3 lighting presets (P0), 3 frame styles for all frames (P1),
