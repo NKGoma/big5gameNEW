@@ -1,5 +1,14 @@
 # Changelog
 
+## M4 — Customization
+
+- Customize panel: 4 wall colors, 3 lighting presets (P0), 3 frame styles for all frames (P1),
+  bench / plant / rug toggles (P2). All available from the start; changes animate in ≤ 300 ms.
+- Per-slot frame choice in the inspect view of a displayed artwork (`customize` with `slot`).
+- Lighting layers sit behind the paintings (wall/floor overlays and per-slot spotlight cones), so
+  artwork pixels are never tinted.
+- e2e: every customize event logged and reflected in `museum_open.settings`.
+
 ## M3 — Museum core
 
 - Museum store (zustand, per session): wall, favorites, settings, archive state, lock. Inputs are

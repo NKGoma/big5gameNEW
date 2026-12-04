@@ -20,6 +20,7 @@ import { sfx } from "../ui/audio.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
 import { Archive, ThumbGhost } from "./Archive.tsx";
+import { CustomizePanel } from "./CustomizePanel.tsx";
 import { InspectView } from "./InspectView.tsx";
 import { useMuseum } from "./MuseumContext.tsx";
 import { Painting } from "./Painting.tsx";
@@ -50,6 +51,7 @@ export function MuseumBuilder({ onOpened }: { onOpened: () => void }) {
   const [inspect, setInspect] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DragData | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
 
   const sensors = useSensors(
@@ -128,6 +130,15 @@ export function MuseumBuilder({ onOpened }: { onOpened: () => void }) {
           >
             Fill for me
           </button>
+          <button
+            type="button"
+            className="btn btn--tool"
+            aria-expanded={customizing}
+            onClick={() => setCustomizing(!customizing)}
+            data-testid="customize"
+          >
+            Customize
+          </button>
           <SoundToggle />
           <button type="button" className="btn btn--tool btn--door" onClick={() => setConfirming(true)} data-testid="open-museum">
             Open museum
@@ -141,6 +152,7 @@ export function MuseumBuilder({ onOpened }: { onOpened: () => void }) {
               <EditSlot slot={i} onOpen={(id) => openInspect(id, "slot")} onEmpty={() => setArchiveOpen(true)} />
             )}
           />
+          {customizing && <CustomizePanel onClose={() => setCustomizing(false)} />}
         </div>
 
         <Archive onOpenArtwork={(id) => openInspect(id, "thumb")} />

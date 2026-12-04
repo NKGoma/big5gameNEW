@@ -2,6 +2,7 @@ import { SLOT_COUNT } from "@tiny-museum/schema";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { useApp, useArtworkLabel } from "../config/AppContext.tsx";
 import { ZoomableImage } from "../ui/ZoomableImage.tsx";
+import { SlotFramePicker } from "./CustomizePanel.tsx";
 import { useMuseum } from "./MuseumContext.tsx";
 import type { PlaceSource } from "./store.ts";
 
@@ -128,6 +129,7 @@ export function InspectView({ id, onNavigate, onClose, onPlaced }: Props) {
             Take down
           </button>
         )}
+        {displayed && <SlotFramePicker slot={slot} />}
       </div>
       {picking && <SlotPicker artworkId={id} onCancel={() => setPicking(false)} onDone={onPlaced} />}
     </div>
