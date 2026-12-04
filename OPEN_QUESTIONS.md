@@ -18,6 +18,11 @@ confirm. Each is implemented as configuration or a documented default; none is f
 
 ## Implementation choices to confirm
 
+- **Intro wording.** Mode A: "You will see 24 paintings, one at a time. For each one, choose how
+  much you like it." Mode B: "Your museum is empty. Twenty-four artworks have arrived. Unpack the
+  crates one at a time and choose how much you like each painting." Mode C: the PRD line only.
+  The A/B rating instructions should be checked against the published procedure.
+
 - **Placeholder artworks show id and style.** PRD §6.4 asks for this, but it conflicts with
   guardrail 9 if ever shown to participants. They are development-only; `validate-manifest`
   warns while they are present.

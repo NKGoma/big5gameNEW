@@ -1,5 +1,18 @@
 # Changelog
 
+## M2 — Mode A
+
+- App shell: config + manifest loading, `bootSession` (session start, device gate, consent gate),
+  on-screen debug console (`?debug=1`), `Shift+L` NDJSON download when `logEndpoint` is empty.
+- Consent (placeholder text, decline discards everything), intro, end screen with flush and
+  completion redirect (`{pid}`, `{study}`, `{session}` placeholders).
+- `ZoomableImage`: wheel, trackpad/touch pinch, +/− buttons (1×–4×), drag-to-pan; shared by
+  rating screens and (later) the inspect view.
+- `RatingSequence` + `RatingScale`: archive order, scale from `config.ratingScale` only, 300 ms
+  auto-advance with change window, latency from image load, next 2 images preloaded.
+- "Please play on a computer" screen when `allowedDevices` excludes the device.
+- Playwright setup (dev server + log server, desktop + mobile emulation) and Mode A e2e tests.
+
 ## M1 — Measurement core
 
 - `Logger`: one API for all events; zod validation at emit time (throws in dev/tests, drops with a
