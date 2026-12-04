@@ -1,5 +1,21 @@
 # Changelog
 
+## M1 — Measurement core
+
+- `Logger`: one API for all events; zod validation at emit time (throws in dev/tests, drops with a
+  warning in production); `seq` strictly increasing without gaps; append-only history.
+- `ActivityTracker`: visible + focused + input within `idleThresholdMs`; `idle_start`/`idle_end`,
+  `visibility_change`; `activeMsBetween(t0, t1)`; robust to throttled timers.
+- `ViewingTracker`: `artwork_open`/`artwork_close` (wall-clock + active ms, max zoom), zoom
+  debounced 250 ms, one `pan` per continuous pan.
+- Seeded randomization (FNV-1a + mulberry32); archive order = rating order.
+- `Transport`: consent-gated queue mirrored to `localStorage`, 5 s batches, exponential backoff,
+  `sendBeacon` on pagehide/hidden (text/plain), recovery of queues from earlier page loads,
+  console-only mode when `logEndpoint` is empty.
+- Logging server (`server/`): Fastify `POST /events`, shared zod schema, NDJSON per study and day,
+  idempotent on `(sessionId, seq)` across restarts, CORS allow-list, per-IP rate limit, storage
+  adapter interface.
+
 ## M0 — Setup
 
 - npm workspaces: `packages/schema` (zod schemas for events, config, manifest), `app`, `server`.
