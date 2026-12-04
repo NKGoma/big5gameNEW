@@ -23,6 +23,9 @@
     "test:e2e": "playwright test --trace off",
     "validate-manifest": "tsx scripts/validate-manifest.ts",
     "make-placeholders": "tsx scripts/make-placeholders.ts",
+    "dry-run": "tsx scripts/dry-run.ts",
+    "check-deploy": "tsx scripts/check-deploy.ts",
+    "test:analysis": "python3 -m unittest discover -s analysis",
     "check": "npm run typecheck && npm run lint && npm run validate-manifest && npm test"
   },
   "devDependencies": {

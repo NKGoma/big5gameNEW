@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Tiny Museum: per-participant candidate variables from NDJSON event logs (PRD section 12).
+
+    python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
+
+These are candidate variables only, with no weights and no interpretation. The game never
+computes scores; this script is the only place where behavior is summarized, and only for the
+research team. Definitions are documented in analysis/README.md.
+
+Rules (PRD section 12):
+- Idle time is excluded from all durations (client-reported activeMs, or active time
+  reconstructed from idle_start / idle_end events).
+- Required actions are not voluntary: the 24 rating screens (Modes A, B) and opening the museum.
+- quality_flags: session < 60 s, > 50% idle, missing session_end, gaps in seq (plus a few
+  descriptive flags, see FLAG_* below).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+import pandas as pd
+
+STYLES = ("renaissance", "impressionism", "cubism", "japanese")
+RATED_MODES = {"A", "B"}
+MUSEUM_MODES = {"B", "C"}
+SHORT_SESSION_MS = 60_000
+MAX_IDLE_SHARE = 0.5
+ZOOM_EPS = 1e-3
+
+DEFAULT_MANIFEST = Path(__file__).resolve().parent.parent / "app" / "public" / "artworks" / "manifest.json"
+
+# Every event type the game can log (packages/schema/src/events.ts). A test keeps them in sync.
+KNOWN_TYPES = frozenset(
+    {
+        "session_start",
+        "device_info",
+        "consent_given",
+        "phase_enter",
+        "phase_exit",
+        "archive_order",
+        "rating_shown",
+        "rating_given",
+        "archive_toggle",
+        "artwork_open",
+        "artwork_close",
+        "zoom",
+        "pan",
+        "favorite_toggle",
+        "slot_place",
+        "slot_swap",
+        "slot_remove",
+        "autofill",
+        "customize",
+        "open_confirm",
+        "museum_open",
+        "walkthrough_skip",
+        "save_image",
+        "revisit_customize",
+        "idle_start",
+        "idle_end",
+        "visibility_change",
+        "session_end",
+    }
+)
+ENVELOPE_KEYS = ("v", "studyId", "participantId", "sessionId", "mode", "seq", "t", "wall", "type", "payload")
+
+FLAG_SHORT = "short_session"  # total time < 60 s
+FLAG_IDLE = "mostly_idle"  # more than 50% of the session inactive
+FLAG_NO_END = "missing_session_end"  # a session without session_end
+FLAG_SEQ_GAP = "seq_gap"  # a session whose seq is not 0..n-1
+FLAG_MULTI = "multiple_sessions"  # the participant has more than one session (e.g. a reload)
+FLAG_NO_MUSEUM = "no_museum_open"  # Mode B/C without museum_open (left before opening)
+FLAG_INCOMPLETE = "incomplete_ratings"  # Mode A/B with fewer ratings than artworks
+FLAG_MANIFEST = "manifest_version_mismatch"  # logged manifestVersion differs from --manifest
+
+
+# --------------------------------------------------------------------------------------------
+# Loading
+
+
+@dataclass
+class LoadReport:
+    lines: int = 0
+    malformed: int = 0
+    unknown_type: int = 0
+    duplicates: int = 0
+
+
+def load_events(paths: Iterable[str | Path], report: LoadReport | None = None) -> list[dict[str, Any]]:
+    """Reads NDJSON files. Skips malformed lines and unknown types; drops duplicate (sessionId, seq)."""
+    report = report if report is not None else LoadReport()
+    seen: set[tuple[str, int]] = set()
+    events: list[dict[str, Any]] = []
+    for path in paths:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                report.lines += 1
+                try:
+                    e = json.loads(line)
+                except json.JSONDecodeError:
+                    report.malformed += 1
+                    continue
+                if not isinstance(e, dict) or any(k not in e for k in ENVELOPE_KEYS) or not isinstance(e["payload"], dict):
+                    report.malformed += 1
+                    continue
+                if e["type"] not in KNOWN_TYPES:
+                    report.unknown_type += 1
+                    continue
+                key = (e["sessionId"], e["seq"])
+                if key in seen:
+                    report.duplicates += 1
+                    continue
+                seen.add(key)
+                events.append(e)
+    return events
+
+
+def load_manifest(path: str | Path) -> dict[str, Any]:
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+# --------------------------------------------------------------------------------------------
+# One session
+
+
+@dataclass
+class Session:
+    session_id: str
+    events: list[dict[str, Any]]  # sorted by seq
+    phases: list[str | None] = field(default_factory=list)  # phase in effect at each event
+    inactive: list[tuple[float, float]] = field(default_factory=list)  # [start, end) inactive spans
+    end_t: float = 0.0
+
+    @classmethod
+    def build(cls, session_id: str, events: list[dict[str, Any]]) -> "Session":
+        events = sorted(events, key=lambda e: e["seq"])
+        s = cls(session_id, events)
+        phase: str | None = None
+        for e in events:
+            if e["type"] == "phase_enter":
+                phase = e["payload"]["phase"]
+            s.phases.append(phase)
+        ends = [e for e in events if e["type"] == "session_end"]
+        s.end_t = float(ends[-1]["t"]) if ends else float(events[-1]["t"]) if events else 0.0
+        # Inactive spans from idle_start / idle_end. The tracker starts active (it logs idle_start
+        # at once if the page starts hidden or unfocused).
+        idle_since: float | None = None
+        for e in events:
+            if e["type"] == "idle_start" and idle_since is None:
+                idle_since = float(e["t"])
+            elif e["type"] == "idle_end" and idle_since is not None:
+                s.inactive.append((idle_since, float(e["t"])))
+                idle_since = None
+        if idle_since is not None and s.end_t > idle_since:
+            s.inactive.append((idle_since, s.end_t))
+        return s
+
+    @property
+    def last_end(self) -> dict[str, Any] | None:
+        ends = [e for e in self.events if e["type"] == "session_end"]
+        return ends[-1] if ends else None
+
+    def active_ms_between(self, t0: float, t1: float) -> float:
+        if t1 <= t0:
+            return 0.0
+        idle = sum(max(0.0, min(b, t1) - max(a, t0)) for a, b in self.inactive)
+        return max(0.0, (t1 - t0) - idle)
+
+    def phase_spans(self, phase: str) -> list[tuple[float, float]]:
+        """Time spans during which `phase` was the current phase."""
+        spans: list[tuple[float, float]] = []
+        start: float | None = None
+        for e in self.events:
+            if e["type"] != "phase_enter":
+                continue
+            if start is not None:
+                spans.append((start, float(e["t"])))
+                start = None
+            if e["payload"]["phase"] == phase:
+                start = float(e["t"])
+        if start is not None:
+            spans.append((start, self.end_t))
+        return spans
+
+    def total_ms(self) -> float:
+        end = self.last_end
+        return float(end["payload"]["totalMs"]) if end else self.end_t
+
+    def active_ms(self) -> float:
+        end = self.last_end
+        return float(end["payload"]["activeMs"]) if end else self.active_ms_between(0.0, self.end_t)
+
+    def seq_ok(self) -> bool:
+        return [e["seq"] for e in self.events] == list(range(len(self.events)))
+
+
+# --------------------------------------------------------------------------------------------
+# Helpers
+
+
+def nan() -> float:
+    return float("nan")
+
+
+def mean(values: Iterable[float]) -> float:
+    vals = [v for v in values if v is not None and not (isinstance(v, float) and math.isnan(v))]
+    return sum(vals) / len(vals) if vals else nan()
+
+
+def entropy_bits(counts: Iterable[int]) -> float:
+    counts = [c for c in counts if c > 0]
+    n = sum(counts)
+    if n == 0:
+        return nan()
+    return -sum((c / n) * math.log2(c / n) for c in counts) + 0.0
+
+
+def is_voluntary(e: dict[str, Any], phase: str | None) -> bool:
+    """Player-initiated actions that nothing in the game requires.
+
+    Not voluntary: consent, rating screens (rating_shown / rating_given and the artwork_open /
+    artwork_close that each rating screen logs), opening the museum (open_confirm confirmed),
+    automatic placements (source "auto", trigger "on_open"), activity and lifecycle events.
+    artwork_close is not counted because it is the end of an artwork_open.
+    Zoom and pan on rating screens are voluntary (rating does not require them).
+    """
+    t, p = e["type"], e["payload"]
+    if t == "artwork_open":
+        return phase != "rating"
+    if t in ("archive_toggle", "zoom", "pan", "favorite_toggle", "slot_swap", "slot_remove", "customize"):
+        return True
+    if t in ("walkthrough_skip", "save_image", "revisit_customize"):
+        return True
+    if t == "slot_place":
+        return p["source"] != "auto"
+    if t == "autofill":
+        return p["trigger"] == "button"
+    if t == "open_confirm":
+        return not p["confirmed"]  # cancelling is a choice; opening is required
+    return False
+
+
+@dataclass
+class View:
+    artwork_id: str
+    voluntary: bool
+    active_ms: float = 0.0
+    max_zoom: float = 1.0
+    closed: bool = False
+
+
+def collect_views(sessions: list[Session]) -> list[View]:
+    """Pairs each artwork_open with the artwork_close that follows it (one inspect view at a time)."""
+    views: list[View] = []
+    for s in sessions:
+        current: View | None = None
+        for e, phase in zip(s.events, s.phases):
+            if e["type"] == "artwork_open":
+                current = View(e["payload"]["artworkId"], voluntary=phase != "rating")
+                views.append(current)
+            elif e["type"] == "artwork_close" and current is not None and current.artwork_id == e["payload"]["artworkId"]:
+                current.active_ms = float(e["payload"]["activeMs"])
+                current.max_zoom = float(e["payload"]["maxZoom"])
+                current.closed = True
+                current = None
+    return views
+
+
+# --------------------------------------------------------------------------------------------
+# One participant
+
+
+def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], complexity_split: float | None) -> dict[str, Any]:
+    by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_session[e["sessionId"]].append(e)
+    # sessions in the order they started (wall clock of their first event)
+    sessions = sorted(
+        (Session.build(sid, evs) for sid, evs in by_session.items()),
+        key=lambda s: (s.events[0]["wall"], s.session_id),
+    )
+    all_events = [(s, e, ph) for s in sessions for e, ph in zip(s.events, s.phases)]
+    first = sessions[0].events[0]
+    modes = sorted({e["mode"] for _, e, _ in all_events})
+    mode = modes[0] if len(modes) == 1 else "|".join(modes)
+
+    art = {a["id"]: a for a in manifest["artworks"]}
+    style_of = {k: a["style"] for k, a in art.items()}
+    complexity_of = {k: a.get("complexity") for k, a in art.items()}
+
+    def of_type(t: str) -> list[dict[str, Any]]:
+        return [e for _, e, _ in all_events if e["type"] == t]
+
+    starts = of_type("session_start")
+    row: dict[str, Any] = {
+        "study_id": first["studyId"],
+        "participant_id": first["participantId"],
+        "mode": mode,
+        "n_sessions": len(sessions),
+        "first_wall": first["wall"],
+        "app_version": starts[0]["payload"]["appVersion"] if starts else None,
+        "manifest_version": starts[0]["payload"]["manifestVersion"] if starts else None,
+        "seed": starts[0]["payload"]["seed"] if starts else None,
+    }
+
+    # ---- Liking (A, B): last rating per artwork across sessions
+    ratings: dict[str, int] = {}
+    for e in of_type("rating_given"):
+        ratings[e["payload"]["artworkId"]] = int(e["payload"]["value"])
+    rated = mode in RATED_MODES
+    row["n_ratings"] = len(ratings) if rated else nan()
+    row["mean_liking"] = mean(ratings.values()) if rated else nan()
+    for st in STYLES:
+        row[f"mean_liking_{st}"] = mean(v for k, v in ratings.items() if style_of.get(k) == st) if rated else nan()
+    split = complexity_split
+    if split is None:
+        known = sorted(c for c in complexity_of.values() if c is not None)
+        split = float(pd.Series(known).median()) if known else None
+    if rated and split is not None:
+        row["mean_liking_high_complexity"] = mean(
+            v for k, v in ratings.items() if complexity_of.get(k) is not None and complexity_of[k] > split
+        )
+        row["mean_liking_low_complexity"] = mean(
+            v for k, v in ratings.items() if complexity_of.get(k) is not None and complexity_of[k] < split
+        )
+    else:
+        row["mean_liking_high_complexity"] = nan()
+        row["mean_liking_low_complexity"] = nan()
+
+    museum = mode in MUSEUM_MODES
+
+    # ---- Engagement (B, C)
+    voluntary = [(e, ph) for _, e, ph in all_events if is_voluntary(e, ph)]
+    total_ms = sum(s.total_ms() for s in sessions)
+    active_ms = sum(s.active_ms() for s in sessions)
+    row["n_voluntary_events"] = len(voluntary) if museum else nan()
+    row["n_voluntary_events_museum"] = sum(1 for _, ph in voluntary if ph == "museum") if museum else nan()
+    row["active_ms_total"] = active_ms if museum else nan()
+    row["active_ms_museum_phase"] = (
+        sum(s.active_ms_between(a, b) for s in sessions for a, b in s.phase_spans("museum")) if museum else nan()
+    )
+
+    # ---- Breadth and depth (voluntary inspect views: B, C)
+    views = [v for v in collect_views(sessions) if v.voluntary]
+    per_art: dict[str, list[View]] = defaultdict(list)
+    for v in views:
+        per_art[v.artwork_id].append(v)
+    opened = list(per_art)
+    style_counts = Counter(style_of.get(a) for a in opened if style_of.get(a))
+    row["n_unique_opened"] = len(opened) if museum else nan()
+    row["n_styles_opened"] = len(style_counts) if museum else nan()
+    row["style_entropy_opened"] = entropy_bits(style_counts.values()) if museum else nan()
+    if museum and opened:
+        row["mean_active_view_ms"] = mean(sum(v.active_ms for v in vs if v.closed) for vs in per_art.values())
+        row["revisit_rate"] = sum(1 for vs in per_art.values() if len(vs) >= 2) / len(opened)
+        row["zoom_rate"] = sum(1 for vs in per_art.values() if max(v.max_zoom for v in vs) > 1 + ZOOM_EPS) / len(opened)
+        row["mean_max_zoom"] = mean(max(v.max_zoom for v in vs) for vs in per_art.values())
+    else:
+        for k in ("mean_active_view_ms", "revisit_rate", "zoom_rate", "mean_max_zoom"):
+            row[k] = nan()
+
+    # ---- Preference (final museum_open)
+    opens = of_type("museum_open")
+    final = opens[-1]["payload"] if opens else None
+    displayed = [a for a in final["wall"] if a] if final else []
+    favorites = list(final["favorites"]) if final else []
+    for st in STYLES:
+        row[f"share_{st}_displayed"] = (
+            sum(1 for a in displayed if style_of.get(a) == st) / len(displayed) if museum and displayed else nan()
+        )
+    for st in STYLES:
+        row[f"share_{st}_favorited"] = (
+            sum(1 for a in favorites if style_of.get(a) == st) / len(favorites) if museum and favorites else nan()
+        )
+    row["mean_complexity_displayed"] = (
+        mean(complexity_of.get(a) for a in displayed if complexity_of.get(a) is not None) if museum else nan()
+    )
+    row["mean_complexity_favorited"] = (
+        mean(complexity_of.get(a) for a in favorites if complexity_of.get(a) is not None) if museum else nan()
+    )
+    row["n_favorites"] = len(favorites) if museum and final else nan()
+
+    # ---- Customization (exploratory)
+    customs = of_type("customize")
+    places = of_type("slot_place")
+    fills = of_type("autofill")
+    row["n_customize_events"] = len(customs) if museum else nan()
+    row["n_distinct_settings_tried"] = len({(e["payload"]["target"], e["payload"]["value"]) for e in customs}) if museum else nan()
+    row["n_rearrangements"] = (
+        len(of_type("slot_swap"))
+        + len(of_type("slot_remove"))
+        + sum(1 for e in places if e["payload"]["source"] != "auto" and e["payload"]["replacedArtworkId"] is not None)
+        if museum
+        else nan()
+    )
+    row["used_autofill"] = int(any(e["payload"]["trigger"] == "button" for e in fills)) if museum else nan()
+    row["autofill_on_open"] = int(any(e["payload"]["trigger"] == "on_open" and e["payload"]["filled"] for e in fills)) if museum else nan()
+
+    # ---- Process
+    row["total_ms"] = total_ms
+    row["active_ms"] = active_ms
+    row["n_idle_periods"] = len(of_type("idle_start"))
+    pointers = sorted({e["payload"]["pointerType"] for e in of_type("device_info")})
+    row["device_pointer_type"] = "|".join(pointers) if pointers else None
+
+    # ---- Quality flags
+    flags: list[str] = []
+    if total_ms < SHORT_SESSION_MS:
+        flags.append(FLAG_SHORT)
+    if total_ms > 0 and (total_ms - active_ms) / total_ms > MAX_IDLE_SHARE:
+        flags.append(FLAG_IDLE)
+    if any(s.last_end is None for s in sessions):
+        flags.append(FLAG_NO_END)
+    if not all(s.seq_ok() for s in sessions):
+        flags.append(FLAG_SEQ_GAP)
+    if len(sessions) > 1:
+        flags.append(FLAG_MULTI)
+    if museum and final is None:
+        flags.append(FLAG_NO_MUSEUM)
+    if rated and len(ratings) < len(art):
+        flags.append(FLAG_INCOMPLETE)
+    if row["manifest_version"] is not None and row["manifest_version"] != manifest.get("version"):
+        flags.append(FLAG_MANIFEST)
+    row["quality_flags"] = ";".join(flags)
+    return row
+
+
+# --------------------------------------------------------------------------------------------
+# Whole data set
+
+
+def compute_metrics(
+    events: list[dict[str, Any]], manifest: dict[str, Any], complexity_split: float | None = None
+) -> pd.DataFrame:
+    by_participant: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_participant[(e["studyId"], e["participantId"])].append(e)
+    rows = [participant_row(evs, manifest, complexity_split) for _, evs in sorted(by_participant.items())]
+    return pd.DataFrame(rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("files", nargs="+", help="NDJSON log files (server/data/<study>/*.ndjson)")
+    ap.add_argument("-o", "--output", help="CSV output path (default: stdout)")
+    ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST), help="artwork manifest.json (styles, complexity)")
+    ap.add_argument(
+        "--complexity-split",
+        type=float,
+        default=None,
+        help="complexity threshold for high/low liking (default: median of the manifest; TO VERIFY)",
+    )
+    args = ap.parse_args(argv)
+
+    report = LoadReport()
+    events = load_events(args.files, report)
+    manifest = load_manifest(args.manifest)
+    df = compute_metrics(events, manifest, args.complexity_split)
+    print(
+        f"read {report.lines} lines: {len(events)} events, {report.malformed} malformed, "
+        f"{report.unknown_type} unknown type, {report.duplicates} duplicates -> {len(df)} participants",
+        file=sys.stderr,
+    )
+    if args.output:
+        df.to_csv(args.output, index=False)
+    else:
+        df.to_csv(sys.stdout, index=False)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

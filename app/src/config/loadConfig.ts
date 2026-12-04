@@ -1,9 +1,11 @@
 import {
+  ConsentTextSchema,
   ManifestSchema,
   ModeSchema,
   ResearchConfigSchema,
   SafeIdSchema,
   manifestProblems,
+  type ConsentText,
   type Manifest,
   type ResearchConfig,
 } from "@tiny-museum/schema";
@@ -56,6 +58,18 @@ export function parseManifest(raw: unknown): Manifest {
   if (!parsed.success) throw new ConfigError(`manifest.json is invalid: ${parsed.error.message}`);
   const problems = manifestProblems(parsed.data);
   if (problems.length > 0) throw new ConfigError(`manifest.json: ${problems.join("; ")}`);
+  return parsed.data;
+}
+
+/** Parses consent.json and checks that it is the version the config says will be logged. */
+export function parseConsent(raw: unknown, config: ResearchConfig): ConsentText {
+  const parsed = ConsentTextSchema.safeParse(raw);
+  if (!parsed.success) throw new ConfigError(`consent.json is invalid: ${parsed.error.message}`);
+  if (parsed.data.version !== config.consentVersion) {
+    throw new ConfigError(
+      `consent.json version "${parsed.data.version}" does not match research.config.json consentVersion "${config.consentVersion}"`,
+    );
+  }
   return parsed.data;
 }
 

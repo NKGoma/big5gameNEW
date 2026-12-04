@@ -4,27 +4,26 @@ import type { MeasurementSession } from "../measurement/session.ts";
 import { useApp } from "../config/AppContext.tsx";
 
 /**
- * Consent text is a placeholder until the ethics board approves the final wording
- * (OPEN_QUESTIONS #6). It must describe the study in general terms only: never mention
- * personality or what behavior is measured (guardrail 8).
+ * Consent wording comes from public/consent.json (ethics board, OPEN_QUESTIONS #6). It must
+ * describe the study in general terms only: never mention personality or what behavior is
+ * measured (guardrail 8).
  */
 export function ConsentScreen({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
+  const { consent } = useApp();
   return (
     <main className="screen screen--paper" data-testid="consent">
       <div className="card prose">
-        <h1>Before you begin</h1>
-        <p className="todo-note">[Consent text to be supplied by the ethics board — TO VERIFY]</p>
-        <p>
-          This is a short study in which you play a small game in your web browser. The game records how you interact with it (for
-          example which buttons you press and when). No name or contact details are collected.
-        </p>
-        <p>Taking part is voluntary. You can stop at any time by closing this window.</p>
+        <h1>{consent.title}</h1>
+        {consent.placeholder && <p className="todo-note">[Consent text to be supplied by the ethics board — TO VERIFY]</p>}
+        {consent.paragraphs.map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
         <div className="actions">
           <button type="button" className="btn btn--primary" onClick={onAccept}>
-            I agree, start
+            {consent.agreeLabel}
           </button>
           <button type="button" className="btn btn--quiet" onClick={onDecline}>
-            No, thanks
+            {consent.declineLabel}
           </button>
         </div>
       </div>
@@ -97,7 +96,7 @@ export async function finishSession(session: MeasurementSession, onState: (s: Fi
 }
 
 export function EndScreen({ state }: { state: FinishState }) {
-  const { config } = useApp();
+  const { config, consent } = useApp();
   const redirect = config.completionRedirectUrl.trim() !== "";
   return (
     <main className="screen screen--paper" data-testid="end" data-state={state}>
@@ -106,6 +105,8 @@ export function EndScreen({ state }: { state: FinishState }) {
         {state === "saving" && <p aria-live="polite">Saving…</p>}
         {state !== "saving" && redirect && <p aria-live="polite">Taking you back…</p>}
         {state !== "saving" && !redirect && <p aria-live="polite">You can close this window now.</p>}
+        {/* the debrief is shown only once the session has ended and been saved (or failed to) */}
+        {state !== "saving" && consent.debrief.map((p, i) => <p key={i}>{p}</p>)}
       </div>
     </main>
   );

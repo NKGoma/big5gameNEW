@@ -33,7 +33,7 @@ app/              Vite + React 18 game
   public/         research.config.json, artworks/manifest.json + images
 server/           Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson
 analysis/         compute_metrics.py (pandas) + sample data
-scripts/          validate-manifest.ts, make-placeholders.ts, dry-run.ts
+scripts/          validate-manifest.ts, make-placeholders.ts, dry-run.ts, check-deploy.ts
 e2e/              Playwright tests
 ```
 
@@ -46,6 +46,9 @@ npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests
 npm run test:e2e          # Playwright (desktop Chromium + mobile emulation)
 npm run validate-manifest
+npm run test:analysis     # python3 -m unittest discover -s analysis
+npm run dry-run           # 10 bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
+npm run check-deploy      # production readiness of app/public
 python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
 ```
 

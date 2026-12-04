@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import baseConfig from "../../public/research.config.json";
 import manifest from "../../public/artworks/manifest.json";
-import { ConfigError, completionUrl, parseManifest, resolveConfig } from "./loadConfig.ts";
+import consent from "../../public/consent.json";
+import { DEFAULT_CONSENT } from "./AppContext.tsx";
+import { ConfigError, completionUrl, parseConsent, parseManifest, resolveConfig } from "./loadConfig.ts";
 
 describe("resolveConfig", () => {
   it("accepts the shipped research.config.json and defaults to Mode C", () => {
@@ -48,5 +50,27 @@ describe("completionUrl", () => {
     expect(completionUrl("https://x.example/done?p={pid}&s={study}", { pid: "a b", study: "s1", session: "u" })).toBe(
       "https://x.example/done?p=a%20b&s=s1",
     );
+  });
+});
+
+describe("parseConsent", () => {
+  const config = resolveConfig(baseConfig, new URLSearchParams(), false).config;
+
+  it("accepts the shipped consent.json, which matches the shipped config version", () => {
+    expect(parseConsent(consent, config).version).toBe(config.consentVersion);
+  });
+
+  it("refuses a consent text whose version differs from config.consentVersion", () => {
+    expect(() => parseConsent({ ...consent, version: "v2" }, config)).toThrow(ConfigError);
+    expect(() => parseConsent({ ...consent, version: "v2" }, config)).toThrow(/does not match/);
+  });
+
+  it("refuses unknown keys and empty text", () => {
+    expect(() => parseConsent({ ...consent, extra: 1 }, config)).toThrow(ConfigError);
+    expect(() => parseConsent({ ...consent, paragraphs: [] }, config)).toThrow(ConfigError);
+  });
+
+  it("the built-in fallback equals the shipped consent.json", () => {
+    expect(DEFAULT_CONSENT).toEqual(consent);
   });
 });

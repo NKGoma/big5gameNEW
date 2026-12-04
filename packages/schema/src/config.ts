@@ -33,3 +33,23 @@ export const ResearchConfigSchema = z.object({
   completionRedirectUrl: z.string(),
 });
 export type ResearchConfig = z.infer<typeof ResearchConfigSchema>;
+
+/**
+ * Consent and debrief wording (`/public/consent.json`), supplied by the ethics board (TO VERIFY).
+ * `version` must equal `research.config.json` `consentVersion`, so the logged version always
+ * names the text that was shown.
+ */
+export const ConsentTextSchema = z
+  .object({
+    version: z.string().min(1),
+    /** true while the wording is not final: shows a visible "to verify" note. */
+    placeholder: z.boolean(),
+    title: z.string().min(1),
+    paragraphs: z.array(z.string().min(1)).min(1),
+    agreeLabel: z.string().min(1),
+    declineLabel: z.string().min(1),
+    /** Shown on the end screen, after the session has ended. Empty: nothing extra is shown. */
+    debrief: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ConsentText = z.infer<typeof ConsentTextSchema>;

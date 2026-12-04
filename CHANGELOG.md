@@ -1,5 +1,22 @@
 # Changelog
 
+## M7 — Research deployment
+
+- `analysis/compute_metrics.py` (pandas): one row per participant with every PRD §12 candidate
+  variable, idle time excluded, required actions not counted as voluntary, `quality_flags`
+  (< 60 s, > 50% idle, missing `session_end`, `seq` gaps, plus descriptive flags). Definitions in
+  `analysis/README.md`. 16 unittest tests, including a check that the event types match the
+  shared schema and that idle-based active time matches the browser's `activeMs`.
+- `npm run dry-run`: 10 scripted sessions (A/B/C, desktop + phone emulation) against local
+  servers → `analysis/sample_data/dryrun.ndjson` + `metrics.csv`, a clean metrics table.
+- Consent and debrief wording moved to `app/public/consent.json`; its `version` must match
+  `consentVersion` or the game does not start.
+- `npm run check-deploy`: refuses development settings (dev study id, empty or http endpoint,
+  empty origins, placeholder consent or artworks, debug build) and lists TO VERIFY settings
+  still at their defaults.
+- `docs/DEPLOYMENT.md`: configuration, hosting, log server behind a proxy, smoke test, analysis.
+- CI: analysis tests job.
+
 ## M6 — Polish
 
 - Mobile walkthrough: a horizontal pan along the wall at a readable painting size (measured

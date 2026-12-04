@@ -1,0 +1,367 @@
+"""Tests for compute_metrics.py:  python3 -m unittest discover -s analysis"""
+
+from __future__ import annotations
+
+import io
+import json
+import math
+import re
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import pandas as pd
+
+import compute_metrics as cm
+
+ROOT = Path(__file__).resolve().parent.parent
+STYLES = cm.STYLES
+
+
+def make_manifest(with_complexity: bool = True) -> dict:
+    arts = []
+    for i in range(24):
+        arts.append(
+            {
+                "id": f"aw_{i + 1:02d}",
+                "style": STYLES[i // 6],
+                # 1..24, so the median is 12.5: aw_01..aw_12 are low, aw_13..aw_24 high
+                "complexity": float(i + 1) if with_complexity else None,
+            }
+        )
+    return {"version": "test-1", "artworks": arts}
+
+
+ALL_IDS = [f"aw_{i + 1:02d}" for i in range(24)]
+
+
+class Log:
+    """Builds one session's events with a running seq and an explicit clock."""
+
+    def __init__(self, mode: str, pid: str = "p1", session: str = "s1", study: str = "st", start_wall: str = "2026-01-01T10:00:00.000Z"):
+        self.mode, self.pid, self.session, self.study = mode, pid, session, study
+        self.wall = start_wall
+        self.t = 0.0
+        self.events: list[dict] = []
+
+    def at(self, t: float) -> "Log":
+        self.t = float(t)
+        return self
+
+    def log(self, type_: str, **payload) -> "Log":
+        self.events.append(
+            {
+                "v": 1,
+                "studyId": self.study,
+                "participantId": self.pid,
+                "sessionId": self.session,
+                "mode": self.mode,
+                "seq": len(self.events),
+                "t": self.t,
+                "wall": self.wall,
+                "type": type_,
+                "payload": payload,
+            }
+        )
+        return self
+
+    def start(self) -> "Log":
+        self.log("session_start", seed=1, appVersion="0.0.0", manifestVersion="test-1", config={})
+        self.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
+        self.log("archive_order", order=ALL_IDS)
+        self.log("consent_given", consentVersion="v")
+        return self
+
+    def phase(self, p: str) -> "Log":
+        return self.log("phase_enter", phase=p)
+
+    def view(self, aw: str, t_open: float, t_close: float, active: float, max_zoom: float = 1.0, source: str = "thumb") -> "Log":
+        self.at(t_open).log("artwork_open", artworkId=aw, source=source)
+        self.at(t_close).log("artwork_close", artworkId=aw, openMs=t_close - t_open, activeMs=active, maxZoom=max_zoom)
+        return self
+
+    def end(self, t: float, total: float | None = None, active: float | None = None) -> "Log":
+        self.at(t).log("session_end", reason="finish", totalMs=total if total is not None else t, activeMs=active if active is not None else t)
+        return self
+
+
+def museum_open(log: Log, wall: list, favorites: list) -> Log:
+    settings = {"wall": "warm-white", "lighting": "daylight", "frames": ["thin-black"] * 6, "furniture": []}
+    return log.log("museum_open", wall=wall, favorites=favorites, settings=settings)
+
+
+def rate_all(log: Log, value_of, t0: float = 1000.0, step: float = 3000.0) -> Log:
+    for i, aw in enumerate(ALL_IDS):
+        t = t0 + i * step
+        log.at(t).log("rating_shown", artworkId=aw, index=i)
+        log.at(t).log("artwork_open", artworkId=aw, source="thumb")
+        log.at(t + 2000).log("rating_given", artworkId=aw, index=i, value=value_of(i), latencyMs=1900, changedWithin300ms=False)
+        log.at(t + 2000).log("artwork_close", artworkId=aw, openMs=2000, activeMs=2000, maxZoom=1)
+    return log
+
+
+def metrics(*logs: Log, manifest: dict | None = None, **kw) -> pd.DataFrame:
+    events = [e for lg in logs for e in lg.events]
+    return cm.compute_metrics(events, manifest or make_manifest(), **kw)
+
+
+def row(df: pd.DataFrame, pid: str = "p1") -> pd.Series:
+    r = df[df["participant_id"] == pid]
+    assert len(r) == 1, f"expected one row for {pid}, got {len(r)}"
+    return r.iloc[0]
+
+
+class ModeCTest(unittest.TestCase):
+    def build(self) -> Log:
+        lg = Log("C").start().at(100).phase("intro").at(2000).phase("museum")
+        lg.at(3000).log("archive_toggle", open=True)
+        lg.view("aw_01", 4000, 9000, active=5000, max_zoom=2.5)  # renaissance, zoomed
+        lg.at(9500).log("favorite_toggle", artworkId="aw_01", on=True, **{"from": "inspect"})
+        lg.view("aw_07", 10000, 12000, active=2000)  # impressionism
+        lg.view("aw_01", 13000, 14000, active=1000, max_zoom=1.5, source="arrow")  # revisit
+        lg.view("aw_13", 15000, 18000, active=3000, source="slot")  # cubism
+        lg.at(19000).log("slot_place", artworkId="aw_01", slot=0, source="drag", replacedArtworkId=None)
+        lg.at(20000).log("slot_place", artworkId="aw_07", slot=0, source="tap", replacedArtworkId="aw_01")
+        lg.at(21000).log("slot_swap", slotA=0, slotB=1)
+        lg.at(22000).log("slot_remove", artworkId="aw_07", slot=1)
+        lg.at(23000).log("customize", target="wall", value="sage")
+        lg.at(23500).log("customize", target="wall", value="sage")
+        lg.at(24000).log("customize", target="lighting", value="spotlights")
+        # 30 s idle in the museum phase
+        lg.at(40000).log("idle_start")
+        lg.at(70000).log("idle_end")
+        lg.at(71000).log("open_confirm", confirmed=False)
+        lg.at(72000).log("open_confirm", confirmed=True)
+        lg.log("autofill", trigger="on_open", filled=[{"slot": i, "artworkId": a} for i, a in enumerate(["aw_19", "aw_02", "aw_03", "aw_04", "aw_05", "aw_06"])])
+        for i, a in enumerate(["aw_19", "aw_02", "aw_03", "aw_04", "aw_05", "aw_06"]):
+            lg.log("slot_place", artworkId=a, slot=i, source="auto", replacedArtworkId=None)
+        museum_open(lg, ["aw_19", "aw_02", "aw_03", "aw_04", "aw_05", "aw_06"], ["aw_01"])
+        lg.phase("opening").at(75000).log("walkthrough_skip").phase("walkthrough")
+        lg.at(80000).log("save_image").at(85000).phase("end")
+        return lg.end(86000, total=86000, active=56000)
+
+    def test_breadth_depth_preference_customization(self):
+        r = row(metrics(self.build()))
+        self.assertEqual(r["mode"], "C")
+        self.assertEqual(r["n_unique_opened"], 3)
+        self.assertEqual(r["n_styles_opened"], 3)
+        self.assertAlmostEqual(r["style_entropy_opened"], math.log2(3))
+        # aw_01: 5000+1000, aw_07: 2000, aw_13: 3000
+        self.assertAlmostEqual(r["mean_active_view_ms"], (6000 + 2000 + 3000) / 3)
+        self.assertAlmostEqual(r["revisit_rate"], 1 / 3)
+        self.assertAlmostEqual(r["zoom_rate"], 1 / 3)
+        self.assertAlmostEqual(r["mean_max_zoom"], (2.5 + 1 + 1) / 3)
+        self.assertAlmostEqual(r["share_renaissance_displayed"], 5 / 6)
+        self.assertAlmostEqual(r["share_japanese_displayed"], 1 / 6)
+        self.assertAlmostEqual(r["share_renaissance_favorited"], 1.0)
+        self.assertEqual(r["n_favorites"], 1)
+        self.assertAlmostEqual(r["mean_complexity_displayed"], (19 + 2 + 3 + 4 + 5 + 6) / 6)
+        self.assertAlmostEqual(r["mean_complexity_favorited"], 1.0)
+        self.assertEqual(r["n_customize_events"], 3)
+        self.assertEqual(r["n_distinct_settings_tried"], 2)
+        self.assertEqual(r["n_rearrangements"], 3)  # replace, swap, remove
+        self.assertEqual(r["used_autofill"], 0)
+        self.assertEqual(r["autofill_on_open"], 1)
+
+    def test_voluntary_events_and_active_time(self):
+        r = row(metrics(self.build()))
+        # archive_toggle, 4 opens, favorite, 2 places (not auto), swap, remove, 3 customize,
+        # cancelled open_confirm, walkthrough_skip, save_image = 16; the confirmed open, the
+        # automatic fill and placements, closes and lifecycle events are not voluntary
+        self.assertEqual(r["n_voluntary_events"], 16)
+        self.assertEqual(r["n_voluntary_events_museum"], 14)
+        # museum phase 2000..72000 = 70 s minus 30 s idle
+        self.assertAlmostEqual(r["active_ms_museum_phase"], 40000)
+        self.assertEqual(r["active_ms_total"], 56000)
+        self.assertEqual(r["total_ms"], 86000)
+        self.assertEqual(r["n_idle_periods"], 1)
+        self.assertEqual(r["device_pointer_type"], "mouse")
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_liking_columns_are_empty_in_mode_c(self):
+        r = row(metrics(self.build()))
+        self.assertTrue(math.isnan(r["mean_liking"]))
+        self.assertTrue(math.isnan(r["n_ratings"]))
+
+    def test_autofill_button_and_no_opens(self):
+        lg = Log("C").start().at(100).phase("intro").at(2000).phase("museum")
+        lg.at(3000).log("autofill", trigger="button", filled=[{"slot": 0, "artworkId": "aw_01"}])
+        lg.log("slot_place", artworkId="aw_01", slot=0, source="auto", replacedArtworkId=None)
+        lg.at(4000).log("open_confirm", confirmed=True)
+        museum_open(lg, ["aw_01", None, None, None, None, None], [])
+        lg.phase("opening").at(70000).phase("walkthrough").phase("end")
+        r = row(metrics(lg.end(70000)))
+        self.assertEqual(r["used_autofill"], 1)
+        self.assertEqual(r["n_voluntary_events"], 1)
+        self.assertEqual(r["n_unique_opened"], 0)
+        self.assertTrue(math.isnan(r["style_entropy_opened"]))
+        self.assertTrue(math.isnan(r["mean_active_view_ms"]))
+        self.assertTrue(math.isnan(r["share_renaissance_favorited"]))  # no favorites: undefined
+        self.assertEqual(r["n_favorites"], 0)
+        self.assertAlmostEqual(r["share_renaissance_displayed"], 1.0)
+
+
+class LikingTest(unittest.TestCase):
+    def test_mode_a_liking_by_style_and_complexity(self):
+        lg = Log("A").start().at(100).phase("intro").at(500).phase("rating")
+        rate_all(lg, lambda i: 1 + i // 6 + (1 if i % 6 >= 3 else 0))  # renaissance 1/2, impressionism 2/3, ...
+        lg.at(80000).phase("end")
+        r = row(metrics(lg.end(80000)))
+        self.assertEqual(r["n_ratings"], 24)
+        self.assertAlmostEqual(r["mean_liking_renaissance"], 1.5)
+        self.assertAlmostEqual(r["mean_liking_impressionism"], 2.5)
+        self.assertAlmostEqual(r["mean_liking_cubism"], 3.5)
+        self.assertAlmostEqual(r["mean_liking_japanese"], 4.5)
+        self.assertAlmostEqual(r["mean_liking"], 3.0)
+        self.assertAlmostEqual(r["mean_liking_low_complexity"], 2.0)  # aw_01..aw_12
+        self.assertAlmostEqual(r["mean_liking_high_complexity"], 4.0)  # aw_13..aw_24
+        # rating screens are required: no voluntary breadth in Mode A
+        self.assertTrue(math.isnan(r["n_unique_opened"]))
+        self.assertTrue(math.isnan(r["n_voluntary_events"]))
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_complexity_split_override_and_missing_complexity(self):
+        lg = Log("A").start().at(500).phase("rating")
+        rate_all(lg, lambda i: 7 if i >= 20 else 1)
+        lg.end(80000)
+        r = row(metrics(lg, complexity_split=20.5))
+        self.assertAlmostEqual(r["mean_liking_high_complexity"], 7.0)
+        self.assertAlmostEqual(r["mean_liking_low_complexity"], 1.0)
+        r = row(metrics(lg, manifest=make_manifest(with_complexity=False)))
+        self.assertTrue(math.isnan(r["mean_liking_high_complexity"]))
+        self.assertTrue(math.isnan(r["mean_liking_low_complexity"]))
+
+    def test_mode_b_rating_screens_are_not_voluntary(self):
+        lg = Log("B").start().at(100).phase("intro").at(500).phase("rating")
+        rate_all(lg, lambda i: 4)
+        lg.at(5000).log("zoom", artworkId="aw_01", fromScale=1, toScale=2, input="wheel")  # voluntary
+        lg.at(80000).phase("museum")
+        lg.view("aw_05", 81000, 83000, active=2000)
+        lg.at(84000).log("open_confirm", confirmed=True)
+        lg.log("autofill", trigger="on_open", filled=[])
+        museum_open(lg, ["aw_01", "aw_02", "aw_03", "aw_04", "aw_05", "aw_06"], [])
+        lg.phase("opening").phase("walkthrough").at(90000).phase("end")
+        r = row(metrics(lg.end(90000)))
+        self.assertEqual(r["n_unique_opened"], 1)
+        self.assertEqual(r["n_voluntary_events"], 2)  # zoom on a rating screen + one museum open
+        self.assertEqual(r["n_voluntary_events_museum"], 1)
+        self.assertEqual(r["autofill_on_open"], 0)  # nothing to fill
+        self.assertAlmostEqual(r["mean_liking"], 4.0)
+        self.assertEqual(r["quality_flags"], "")
+
+
+class QualityFlagsTest(unittest.TestCase):
+    def test_short_idle_missing_end_and_seq_gap(self):
+        lg = Log("C").start().at(100).phase("museum")
+        lg.at(1000).log("idle_start")
+        lg.at(30000).log("archive_toggle", open=True)
+        del lg.events[3]  # gap in seq
+        r = row(metrics(lg))
+        flags = r["quality_flags"].split(";")
+        for f in ("short_session", "mostly_idle", "missing_session_end", "seq_gap", "no_museum_open"):
+            self.assertIn(f, flags)
+        # without session_end, active time is reconstructed from idle_start/idle_end
+        self.assertAlmostEqual(r["active_ms"], 1000)
+        self.assertAlmostEqual(r["total_ms"], 30000)
+
+    def test_incomplete_ratings_and_manifest_mismatch(self):
+        lg = Log("A").start().at(500).phase("rating")
+        lg.at(1000).log("rating_given", artworkId="aw_01", index=0, value=3, latencyMs=900, changedWithin300ms=False)
+        lg.end(70000)
+        man = make_manifest()
+        man["version"] = "other"
+        flags = row(metrics(lg, manifest=man))["quality_flags"].split(";")
+        self.assertIn("incomplete_ratings", flags)
+        self.assertIn("manifest_version_mismatch", flags)
+
+    def test_multiple_sessions_are_one_participant_and_last_rating_wins(self):
+        a = Log("A", session="s1", start_wall="2026-01-01T10:00:00.000Z").start().at(500).phase("rating")
+        a.at(1000).log("rating_given", artworkId="aw_01", index=0, value=2, latencyMs=900, changedWithin300ms=False)
+        a.at(40000).log("session_end", reason="pagehide", totalMs=40000, activeMs=40000)
+        b = Log("A", session="s2", start_wall="2026-01-01T10:01:00.000Z").start().at(500).phase("rating")
+        rate_all(b, lambda i: 6)
+        b.end(80000)
+        df = metrics(b, a)  # input order does not matter
+        self.assertEqual(len(df), 1)
+        r = row(df)
+        self.assertEqual(r["n_sessions"], 2)
+        self.assertAlmostEqual(r["mean_liking"], 6.0)
+        self.assertEqual(r["total_ms"], 120000)
+        self.assertIn("multiple_sessions", r["quality_flags"].split(";"))
+
+
+class LoadingTest(unittest.TestCase):
+    def test_malformed_unknown_and_duplicates(self):
+        lg = Log("C").start().end(70000)
+        lines = [json.dumps(e) for e in lg.events]
+        lines += [lines[0], "{not json", json.dumps({"type": "x"}), json.dumps({**lg.events[0], "seq": 99, "type": "mystery"})]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.ndjson"
+            p.write_text("\n".join(lines) + "\n\n", encoding="utf-8")
+            rep = cm.LoadReport()
+            events = cm.load_events([p], rep)
+        self.assertEqual(len(events), len(lg.events))
+        self.assertEqual(rep.duplicates, 1)
+        self.assertEqual(rep.malformed, 2)
+        self.assertEqual(rep.unknown_type, 1)
+
+    def test_cli_writes_one_row_per_participant(self):
+        logs = [Log("C", pid=f"p{i}", session=f"s{i}").start().end(70000) for i in range(3)]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.ndjson"
+            p.write_text("\n".join(json.dumps(e) for lg in logs for e in lg.events), encoding="utf-8")
+            man = Path(d) / "manifest.json"
+            man.write_text(json.dumps(make_manifest()), encoding="utf-8")
+            out = Path(d) / "m.csv"
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                self.assertEqual(cm.main([str(p), "-o", str(out), "--manifest", str(man)]), 0)
+            df = pd.read_csv(out)
+        self.assertEqual(sorted(df["participant_id"]), ["p0", "p1", "p2"])
+
+
+class SchemaSyncTest(unittest.TestCase):
+    def test_known_types_match_the_shared_schema(self):
+        src = (ROOT / "packages" / "schema" / "src" / "events.ts").read_text(encoding="utf-8")
+        block = src[src.index("PayloadSchemas") : src.index("} as const", src.index("PayloadSchemas"))]
+        types = set(re.findall(r"^  ([a-z_]+): ", block, flags=re.M))
+        self.assertEqual(types, set(cm.KNOWN_TYPES))
+
+    def test_styles_match_the_shared_schema(self):
+        src = (ROOT / "packages" / "schema" / "src" / "manifest.ts").read_text(encoding="utf-8")
+        m = re.search(r"STYLES = \[([^\]]+)\]", src)
+        assert m
+        self.assertEqual(tuple(re.findall(r'"([a-z]+)"', m.group(1))), cm.STYLES)
+
+
+class SampleDataTest(unittest.TestCase):
+    def test_sample_data_gives_a_clean_metrics_table(self):
+        sample = sorted((ROOT / "analysis" / "sample_data").glob("*.ndjson"))
+        if not sample:
+            self.skipTest("no sample data (run npm run dry-run)")
+        events = cm.load_events(sample)
+        df = cm.compute_metrics(events, cm.load_manifest(cm.DEFAULT_MANIFEST))
+        self.assertGreaterEqual(len(df), 10)
+        self.assertEqual(df["participant_id"].is_unique, True)
+        self.assertEqual(list(df["quality_flags"].fillna("")), [""] * len(df))
+
+    def test_reconstructed_active_time_matches_the_client(self):
+        sample = sorted((ROOT / "analysis" / "sample_data").glob("*.ndjson"))
+        if not sample:
+            self.skipTest("no sample data (run npm run dry-run)")
+        by_session: dict[str, list[dict]] = {}
+        for e in cm.load_events(sample):
+            by_session.setdefault(e["sessionId"], []).append(e)
+        n_idle = 0
+        for sid, evs in by_session.items():
+            s = cm.Session.build(sid, evs)
+            end = s.last_end
+            assert end is not None
+            n_idle += len(s.inactive)
+            # same quantity, computed in the browser and rebuilt from idle_start / idle_end
+            self.assertAlmostEqual(s.active_ms_between(0, s.end_t), end["payload"]["activeMs"], delta=250)
+        self.assertGreater(n_idle, 0, "the sample should contain idle periods")
+
+
+if __name__ == "__main__":
+    unittest.main()

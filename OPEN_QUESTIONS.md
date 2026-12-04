@@ -12,7 +12,7 @@ confirm. Each is implemented as configuration or a documented default; none is f
 | 3   | Plaques (title/artist) in the walkthrough                                                 | on                                                                                                                               | `showPlaquesInWalkthrough`                                         |
 | 4   | Idle threshold                                                                            | 15,000 ms                                                                                                                        | `idleThresholdMs`                                                  |
 | 5   | Device policy for the pilot (PRD recommends desktop only)                                 | desktop + mobile                                                                                                                 | `allowedDevices`                                                   |
-| 6   | Consent text and debrief wording                                                          | placeholder text, `consentVersion: "TO_VERIFY"`                                                                                  | `app/src/modes/ConsentScreen.tsx`, `consentVersion`                |
+| 6   | Consent text and debrief wording                                                          | placeholder text, `consentVersion: "TO_VERIFY"`, no debrief                                                                      | `app/public/consent.json`, `consentVersion`                        |
 | 7   | Recruitment platform and completion redirect URL                                          | none (`""`)                                                                                                                      | `completionRedirectUrl` (supports `{pid}`, `{study}`, `{session}`) |
 | 8   | Hosting and data-retention rules for the logging server                                   | local NDJSON files under `server/data/`                                                                                          | `server/` (`DATA_DIR`)                                             |
 
@@ -75,3 +75,27 @@ confirm. Each is implemented as configuration or a documented default; none is f
   rating (A and B), museum, archive, inspect, customize, the open dialog and the walkthrough on
   desktop and mobile. Drag and drop has a full keyboard / tap alternative (inspect → Place on
   wall → slot picker). A screen-reader pass by a person is still recommended.
+
+## Analysis definitions to confirm (M7)
+
+`analysis/README.md` documents every variable. The choices below are the script's, not the PRD's:
+
+- **High / low complexity split** for `mean_liking_high_complexity` / `_low_complexity`: default
+  is the median of the manifest's 24 complexity values (works equal to the median are in neither
+  group), overridable with `--complexity-split`. TO VERIFY with the pre-rating study.
+- **Voluntary events** include zoom and pan on rating screens (rating does not require them) and
+  a cancelled "Open your museum?"; `n_voluntary_events_museum` counts the museum phase only, for
+  comparing Modes B and C.
+- **Breadth and depth** use inspect views outside the rating phase only; in Mode A they are empty.
+- **Revisit rate** = share of opened artworks opened at least twice (arrow navigation back to a
+  work counts as a revisit).
+- **Several sessions per participant** (reloads) are combined into one row; the last rating per
+  artwork counts; `multiple_sessions` is flagged.
+- **`active_ms_total`** (engagement) and **`active_ms`** (process) are the same quantity; the PRD
+  lists it under both dimensions.
+- **Quality flags** describe and never exclude; exclusion rules are the research team's.
+- **Consent version check.** The game refuses to start when `consent.json` `version` differs from
+  `consentVersion`, so the logged version always names the text shown.
+- **Debrief** (`consent.json` `debrief`) is shown on the end screen after the session is saved.
+  With a completion redirect it is visible for only 1.2 s, so a long debrief belongs on the
+  platform. Ethics board to decide.

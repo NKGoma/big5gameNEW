@@ -1,4 +1,4 @@
-import type { Artwork, Manifest, ResearchConfig } from "@tiny-museum/schema";
+import type { Artwork, ConsentText, Manifest, ResearchConfig } from "@tiny-museum/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import type { MeasurementSession } from "../measurement/session.ts";
 
@@ -10,6 +10,8 @@ export interface AppData {
   order: readonly string[];
   session: MeasurementSession;
   debug: boolean;
+  /** Consent and debrief wording from consent.json. */
+  consent: ConsentText;
   assetUrl: (file: string) => string;
 }
 
@@ -45,10 +47,27 @@ export function useArtworkLabel(): (id: string) => string {
   return (id: string) => `Artwork ${order.indexOf(id) + 1}`;
 }
 
-export function makeAppData(args: Omit<AppData, "byId" | "assetUrl" | "order"> & { base?: string }): AppData {
+/** The wording shipped in public/consent.json; used where no consent.json is loaded (tests). */
+export const DEFAULT_CONSENT: ConsentText = {
+  version: "TO_VERIFY",
+  placeholder: true,
+  title: "Before you begin",
+  paragraphs: [
+    "This is a short study in which you play a small game in your web browser. The game records how you interact with it (for example which buttons you press and when). No name or contact details are collected.",
+    "Taking part is voluntary. You can stop at any time by closing this window.",
+  ],
+  agreeLabel: "I agree, start",
+  declineLabel: "No, thanks",
+  debrief: [],
+};
+
+export function makeAppData(
+  args: Omit<AppData, "byId" | "assetUrl" | "order" | "consent"> & { base?: string; consent?: ConsentText },
+): AppData {
   const base = args.base ?? "/";
   return {
     ...args,
+    consent: args.consent ?? DEFAULT_CONSENT,
     byId: new Map(args.manifest.artworks.map((a) => [a.id, a])),
     order: args.session.archiveOrder,
     assetUrl: (file: string) => `${base}artworks/${file}`,

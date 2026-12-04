@@ -1,0 +1,104 @@
+# Analysis
+
+`compute_metrics.py` turns the log server's NDJSON files into one row per participant
+(PRD §12). The columns are **candidate variables only**: no weights, no scores, no
+interpretation. The game itself never computes any of them.
+
+```bash
+python3 -m pip install -r analysis/requirements.txt     # pandas
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
+python3 -m unittest discover -s analysis                # tests (npm run test:analysis)
+```
+
+Options: `--manifest` (default `app/public/artworks/manifest.json`: styles and complexity
+come from it, so use the manifest the study ran with) and `--complexity-split` (see below).
+
+`sample_data/` holds the output of `npm run dry-run`: 10 scripted bot sessions and their
+metrics table. It is synthetic and only shows that the pipeline works end to end.
+
+## Input handling
+
+- Files are read line by line. Malformed lines, events of unknown type and repeated
+  `(sessionId, seq)` pairs are skipped and counted (reported on stderr).
+- A participant is `(studyId, participantId)`. All their sessions (e.g. after a reload) are
+  combined; `n_sessions` says how many there were and `multiple_sessions` is flagged.
+- The phase of an event is the last `phase_enter` before it in its session.
+
+## Variables
+
+Columns that do not apply to a mode are empty (NaN): liking in Mode C; engagement, breadth,
+depth, preference and customization in Mode A.
+
+| Column                                                                                                      | Definition                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `study_id`, `participant_id`, `mode`, `n_sessions`, `first_wall`, `app_version`, `manifest_version`, `seed` | Identification, from the envelope and the first `session_start`                                                                                                                                                                             |
+| **Liking (A, B)**                                                                                           |                                                                                                                                                                                                                                             |
+| `n_ratings`                                                                                                 | Artworks rated (the last rating per artwork counts, across sessions)                                                                                                                                                                        |
+| `mean_liking`                                                                                               | Mean rating over all rated artworks (primary, as in the published study)                                                                                                                                                                    |
+| `mean_liking_<style>`                                                                                       | Mean rating of the artworks of that style                                                                                                                                                                                                   |
+| `mean_liking_high_complexity` / `_low_complexity`                                                           | Mean rating of artworks with manifest `complexity` above / below the split (default: median of the manifest's 24 values; values equal to the split are in neither). Empty when the manifest has no complexity (placeholders). **TO VERIFY** |
+| **Engagement (B, C)**                                                                                       |                                                                                                                                                                                                                                             |
+| `n_voluntary_events`                                                                                        | Count of voluntary events in all phases (see below)                                                                                                                                                                                         |
+| `n_voluntary_events_museum`                                                                                 | The same, museum phase only (comparable between B and C)                                                                                                                                                                                    |
+| `active_ms_total`                                                                                           | Active ms over the whole session (= `active_ms`, kept under both names as in the PRD)                                                                                                                                                       |
+| `active_ms_museum_phase`                                                                                    | Active ms while the museum phase was current, rebuilt from `idle_start` / `idle_end`; includes later visits ("Keep decorating")                                                                                                             |
+| **Breadth (B, C)** — voluntary inspect views only (rating screens excluded)                                 |                                                                                                                                                                                                                                             |
+| `n_unique_opened`                                                                                           | Distinct artworks opened in the inspect view (0–24)                                                                                                                                                                                         |
+| `n_styles_opened`                                                                                           | Distinct styles among them (0–4)                                                                                                                                                                                                            |
+| `style_entropy_opened`                                                                                      | Shannon entropy (bits, 0–2) of the styles of the distinct opened artworks                                                                                                                                                                   |
+| **Depth (B, C)**                                                                                            |                                                                                                                                                                                                                                             |
+| `mean_active_view_ms`                                                                                       | Per opened artwork, the sum of `activeMs` over all its views; then the mean over artworks                                                                                                                                                   |
+| `revisit_rate`                                                                                              | Share of opened artworks that were opened two or more times                                                                                                                                                                                 |
+| `zoom_rate`                                                                                                 | Share of opened artworks zoomed beyond 1× in at least one view (`maxZoom`)                                                                                                                                                                  |
+| `mean_max_zoom`                                                                                             | Mean over opened artworks of the highest zoom reached                                                                                                                                                                                       |
+| **Preference (B, C)** — final state, from the last `museum_open`                                            |                                                                                                                                                                                                                                             |
+| `share_<style>_displayed`                                                                                   | Share of the displayed works (incl. auto-filled ones) in that style                                                                                                                                                                         |
+| `share_<style>_favorited`                                                                                   | Share of favorites in that style; empty with no favorites                                                                                                                                                                                   |
+| `mean_complexity_displayed` / `_favorited`                                                                  | Mean manifest complexity                                                                                                                                                                                                                    |
+| `n_favorites`                                                                                               | Favorites at opening                                                                                                                                                                                                                        |
+| **Customization (B, C, exploratory)**                                                                       |                                                                                                                                                                                                                                             |
+| `n_customize_events`                                                                                        | `customize` events                                                                                                                                                                                                                          |
+| `n_distinct_settings_tried`                                                                                 | Distinct `(target, value)` pairs chosen (per-slot frames count by value)                                                                                                                                                                    |
+| `n_rearrangements`                                                                                          | `slot_swap` + `slot_remove` + manual `slot_place` that replaced an artwork                                                                                                                                                                  |
+| `used_autofill`                                                                                             | 1 if "Fill for me" was pressed                                                                                                                                                                                                              |
+| `autofill_on_open`                                                                                          | 1 if empty slots were filled automatically on opening                                                                                                                                                                                       |
+| **Process (all)**                                                                                           |                                                                                                                                                                                                                                             |
+| `total_ms`                                                                                                  | Sum over sessions of `session_end.totalMs` (or the last event time without one)                                                                                                                                                             |
+| `active_ms`                                                                                                 | Sum over sessions of `session_end.activeMs` (or rebuilt from idle events)                                                                                                                                                                   |
+| `n_idle_periods`                                                                                            | `idle_start` events: every transition to inactive (no input for the idle threshold, tab hidden or window unfocused)                                                                                                                         |
+| `device_pointer_type`                                                                                       | `device_info.pointerType` (several joined by `\|`)                                                                                                                                                                                          |
+| `quality_flags`                                                                                             | `;`-separated, see below; empty when clean                                                                                                                                                                                                  |
+
+### Voluntary events
+
+Counted: `archive_toggle`, `artwork_open` (not on rating screens), `zoom`, `pan` (also on rating
+screens: rating does not require them), `favorite_toggle`, manual `slot_place`, `slot_swap`,
+`slot_remove`, `autofill` from the button, `customize`, a cancelled `open_confirm`,
+`walkthrough_skip`, `save_image`, `revisit_customize`.
+
+Not counted: consent, the 24 rating screens (`rating_shown`, `rating_given` and their
+`artwork_open`/`artwork_close`), opening the museum (`open_confirm` confirmed, `museum_open`),
+automatic fills and placements, `artwork_close` (the end of an open, not a new action), activity,
+phase and lifecycle events.
+
+### Durations and idle time
+
+All durations use active time. Per view, `artwork_close.activeMs` is measured in the browser.
+Phase durations are rebuilt from `idle_start` / `idle_end`: inactive from an `idle_start` to the
+next `idle_end` (or the end of the session). The tests check that this rebuilt total matches the
+browser's `session_end.activeMs` on the sample data.
+
+## Quality flags
+
+| Flag                        | Meaning                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `short_session`             | `total_ms` < 60 s                                                              |
+| `mostly_idle`               | More than 50% of `total_ms` inactive                                           |
+| `missing_session_end`       | A session has no `session_end` (closed before the end and the beacon was lost) |
+| `seq_gap`                   | A session's `seq` is not 0, 1, 2, … without gaps (lost events)                 |
+| `multiple_sessions`         | More than one session for the participant (e.g. a reload)                      |
+| `no_museum_open`            | Mode B/C participant who never opened the museum                               |
+| `incomplete_ratings`        | Mode A/B participant with fewer ratings than artworks                          |
+| `manifest_version_mismatch` | The logged manifest version differs from `--manifest`                          |
+
+Flags describe; they do not exclude. Exclusion rules are the research team's decision.
