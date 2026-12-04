@@ -73,7 +73,9 @@ export function MuseumBuilder({ onOpened }: { onOpened: () => void }) {
     session.viewing.close();
     sfx("close");
     setInspect(null);
-    returnFocus.current?.focus?.();
+    // after re-render, when the background is no longer inert
+    const el = returnFocus.current;
+    window.setTimeout(() => el?.focus?.(), 0);
   };
   const afterPlace = () => {
     session.viewing.close();
@@ -117,7 +119,12 @@ export function MuseumBuilder({ onOpened }: { onOpened: () => void }) {
       onDragCancel={() => setDragging(null)}
       accessibility={{ restoreFocus: false }}
     >
-      <main className={`builder ${archiveOpen ? "archive-is-open" : ""}`} data-testid="museum-builder">
+      <main
+        className={`builder ${archiveOpen ? "archive-is-open" : ""}`}
+        data-testid="museum-builder"
+        // While a modal is open the rest of the screen is inert: focus stays in the modal.
+        {...(inspect || confirming ? ({ inert: "", "aria-hidden": "true" } as Record<string, string>) : {})}
+      >
         <nav className="toolbar" aria-label="Museum">
           <button
             type="button"

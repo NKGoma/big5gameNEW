@@ -1,5 +1,17 @@
 # Changelog
 
+## M6 — Polish
+
+- Mobile walkthrough: a horizontal pan along the wall at a readable painting size (measured
+  distance, starts once measured); reduced motion shows the wall still and scrollable.
+- Dialogs (inspect, "Open your museum?") make the rest of the screen inert, so focus stays in
+  the dialog; focus returns to the opener on close.
+- Sound toggles use drawn SVG icons with `aria-pressed` and labels.
+- e2e `a11y.spec.ts`: axe (WCAG 2.0/2.1 A + AA) on every screen in desktop and mobile
+  emulation, reduced-motion check (no pan, plaques still shown) and Save image (a real PNG is
+  downloaded, `save_image` logged).
+- Not done here: the playtest with 5 people (needs humans; see OPEN_QUESTIONS.md).
+
 ## M5 — Mode B
 
 - Rating phase styled as crates in the museum archive (lid slide, frame-sticker scale points)

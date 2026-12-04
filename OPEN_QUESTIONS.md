@@ -63,3 +63,15 @@ confirm. Each is implemented as configuration or a documented default; none is f
 - **bfcache.** On `pagehide` the client logs `session_end {reason: "pagehide"}` and beacons the
   queue. If the page is restored from the back/forward cache, the same session continues (seq
   continues); analysis should use the last `session_end`.
+- **Playtest with 5 people (M6 acceptance).** Not done: it needs human players. The build is
+  ready for it; suggested script: each person plays Mode C once on a laptop and once on a phone,
+  think-aloud, no hints; note confusion about drag vs. tap, the archive handle and "Fill for me".
+  Record the outcome here and in the GUARDRAILS.md checklist record.
+- **Mobile walkthrough.** On screens up to 760 px wide the walkthrough walks along the wall at a
+  readable size (a 16 s horizontal pan) instead of shrinking all six paintings to fit; with
+  reduced motion there is no pan and the wall scrolls by hand. The pan is the same for every
+  museum. Desktop is unchanged.
+- **Accessibility scope.** Automated axe checks (WCAG 2.0/2.1 A and AA) cover consent, intro,
+  rating (A and B), museum, archive, inspect, customize, the open dialog and the walkthrough on
+  desktop and mobile. Drag and drop has a full keyboard / tap alternative (inspect → Place on
+  wall → slot picker). A screen-reader pass by a person is still recommended.

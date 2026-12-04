@@ -1,6 +1,51 @@
 import { useAudioPrefs } from "./audio.ts";
 
-/** Mute toggle for sound effects, plus an optional ambient room tone (off by default). */
+function SpeakerIcon({ on }: { on: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none" />
+      {on ? (
+        <>
+          <path d="M16 9.5a3.5 3.5 0 0 1 0 5" />
+          <path d="M18.5 7a7 7 0 0 1 0 10" />
+        </>
+      ) : (
+        <path d="M17 9l5 6M22 9l-5 6" />
+      )}
+    </svg>
+  );
+}
+
+function AmbienceIcon({ on }: { on: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <path d="M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0" />
+      <path d="M3 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0" opacity="0.55" />
+      {!on && <path d="M4 4l16 16" />}
+    </svg>
+  );
+}
+
+/** Mute toggle for sound effects (default on), plus an ambient room tone (default off). */
 export function SoundToggle() {
   const { sfxOn, musicOn, setSfx, setMusic } = useAudioPrefs();
   return (
@@ -12,7 +57,7 @@ export function SoundToggle() {
         aria-label="Sound effects"
         onClick={() => setSfx(!sfxOn)}
       >
-        <span aria-hidden="true">{sfxOn ? "🔊" : "🔈"}</span>
+        <SpeakerIcon on={sfxOn} />
       </button>
       <button
         type="button"
@@ -21,7 +66,7 @@ export function SoundToggle() {
         aria-label="Room ambience"
         onClick={() => setMusic(!musicOn)}
       >
-        <span aria-hidden="true">{musicOn ? "♪" : "♪̸"}</span>
+        <AmbienceIcon on={musicOn} />
       </button>
     </div>
   );

@@ -46,3 +46,9 @@ Play each affected mode once on desktop and once in mobile emulation, then tick:
   cards showing the id and style"). That would break guardrail 9 with participants, so the
   placeholders are development-only: `npm run validate-manifest` warns while they are in place,
   and they must be replaced before any data collection. See OPEN_QUESTIONS.md.
+
+## Checklist record
+
+| Milestone | How it was run                                                                                                                                                                | Result                                                                                                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M6        | Claude played Modes A, B and C in desktop Chromium (1280×800) and Pixel 7 emulation, by Playwright scripts and screenshots, plus the automated suites (unit + e2e incl. axe). | All items hold. M6 changes (SVG sound icons, mobile walkthrough pan, inert background under dialogs) are identical for every artwork and every museum. Not yet run by a person: see the playtest note in OPEN_QUESTIONS.md. |

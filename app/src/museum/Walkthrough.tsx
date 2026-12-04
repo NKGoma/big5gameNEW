@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useApp, useMeasurement } from "../config/AppContext.tsx";
 import { useMuseum } from "./MuseumContext.tsx";
 import { Painting } from "./Painting.tsx";
@@ -16,6 +16,16 @@ export function Walkthrough({ onKeepDecorating, onFinish }: { onKeepDecorating: 
   const roomRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [panDist, setPanDist] = useState(0);
+
+  // Narrow screens: the wall is wider than the screen, so the pan scrolls along it.
+  useLayoutEffect(() => {
+    const vp = viewportRef.current;
+    const slots = vp?.querySelector<HTMLElement>(".wall-slots");
+    if (!vp || !slots) return;
+    setPanDist(Math.max(0, slots.scrollWidth - vp.clientWidth));
+  }, []);
 
   const saveImage = async () => {
     if (!roomRef.current || saving) return;
@@ -39,7 +49,12 @@ export function Walkthrough({ onKeepDecorating, onFinish }: { onKeepDecorating: 
 
   return (
     <main className="walkthrough" data-testid="walkthrough">
-      <div className="walkthrough-viewport">
+      <div
+        // the pan only starts once its distance is known (a running animation keeps its first value)
+        className={`walkthrough-viewport ${panDist > 0 ? "can-pan" : ""}`}
+        ref={viewportRef}
+        style={{ "--pan-dist": `${panDist}px` } as CSSProperties}
+      >
         <div className="walkthrough-pan">
           <Room
             ref={roomRef}

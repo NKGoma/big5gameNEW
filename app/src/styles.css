@@ -1592,3 +1592,51 @@ img {
     max-height: 60%;
   }
 }
+
+/* Narrow screens: walk along the wall at a readable size instead of zooming a tiny wall */
+@media (max-width: 760px) {
+  .walkthrough-pan {
+    animation: none;
+  }
+  .walkthrough .wall-track {
+    overflow: visible;
+  }
+  .walkthrough .wall-slots {
+    --slot-w: 132px;
+    --gap: 22px;
+    justify-content: start;
+    width: max-content;
+    padding: 0 20px;
+  }
+  .walkthrough .can-pan .wall-slots {
+    animation: pan-x 16s cubic-bezier(0.45, 0, 0.35, 1) 0.6s both;
+  }
+  .walkthrough .door {
+    display: none;
+  }
+  .opening .wall-slots {
+    --slot-w: clamp(44px, calc((96cqw - 60px) / 6.4), 120px);
+    padding: 0 2cqw;
+  }
+  .opening .door {
+    width: 15cqw;
+  }
+}
+@keyframes pan-x {
+  0%,
+  6% {
+    transform: translateX(0);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(-1 * var(--pan-dist, 0px)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walkthrough .can-pan .wall-slots {
+    animation: none;
+  }
+  .walkthrough .wall-track {
+    overflow-x: auto;
+  }
+}
