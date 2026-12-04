@@ -15,7 +15,7 @@
     "dev": "npm run dev -w app",
     "dev:server": "npm run dev -w server",
     "build": "npm run build -w app",
-    "typecheck": "tsc -p packages/schema && tsc -p app && tsc -p server && tsc -p scripts",
+    "typecheck": "tsc -p packages/schema && tsc -p app && tsc -p server && tsc -p scripts && tsc -p e2e",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

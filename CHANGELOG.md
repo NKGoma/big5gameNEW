@@ -1,5 +1,26 @@
 # Changelog
 
+## M3 — Museum core
+
+- Museum store (zustand, per session): wall, favorites, settings, archive state, lock. Inputs are
+  only the archive order and the logger. Every action logs exactly what happened.
+- Auto-fill rule (§7.6) as a pure function: undisplayed favorites in archive order, then the rest
+  in archive order; `autofill` + `slot_place {source:"auto"}` events; also applied on open.
+- Illustrated room (plaster wall, cornice, baseboard, wooden floor, door), six slots with soft
+  outlines and a first-slot shimmer until the first placement; framed paintings that keep their
+  exact aspect ratio.
+- Archive drawer (side panel / bottom sheet) with a glowing handle until first opened; identical
+  thumbnails, neutral "on display" mark and heart; right-click favorites.
+- Inspect view: full-resolution zoom/pan, favorite, place/move/take down, slot picker with tap and
+  keyboard (arrows + Enter), prev/next in archive order, Escape.
+- Drag and drop (dnd-kit, mouse + touch): archive → slot, slot ↔ slot, slot → archive.
+- "Open your museum?" confirmation, opening with door and visitors on fixed paths (skippable),
+  walkthrough pan with optional plaques, Save image, Keep decorating, Finish.
+- Mode C flow; Mode B flow wired (rating phase in archive styling → museum).
+- Tests: auto-fill property test, store tests, static + rendered mode gating, identical A/B scale;
+  Playwright: Fill+Open in 3 interactions, drag/tap/keyboard sources, inspect navigation, reload
+  without duplicates.
+
 ## M2 — Mode A
 
 - App shell: config + manifest loading, `bootSession` (session start, device gate, consent gate),
