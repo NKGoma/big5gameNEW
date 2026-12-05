@@ -1,5 +1,6 @@
-import type { Page, TestInfo } from "@playwright/test";
-import type { AnyGameEvent, WorkshopConfig } from "@little-worlds/schema";
+import { expect, type Page, type TestInfo } from "@playwright/test";
+import { TOOL_IDS, type AnyGameEvent, type StationId, type WorkshopConfig } from "@little-worlds/schema";
+import { projectForStation } from "../src/projects/projects.ts";
 import baseConfig from "../public/research.config.json" with { type: "json" };
 import * as shared from "../../../scripts/e2e/shared.ts";
 
@@ -54,15 +55,63 @@ export async function dragToScene(page: Page, from: string, to: { x: number; y: 
   await page.waitForTimeout(120);
 }
 
-/** Builds the sailboat by dragging each tool onto the toy and choosing two colors. */
-export async function buildSailboat(page: Page): Promise<void> {
-  const toy = '[data-testid="toy"]';
-  await drag(page, '[data-testid="tool-saw"]', toy, { y: 60 });
-  await page.getByTestId("tin-fasteners").click();
-  await drag(page, '[data-testid="tool-hammer"]', toy, { x: -40, y: 60 });
-  await drag(page, '[data-testid="tool-clamp"]', toy, { x: 40, y: 60 });
-  await page.getByTestId("tin-paint").click();
-  await drag(page, '[data-testid="tool-brush"]', toy, { y: 70 });
-  await page.getByTestId("paint-hull-red").click();
-  await page.getByTestId("paint-sail-white").click();
+/** Where on the toy each step's tool is dropped (all inside the toy's drop area). */
+const DROP_OFFSETS = [{ y: 60 }, { x: -40, y: 60 }, { x: 40, y: 60 }, { y: 70 }] as const;
+
+/**
+ * Builds station `id`'s toy from its project data: opens each tin just before the first step
+ * that needs it, drags each step's tool onto the toy, then paints the parts (part i gets color i).
+ */
+export async function buildStation(page: Page, id: StationId): Promise<void> {
+  await expect(page.getByTestId("station")).toHaveAttribute("data-station", String(id));
+  const project = projectForStation(id);
+  const opened = new Set<string>();
+  for (const [i, step] of project.steps.entries()) {
+    if (step.tin && !opened.has(step.tin)) {
+      await page.getByTestId(`tin-${step.tin}`).click();
+      opened.add(step.tin);
+    }
+    await drag(page, `[data-testid="tool-${step.tool}"]`, '[data-testid="toy"]', DROP_OFFSETS[i]);
+  }
+  await expect(page.getByTestId("step-badge")).toHaveCount(0);
+  for (const [i, part] of project.paintParts.entries()) {
+    await page.getByTestId(`paint-${part.id}-${project.colors[i]!.id}`).click();
+  }
+}
+
+/** Presses Test and waits until the next button appears (the test animation has played). */
+export async function runTest(page: Page, id: StationId): Promise<void> {
+  await page.getByRole("button", { name: projectForStation(id).testLabel }).click();
+  await expect(page.getByTestId("test-scene")).toBeVisible();
+  await expect(page.getByTestId("next-project")).toBeVisible({ timeout: 12_000 });
+}
+
+/** Presses the next button; from stations 1–2, waits through the walk until the next station is there. */
+export async function leaveStation(page: Page, id: StationId): Promise<void> {
+  await page.getByTestId("next-project").click();
+  if (id < 3) {
+    await expect(page.getByTestId("walk")).toBeVisible();
+    await expect(page.getByTestId("station")).toHaveAttribute("data-station", String(id + 1), { timeout: 8000 });
+    await expect(page.getByTestId("walk")).toHaveCount(0);
+  } else {
+    await expect(page.getByTestId("festival")).toBeVisible();
+  }
+}
+
+/** Puts every tool back on its hook, closes the open tins and drags each scrap into the bin. */
+export async function tidyByDragging(page: Page): Promise<void> {
+  for (const t of TOOL_IDS) {
+    const tool = page.getByTestId(`tool-${t}`);
+    if ((await tool.getAttribute("data-at")) !== "hook")
+      await drag(page, `[data-testid="tool-${t}"]`, '[data-testid="pegboard"]', { y: -60 });
+  }
+  await expect(page.locator('[data-testid^="tool-"]:not([data-at="hook"])')).toHaveCount(0);
+  for (const tin of ["fasteners", "paint"]) {
+    const button = page.getByTestId(`tin-${tin}`);
+    if ((await button.getAttribute("aria-pressed")) === "true") await button.click();
+  }
+  for (let n = await page.getByTestId("scrap").count(); n > 0; n--) {
+    await drag(page, '[data-testid="scrap"] >> nth=0', '[data-testid="bin"]');
+    await expect(page.getByTestId("scrap")).toHaveCount(n - 1);
+  }
 }

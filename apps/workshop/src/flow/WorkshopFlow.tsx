@@ -1,33 +1,85 @@
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
+import type { StationId } from "@little-worlds/schema";
 import { useState } from "react";
 import { useWorkshop } from "../config/AppContext.tsx";
 import { projectForStation } from "../projects/projects.ts";
-import { StationScreen } from "../stations/StationScreen.tsx";
+import { NEXT_PROJECT_LABEL, StationScreen } from "../stations/StationScreen.tsx";
 import { createStationStore, type StationStore } from "../stations/store.ts";
+import { FESTIVAL_MS, FESTIVAL_REDUCED_MS, FestivalScreen } from "./FestivalScreen.tsx";
+import { WALK_MS, WALK_REDUCED_MS, WalkScreen } from "./WalkScreen.tsx";
 
 type Step =
-  { kind: "consent" } | { kind: "declined" } | { kind: "intro" } | { kind: "station"; store: StationStore } | { kind: "end" };
+  | { kind: "consent" }
+  | { kind: "declined" }
+  | { kind: "intro" }
+  | { kind: "station"; stores: StationStore[] }
+  | { kind: "walk"; stores: StationStore[] }
+  | { kind: "festival"; stores: StationStore[]; canFinish: boolean }
+  | { kind: "end" };
 
-/** The only intro text (PRD §4). TO VERIFY with the research team (wording, OPEN_QUESTIONS). */
+/** The only intro text (PRD §4). Decided with the research team after M1 (OPEN_QUESTIONS). */
 export const INTRO_TEXT = "The village festival is in three days. Your workshop is ready. Let's make some toys.";
+/** The last station's leave button: there is no next project, the festival comes next. */
+export const TO_FESTIVAL_LABEL = "Go to the festival";
+
+const LAST_STATION: StationId = 3;
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
 
 /**
- * Consent → Intro → Station 1 (sailboat) → Test → Next project → Thank you.
- * M1 has one station; stations 2–3, the walks and the festival come in M2.
+ * Consent → Intro → Station 1 (sailboat) → walk → Station 2 (locomotive) → walk → Station 3
+ * (birdhouse) → Festival finale → Thank you (PRD §4). The order is fixed for every player.
+ * Everything is logged in the handlers (and in timers they start), never in effects.
  */
 export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
   const { session, consent, config } = useWorkshop();
   const [step, setStep] = useState<Step>({ kind: initialStep });
   const finish = useFinish();
 
-  const openStation = () => {
-    session.enterPhase("station");
-    const store = createStationStore(projectForStation(1), {
+  const newStation = (id: StationId) =>
+    createStationStore(projectForStation(id), {
       logger: session.logger,
       logSnapshot: (s) => session.logSnapshot(s),
     });
+
+  const openFirstStation = () => {
+    session.enterPhase("station");
+    const store = newStation(1);
     store.getState().enter();
-    setStep({ kind: "station", store });
+    setStep({ kind: "station", stores: [store] });
+  };
+
+  /** Next project: leave this station, then walk to the next one (or go to the festival after the last). */
+  const leaveStation = (stores: StationStore[]) => {
+    const current = stores.at(-1)!;
+    if (!current.getState().leave()) return;
+    const id = current.getState().stationId;
+    const reduced = prefersReducedMotion();
+    if (id === LAST_STATION) {
+      session.enterPhase("festival");
+      current.getState().endSnapshot();
+      session.logger.log("festival_start", { fulfilledRequests: [] });
+      setStep({ kind: "festival", stores, canFinish: false });
+      window.setTimeout(
+        () => setStep((s) => (s.kind === "festival" ? { ...s, canFinish: true } : s)),
+        reduced ? FESTIVAL_REDUCED_MS : FESTIVAL_MS,
+      );
+      return;
+    }
+    session.enterPhase("walk");
+    const next = newStation((id + 1) as StationId);
+    const walking = [...stores, next];
+    setStep({ kind: "walk", stores: walking });
+    window.setTimeout(
+      () => {
+        session.enterPhase("station");
+        next.getState().enter();
+        setStep({ kind: "station", stores: walking });
+      },
+      reduced ? WALK_REDUCED_MS : WALK_MS,
+    );
   };
 
   switch (step.kind) {
@@ -53,18 +105,31 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
         <main className="screen screen--workshop-intro" data-testid="intro">
           <div className="intro">
             <p className="intro-line">{INTRO_TEXT}</p>
-            <button type="button" className="btn btn--primary btn--large" onClick={openStation} autoFocus>
+            <button type="button" className="btn btn--primary btn--large" onClick={openFirstStation} autoFocus>
               Begin
             </button>
           </div>
         </main>
       );
-    case "station":
+    case "station": {
+      const current = step.stores.at(-1)!;
       return (
         <StationScreen
-          store={step.store}
-          onNext={() => {
-            if (!step.store.getState().leave()) return;
+          key={current.getState().stationId}
+          store={current}
+          nextLabel={current.getState().stationId === LAST_STATION ? TO_FESTIVAL_LABEL : NEXT_PROJECT_LABEL}
+          onNext={() => leaveStation(step.stores)}
+        />
+      );
+    }
+    case "walk":
+      return <WalkScreen from={step.stores.at(-2)!} to={step.stores.at(-1)!} />;
+    case "festival":
+      return (
+        <FestivalScreen
+          toys={step.stores.map((s) => ({ project: s.getState().project, paint: s.getState().paint }))}
+          canFinish={step.canFinish}
+          onFinish={() => {
             setStep({ kind: "end" });
             void finishSession(session, finish.setState);
           }}

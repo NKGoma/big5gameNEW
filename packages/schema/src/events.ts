@@ -173,6 +173,8 @@ export const PayloadSchemas = {
   paint_choice: z.object({ stationId: StationIdSchema, part: WorkshopStepIdSchema, color: WorkshopStepIdSchema }).strict(),
   test_pressed: z.object({ stationId: StationIdSchema }).strict(),
   snapshot: StationSnapshotSchema,
+  /** The finale begins (PRD §6). Commitment toys handed over come with M3; until then always []. */
+  festival_start: z.object({ fulfilledRequests: z.array(z.string().min(1).max(64)).max(16) }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -210,6 +212,7 @@ export const WORKSHOP_EVENT_TYPES = [
   "paint_choice",
   "test_pressed",
   "snapshot",
+  "festival_start",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

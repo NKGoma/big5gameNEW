@@ -2,8 +2,19 @@ import { mulberry32 } from "@little-worlds/measurement";
 import { TOOL_IDS, type ToolId } from "@little-worlds/schema";
 import { describe, expect, it } from "vitest";
 import { makeStation } from "../../test/fixtures.ts";
-import { BENCH, FLOOR, REST, SCRAP_SPOTS, SHELF, fallZone, type RestZone } from "./layout.ts";
-import { MAX_COVER, TOOL_HALF, layoutProblems, settleScrap, settleTool, toolBox, toolGrab, type SettleScene } from "./settle.ts";
+import { BENCH, CUBBY, FLOOR, REST, SCRAP_SPOTS, SHELF, fallZone, type RestZone } from "./layout.ts";
+import {
+  MAX_COVER,
+  SHELF_SLOTS,
+  TIN_BOXES,
+  TOOL_HALF,
+  layoutProblems,
+  settleScrap,
+  settleTool,
+  toolBox,
+  toolGrab,
+  type SettleScene,
+} from "./settle.ts";
 import { cleanStart, type Point, type Scrap, type ToolLoc } from "./types.ts";
 
 const start = (): SettleScene => ({ tools: cleanStart(1).tools, scraps: [], reserved: [] });
@@ -55,10 +66,14 @@ describe("settle: tools put down where there is room stay exactly there", () => 
       ["bench", { x: 20, y: 60 }],
       ["floor", { x: 40, y: 90 }],
       ["toy", { x: 44, y: 55 }],
-      ["other", { x: 90, y: 25 }],
+      ["other", SHELF_SLOTS[1]!],
     ] as const) {
       expect(settleTool("hammer", zone, p, start())).toEqual({ at: zone, ...p });
     }
+  });
+
+  it("on the tool shelf a tool lies in the nearest of its four places", () => {
+    expect(settleTool("hammer", "other", { x: 80, y: 25 }, start())).toEqual({ at: "other", ...SHELF_SLOTS[2] });
   });
 
   it("two tools dropped far apart both stay where they were dropped", () => {
@@ -83,7 +98,7 @@ describe("settle: all six tools dropped on the same spot", () => {
     ["floor", { x: 40, y: 90 }],
     ["floor", { x: 80, y: 95 }],
     ["toy", { x: 44, y: 55 }],
-    ["other", { x: 80, y: 25 }],
+    ["other", SHELF_SLOTS[2]!],
   ];
   for (const withScraps of [false, true]) {
     for (const [zone, p] of spots) {
@@ -114,15 +129,23 @@ describe("settle: all six tools dropped on the same spot", () => {
     }
   });
 
-  it("the shelf holds a few; the rest fall to what is below (bench under its left end, floor under its right)", () => {
+  it("the tool shelf holds four wherever they are dropped on it", () => {
+    for (let x = 58; x <= 96; x += 1) {
+      let s = start();
+      for (const t of TOOL_IDS) s = drop(s, t, "other", { x, y: 28 });
+      expect(lying(s).filter((l) => l.at === "other")).toHaveLength(4);
+    }
+  });
+
+  it("the tool shelf holds four; the rest fall to what is below (bench under its left end, floor under its right)", () => {
     for (const [x, under] of [
       [70, "bench"],
-      [90, "floor"],
+      [88, "floor"],
     ] as const) {
       let s = start();
-      for (const t of TOOL_IDS) s = drop(s, t, "other", { x, y: 25 });
+      for (const t of TOOL_IDS) s = drop(s, t, "other", { x, y: 28 });
       const at = lying(s).map((l) => l.at);
-      expect(at.filter((a) => a === "other").length).toBeGreaterThanOrEqual(3);
+      expect(at.filter((a) => a === "other")).toHaveLength(4);
       expect(at.filter((a) => a !== "other").every((a) => a === under)).toBe(true);
       expect(layoutProblems(s)).toEqual([]);
     }
@@ -190,6 +213,7 @@ describe("settle: any sequence of put-downs keeps every tool pickable", () => {
 describe("letting go over the wall: the tool falls onto what is below", () => {
   it("shelf, bench or floor", () => {
     expect(fallZone({ x: SHELF.x + 5, y: SHELF.y - 4 })).toBe("other");
+    expect(fallZone({ x: CUBBY.x + CUBBY.w / 2, y: CUBBY.y + CUBBY.h / 2 })).toBe("other"); // over the tins' cubby: onto the tool shelf
     expect(fallZone({ x: 50, y: 20 })).toBe("bench"); // the window, above the bench
     expect(fallZone({ x: BENCH.x + 10, y: 75 })).toBe("floor"); // under the bench
     expect(fallZone({ x: 97, y: 50 })).toBe("floor"); // right of the bench, below the shelf
@@ -226,5 +250,45 @@ describe("station store: a messy bench never slows building", () => {
     s().dropTool("saw", { zone: "toy", x: 44, y: 55 });
     expect(s().stepsDone).toBe(1);
     expect(["toy", "bench"]).toContain(s().tools.saw.at);
+  });
+});
+
+describe("the tins stay in full view: no settled tool ever overlaps a tin", () => {
+  const overlapsTin = (scene: SettleScene) => lying(scene).some((t) => TIN_BOXES.some((b) => inter(toolBox(t), b) > 0));
+
+  it("a tool let go anywhere in the scene (every 1% of it, the cubby included) never comes to rest over a tin", () => {
+    for (let x = 0; x <= 100; x += 1) {
+      for (let y = 0; y <= 100; y += 1) {
+        const zone = fallZone({ x, y });
+        const s = drop(start(), "saw", zone, { x, y });
+        expect(overlapsTin(s)).toBe(false);
+      }
+    }
+  });
+
+  it("six tools let go one after another on the cubby, then on the shelf, never overlap a tin", () => {
+    for (const p of [
+      { x: 78.5, y: 12 },
+      { x: 88.5, y: 18 },
+      { x: 84, y: 30 },
+    ]) {
+      let s = start();
+      for (const t of TOOL_IDS) {
+        s = drop(s, t, fallZone(p), p);
+        expect(overlapsTin(s)).toBe(false);
+      }
+    }
+  });
+
+  it("in 300 seeded random sequences no tool ever overlaps a tin", () => {
+    const rng = mulberry32(5122026);
+    for (let run = 0; run < 300; run++) {
+      let s = start();
+      for (let i = 0; i < 12; i++) {
+        const p = { x: rng() * 100, y: rng() * 100 };
+        s = drop(s, TOOL_IDS[Math.floor(rng() * 6)]!, fallZone(p), p);
+        expect(overlapsTin(s)).toBe(false);
+      }
+    }
   });
 });

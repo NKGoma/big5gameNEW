@@ -6,10 +6,10 @@ each built around a different way personality shows in behavior. See
 [`GUARDRAILS.md`](GUARDRAILS.md) for the hard rules, and [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md)
 for decisions awaiting the research team.
 
-| Location        | Trait             | Spec                                                         | Code                              |
-| --------------- | ----------------- | ------------------------------------------------------------ | --------------------------------- |
-| Tiny Museum     | Openness          | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum` (complete)          |
-| Little Workshop | Conscientiousness | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (M1: one station) |
+| Location        | Trait             | Spec                                                         | Code                               |
+| --------------- | ----------------- | ------------------------------------------------------------ | ---------------------------------- |
+| Tiny Museum     | Openness          | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum` (complete)           |
+| Little Workshop | Conscientiousness | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (M2: full session) |
 
 All apps share one measurement layer (`packages/schema`, `packages/measurement`), the shared
 screens in `packages/ui-kit` (consent, debrief) and one log server (`server/`).
@@ -41,7 +41,8 @@ and set `"logEndpoint": "http://127.0.0.1:8787/events"` in `apps/museum/public/r
 ## Little Workshop
 
 The player builds three wooden toys at a workbench; the game logs what the workshop looks like
-when they leave each station. M1 has the first station (the sailboat).
+when they leave each station. M2 has the whole session: the sailboat, the locomotive and the
+birdhouse, the walks between them and the festival finale.
 
 ```bash
 npm run dev:workshop

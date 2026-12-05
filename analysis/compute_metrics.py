@@ -48,6 +48,7 @@ WORKSHOP_TYPES = frozenset(
     {
         "station_enter",
         "station_leave",
+        "festival_start",
         "step_complete",
         "tool_pickup",
         "tool_drop",
@@ -61,6 +62,18 @@ WORKSHOP_TYPES = frozenset(
 )
 MODULES = ("museum", "workshop")
 WORKSHOP_STATIONS = (1, 2, 3)
+# Residue variables computed per station (suffix _s1.._s3) and as the mean over the stations
+# that were left (suffix _mean; workshop PRD section 12: "per station and mean").
+WORKSHOP_STATION_VARS = (
+    "tool_return_rate",
+    "home_hook_rate",
+    "extra_tools_out",
+    "tins_closed_rate",
+    "scrap_clearance",
+    "clutter_items",
+    "ms_after_test",
+    "active_ms_after_test",
+)
 WORKSHOP_SHORT_SESSION_MS = 180_000  # workshop PRD section 12: session < 3 min
 
 # Every event type the games can log (packages/schema/src/events.ts). A test keeps them in sync.
@@ -108,7 +121,7 @@ FLAG_NO_MUSEUM = "no_museum_open"  # Mode B/C without museum_open (left before o
 FLAG_INCOMPLETE = "incomplete_ratings"  # Mode A/B with fewer ratings than artworks
 FLAG_MANIFEST = "manifest_version_mismatch"  # logged manifestVersion differs from --manifest
 FLAG_THUMBS = "archive_not_all_seen"  # Mode B/C: archive opened, but not every thumbnail was in view
-FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station was entered but has no leave snapshot
+FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station entered without a leave snapshot, or the festival without station 3's end snapshot
 
 
 # --------------------------------------------------------------------------------------------
@@ -553,11 +566,17 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     tested: dict[int, tuple[Session, float]] = {}
     left: dict[int, tuple[Session, float]] = {}
     entered: set[int] = set()
+    end_snapshot = False
+    festival = False
     for s in sessions:
         for e in s.events:
             p = e["payload"]
             if e["type"] == "snapshot" and p["trigger"] == "leave":
                 leave[p["stationId"]] = p
+            elif e["type"] == "snapshot" and p["trigger"] == "end":
+                end_snapshot = True
+            elif e["type"] == "festival_start":
+                festival = True
             elif e["type"] == "station_enter":
                 entered.add(p["stationId"])
             elif e["type"] == "test_pressed":
@@ -568,7 +587,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         snap = leave.get(st)
         k = f"_s{st}"
         if snap is None:
-            for col in ("tool_return_rate", "home_hook_rate", "extra_tools_out", "tins_closed_rate", "scrap_clearance", "clutter_items", "ms_after_test", "active_ms_after_test"):
+            for col in WORKSHOP_STATION_VARS:
                 row[col + k] = nan()
             continue
         req = snap["toolsRequired"]
@@ -584,6 +603,10 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
             row["active_ms_after_test" + k] = sess.active_ms_between(t0, left[st][1])
         else:
             row["active_ms_after_test" + k] = nan()
+    for col in WORKSHOP_STATION_VARS:
+        row[col + "_mean"] = mean(row[f"{col}_s{st}"] for st in WORKSHOP_STATIONS)
+    row["n_stations_left"] = len(leave)
+    row["festival_reached"] = int(festival)
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)
@@ -604,7 +627,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         flags.append(FLAG_SEQ_GAP)
     if len(sessions) > 1:
         flags.append(FLAG_MULTI)
-    if any(st not in leave for st in entered):
+    if any(st not in leave for st in entered) or (festival and not end_snapshot):
         flags.append(FLAG_MISSING_SNAPSHOTS)
     row["quality_flags"] = ";".join(flags)
     return row

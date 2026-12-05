@@ -201,3 +201,53 @@ describe("station store: Test and leaving", () => {
     });
   });
 });
+
+/** Builds any station's toy from its project data: each step's tin, then its tool on the toy, then paint. */
+function buildAny(store: StationStore) {
+  const s = () => store.getState();
+  for (const step of s().project.steps) {
+    if (step.tin && !s().tins[step.tin]) s().toggleTin(step.tin);
+    applyTool(store, step.tool);
+    if (step.paint) for (const part of s().project.paintParts) s().choosePaint(part.id, s().project.colors[0]!.id);
+  }
+}
+
+describe("stations 2 and 3", () => {
+  for (const id of [1, 2, 3] as const) {
+    it(`station ${id} starts clean, builds from its project data and logs test + leave snapshots`, () => {
+      const { store, events } = makeStation(id);
+      expect(TOOL_IDS.every((t) => store.getState().tools[t].at === "hook")).toBe(true);
+      expect(store.getState().tins).toEqual({ fasteners: false, paint: false });
+      buildAny(store);
+      expect(store.getState().stepsDone).toBe(4);
+      store.getState().pressTest();
+      store.getState().testFinished();
+      expect(store.getState().leave()).toBe(true);
+      const ev = events();
+      expect(
+        ev.every((e) => !("stationId" in (e.payload as object)) || (e.payload as { stationId: number }).stationId === id),
+      ).toBe(true);
+      expect(ofType(ev, "step_complete").map((e) => e.payload.step)).toEqual(store.getState().project.steps.map((x) => x.id));
+      expect(ofType(ev, "snapshot").map((e) => e.payload.trigger)).toEqual(["test", "leave"]);
+      for (const e of ev) expect(GameEventSchema.safeParse(e).success).toBe(true);
+    });
+  }
+
+  it("the end snapshot (station 3, festival start) only after leaving, exactly once", () => {
+    const { store, events, time } = makeStation(3);
+    buildAny(store);
+    expect(store.getState().endSnapshot()).toBe(false);
+    store.getState().pressTest();
+    store.getState().testFinished();
+    store.getState().leave();
+    time.advance(1500);
+    expect(store.getState().endSnapshot()).toBe(true);
+    expect(store.getState().endSnapshot()).toBe(false);
+    const snaps = ofType(events(), "snapshot").map((e) => e.payload);
+    expect(snaps.map((p) => p.trigger)).toEqual(["test", "leave", "end"]);
+    const { msSinceTestPressed: a, trigger: _a, ...leave } = snaps[1]!;
+    const { msSinceTestPressed: b, trigger: _b, ...end } = snaps[2]!;
+    expect(end).toEqual(leave);
+    expect(b! - a!).toBe(1500);
+  });
+});

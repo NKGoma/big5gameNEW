@@ -19,9 +19,16 @@ export const PEGBOARD: Rect = { x: 5, y: 6, w: 38, h: 36 };
 export const HOOKS: readonly Point[] = Array.from({ length: HOOK_COUNT }, (_, i) => ({ x: 9.5 + i * 6, y: 11 }));
 
 export const WINDOW: Rect = { x: 48, y: 7, w: 10, h: 26 };
-/** Shelf board the tins stand on. */
-export const SHELF: Rect = { x: 62, y: 28, w: 30, h: 2.2 };
-export const TIN_SPOTS: Record<Tin, Point> = { fasteners: { x: 69, y: 28 }, paint: { x: 81, y: 28 } };
+/** The tool shelf: a free board right of the window where tools can be put down (about four fit). */
+export const SHELF: Rect = { x: 59, y: 31, w: 36, h: 2.2 };
+/**
+ * The tins' own cubby on the wall above the tool shelf: a small open box the tins stand in.
+ * Nothing else can come to rest there (a tool let go over it falls onto the tool shelf), so the
+ * tins are always in full view whatever the player does with the tools.
+ */
+export const CUBBY: Rect = { x: 73, y: 4, w: 21, h: 16 };
+/** Where each tin stands (bottom center), on the cubby's floor. */
+export const TIN_SPOTS: Record<Tin, Point> = { fasteners: { x: 78.5, y: 18.6 }, paint: { x: 88.5, y: 18.6 } };
 
 /** Bench: the droppable area above its top; items rest on it. */
 export const BENCH_TOP_Y = 64;
@@ -38,7 +45,7 @@ export const REST: Record<RestZone, { x: [number, number]; y: [number, number] }
   bench: { x: [10, 77], y: [56, 62] },
   toy: { x: [34, 52], y: [50, 62] },
   floor: { x: [3, 81], y: [88, 95] },
-  other: { x: [62, 93], y: [24, 26] }, // the shelf, beside the tins
+  other: { x: [61, 93], y: [27.5, 28.5] }, // the tool shelf (the tins have their own cubby)
 };
 
 /**

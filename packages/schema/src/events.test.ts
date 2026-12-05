@@ -125,5 +125,9 @@ describe("workshop payloads", () => {
     expect(W("snapshot", { ...snapshot, tinsOpen: 3 })).toBe(false);
     expect(W("snapshot", { ...snapshot, toolLocations: { ...snapshot.toolLocations, saw: "pocket" } })).toBe(false);
     expect(W("snapshot", { ...snapshot, extra: 1 })).toBe(false);
+    expect(W("festival_start", { fulfilledRequests: [] })).toBe(true);
+    expect(W("festival_start", { fulfilledRequests: ["kite"] })).toBe(true);
+    expect(W("festival_start", {})).toBe(false);
+    expect(ok(env("C", "festival_start", { fulfilledRequests: [] }))).toBe(false);
   });
 });

@@ -156,6 +156,18 @@
   background: linear-gradient(#a7774c, #8a5d37);
   box-shadow: 0 0.6cqw 0.8cqw rgb(60 40 20 / 0.2);
 }
+/* the tins' own cubby: an open wooden box on the wall (nothing else rests in it) */
+.cubby {
+  position: absolute;
+  z-index: 1;
+  border: 0.7cqw solid #9b7049;
+  border-top-width: 0.5cqw;
+  border-radius: 3px;
+  background: linear-gradient(#cdb08a, #bf9f76);
+  box-shadow:
+    inset 0 0.6cqw 0.8cqw rgb(60 40 20 / 0.25),
+    0 0.6cqw 0.8cqw rgb(60 40 20 / 0.2);
+}
 .bench {
   position: absolute;
   z-index: 1;
@@ -460,11 +472,35 @@
   inset: 0 0 40%;
   background: linear-gradient(#bfe0f0, #f4efdc);
 }
-.test-water {
+.test-ground {
   position: absolute;
   inset: 60% 0 0;
+}
+/* the pond */
+.test-scene--sailboat .test-ground {
   background:
     repeating-linear-gradient(90deg, rgb(255 255 255 / 0.15) 0 3%, transparent 3% 9%), linear-gradient(#6aa7c4, #3f7fa0);
+}
+/* the track: grass, then rails on sleepers */
+.test-scene--locomotive .test-ground {
+  background:
+    linear-gradient(transparent 0 7%, #6f6a62 7% 9%, transparent 9% 15%, #6f6a62 15% 17%, transparent 17%),
+    repeating-linear-gradient(90deg, #8a6440 0 1.2%, transparent 1.2% 4%) 0 6% / 100% 12% no-repeat,
+    linear-gradient(#8fb36b, #6f9550);
+}
+/* the garden: grass and a tree on the right */
+.test-scene--birdhouse .test-ground {
+  background: linear-gradient(#9cc47a, #7aa65c);
+}
+.test-branch {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 62%;
+  height: 100%;
+  background:
+    linear-gradient(#7a5536, #6a4a2f) 88% 0 / 7% 100% no-repeat,
+    linear-gradient(-4deg, transparent 46%, #7a5536 46% 50%, transparent 50%) 0 10% / 100% 22% no-repeat;
 }
 .test-toy {
   position: absolute;
@@ -474,6 +510,48 @@
   animation:
     sail-across 6.5s ease-in-out both,
     bob 1.4s ease-in-out infinite;
+}
+.test-scene--locomotive .test-toy {
+  bottom: 36%;
+  width: min(28vw, 320px);
+  animation:
+    sail-across 6.5s linear both,
+    rattle 0.35s steps(2) infinite;
+}
+.test-scene--birdhouse .test-toy {
+  left: 46%;
+  top: 8%;
+  bottom: auto;
+  width: min(18vw, 220px);
+  transform-origin: 50% 0;
+  animation:
+    hang-in 1.6s var(--ease) both,
+    swing 3.2s ease-in-out 1.6s infinite;
+}
+.test-puffs {
+  position: absolute;
+  left: 0;
+  bottom: 52%;
+  width: min(28vw, 320px);
+  animation: sail-across 6.5s linear both;
+}
+.test-puffs span {
+  position: absolute;
+  left: 70%;
+  bottom: 0;
+  width: 3vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  animation: puff 1.5s ease-out calc(var(--i) * 0.5s) infinite;
+}
+.test-bird {
+  position: absolute;
+  width: 4vw;
+  min-width: 34px;
+  top: 30%;
+  left: -10%;
+  animation: fly-in 3.4s ease-out calc(1.4s + var(--i) * 0.9s) both;
 }
 .test-toy svg {
   display: block;
@@ -487,6 +565,41 @@
     left: 105%;
   }
 }
+@keyframes rattle {
+  to {
+    transform: translateY(-2px);
+  }
+}
+@keyframes hang-in {
+  from {
+    transform: translateY(-120%);
+  }
+}
+@keyframes swing {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes puff {
+  from {
+    opacity: 0.9;
+    transform: translateY(0) scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8vh) scale(1.6);
+  }
+}
+@keyframes fly-in {
+  to {
+    left: calc(52% + var(--i) * 7%);
+    top: calc(30% + var(--i) * 4%);
+  }
+}
 @keyframes bob {
   0%,
   100% {
@@ -497,7 +610,182 @@
   }
 }
 
+/* ---------- the walk between stations (one long room, a short pan) ---------- */
+
+.room {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.room-strip {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  animation: walk-pan 2.4s ease-in-out both;
+}
+.room-panel {
+  width: 50%;
+  height: 100%;
+  display: grid;
+}
+.scene-frozen {
+  display: grid;
+  min-height: 0;
+}
+@keyframes walk-pan {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- festival finale ---------- */
+
+.festival {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: #2f2640;
+  animation: ui-fade-in 600ms var(--ease) both;
+}
+.festival-scene {
+  position: absolute;
+  inset: 0;
+}
+.festival-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#2f3d6b, #7b6a8f 45%, #f0b37e 75%, #f6d29b);
+}
+.festival-lights {
+  position: absolute;
+  left: 0;
+  top: 4%;
+  width: 100%;
+  height: 16%;
+  overflow: visible;
+}
+.bulb {
+  animation: twinkle 2.4s ease-in-out calc(var(--i) * -0.37s) infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.festival-ground {
+  position: absolute;
+  inset: 62% 0 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 220 160 / 0.35), transparent 60%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 46px), linear-gradient(#b7a27e, #9c8763);
+}
+.festival-pond {
+  position: absolute;
+  left: 4%;
+  top: 70%;
+  width: 28%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 35%, #8cc3dc, #3f7fa0 70%);
+  box-shadow: 0 0 0 0.6vw #8d7a58;
+}
+.festival-track {
+  position: absolute;
+  left: 36%;
+  top: 80%;
+  width: 30%;
+  height: 3%;
+  background:
+    repeating-linear-gradient(90deg, #7a5536 0 6px, transparent 6px 18px) 0 50% / 100% 100%,
+    linear-gradient(transparent 20%, #5c5853 20% 32%, transparent 32% 68%, #5c5853 68% 80%, transparent 80%);
+}
+.festival-tree {
+  position: absolute;
+  right: 1%;
+  bottom: 10%;
+  width: 30%;
+  height: 76%;
+}
+.festival-toy {
+  position: absolute;
+}
+.festival-toy svg {
+  display: block;
+  width: 100%;
+}
+.festival-toy--boat {
+  left: 9%;
+  top: 60%;
+  width: 16%;
+  animation: bob 1.6s ease-in-out infinite;
+}
+.festival-toy--train {
+  left: 36%;
+  top: 68.5%;
+  width: 14%;
+  animation: shuttle 7s ease-in-out infinite alternate;
+}
+.festival-toy--house {
+  right: 17%;
+  top: 41%;
+  width: 9%;
+  transform-origin: 50% 0;
+  animation: swing 3.2s ease-in-out infinite;
+}
+@keyframes shuttle {
+  to {
+    transform: translateX(110%);
+  }
+}
+.festival-bird {
+  position: absolute;
+  width: 3vw;
+  min-width: 26px;
+  right: calc(10% + var(--i) * 9%);
+  top: calc(36% - var(--i) * 4%);
+  animation: hop 1.8s ease-in-out calc(var(--i) * 0.6s) infinite;
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.villager {
+  position: absolute;
+  bottom: 9%;
+  transform-origin: 50% 100%;
+  animation: cheer 1.4s ease-in-out var(--d) infinite;
+}
+@keyframes cheer {
+  50% {
+    transform: translateY(-6%);
+  }
+}
+.festival-finish {
+  position: absolute;
+  right: clamp(14px, 3vw, 32px);
+  bottom: clamp(14px, 3vw, 32px);
+  animation: ui-fade-up 400ms var(--ease) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .room-strip {
+    animation: none;
+    transform: translateX(-50%);
+  }
+  .bulb,
+  .festival-toy,
+  .festival-bird,
+  .villager {
+    animation: none;
+  }
   .toy-body.is-built,
   .sawdust span {
     animation: none;
@@ -506,8 +794,20 @@
     animation: none;
     filter: drop-shadow(0 0 0.7cqw rgb(255 214 140 / 1));
   }
-  .test-toy {
+  .test-toy,
+  .test-scene--locomotive .test-toy,
+  .test-scene--birdhouse .test-toy {
     left: 35%;
+    animation: ui-fade-in 600ms both;
+  }
+  .test-scene--birdhouse .test-toy {
+    left: 46%;
+  }
+  .test-puffs {
+    display: none;
+  }
+  .test-bird {
+    left: calc(52% + var(--i) * 7%);
     animation: ui-fade-in 600ms both;
   }
   .ghost {

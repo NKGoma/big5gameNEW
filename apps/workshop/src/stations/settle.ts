@@ -9,12 +9,13 @@ import type { Point, Scrap, ScrapLoc, ToolLoc } from "./types.ts";
  * Every lying tool keeps a **grab area** in its middle that nothing else lies on, so it can be
  * picked up with one press wherever it lies, and no tool is more than half covered by other
  * tools. A tool goes where it was dropped when that keeps those rules; otherwise it slides to the
- * nearest spot on the same surface that does; if that surface is full (the shelf holds about four
+ * nearest spot on the same surface that does (on the tool shelf: the nearest of its four places);
+ * if that surface is full (the shelf holds four
  * tools), it falls to the surface below (shelf → bench or floor, toy → bench, bench → floor).
  *
  * Stacking (StationScreen): toy, bin and tins < tools < scraps. Scraps are small and lie on top,
  * so they never hide a tool's grab area and never cover each other's: tools keep their grab
- * areas off scraps (and off the spots where sawing will put scraps), tools keep off the tin lids,
+ * areas off scraps (and off the spots where sawing will put scraps), tools never overlap a tin (the tins have their own cubby),
  * and a scrap that is put down keeps off every tool's grab area.
  *
  * All sizes are in scene percent (x of the width, y of the height), matching the CSS in
@@ -35,11 +36,16 @@ export const TOOL_GRAB_HALF = { w: 2, h: 1.2 };
 /** A scrap is 4% of the scene wide, 34:20. */
 export const SCRAP_HALF = { w: 2, h: ((4 * 20) / 34) * SCENE_ASPECT * 0.5 };
 export const SCRAP_GRAB_HALF = { w: 1, h: 0.9 };
-/** A tin is 7.5% wide, 80:70, standing on its spot; its lid is the top third. */
+/** A tin is 7.5% wide, 80:70, standing on its spot (CSS `.tin`). */
 const TIN_HALF_W = 3.75;
 const TIN_H = 7.5 * (70 / 80) * SCENE_ASPECT;
 /** The most of a tool's area that other tools may cover, in total. */
 export const MAX_COVER = 0.5;
+/** Where tools lie on the tool shelf: four places, evenly spread along it (about four fit, by design). */
+export const SHELF_SLOTS: readonly Point[] = [0, 1, 2, 3].map((i) => ({
+  x: REST.other.x[0] + ((REST.other.x[1] - REST.other.x[0]) * i) / 3,
+  y: (REST.other.y[0] + REST.other.y[1]) / 2,
+}));
 /** Search grid step (scene percent). */
 const STEP = 0.5;
 
@@ -63,10 +69,10 @@ export const toolGrab = (c: Point): Box => box(c, TOOL_GRAB_HALF);
 export const scrapBox = (c: Point): Box => box(c, SCRAP_HALF);
 export const scrapGrab = (c: Point): Box => box(c, SCRAP_GRAB_HALF);
 
-/** The lid of each tin (what is clicked to open or close it). */
-export const TIN_LIDS: readonly Box[] = TINS.map((t) => {
+/** Each whole tin, as drawn (the tins stand in their own cubby; no tool may lie over any part of one). */
+export const TIN_BOXES: readonly Box[] = TINS.map((t) => {
   const s = TIN_SPOTS[t];
-  return { x0: s.x - TIN_HALF_W * 0.7, y0: s.y - TIN_H, x1: s.x + TIN_HALF_W * 0.7, y1: s.y - TIN_H * (2 / 3) };
+  return { x0: s.x - TIN_HALF_W, y0: s.y - TIN_H, x1: s.x + TIN_HALF_W, y1: s.y };
 });
 
 /** What the settle rules look at: lying tools, scraps outside the bin, and spots reserved for scraps still to come. */
@@ -114,7 +120,7 @@ export function toolSpotProblems(
     if (coverOf(o, [...others.filter((x) => x !== o), c]) > MAX_COVER + 1e-9) p.push("another tool more than half covered");
   }
   for (const s of [...scraps, ...reserved]) if (hits(g, scrapBox(s))) p.push("grab area under a scrap");
-  for (const lid of TIN_LIDS) if (hits(b, lid)) p.push("covers a tin lid");
+  for (const tin of TIN_BOXES) if (hits(b, tin)) p.push("overlaps a tin");
   return p;
 }
 
@@ -143,6 +149,11 @@ const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + ((a.y - b.y) / SCENE_AS
  */
 function nearestOk(zone: RestZone, wanted: Point, ok: (c: Point) => boolean): Point | null {
   const w = clampTo(zone, wanted);
+  if (zone === "other") {
+    // the tool shelf: four resting places side by side, the nearest free one
+    const free = SHELF_SLOTS.filter(ok).sort((a, b) => dist2(a, w) - dist2(b, w) || a.x - b.x);
+    return free[0] ?? null;
+  }
   if (ok(w)) return w;
   const r = REST[zone];
   let best: Point | null = null;
@@ -196,7 +207,7 @@ export function settleScrap(id: number, zone: "bench" | "floor", wanted: Point, 
 /**
  * Every rule above, checked over a whole station (for tests): each lying tool's grab area is
  * free (of tools, scraps and spots still reserved for scraps), no tool is more than half covered
- * by other tools, no tool covers a tin lid, and no scrap covers a tool's or another scrap's grab
+ * by other tools, no tool overlaps a tin, and no scrap covers a tool's or another scrap's grab
  * area.
  */
 export function layoutProblems(scene: SettleScene): string[] {

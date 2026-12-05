@@ -1,15 +1,22 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { StationId } from "@little-worlds/schema";
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptConsent,
-  buildSailboat,
+  buildStation,
   drag,
   dragToScene,
   expectCleanLog,
+  leaveStation,
   ofType,
   openWorkshop,
+  runTest,
+  tidyByDragging,
   waitForServerEvent,
 } from "./helpers.ts";
+
+const STATIONS: readonly StationId[] = [1, 2, 3];
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 async function enterStation(page: Page) {
   await acceptConsent(page);
@@ -18,53 +25,273 @@ async function enterStation(page: Page) {
   await expect(page.getByTestId("station")).toBeVisible();
 }
 
-async function testAndLeave(page: Page) {
-  await page.getByRole("button", { name: "Launch boat" }).click();
-  await expect(page.getByTestId("test-scene")).toBeVisible();
-  await page.getByRole("button", { name: "Next project" }).click({ timeout: 12_000 });
+/** A station as it is entered: every tool on its hook, both tins closed, no scraps (PRD §4). */
+async function expectCleanStation(page: Page) {
+  await expect(page.locator('[data-testid^="tool-"]')).toHaveCount(6);
+  await expect(page.locator('[data-testid^="tool-"]:not([data-at="hook"])')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="tin-"][aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.getByTestId("scrap")).toHaveCount(0);
 }
 
-test("Never tidying: build, test, leave; both snapshots reach the server with everything left out", async ({
+async function finishFestival(page: Page) {
+  await expect(page.getByTestId("finish")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("finish").click();
+  await expect(page.getByTestId("end")).toBeVisible();
+}
+
+const NEVER_TIDIED = {
+  requiredToolsStored: 0,
+  extraToolsOut: 0,
+  tinsOpen: 2,
+  scrapsSpawned: 6,
+  scrapsRemaining: 6,
+  clutterItems: 12,
+};
+const ALL_TIDIED = {
+  requiredToolsStored: 4,
+  extraToolsOut: 0,
+  tinsOpen: 0,
+  scrapsSpawned: 6,
+  scrapsRemaining: 0,
+  clutterItems: 0,
+};
+
+test("A whole session, never tidying (the speedrun path): three stations, two walks, the festival, under 4 minutes", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(120_000);
   const { study } = await openWorkshop(page, testInfo);
   await enterStation(page);
-  await buildSailboat(page);
-  await testAndLeave(page);
-  await expect(page.getByTestId("end")).toBeVisible();
+  for (const id of STATIONS) {
+    await expectCleanStation(page);
+    await buildStation(page, id);
+    await runTest(page, id);
+    await expect(page.getByTestId("next-project")).toHaveText(id === 3 ? "Go to the festival" : "Next project");
+    if (id < 3) {
+      await page.getByTestId("next-project").click();
+      // the walk: the station just left (as it was left) and the next one, frozen, with nothing to press
+      const walk = page.getByTestId("walk");
+      await expect(walk).toBeVisible();
+      await expect(walk.locator(".scene-frozen")).toHaveCount(2);
+      // checked once, during the walk (a retrying assertion would also pass once the walk is over)
+      const buttons = await walk.locator("button").count();
+      expect(buttons).toBeGreaterThan(0);
+      expect(await walk.locator("[inert] button").count()).toBe(buttons);
+      expect(await walk.locator("[data-testid]").count()).toBe(0);
+      expect(await walk.getByRole("button").count()).toBe(0);
+      await expect(page.getByTestId("station")).toHaveAttribute("data-station", String(id + 1), { timeout: 8000 });
+    } else {
+      await leaveStation(page, id);
+    }
+  }
+  // the finale: no words, then "Finish" after the scene has played
+  const festival = page.getByTestId("festival");
+  await expect(festival.getByRole("img", { name: /village festival/ })).toBeVisible();
+  await expect(page.getByTestId("finish")).toHaveCount(0);
+  expect((await festival.innerText()).trim()).toBe("");
+  await finishFestival(page);
 
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
-  expect(events.every((e) => e.mode === "W")).toBe(true);
-  expect(ofType(events, "session_start")[0]!.payload).toMatchObject({ module: "workshop" });
-  expect(ofType(events, "step_complete").map((e) => e.payload.step)).toEqual([
-    "saw_hull",
-    "assemble_hull",
-    "attach_mast_sail",
-    "paint",
+  expect(ofType(events, "phase_enter").map((e) => e.payload.phase)).toEqual([
+    "intro",
+    "station",
+    "walk",
+    "station",
+    "walk",
+    "station",
+    "festival",
+    "end",
+  ]);
+  expect(ofType(events, "station_enter").map((e) => e.payload.stationId)).toEqual([1, 2, 3]);
+  expect(ofType(events, "station_leave").map((e) => e.payload.stationId)).toEqual([1, 2, 3]);
+  expect(ofType(events, "step_complete").map((e) => `${e.payload.stationId}:${e.payload.step}`)).toEqual([
+    "1:saw_hull",
+    "1:assemble_hull",
+    "1:attach_mast_sail",
+    "1:paint",
+    "2:saw_body",
+    "2:attach_wheels",
+    "2:fit_chimney",
+    "2:paint",
+    "3:saw_walls",
+    "3:assemble_walls",
+    "3:fit_roof",
+    "3:paint",
   ]);
   const snaps = ofType(events, "snapshot").map((e) => e.payload);
-  expect(snaps.map((p) => p.trigger)).toEqual(["test", "leave"]);
-  expect(snaps[1]).toMatchObject({
-    stationId: 1,
-    requiredToolsStored: 0,
-    extraToolsOut: 0,
-    tinsOpen: 2,
-    scrapsSpawned: 6,
-    scrapsRemaining: 6,
-    clutterItems: 12,
-    toolLocations: { saw: "toy", hammer: "toy", clamp: "toy", brush: "toy", screwdriver: "hook", sanding_block: "hook" },
+  expect(snaps.map((p) => `${p.stationId}:${p.trigger}`)).toEqual([
+    "1:test",
+    "1:leave",
+    "2:test",
+    "2:leave",
+    "3:test",
+    "3:leave",
+    "3:end",
+  ]);
+  for (const p of snaps.filter((x) => x.trigger !== "test")) expect(p).toMatchObject(NEVER_TIDIED);
+  expect(snaps[1]!.toolLocations).toEqual({
+    saw: "toy",
+    hammer: "toy",
+    clamp: "toy",
+    brush: "toy",
+    screwdriver: "hook",
+    sanding_block: "hook",
   });
-  expect(snaps[1]!.msSinceTestPressed).toBeGreaterThan(0);
-  expect(ofType(events, "station_leave")).toHaveLength(1);
+  expect(snaps[3]!.toolLocations).toEqual({
+    saw: "toy",
+    screwdriver: "toy",
+    hammer: "toy",
+    brush: "toy",
+    clamp: "hook",
+    sanding_block: "hook",
+  });
+  expect(snaps[5]!.toolLocations).toEqual({
+    saw: "toy",
+    clamp: "toy",
+    hammer: "toy",
+    brush: "toy",
+    screwdriver: "hook",
+    sanding_block: "hook",
+  });
+  // the festival begins only after station 3's end snapshot, with no requests fulfilled (none exist in this build)
+  const festivalStart = ofType(events, "festival_start");
+  expect(festivalStart.map((e) => e.payload)).toEqual([{ fulfilledRequests: [] }]);
+  const endSnap = ofType(events, "snapshot").find((e) => e.payload.trigger === "end")!;
+  expect(endSnap.seq).toBeLessThan(festivalStart[0]!.seq);
+  // the speedrun criterion (PRD §13): the whole session, consent to end, in under 4 minutes
+  const end = ofType(events, "session_end")[0]!;
+  expect(end.t).toBeLessThan(4 * 60_000);
 });
 
-test("Tidying everything after the test (drag, close, sweep) gives 4 stored, 0 open, 0 scraps", async ({ page }, testInfo) => {
+test.describe("with reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("Tidying everything at every station gives 4 stored, 0 open, 0 scraps three times", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { study } = await openWorkshop(page, testInfo);
+    await enterStation(page);
+    for (const id of STATIONS) {
+      await expectCleanStation(page);
+      await buildStation(page, id);
+      await runTest(page, id);
+      await tidyByDragging(page);
+      await leaveStation(page, id);
+    }
+    await finishFestival(page);
+
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    expectCleanLog(events);
+    const snaps = ofType(events, "snapshot").map((e) => e.payload);
+    expect(snaps.map((p) => `${p.stationId}:${p.trigger}`)).toEqual([
+      "1:test",
+      "1:leave",
+      "2:test",
+      "2:leave",
+      "3:test",
+      "3:leave",
+      "3:end",
+    ]);
+    for (const p of snaps.filter((x) => x.trigger !== "test")) {
+      expect(p).toMatchObject(ALL_TIDIED);
+      expect(Object.values(p.toolLocations).every((l) => l === "hook")).toBe(true);
+    }
+  });
+
+  test("Keyboard only: a whole session through the alphabetical menu, the walks and the festival", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { study } = await openWorkshop(page, testInfo);
+    await enterStation(page);
+    const moveToToy = async (name: string) => {
+      await page.getByRole("button", { name, exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: "Toy" }).press("Enter");
+    };
+    const station = async (
+      id: StationId,
+      moves: (string | null)[],
+      tinNames: string[],
+      colors: [string, string, string, string],
+    ) => {
+      await expect(page.getByTestId("station")).toHaveAttribute("data-station", String(id), { timeout: 8000 });
+      const [part1, color1, part2, color2] = colors;
+      for (const m of moves) {
+        if (m === null) await page.getByRole("button", { name: tinNames.shift()!, exact: true }).press("Enter");
+        else await moveToToy(m);
+      }
+      await page.getByRole("radiogroup", { name: part1 }).getByRole("radio", { name: color1 }).press("Enter");
+      await page.getByRole("radiogroup", { name: part2 }).getByRole("radio", { name: color2 }).press("Enter");
+      await page.getByTestId("test").press("Enter");
+      await page.getByTestId("next-project").press("Enter", { timeout: 12_000 });
+    };
+    // null: open the next tin
+    await station(
+      1,
+      ["Saw", null, "Hammer", "Clamp", null, "Paintbrush"],
+      ["Nails tin", "Paint tin"],
+      ["Hull", "Blue", "Sail", "Yellow"],
+    );
+    await station(
+      2,
+      ["Saw", null, "Screwdriver", "Hammer", null, "Paintbrush"],
+      ["Screws tin", "Paint tin"],
+      ["Body", "Green", "Cab", "Red"],
+    );
+    await station(
+      3,
+      ["Saw", "Clamp", null, "Hammer", null, "Paintbrush"],
+      ["Nails tin", "Paint tin"],
+      ["Walls", "Mint", "Roof", "Coral"],
+    );
+    await expect(page.getByTestId("finish")).toBeVisible({ timeout: 8000 });
+    await page.getByTestId("finish").press("Enter");
+    await expect(page.getByTestId("end")).toBeVisible();
+
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    expectCleanLog(events);
+    expect(ofType(events, "step_complete")).toHaveLength(12);
+    expect(ofType(events, "snapshot").map((e) => e.payload.trigger)).toEqual([
+      "test",
+      "leave",
+      "test",
+      "leave",
+      "test",
+      "leave",
+      "end",
+    ]);
+    expect(ofType(events, "festival_start")).toHaveLength(1);
+  });
+
+  test("The station, the walk and the festival have no WCAG A/AA violations", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await openWorkshop(page, testInfo);
+    await enterStation(page);
+    const scan = async () => {
+      const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+      expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    };
+    await buildStation(page, 1);
+    await scan();
+    await runTest(page, 1);
+    await page.getByTestId("next-project").click();
+    await expect(page.getByTestId("walk")).toBeVisible();
+    await scan();
+    for (const id of [2, 3] as const) {
+      await buildStation(page, id);
+      await runTest(page, id);
+      await leaveStation(page, id);
+    }
+    await scan();
+    await expect(page.getByTestId("finish")).toBeVisible({ timeout: 8000 });
+    await scan();
+  });
+});
+
+test("Tidying station 1 after the test (drag, close, sweep) gives 4 stored, 0 open, 0 scraps", async ({ page }, testInfo) => {
   const { study } = await openWorkshop(page, testInfo);
   await enterStation(page);
-  await buildSailboat(page);
-  await page.getByRole("button", { name: "Launch boat" }).click();
-  await expect(page.getByRole("button", { name: "Next project" })).toBeVisible({ timeout: 12_000 });
+  await buildStation(page, 1);
+  await runTest(page, 1);
 
   // every tool lying on the toy can be grabbed directly: one drag each puts it back
   for (const t of ["saw", "hammer", "clamp", "brush"]) {
@@ -89,12 +316,12 @@ test("Tidying everything after the test (drag, close, sweep) gives 4 stored, 0 o
     await page.mouse.up();
   }
   await expect(page.getByTestId("scrap")).toHaveCount(0);
-  await page.getByRole("button", { name: "Next project" }).click();
+  await leaveStation(page, 1);
 
-  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  const events = await waitForServerEvent(study, (e) => e.type === "station_enter" && e.payload.stationId === 2);
   expectCleanLog(events);
   const leave = ofType(events, "snapshot").find((e) => e.payload.trigger === "leave")!.payload;
-  expect(leave).toMatchObject({ requiredToolsStored: 4, tinsOpen: 0, scrapsRemaining: 0, clutterItems: 0 });
+  expect(leave).toMatchObject(ALL_TIDIED);
   const clears = ofType(events, "scrap_clear").map((e) => e.payload);
   expect(clears[0]).toMatchObject({ count: 1, method: "drag" });
   expect(clears.slice(1).every((c) => c.method === "sweep")).toBe(true);
@@ -140,45 +367,13 @@ test("A messy bench never slows building: six tools dropped on one spot, each re
   await expect(badge).toHaveCount(0);
   await page.getByTestId("paint-hull-red").click();
   await page.getByTestId("paint-sail-white").click();
-  await page.getByRole("button", { name: "Launch boat" }).click();
-  await page.getByRole("button", { name: "Next project" }).click({ timeout: 12_000 });
+  await runTest(page, 1);
+  await leaveStation(page, 1);
 
-  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  const events = await waitForServerEvent(study, (e) => e.type === "station_enter" && e.payload.stationId === 2);
   expectCleanLog(events);
   // 6 pickups to make the pile, then exactly one per building step, each of the right tool: no missed grabs
   const pickups = ofType(events, "tool_pickup").map((e) => `${e.payload.toolId}<${e.payload.from}`);
   expect(pickups.slice(6)).toEqual(["saw<bench", "hammer<bench", "clamp<bench", "brush<bench"]);
   expect(ofType(events, "step_complete")).toHaveLength(4);
-});
-
-test("Keyboard only: every move through the alphabetical menu", async ({ page }, testInfo) => {
-  const { study } = await openWorkshop(page, testInfo);
-  await enterStation(page);
-  const moveToToy = async (name: string) => {
-    await page.getByRole("button", { name }).focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: "Toy" }).press("Enter");
-  };
-  await moveToToy("Saw");
-  await page.getByRole("button", { name: "Nails tin" }).press("Enter");
-  await moveToToy("Hammer");
-  await moveToToy("Clamp");
-  await page.getByRole("button", { name: "Paint tin" }).press("Enter");
-  await moveToToy("Paintbrush");
-  await page.getByRole("radiogroup", { name: "Hull" }).getByRole("radio", { name: "Blue" }).press("Enter");
-  await page.getByRole("radiogroup", { name: "Sail" }).getByRole("radio", { name: "Yellow" }).press("Enter");
-  await page.getByRole("button", { name: "Launch boat" }).press("Enter");
-  await page.getByRole("button", { name: "Next project" }).press("Enter", { timeout: 12_000 });
-  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
-  expectCleanLog(events);
-  expect(ofType(events, "step_complete")).toHaveLength(4);
-  expect(ofType(events, "snapshot").map((e) => e.payload.trigger)).toEqual(["test", "leave"]);
-});
-
-test("The station has no WCAG A/AA violations", async ({ page }, testInfo) => {
-  await openWorkshop(page, testInfo);
-  await enterStation(page);
-  await drag(page, '[data-testid="tool-saw"]', '[data-testid="toy"]', { y: 60 });
-  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 });

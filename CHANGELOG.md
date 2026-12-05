@@ -1,5 +1,35 @@
 # Changelog
 
+## Little Workshop M2 — Three projects and the finale
+
+- The full session is playable: consent → intro → station 1 (sailboat) → walk → station 2
+  (locomotive) → walk → station 3 (birdhouse) → festival → thank-you. Every station starts
+  clean (all tools on their hooks, tins closed, no scraps).
+- The walk (`flow/WalkScreen.tsx`): one long room pans from the station just left, exactly as it
+  was left, to the next one (2.4 s; 0.4 s with reduced motion). Both are frozen: inert, hidden
+  from assistive tech, without test ids. Phases `walk` and `station` are entered in the handler
+  and its timer.
+- Station 3's button reads "Go to the festival". Leaving it logs the leave snapshot, enters phase
+  `festival`, logs station 3's `snapshot {trigger: "end"}` (new store action `endSnapshot`) and
+  `festival_start {fulfilledRequests: []}` (new event type in `packages/schema`).
+- The festival (`flow/FestivalScreen.tsx`): one fixed scene with the three toys in the player's
+  colors (the boat on a pond, the train on a track, the birdhouse in a tree with two birds), six
+  villagers cheering and a string of lights. No words; "Finish" appears after 10 s (4 s with
+  reduced motion).
+- Locomotive and birdhouse drawings in four build stages; the train runs on a track and the
+  birdhouse is hung in a garden as their tests.
+- The tins stand in their own cubby above the tool shelf, and no settled tool may overlap any
+  part of a tin. The tool shelf has four fixed resting places.
+- Analysis: `_mean` columns over the stations for every residue variable, `n_stations_left`,
+  `festival_reached`, and `missing_snapshots` also when the festival started without the end
+  snapshot.
+- Tests: settle (no tool ever over a tin: 1 % grid, cubby and shelf drops, 300 seeded
+  sequences; the shelf holds four), store (stations 2–3 from their project data; the end
+  snapshot), festival and walk (identical festival whatever was tidied; no text; frozen walk);
+  e2e: a whole session never tidying (phase order, snapshots, under 4 minutes), tidying
+  everything at every station, keyboard only for the whole session, axe on station, walk and
+  festival; analysis (three stations and the mean, missing end snapshot).
+
 ## Little Workshop M1 fixes — after the M1 review
 
 - Put-down items settle (`stations/settle.ts`): every lying tool keeps a grab area in its

@@ -113,8 +113,9 @@ Flags describe; they do not exclude. Exclusion rules are the research team's dec
 ## Little Workshop (`--module workshop`)
 
 One row per participant from the `snapshot` events with `trigger: "leave"` (workshop PRD §8,
-§12). Per station `n` (1–3; M1 logs station 1 only), columns end in `_s<n>` and are empty when
-the station has no leave snapshot:
+§12). Per station `n` (1–3), columns end in `_s<n>` and are empty when the station has no leave
+snapshot. Each variable also has a `_mean` column: the plain mean over the stations that have one
+(empty if none):
 
 | Column                      | Definition                                                         |
 | --------------------------- | ------------------------------------------------------------------ |
@@ -127,7 +128,10 @@ the station has no leave snapshot:
 | `ms_after_test_s<n>`        | Time from pressing Test to leaving the station (session time)      |
 | `active_ms_after_test_s<n>` | The same, minus idle time                                          |
 
-Plus `total_ms`, `active_ms`, `n_idle_periods`, `device_pointer_type`, and the flags
-`short_session` (here: under 3 minutes, PRD §12), `mostly_idle`, `missing_session_end`,
-`seq_gap`, `multiple_sessions` and `missing_snapshots` (a station was entered but has no leave
-snapshot). Aggregates over stations are left to the analysis plan.
+Plus `n_stations_left` (stations with a leave snapshot, so a `_mean` over fewer than 3 stations
+can be spotted), `festival_reached` (1 if `festival_start` was logged), `total_ms`, `active_ms`,
+`n_idle_periods`, `device_pointer_type`, and the flags `short_session` (here: under 3 minutes,
+PRD §12), `mostly_idle`, `missing_session_end`, `seq_gap`, `multiple_sessions` and
+`missing_snapshots` (a station was entered but has no leave snapshot, or the festival started
+without station 3's `end` snapshot). The `_mean` columns are unweighted and nothing is combined
+across variables: any weighting or composite is left to the analysis plan.

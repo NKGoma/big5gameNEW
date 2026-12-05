@@ -427,6 +427,29 @@ def workshop_log(pid: str = "w1", session: str = "ws1", leave: bool = True, end:
     return lg.end(end, total=end, active=end - 10_000)
 
 
+def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool = True) -> Log:
+    """Three stations with walks between them, then the festival (M2). Station s stores s tools."""
+    lg = Log("W", pid=pid, session=session)
+    lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
+    lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
+    lg.log("consent_given", consentVersion="v")
+    lg.at(100).phase("intro")
+    t = 2000
+    for st in (1, 2, 3):
+        lg.at(t).phase("station").log("station_enter", stationId=st)
+        lg.at(t + 60_000).log("test_pressed", stationId=st).log("snapshot", **workshop_snapshot(st, "test", 0, 0, 2, 6, 0))
+        lg.at(t + 70_000).log("snapshot", **workshop_snapshot(st, "leave", st, 0, 2 - (st == 3) * 2, 6, 10_000)).log("station_leave", stationId=st)
+        if st < 3:
+            lg.phase("walk")
+        t += 75_000
+    lg.at(t).phase("festival")
+    if end_snapshot:
+        lg.log("snapshot", **workshop_snapshot(3, "end", 3, 0, 0, 6, 11_500))
+    lg.log("festival_start", fulfilledRequests=[])
+    lg.at(t + 12_000).phase("end")
+    return lg.end(t + 13_000, total=t + 13_000, active=t + 13_000)
+
+
 class ModuleSplitTest(unittest.TestCase):
     def test_sessions_are_split_by_module_and_a_missing_module_is_museum(self):
         museum = Log("C", pid="m1", session="ms1").start()  # session_start without "module" (older logs)
@@ -453,8 +476,31 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertEqual(r["clutter_items_s1"], 1 + 1 + 1 + 2)
         self.assertEqual(r["ms_after_test_s1"], 30_000)
         self.assertAlmostEqual(r["active_ms_after_test_s1"], 30_000 - 10_000)  # 10 s idle after the test
-        self.assertTrue(math.isnan(r["tool_return_rate_s2"]))  # stations 2-3 come with M2
+        self.assertTrue(math.isnan(r["tool_return_rate_s2"]))  # this log stops after station 1
         self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_three_stations_per_station_and_mean(self):
+        r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
+        self.assertEqual([r[f"tool_return_rate_s{s}"] for s in (1, 2, 3)], [0.25, 0.5, 0.75])
+        self.assertAlmostEqual(r["tool_return_rate_mean"], 0.5)
+        self.assertAlmostEqual(r["tins_closed_rate_mean"], (0 + 0 + 1) / 3)
+        self.assertAlmostEqual(r["scrap_clearance_mean"], 0)
+        self.assertEqual(r["ms_after_test_mean"], 10_000)
+        for var in cm.WORKSHOP_STATION_VARS:
+            self.assertIn(var + "_mean", r)
+        self.assertEqual(r["n_stations_left"], 3)
+        self.assertEqual(r["festival_reached"], 1)
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_mean_skips_stations_not_left(self):
+        r = row(cm.compute_module_metrics(workshop_log().events, "workshop"), "w1")
+        self.assertAlmostEqual(r["tool_return_rate_mean"], 0.75)  # station 1 only
+        self.assertEqual(r["n_stations_left"], 1)
+        self.assertEqual(r["festival_reached"], 0)
+
+    def test_workshop_flags_a_festival_without_the_end_snapshot(self):
+        r = row(cm.compute_module_metrics(workshop_full_log(end_snapshot=False).events, "workshop"), "w2")
+        self.assertEqual(r["quality_flags"], cm.FLAG_MISSING_SNAPSHOTS)
 
     def test_workshop_flags_missing_snapshots_and_short_sessions(self):
         r = row(cm.compute_module_metrics(workshop_log(leave=False, end=120_000).events, "workshop"), "w1")

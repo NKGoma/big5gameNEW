@@ -45,6 +45,8 @@ export interface StationActions {
   testFinished(): void;
   /** Next project: the leave snapshot and station_leave, exactly once. Returns true the first time. */
   leave(): boolean;
+  /** Station 3 only, when the festival starts (PRD §8.1): the "end" snapshot, once, after leaving. */
+  endSnapshot(): boolean;
 }
 
 export type StationState = StationView & StationActions;
@@ -221,6 +223,11 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         deps.logSnapshot(buildSnapshot(get(), project, "leave", logger.now()));
         logger.log("station_leave", { stationId });
         return true;
+      },
+
+      endSnapshot() {
+        if (!get().left) return false;
+        return deps.logSnapshot(buildSnapshot(get(), project, "end", logger.now()));
       },
     };
   });

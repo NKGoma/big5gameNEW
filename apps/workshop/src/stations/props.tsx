@@ -6,13 +6,15 @@ import { tinLabel } from "../projects/projects.ts";
 import { BIN, TIN_SPOTS } from "./layout.ts";
 import type { StationStore } from "./store.ts";
 import type { ScrapLoc } from "./types.ts";
+import { useTestId } from "./frozen.ts";
 
-/** A tin on the shelf: click the lid to open or close it. Closing looks and sounds like opening. */
+/** A tin in its cubby: click it to open or close it. Closing looks and sounds like opening. */
 export function TinOnShelf({ tin, store, pulse }: { tin: Tin; store: StationStore; pulse: boolean }) {
   const open = useStore(store, (s) => s.tins[tin]);
   const project = useStore(store, (s) => s.project);
   const spot = TIN_SPOTS[tin];
   const label = tinLabel(tin, project.fasteners);
+  const tid = useTestId();
   return (
     <button
       type="button"
@@ -20,7 +22,7 @@ export function TinOnShelf({ tin, store, pulse }: { tin: Tin; store: StationStor
       style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
       aria-label={label}
       aria-pressed={open}
-      data-testid={`tin-${tin}`}
+      data-testid={tid(`tin-${tin}`)}
       data-open={open}
       onClick={() => store.getState().toggleTin(tin)}
     >
@@ -31,6 +33,7 @@ export function TinOnShelf({ tin, store, pulse }: { tin: Tin; store: StationStor
 
 export function ScrapPiece({ id, loc, hidden, onMenu }: { id: number; loc: ScrapLoc; hidden: boolean; onMenu: () => void }) {
   const { setNodeRef, listeners } = useDraggable({ id: `scrap:${id}`, data: { kind: "scrap", id } });
+  const tid = useTestId();
   return (
     <button
       ref={setNodeRef}
@@ -39,7 +42,7 @@ export function ScrapPiece({ id, loc, hidden, onMenu }: { id: number; loc: Scrap
       style={{ left: `${loc.x}%`, top: `${loc.y}%` }}
       aria-label="Wood scrap"
       aria-haspopup="menu"
-      data-testid="scrap"
+      data-testid={tid("scrap")}
       data-scrap={id}
       data-at={loc.at}
       onClick={onMenu}
