@@ -1,5 +1,23 @@
 # Changelog
 
+## Little Workshop M1 fixes — after the M1 review
+
+- Put-down items settle (`stations/settle.ts`): every lying tool keeps a grab area in its
+  middle that no other tool, scrap or tin lid lies on, and no tool is more than half covered by
+  other tools. A tool stays where it was dropped when there is room; otherwise it slides to the
+  nearest spot on the same surface, or falls to the surface below when that one is full (shelf →
+  bench or floor, toy → bench, bench → floor). Scraps now lie above tools and keep off their
+  grab areas; sawing still puts scraps on its fixed spots, which tools keep clear until then.
+- A tool let go over the wall falls onto the shelf, the bench or the floor below the pointer
+  (in M1 it always went to the shelf).
+- A tool used on the toy completes its step even if the toy is full and it settles on the bench.
+- Tests: settle rules (all six tools on one spot of every surface, with and without scraps; 300
+  seeded random sequences), a full toy, and the tin pulse (same cue as the first tool, stops on
+  opening, never for closing); e2e "A messy bench never slows building" (six tools dropped on
+  one spot, then each required tool is grabbed on the first try). The "tidy everything" e2e now
+  drags each tool off the toy directly.
+- `OPEN_QUESTIONS.md`: tin pulse, "Hook 1–6", step → tool mapping and intro text decided.
+
 ## Little Workshop M1 — Station core
 
 - New app `apps/workshop` (`npm run dev:workshop`, http://localhost:5175/?debug=1): consent →

@@ -1,6 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { acceptConsent, buildSailboat, drag, expectCleanLog, ofType, openWorkshop, waitForServerEvent } from "./helpers.ts";
+import {
+  acceptConsent,
+  buildSailboat,
+  drag,
+  dragToScene,
+  expectCleanLog,
+  ofType,
+  openWorkshop,
+  waitForServerEvent,
+} from "./helpers.ts";
 
 async function enterStation(page: Page) {
   await acceptConsent(page);
@@ -57,13 +66,11 @@ test("Tidying everything after the test (drag, close, sweep) gives 4 stored, 0 o
   await page.getByRole("button", { name: "Launch boat" }).click();
   await expect(page.getByRole("button", { name: "Next project" })).toBeVisible({ timeout: 12_000 });
 
-  // tools on the toy overlap; drag whatever lies on top until all are back on hooks
-  const out = page.locator('[data-testid^="tool-"]:not([data-at="hook"])');
-  for (let i = 0; i < 8 && (await out.count()) > 0; i++) {
-    const id = await out.last().getAttribute("data-testid");
-    await drag(page, `[data-testid="${id}"]`, '[data-testid="pegboard"]', { y: -60 });
+  // every tool lying on the toy can be grabbed directly: one drag each puts it back
+  for (const t of ["saw", "hammer", "clamp", "brush"]) {
+    await drag(page, `[data-testid="tool-${t}"]`, '[data-testid="pegboard"]', { y: -60 });
   }
-  await expect(out).toHaveCount(0);
+  await expect(page.locator('[data-testid^="tool-"]:not([data-at="hook"])')).toHaveCount(0);
   await page.getByTestId("tin-fasteners").click();
   await page.getByTestId("tin-paint").click();
   // one scrap by hand, the others with sweep strokes along the bench
@@ -92,6 +99,56 @@ test("Tidying everything after the test (drag, close, sweep) gives 4 stored, 0 o
   expect(clears[0]).toMatchObject({ count: 1, method: "drag" });
   expect(clears.slice(1).every((c) => c.method === "sweep")).toBe(true);
   expect(clears.reduce((n, c) => n + c.count, 0)).toBe(6);
+});
+
+/** The tool a press at the middle of `tool` would reach (what is on top there). */
+async function toolUnderItsMiddle(page: Page, tool: string): Promise<string | null> {
+  const b = (await page.getByTestId(`tool-${tool}`).boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  // a plain-string script: this tsconfig has no DOM types
+  return page.evaluate<string | null>(`document.elementFromPoint(${x}, ${y})?.closest("[data-testid]")?.dataset.testid ?? null`);
+}
+
+test("A messy bench never slows building: six tools dropped on one spot, each required tool is picked up on the first try", async ({
+  page,
+}, testInfo) => {
+  const { study } = await openWorkshop(page, testInfo);
+  await enterStation(page);
+  const tools = ["hammer", "screwdriver", "brush", "clamp", "saw", "sanding_block"];
+  for (const t of tools) await dragToScene(page, `[data-testid="tool-${t}"]`, { x: 20, y: 60 });
+  for (const t of tools) {
+    await expect(page.getByTestId(`tool-${t}`)).toHaveAttribute("data-at", "bench");
+    expect(await toolUnderItsMiddle(page, t)).toBe(`tool-${t}`);
+  }
+
+  // build with one drag per tool, straight from the pile; each must complete its step at once
+  const badge = page.getByTestId("step-badge");
+  const use = async (t: string) => {
+    expect(await toolUnderItsMiddle(page, t)).toBe(`tool-${t}`);
+    await drag(page, `[data-testid="tool-${t}"]`, '[data-testid="toy"]', { y: 60 });
+    await expect(page.getByTestId(`tool-${t}`)).not.toHaveAttribute("data-at", "bench");
+  };
+  await use("saw");
+  await expect(page.getByTestId("scrap")).toHaveCount(6);
+  // the scraps that sawing put on the bench lie on none of the tools' middles
+  for (const t of tools.filter((x) => x !== "saw")) expect(await toolUnderItsMiddle(page, t)).toBe(`tool-${t}`);
+  await page.getByTestId("tin-fasteners").click();
+  await use("hammer");
+  await use("clamp");
+  await page.getByTestId("tin-paint").click();
+  await use("brush");
+  await expect(badge).toHaveCount(0);
+  await page.getByTestId("paint-hull-red").click();
+  await page.getByTestId("paint-sail-white").click();
+  await page.getByRole("button", { name: "Launch boat" }).click();
+  await page.getByRole("button", { name: "Next project" }).click({ timeout: 12_000 });
+
+  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  expectCleanLog(events);
+  // 6 pickups to make the pile, then exactly one per building step, each of the right tool: no missed grabs
+  const pickups = ofType(events, "tool_pickup").map((e) => `${e.payload.toolId}<${e.payload.from}`);
+  expect(pickups.slice(6)).toEqual(["saw<bench", "hammer<bench", "clamp<bench", "brush<bench"]);
+  expect(ofType(events, "step_complete")).toHaveLength(4);
 });
 
 test("Keyboard only: every move through the alphabetical menu", async ({ page }, testInfo) => {

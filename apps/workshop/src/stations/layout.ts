@@ -31,13 +31,25 @@ export const TOY: Rect = { x: 32, y: 30, w: 22, h: 34 };
 export const BIN: Rect = { x: 84, y: 62, w: 11, h: 28 };
 export const FLOOR: Rect = { x: 0, y: 84, w: 100, h: 16 };
 
+export type RestZone = "bench" | "floor" | "toy" | "other";
+
 /** Where items can rest inside each zone (their center), so nothing floats or sinks. */
-const REST: Record<"bench" | "floor" | "toy" | "other", { x: [number, number]; y: [number, number] }> = {
+export const REST: Record<RestZone, { x: [number, number]; y: [number, number] }> = {
   bench: { x: [10, 77], y: [56, 62] },
   toy: { x: [34, 52], y: [50, 62] },
   floor: { x: [3, 81], y: [88, 95] },
-  other: { x: [62, 93], y: [24, 26] }, // anywhere else lands on the shelf
+  other: { x: [62, 93], y: [24, 26] }, // the shelf, beside the tins
 };
+
+/**
+ * A tool let go over the wall rather than on a surface falls onto what is below it: the shelf
+ * if it is above the shelf, else the bench if it is over the bench, else the floor.
+ */
+export function fallZone(p: Point): RestZone {
+  if (p.x >= SHELF.x && p.x <= SHELF.x + SHELF.w && p.y <= SHELF.y + SHELF.h) return "other";
+  if (p.x >= BENCH.x && p.x <= BENCH.x + BENCH.w && p.y <= BENCH_TOP_Y) return "bench";
+  return "floor";
+}
 
 export function restPoint(zone: keyof typeof REST, p: Point): Point {
   const r = REST[zone];

@@ -3,7 +3,8 @@ import { HOOK_COUNT, TOOL_IDS, type StationSnapshot, type Tin, type ToolId } fro
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { buildSnapshot } from "../snapshot/buildSnapshot.ts";
 import type { ProjectDef, StepDef } from "../projects/projects.ts";
-import { HOOKS, SCRAP_SPOTS, restPoint, scrapRestPoint } from "./layout.ts";
+import { HOOKS, SCRAP_SPOTS, scrapRestPoint } from "./layout.ts";
+import { settleScrap, settleTool, type SettleScene } from "./settle.ts";
 import { cleanStart, homeHook, type Point, type ScrapPlace, type StationTraceState, type ToolLoc } from "./types.ts";
 
 /** Where a dragged or keyboard-moved tool is put down. */
@@ -100,10 +101,17 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       if (step.scraps) logger.log("scrap_spawn", { stationId, count: step.scraps });
     };
 
+    /** Spots where scraps are still to come (sawing steps not yet done): kept free of tools' grab areas. */
+    const settleScene = (): SettleScene => {
+      const s = get();
+      const sawing = project.steps.slice(s.stepsDone).some((st) => st.scraps);
+      return { tools: s.tools, scraps: s.scraps, reserved: sawing ? SCRAP_SPOTS : [] };
+    };
+
     const place = (tool: ToolId, target: ToolTarget): ToolLoc =>
       target.zone === "hook"
         ? { at: "hook", hook: nearestFreeHook(get().tools, target.hook, tool) }
-        : { at: target.zone, ...restPoint(target.zone, target) };
+        : settleTool(tool, target.zone, target, settleScene());
 
     return {
       ...cleanStart(stationId),
@@ -136,7 +144,8 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           to: loc.at,
           homeHook: loc.at === "hook" && loc.hook === homeHook(tool),
         });
-        if (loc.at !== "toy") return;
+        // the tool was used on the toy, wherever it then settles
+        if (target.zone !== "toy") return;
         const step = currentStep(get());
         if (!step || step.tool !== tool || get().painting) return;
         if (step.tin && !get().tins[step.tin]) return;
@@ -160,7 +169,10 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         if (locked()) return;
         const scrap = get().scraps.find((s) => s.id === id);
         if (!scrap || scrap.loc.at === "bin") return;
-        const loc = { at: target.zone, ...scrapRestPoint(target.zone, target) };
+        const loc =
+          target.zone === "bin"
+            ? { at: "bin" as const, ...scrapRestPoint("bin", target) }
+            : settleScrap(id, target.zone, target, settleScene());
         set({ scraps: get().scraps.map((s) => (s.id === id ? { ...s, loc } : s)) });
         if (target.zone === "bin") logger.log("scrap_clear", { stationId, count: 1, method: "drag" });
       },

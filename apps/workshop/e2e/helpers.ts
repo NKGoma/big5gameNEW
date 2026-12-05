@@ -41,6 +41,19 @@ export async function drag(page: Page, from: string, to: string, offset: { x?: n
   await page.waitForTimeout(120);
 }
 
+/** Drags with the mouse from the center of an element to a point of the scene, in scene percent. */
+export async function dragToScene(page: Page, from: string, to: { x: number; y: number }): Promise<void> {
+  const a = await page.locator(from).boundingBox();
+  const scene = await page.getByTestId("scene").boundingBox();
+  if (!a || !scene) throw new Error(`no box for ${from} or the scene`);
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 3 });
+  await page.mouse.move(scene.x + (scene.width * to.x) / 100, scene.y + (scene.height * to.y) / 100, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(120);
+}
+
 /** Builds the sailboat by dragging each tool onto the toy and choosing two colors. */
 export async function buildSailboat(page: Page): Promise<void> {
   const toy = '[data-testid="toy"]';

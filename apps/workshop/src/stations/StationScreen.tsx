@@ -20,7 +20,20 @@ import { ToolArt } from "../art/ToolArt.tsx";
 import { ToyArt } from "../art/ToyArt.tsx";
 import { TOOL_LABELS, tinLabel } from "../projects/projects.ts";
 import { DRAG_PROFILE } from "./interaction.ts";
-import { BENCH, BIN, FLOOR, HOOKS, PEGBOARD, TOY, WINDOW, SHELF, keyboardSpot, toolIndex, type Rect } from "./layout.ts";
+import {
+  BENCH,
+  BIN,
+  FLOOR,
+  HOOKS,
+  PEGBOARD,
+  TOY,
+  WINDOW,
+  SHELF,
+  fallZone,
+  keyboardSpot,
+  toolIndex,
+  type Rect,
+} from "./layout.ts";
 import { allStepsDone, currentStep, type StationStore, type ToolTarget } from "./store.ts";
 import type { Point, ScrapPlace, ToolLoc } from "./types.ts";
 
@@ -86,7 +99,7 @@ export function StationScreen({ store, onNext }: { store: StationStore; onNext: 
             ? { zone, ...p }
             : zone === "bin"
               ? { zone: "floor", ...p } // a tool dropped at the bin lands on the floor in front of it
-              : { zone: "other", ...p };
+              : { zone: fallZone(p), ...p }; // let go over the wall: it falls onto what is below
       st.dropTool(item.tool, target);
     } else {
       const to: ScrapPlace | null =
