@@ -35,7 +35,7 @@ SHORT_SESSION_MS = 60_000
 MAX_IDLE_SHARE = 0.5
 ZOOM_EPS = 1e-3
 
-DEFAULT_MANIFEST = Path(__file__).resolve().parent.parent / "app" / "public" / "artworks" / "manifest.json"
+DEFAULT_MANIFEST = Path(__file__).resolve().parent.parent / "apps" / "museum" / "public" / "artworks" / "manifest.json"
 
 # Every event type the game can log (packages/schema/src/events.ts). A test keeps them in sync.
 KNOWN_TYPES = frozenset(

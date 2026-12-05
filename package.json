@@ -1,21 +1,21 @@
 {
-  "name": "tiny-museum",
+  "name": "little-worlds",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "workspaces": [
     "packages/*",
-    "app",
+    "apps/*",
     "server"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "dev": "npm run dev -w app",
+    "dev": "npm run dev -w @little-worlds/museum",
     "dev:server": "npm run dev -w server",
-    "build": "npm run build -w app",
-    "typecheck": "tsc -p packages/schema && tsc -p app && tsc -p server && tsc -p scripts && tsc -p e2e",
+    "build": "npm run build -w @little-worlds/museum",
+    "typecheck": "tsc -p packages/schema && tsc -p packages/measurement && tsc -p apps/museum && tsc -p server && tsc -p scripts && tsc -p e2e",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

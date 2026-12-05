@@ -8,11 +8,11 @@ confirm. Each is implemented as configuration or a documented default; none is f
 | #   | Question                                                                                  | Current default                                                                                                                  | Where                                                              |
 | --- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | 1   | Exact rating question, scale anchors and counter display (Chamorro-Premuzic et al., 2009) | "How much do you like this painting?"; 1 = "Dislike very much", 4 = "Neither like nor dislike", 7 = "Like very much"; counter on | `research.config.json` → `ratingScale`                             |
-| 2   | Final 24 public-domain/CC0 artworks with consensual complexity pre-ratings                | 24 generated placeholders, `complexity: null`                                                                                    | `app/public/artworks/manifest.json`                                |
+| 2   | Final 24 public-domain/CC0 artworks with consensual complexity pre-ratings                | 24 generated placeholders, `complexity: null`                                                                                    | `apps/museum/public/artworks/manifest.json`                        |
 | 3   | Plaques (title/artist) in the walkthrough                                                 | on                                                                                                                               | `showPlaquesInWalkthrough`                                         |
 | 4   | Idle threshold                                                                            | 15,000 ms                                                                                                                        | `idleThresholdMs`                                                  |
 | 5   | Device policy for the pilot (PRD recommends desktop only)                                 | desktop + mobile                                                                                                                 | `allowedDevices`                                                   |
-| 6   | Consent text and debrief wording                                                          | placeholder text, `consentVersion: "TO_VERIFY"`, no debrief                                                                      | `app/public/consent.json`, `consentVersion`                        |
+| 6   | Consent text and debrief wording                                                          | placeholder text, `consentVersion: "TO_VERIFY"`, no debrief                                                                      | `apps/museum/public/consent.json`, `consentVersion`                |
 | 7   | Recruitment platform and completion redirect URL                                          | none (`""`)                                                                                                                      | `completionRedirectUrl` (supports `{pid}`, `{study}`, `{session}`) |
 | 8   | Hosting and data-retention rules for the logging server                                   | local NDJSON files under `server/data/`                                                                                          | `server/` (`DATA_DIR`)                                             |
 
@@ -99,3 +99,29 @@ confirm. Each is implemented as configuration or a documented default; none is f
 - **Debrief** (`consent.json` `debrief`) is shown on the end screen after the session is saved.
   With a completion redirect it is visible for only 1.2 s, so a long debrief belongs on the
   platform. Ethics board to decide.
+
+## Monorepo and the master GDD (Little Workshop M0)
+
+Points found while merging the GDD's universal guardrails and moving to the monorepo. None of
+them changed any behavior; each needs a decision.
+
+- **Universal guardrail 8 vs. the museum (opportunities encountered).** The museum logs no
+  `opportunity_encountered` event. Breadth variables (`n_unique_opened`, …) assume all 24
+  artworks are available from the moment the museum phase starts (the archive is one click away
+  and always visible), but a thumbnail scrolled out of view is never logged as seen. Is "archive
+  available" an encountered opportunity, or should thumbnail visibility be logged? Logging it
+  would add events to the museum, so it waits for a decision.
+- **Universal guardrail 2 vs. the museum's "n / 24" counter.** The counter shows progress
+  through the required rating task (Modes A/B), not a measured behavior, and the museum's own
+  guardrail 4 allows it. Kept; please confirm.
+- **Shared UI kit.** The GDD's layout has `packages/ui-kit` (consent, debrief, cozy components).
+  M0 did not create it (not in the M0 list); the consent screen still lives in `apps/museum`.
+  Proposal: extract consent/debrief into it in workshop M1, when the second app needs them.
+- **Schema for a second app.** `session_start.config` is still the museum's config and `mode`
+  is `A | B | C`. Workshop M1 adds `mode: "W"`, the `module: "workshop"` field and the
+  workshop config (workshop PRD §9–10) to `packages/schema`; `compute_metrics.py` will then
+  select rows by `module`.
+- **Names.** The GDD calls the repository `little-worlds/`, the workshop PRD `big-five-games/`.
+  Packages are now `@little-worlds/*`; the git repository itself is unchanged.
+- **Museum-only tooling at the root.** `scripts/` and `e2e/` still serve the museum only; the
+  workshop will get its own e2e specs and dev-server entry in M1.

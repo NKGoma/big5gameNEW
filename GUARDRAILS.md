@@ -1,8 +1,28 @@
 # Guardrails (hard rules)
 
-These come from PRD §13. They override feature requests, design ideas and implementation
-judgment. If something conflicts with them, the guardrail wins: flag the conflict, don't work
-around it.
+These override feature requests, design ideas and implementation judgment, in every location.
+If something conflicts with them, the guardrail wins: flag the conflict, don't work around it.
+
+The universal guardrails apply everywhere; each location adds its own. Where a universal rule and
+a location rule both apply, follow both. The stricter one decides.
+
+## Universal (all locations, research mode)
+
+From the master GDD (`docs/little-worlds-master-GDD.md` §6).
+
+1. No scores, profiles, percentiles or personality feedback during or after play until a scoring model is validated.
+2. No rewards, praise, achievements, unlocks, counters or progress bars tied to any measured behavior.
+3. No penalties, shame, disappointment or nudges for the opposite behavior.
+4. No skill, timing or puzzle demands in any measured activity.
+5. No hints that personality is measured during play, beyond the general consent text.
+6. No bots presented as people. No invented losses or gains for real participants.
+7. No lasting damage to anything the player created.
+8. Opportunities are logged as _encountered_ before they count; unencountered = missing, not "no".
+9. Every measured choice has a fully legitimate opposite. Opening the museum after 30 seconds, never tidying, spending the festival alone, keeping one's bonus, or flying on without checking the weather are all valid ways to play.
+
+## Tiny Museum (Openness)
+
+From `docs/tiny-museum-PRD.md` §13.
 
 The game must **never** include:
 
@@ -22,7 +42,7 @@ The game must **never** include:
 All paths through the game are equally legitimate. **Opening the museum after 30 seconds with
 "Fill for me" is a fully valid way to play.**
 
-## Manual checklist (run before closing every milestone)
+### Manual checklist (run before closing every milestone)
 
 Play each affected mode once on desktop and once in mobile emulation, then tick:
 
@@ -40,16 +60,34 @@ Play each affected mode once on desktop and once in mobile emulation, then tick:
 - [ ] Mode B ratings are not read by any museum code (unit test `modeB.no-dependency.test.tsx` passes). (12)
 - [ ] Lighting presets change the room only; artwork pixels are never filtered, tinted or cropped.
 
-## Known tension (flagged, not worked around)
+### Known tension (flagged, not worked around)
 
-- **Development placeholders print their id and style** on the card (PRD §6.4 asks for "flat-color
+- **Development placeholders print their id and style** on the card (museum PRD §6.4 asks for "flat-color
   cards showing the id and style"). That would break guardrail 9 with participants, so the
   placeholders are development-only: `npm run validate-manifest` warns while they are in place,
   and they must be replaced before any data collection. See OPEN_QUESTIONS.md.
 
-## Checklist record
+### Checklist record
 
-| Milestone | How it was run                                                                                                                                                                                                                                   | Result                                                                                                                                                                                                                      |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M6        | Claude played Modes A, B and C in desktop Chromium (1280×800) and Pixel 7 emulation, by Playwright scripts and screenshots, plus the automated suites (unit + e2e incl. axe).                                                                    | All items hold. M6 changes (SVG sound icons, mobile walkthrough pan, inert background under dialogs) are identical for every artwork and every museum. Not yet run by a person: see the playtest note in OPEN_QUESTIONS.md. |
-| M7        | Gameplay unchanged apart from consent wording now loaded from `consent.json` (same text). 10 scripted sessions (dry run) in all modes on desktop and phone emulation; `check-deploy` warns if consent wording mentions personality/Openness (8). | All items hold. The analysis lives outside the game: no score reaches the player (1, 5).                                                                                                                                    |
+| Milestone   | How it was run                                                                                                                                                                                                                                   | Result                                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M6          | Claude played Modes A, B and C in desktop Chromium (1280×800) and Pixel 7 emulation, by Playwright scripts and screenshots, plus the automated suites (unit + e2e incl. axe).                                                                    | All items hold. M6 changes (SVG sound icons, mobile walkthrough pan, inert background under dialogs) are identical for every artwork and every museum. Not yet run by a person: see the playtest note in OPEN_QUESTIONS.md. |
+| M7          | Gameplay unchanged apart from consent wording now loaded from `consent.json` (same text). 10 scripted sessions (dry run) in all modes on desktop and phone emulation; `check-deploy` warns if consent wording mentions personality/Openness (8). | All items hold. The analysis lives outside the game: no score reaches the player (1, 5).                                                                                                                                    |
+| Monorepo M0 | No gameplay change: files moved, measurement layer extracted to `packages/measurement`. Full unit, e2e (desktop + Pixel 7, incl. axe) and analysis suites re-run.                                                                                | All items hold; behavior and event logs unchanged.                                                                                                                                                                          |
+
+## Little Workshop (Conscientiousness)
+
+From `docs/little-workshop-PRD.md` §11. The game must **never**:
+
+1. Instruct, hint or nudge the player to tidy, put away, close or sweep, in text, voice, animation or tutorial.
+2. Contain a cleanup phase, a "clean workshop" bonus or any state where tidiness unlocks or speeds anything.
+3. Penalize mess: no spills, no lost tools, no slower building, no villager remarks.
+4. Give tidying actions more satisfying feedback than ordinary placement (PRD §5.7).
+5. Show any counter, meter or indicator of tidiness, tools stored or scraps left.
+6. Use shadow boards, tool silhouettes, "place here" outlines or labels on hooks. Storage must be visible and convenient but not a prompt.
+7. Make the finale, the toys or villager reactions depend on tidiness, sanding, train-set play or planning.
+8. Show villager disappointment about declined or unfulfilled requests.
+9. Include skill, timing, precision or puzzle elements in building.
+10. Reveal during play that personality is measured, or which behaviors matter.
+
+A manual checklist for the workshop is written in M1, with the first playable station.

@@ -1,9 +1,12 @@
 node_modules
 dist
 package-lock.json
-app/public/artworks
+apps/museum/public/artworks
 server/data
 analysis/sample_data
 test-results
 playwright-report
-PRD.md
+# specs are kept verbatim
+docs/little-worlds-master-GDD.md
+docs/tiny-museum-PRD.md
+docs/little-workshop-PRD.md

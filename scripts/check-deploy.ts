@@ -2,7 +2,7 @@
  * Pre-deployment check for a research build. Fails (exit 1) on anything that must not reach
  * participants; warns about things to double-check.
  *
- *   npm run check-deploy [-- --public app/public]
+ *   npm run check-deploy [-- --public apps/museum/public]
  *
  * Checks research.config.json, consent.json and the artwork manifest in the public folder that
  * will be built, plus the build environment (VITE_ALLOW_DEBUG).
@@ -10,7 +10,7 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConsentTextSchema, ResearchConfigSchema } from "@tiny-museum/schema";
+import { ConsentTextSchema, ResearchConfigSchema } from "@little-worlds/schema";
 import { validateManifestFile } from "./validate-manifest.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,7 +127,7 @@ export async function checkDeployDir(publicDir: string, env: Record<string, stri
 
 async function main(): Promise<void> {
   const i = process.argv.indexOf("--public");
-  const publicDir = resolve(i > 0 && process.argv[i + 1] ? process.argv[i + 1]! : join(root, "app", "public"));
+  const publicDir = resolve(i > 0 && process.argv[i + 1] ? process.argv[i + 1]! : join(root, "apps", "museum", "public"));
   const { errors, warnings } = await checkDeployDir(publicDir, process.env);
   for (const w of warnings) console.warn(`warning: ${w}`);
   if (errors.length > 0) {

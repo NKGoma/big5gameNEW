@@ -1,10 +1,23 @@
-# Tiny Museum
+# Little Worlds
 
-A short, cozy web game used in PhD research on game-based measurement of Openness to Experience
-(Artistic Interests). The player builds a small exhibition from 24 artworks; the game logs how
-they engage with the artworks. See [`PRD.md`](PRD.md) for the full specification,
+Cozy web games for PhD research on game-based measurement of the Big Five: five small places,
+each built around a different way personality shows in behavior. See
+[`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) for the whole project,
 [`GUARDRAILS.md`](GUARDRAILS.md) for the hard rules, and [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md)
 for decisions awaiting the research team.
+
+| Location        | Trait             | Spec                                                         | Code                     |
+| --------------- | ----------------- | ------------------------------------------------------------ | ------------------------ |
+| Tiny Museum     | Openness          | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum` (complete) |
+| Little Workshop | Conscientiousness | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (next)   |
+
+All apps share one measurement layer (`packages/schema`, `packages/measurement`) and one log
+server (`server/`).
+
+## Tiny Museum
+
+The player builds a small exhibition from 24 artworks; the game logs how they engage with the
+artworks.
 
 ## Quick start
 
@@ -23,7 +36,7 @@ To log to the local server:
 ALLOWED_ORIGINS=http://localhost:5173 npm run dev:server
 ```
 
-and set `"logEndpoint": "http://127.0.0.1:8787/events"` in `app/public/research.config.json`.
+and set `"logEndpoint": "http://127.0.0.1:8787/events"` in `apps/museum/public/research.config.json`.
 
 ## Checks
 
@@ -32,7 +45,7 @@ npm run check          # typecheck, lint, manifest validation, unit tests
 npm run test:e2e       # Playwright end-to-end tests
 npm run test:analysis  # analysis script tests (Python 3 + pandas)
 npm run dry-run        # 10 scripted sessions -> analysis/sample_data/ (metrics table)
-npm run check-deploy   # is app/public ready for participants?
+npm run check-deploy   # is apps/museum/public ready for participants?
 ```
 
 ## Analysis

@@ -1,11 +1,11 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import baseConfig from "../app/public/research.config.json" with { type: "json" };
-import baseConsent from "../app/public/consent.json" with { type: "json" };
+import baseConfig from "../apps/museum/public/research.config.json" with { type: "json" };
+import baseConsent from "../apps/museum/public/consent.json" with { type: "json" };
 import { checkDeploy, checkDeployDir } from "./check-deploy.ts";
 
-const publicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "app", "public");
+const publicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "museum", "public");
 
 const ready = {
   config: {

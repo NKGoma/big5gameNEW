@@ -17,7 +17,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npm run dev -w app -- --port ${E2E_APP_PORT} --strictPort`,
+      command: `npm run dev -w @little-worlds/museum -- --port ${E2E_APP_PORT} --strictPort`,
       url: `http://localhost:${E2E_APP_PORT}`,
       reuseExistingServer: !process.env.CI,
       stdout: "ignore",

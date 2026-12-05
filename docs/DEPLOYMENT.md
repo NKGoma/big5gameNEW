@@ -1,4 +1,4 @@
-# Running a study
+# Running a study (Tiny Museum)
 
 This guide takes Tiny Museum from the repository to participants. The game is a static site
 (Vite build) plus a small log server (Fastify) that appends events to NDJSON files.
@@ -14,18 +14,18 @@ participant browser ──(static files)── web host / CDN       https://game
 
 These are research decisions (see `OPEN_QUESTIONS.md`); the code ships with PRD defaults only.
 
-| What                                               | Where                                      | Status in the repository                                    |
-| -------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
-| 24 public-domain artworks + complexity pre-ratings | `app/public/artworks/` (manifest + images) | **Placeholders**: must be replaced                          |
-| Consent and debrief wording, approved version      | `app/public/consent.json`                  | **Placeholder**                                             |
-| Rating question, anchors, counter                  | `research.config.json` `ratingScale`       | PRD default, to verify                                      |
-| Idle threshold                                     | `idleThresholdMs`                          | 15000, to verify                                            |
-| Device policy                                      | `allowedDevices`                           | desktop + mobile; PRD recommends desktop only for the pilot |
-| Plaques in the walkthrough                         | `showPlaquesInWalkthrough`                 | true, to verify                                             |
+| What                                               | Where                                              | Status in the repository                                    |
+| -------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
+| 24 public-domain artworks + complexity pre-ratings | `apps/museum/public/artworks/` (manifest + images) | **Placeholders**: must be replaced                          |
+| Consent and debrief wording, approved version      | `apps/museum/public/consent.json`                  | **Placeholder**                                             |
+| Rating question, anchors, counter                  | `research.config.json` `ratingScale`               | PRD default, to verify                                      |
+| Idle threshold                                     | `idleThresholdMs`                                  | 15000, to verify                                            |
+| Device policy                                      | `allowedDevices`                                   | desktop + mobile; PRD recommends desktop only for the pilot |
+| Plaques in the walkthrough                         | `showPlaquesInWalkthrough`                         | true, to verify                                             |
 
 ### Artworks
 
-Replace the files in `app/public/artworks/` and edit `manifest.json` (schema in
+Replace the files in `apps/museum/public/artworks/` and edit `manifest.json` (schema in
 `packages/schema/src/manifest.ts`): 24 works, 6 per style, CC0 or public domain, with
 `width`/`height` of the full image, a `_thumb` version, and `complexity`. Bump `version`: it is
 logged in every `session_start`, and the analysis flags sessions whose manifest version differs.
@@ -38,7 +38,7 @@ Images: WebP, about 2048 px on the long side (≤ 400 KB) and 480 px thumbnails.
 
 ### Consent
 
-`app/public/consent.json` holds the consent screen (title, paragraphs, button labels) and an
+`apps/museum/public/consent.json` holds the consent screen (title, paragraphs, button labels) and an
 optional `debrief` shown on the end screen after the session is saved. Set `"placeholder": false`
 and give it a `version`; `research.config.json` `consentVersion` must be the same string (the game
 refuses to start otherwise), so the version logged in `consent_given` always names the text shown.
@@ -49,7 +49,7 @@ so a long debrief belongs on the recruitment platform instead.
 
 ## 2. Configuration
 
-`app/public/research.config.json` (copied into the build; can also be replaced on the host
+`apps/museum/public/research.config.json` (copied into the build; can also be replaced on the host
 after building):
 
 ```json
@@ -93,10 +93,10 @@ npm run check-deploy
 ```bash
 npm ci
 npm run check
-npm run build          # app/dist
+npm run build          # apps/museum/dist
 ```
 
-Serve `app/dist` from any static host over HTTPS. Set `base` in `app/vite.config.ts` if it lives
+Serve `apps/museum/dist` from any static host over HTTPS. Set `base` in `apps/museum/vite.config.ts` if it lives
 in a sub-path. Never set `VITE_ALLOW_DEBUG=true` for a participant build (`?debug=1` is ignored in
 production builds otherwise). Make sure `research.config.json` and `consent.json` are not cached
 for long (the game fetches them with `cache: "no-store"`; a CDN may still need a rule).
@@ -113,14 +113,14 @@ RATE_LIMIT_PER_MIN=300 \
 npx tsx server/src/main.ts
 ```
 
-| Variable             | Default                                 | Notes                                                           |
-| -------------------- | --------------------------------------- | --------------------------------------------------------------- |
-| `PORT` / `HOST`      | 8787 / 127.0.0.1                        | Keep it on localhost behind a reverse proxy                     |
-| `DATA_DIR`           | `server/data`                           | One folder per study, one file per UTC day                      |
-| `ALLOWED_ORIGINS`    | `allowedOrigins` from `RESEARCH_CONFIG` | Comma-separated exact origins                                   |
-| `RESEARCH_CONFIG`    | `app/public/research.config.json`       | Only read for `allowedOrigins`                                  |
-| `RATE_LIMIT_PER_MIN` | 300                                     | Per client IP. A session sends about one request per 5 s        |
-| `TRUST_PROXY`        | off                                     | Set to `1` behind a proxy so rate limits see the real client IP |
+| Variable             | Default                                   | Notes                                                           |
+| -------------------- | ----------------------------------------- | --------------------------------------------------------------- |
+| `PORT` / `HOST`      | 8787 / 127.0.0.1                          | Keep it on localhost behind a reverse proxy                     |
+| `DATA_DIR`           | `server/data`                             | One folder per study, one file per UTC day                      |
+| `ALLOWED_ORIGINS`    | `allowedOrigins` from `RESEARCH_CONFIG`   | Comma-separated exact origins                                   |
+| `RESEARCH_CONFIG`    | `apps/museum/public/research.config.json` | Only read for `allowedOrigins`                                  |
+| `RATE_LIMIT_PER_MIN` | 300                                       | Per client IP. A session sends about one request per 5 s        |
+| `TRUST_PROXY`        | off                                       | Set to `1` behind a proxy so rate limits see the real client IP |
 
 Put it behind a TLS-terminating reverse proxy (nginx, Caddy) that forwards `POST /events` and
 `GET /health`, and run it under a process manager (systemd, pm2, a container). Example Caddy:
@@ -152,7 +152,7 @@ implement `StorageAdapter` in `server/src/storage.ts`.
 ```bash
 python3 -m pip install -r analysis/requirements.txt
 python3 analysis/compute_metrics.py /srv/tiny-museum/data/pilot1/*.ndjson \
-  --manifest app/public/artworks/manifest.json -o metrics.csv
+  --manifest apps/museum/public/artworks/manifest.json -o metrics.csv
 ```
 
 See [`analysis/README.md`](../analysis/README.md) for the variable definitions and quality

@@ -11,10 +11,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { STYLES, type Manifest, type Style } from "@tiny-museum/schema";
+import { STYLES, type Manifest, type Style } from "@little-worlds/schema";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = join(root, "app", "public", "artworks");
+const outDir = join(root, "apps", "museum", "public", "artworks");
 
 const STYLE_HUES: Record<Style, number> = { renaissance: 28, impressionism: 190, cubism: 350, japanese: 95 };
 // width:height ratios, cycled within each style so layouts get exercised

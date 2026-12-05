@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateManifestFile } from "./validate-manifest.ts";
 
-const src = join(dirname(fileURLToPath(import.meta.url)), "..", "app", "public", "artworks");
+const src = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "museum", "public", "artworks");
 const dirs: string[] = [];
 afterEach(async () => {
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true });

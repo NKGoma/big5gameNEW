@@ -1,5 +1,24 @@
 # Changelog
 
+## Little Workshop M0 — Monorepo
+
+- Docs: `docs/little-worlds-master-GDD.md` and `docs/little-workshop-PRD.md` added; `PRD.md`
+  moved to `docs/tiny-museum-PRD.md`. `CLAUDE.md` points to the GDD and lists the location PRDs.
+- `GUARDRAILS.md`: universal guardrails (GDD §6) first, then Tiny Museum (unchanged), then
+  Little Workshop (workshop PRD §11).
+- `app/` → `apps/museum`. Packages renamed `@tiny-museum/*` → `@little-worlds/*`
+  (`@little-worlds/schema`, `@little-worlds/measurement`, `@little-worlds/museum`,
+  `@little-worlds/server`).
+- New `packages/measurement`: Logger, ActivityTracker, seeded rng, Transport, device info and a
+  generic `MeasurementSession` base class (app supplies its `session_start` payload and a
+  `beforeEnd` hook), with test doubles at `@little-worlds/measurement/testing`. The museum keeps
+  `MuseumSession` (archive order + artwork `ViewingTracker`) in `apps/museum/src/measurement`.
+- Paths updated in scripts, e2e, Playwright, Vitest, ESLint, the server default config path,
+  the analysis default manifest path and the docs. The no-`Math.random()` test also scans
+  `packages/measurement`.
+- No gameplay or event change: unit tests, the browser tests (desktop + mobile, incl.
+  accessibility scans), analysis tests and the dry run pass as before.
+
 ## M7 — Research deployment
 
 - `analysis/compute_metrics.py` (pandas): one row per participant with every PRD §12 candidate

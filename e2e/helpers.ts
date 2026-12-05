@@ -2,8 +2,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { GameEventSchema, type AnyGameEvent, type ResearchConfig } from "@tiny-museum/schema";
-import baseConfig from "../app/public/research.config.json" with { type: "json" };
+import { GameEventSchema, type AnyGameEvent, type ResearchConfig } from "@little-worlds/schema";
+import baseConfig from "../apps/museum/public/research.config.json" with { type: "json" };
 import { E2E_DATA_DIR, E2E_ENDPOINT } from "./env.ts";
 
 export function uniqueStudy(testInfo: TestInfo): string {

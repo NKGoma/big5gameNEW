@@ -1,5 +1,5 @@
 /**
- * Fails (exit 1) if app/public/artworks/manifest.json is not a valid 24-artwork set:
+ * Fails (exit 1) if apps/museum/public/artworks/manifest.json is not a valid 24-artwork set:
  * schema errors, count != 24, styles != 6 x 4, duplicate ids, missing files, or a
  * license other than CC0 / public-domain.
  *
@@ -8,7 +8,7 @@
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ManifestSchema, manifestProblems } from "@tiny-museum/schema";
+import { ManifestSchema, manifestProblems } from "@little-worlds/schema";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,7 +42,7 @@ export async function validateManifestFile(path: string): Promise<{ problems: st
 }
 
 async function main(): Promise<void> {
-  const path = resolve(process.argv[2] ?? join(root, "app", "public", "artworks", "manifest.json"));
+  const path = resolve(process.argv[2] ?? join(root, "apps", "museum", "public", "artworks", "manifest.json"));
   const { problems, warnings } = await validateManifestFile(path);
   if (warnings.length > 0) {
     const placeholders = warnings.filter((w) => w.includes("placeholder")).length;

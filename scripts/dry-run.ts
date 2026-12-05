@@ -19,8 +19,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices, type Browser, type Page } from "@playwright/test";
-import baseConfig from "../app/public/research.config.json" with { type: "json" };
-import { mulberry32 } from "../app/src/measurement/rng.ts";
+import baseConfig from "../apps/museum/public/research.config.json" with { type: "json" };
+import { mulberry32 } from "@little-worlds/measurement";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP_PORT = 5177;
@@ -377,7 +377,12 @@ async function main(): Promise<void> {
       ALLOWED_ORIGINS: `http://localhost:${APP_PORT}`,
       RATE_LIMIT_PER_MIN: "100000",
     }),
-    start(join(ROOT, "node_modules", ".bin", "vite"), ["--port", String(APP_PORT), "--strictPort"], {}, join(ROOT, "app")),
+    start(
+      join(ROOT, "node_modules", ".bin", "vite"),
+      ["--port", String(APP_PORT), "--strictPort"],
+      {},
+      join(ROOT, "apps", "museum"),
+    ),
   ];
   const browser = await chromium.launch();
   try {

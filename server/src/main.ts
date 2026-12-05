@@ -6,7 +6,7 @@
  *   HOST                (default 127.0.0.1)
  *   DATA_DIR            (default server/data)
  *   ALLOWED_ORIGINS     comma-separated; default: allowedOrigins from RESEARCH_CONFIG
- *   RESEARCH_CONFIG     path to research.config.json (default app/public/research.config.json)
+ *   RESEARCH_CONFIG     path to research.config.json (default apps/museum/public/research.config.json)
  *   RATE_LIMIT_PER_MIN  requests per IP per minute (default 300)
  *   TRUST_PROXY         "1" when running behind a reverse proxy (for correct client IPs)
  */
@@ -25,7 +25,7 @@ async function allowedOrigins(): Promise<string[]> {
       .map((s) => s.trim())
       .filter(Boolean);
   }
-  const path = resolve(process.env.RESEARCH_CONFIG ?? join(root, "app", "public", "research.config.json"));
+  const path = resolve(process.env.RESEARCH_CONFIG ?? join(root, "apps", "museum", "public", "research.config.json"));
   try {
     const cfg = JSON.parse(await readFile(path, "utf8")) as { allowedOrigins?: string[] };
     return cfg.allowedOrigins ?? [];

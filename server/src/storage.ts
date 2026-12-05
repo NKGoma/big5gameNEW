@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AnyGameEvent } from "@tiny-museum/schema";
+import type { AnyGameEvent } from "@little-worlds/schema";
 
 export interface AppendResult {
   stored: number;

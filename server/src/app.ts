@@ -1,6 +1,6 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
-import { EventBatchSchema, validateEvent, type AnyGameEvent } from "@tiny-museum/schema";
+import { EventBatchSchema, validateEvent, type AnyGameEvent } from "@little-worlds/schema";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { StorageAdapter } from "./storage.ts";
 

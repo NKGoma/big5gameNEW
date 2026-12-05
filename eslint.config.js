@@ -9,7 +9,7 @@ const noMathRandom = {
     {
       object: "Math",
       property: "random",
-      message: "Math.random() is banned in measurement-relevant code: use the seeded PRNG in src/measurement/rng.ts.",
+      message: "Math.random() is banned in measurement-relevant code: use the seeded PRNG in packages/measurement/src/rng.ts.",
     },
   ],
 };
@@ -25,7 +25,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["app/src/**/*.{ts,tsx}"],
+    files: ["apps/*/src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {
       "react-hooks/rules-of-hooks": "error",
@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["app/src/**/*.{ts,tsx}", "packages/**/*.ts", "server/src/**/*.ts"],
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/**/*.ts", "server/src/**/*.ts"],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: noMathRandom,
   },

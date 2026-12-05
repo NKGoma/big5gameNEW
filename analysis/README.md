@@ -10,7 +10,7 @@ python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
 python3 -m unittest discover -s analysis                # tests (npm run test:analysis)
 ```
 
-Options: `--manifest` (default `app/public/artworks/manifest.json`: styles and complexity
+Options: `--manifest` (default `apps/museum/public/artworks/manifest.json`: styles and complexity
 come from it, so use the manifest the study ran with) and `--complexity-split` (see below).
 
 `sample_data/` holds the output of `npm run dry-run`: 10 scripted bot sessions and their
