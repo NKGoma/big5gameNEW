@@ -2,8 +2,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { bootSession } from "./bootstrap.ts";
 import { makeAppData } from "./config/AppContext.tsx";
-import { ConfigError, fetchJson, parseConsent, parseManifest, resolveConfig } from "./config/loadConfig.ts";
-import { ErrorScreen } from "./modes/screens.tsx";
+import { ConfigError, ErrorScreen, fetchJson } from "@little-worlds/ui-kit";
+import { parseConsent, parseManifest, resolveConfig } from "./config/loadConfig.ts";
+import "@little-worlds/ui-kit/ui-kit.css";
 import "./styles.css";
 
 // No <StrictMode>: it double-invokes effects in development, which would make the event log of

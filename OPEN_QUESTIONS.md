@@ -119,15 +119,53 @@ the schema and per-app tooling are workshop M1 work.
 - **Universal guardrail 2 vs. the museum's "n / 24" counter. Decided:** not a conflict; kept.
   GUARDRAILS universal rule 2 now says it applies to voluntary measured behaviors, not to
   progress through required tasks that are identical across modes.
-- **Shared UI kit.** The GDD's layout has `packages/ui-kit` (consent, debrief, cozy components).
-  M0 did not create it (not in the M0 list); the consent screen still lives in `apps/museum`.
-  Proposal: extract consent/debrief into it in workshop M1, when the second app needs them.
-- **Schema for a second app.** `session_start.config` is still the museum's config and `mode`
-  is `A | B | C`. Workshop M1 adds `mode: "W"`, the `module: "workshop"` field and the
-  workshop config (workshop PRD §9–10) to `packages/schema`; `compute_metrics.py` will then
-  select rows by `module`.
+- **Shared UI kit. Done (workshop M1).** `packages/ui-kit` holds the consent, declined, end
+  (debrief), device and error screens, the debug console, the dialog, config helpers and the
+  session start/finish flow. The museum uses it with unchanged behavior and logs.
+- **Schema for a second app. Done (workshop M1).** `mode: "W"`, `session_start.module`
+  (`"museum"` added to the museum's, additive, still `v: 1`), `WorkshopConfigSchema` (PRD §10)
+  and the workshop events of PRD §9 that M1 uses. A schema check refuses events whose type, mode,
+  module and phase belong to different locations. `compute_metrics.py` splits by module
+  (`--module museum|workshop`; sessions without `module` are museum sessions).
 - **Names. Decided:** Little Worlds everywhere. The workshop PRD now says `little-worlds/` (the
   research team's corrected copy). Packages are `@little-worlds/*`; the git repository itself
   is unchanged.
-- **Museum-only tooling at the root.** `scripts/` and `e2e/` still serve the museum only; the
-  workshop will get its own e2e specs and dev-server entry in M1.
+- **Per-app tooling. Done (workshop M1).** e2e specs live in `apps/museum/e2e` and
+  `apps/workshop/e2e` (shared helpers in `scripts/e2e`); `npm run test:e2e -- --app museum|workshop`,
+  `npm run check-deploy -- --app workshop`. `validate-manifest` and `dry-run` are museum only and
+  refuse `--app workshop` (the workshop dry run is M8).
+
+## Little Workshop M1 (station core)
+
+Implementation choices made inside the workshop PRD for station 1. Each is a single place in the
+code (`apps/workshop/src/projects/projects.ts` or `stations/`) and easy to change.
+
+| Point                         | Choice in M1                                                                                                                                                                                            | Why / to confirm                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Step → tool                   | Sailboat: saw → hammer → clamp → brush. Locomotive: saw → screwdriver → hammer → brush. Birdhouse: saw → clamp → hammer → brush.                                                                        | PRD §5.5 lists the tools per project but not which step uses which. One tool per step keeps "exactly 4 of 6" (unit-tested).                         |
+| Which step needs which tin    | The fastener step (hammer for nails, screwdriver for screws) needs the fasteners tin open; the paint step needs the paint tin. Sawing and the clamp step need none.                                     | PRD: "each project requires opening both tins once".                                                                                                |
+| Tin must be open at step time | Dropping the right tool on the toy while the needed tin is closed does nothing; the tin then pulses softly (a building cue, the same as the first-tool pulse). It stops once the tin is open.           | Without a cue the player could be stuck. The pulse only ever invites _opening_, never closing. Confirm it is acceptable under workshop guardrail 1. |
+| Step badge on the toy         | A small badge on the toy shows the current step's tool icon, and the tin icon while that tin is closed. No text.                                                                                        | Tells the player what to do next without words. Same for every player.                                                                              |
+| `tool_pickup.from`            | Adds `"other"` to PRD §9's `hook / bench / floor / toy`, for a tool left on the shelf or elsewhere in the scene.                                                                                        | Schema is additive.                                                                                                                                 |
+| Drops outside the four places | A tool dropped on the bin lands on the floor in front of it; a tool dropped on the wall (not the pegboard) or the shelf is at `"other"`. Snapshot counts `other` as out (not stored).                   | "Dropping it anywhere leaves it there" (PRD §5.2).                                                                                                  |
+| Dropping on an occupied hook  | The tool goes to the nearest free hook (by position on the wall).                                                                                                                                       | A hook holds one tool. `home_hook` stays false unless the free hook is its own.                                                                     |
+| Keyboard play                 | A click or Enter on a tool or scrap opens a menu of destinations in alphabetical order: Bench, Floor, Hook n (free hooks), Shelf, Toy; scraps: Bench, Bin, Floor. Every destination is one action away. | Accessibility. The hook names appear only in the menu, never on the pegboard (guardrail 6). Confirm "Hook 1–6" is acceptable.                       |
+| Test                          | One Test per station; the button disappears after it is pressed. "Next project" appears after the animation (6.5 s; 2.5 s with reduced motion).                                                         | PRD §5.6. The `snapshot` `test_pressed` is taken at the press.                                                                                      |
+| "Next project" in M1          | Ends the session (thank-you screen), since stations 2–3 come in M2.                                                                                                                                     | Temporary.                                                                                                                                          |
+| Intro text, `TO VERIFY`       | "The village festival is in three days. Your workshop is ready. Let's make some toys." and a "Begin" button.                                                                                            | PRD open question 2 (intro wording). Neutral, no obligation framing.                                                                                |
+| Audio                         | None yet. Sound comes in M7 (polish), with one plain placement sound for every drop.                                                                                                                    | PRD §5.7, §16.                                                                                                                                      |
+| Sweep gesture                 | Pressing on an empty spot of the bench or floor and dragging sends every scrap the pointer passes within about 2.6 % × 4.2 % of the scene into the bin; one `scrap_clear {method: "sweep"}` per stroke. | PRD §5.4 gives no radius. Pilot whether it is too strict or too loose.                                                                              |
+| `msSinceTestPressed`          | Session time (`logger.now()`), including idle time.                                                                                                                                                     | Active time after the test is in the analysis (`active_ms_after_test`).                                                                             |
+| Toys at stations 2–3          | Placeholder drawing until M2.                                                                                                                                                                           | M2.                                                                                                                                                 |
+
+### Workshop PRD §17 open questions
+
+| #   | Question                                           | Where it lives now                                                                                               |
+| --- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1   | Self-Discipline observation window                 | `disciplineWindowMs`, default 180000; `check-deploy --app workshop` warns while it is the default. Used from M5. |
+| 2   | Wording of villager requests and the intro line    | Intro text above (`INTRO_TEXT` in `flow/WorkshopFlow.tsx`); requests in M3.                                      |
+| 3   | Sanding glow cue strength                          | M4.                                                                                                              |
+| 4   | Real-world criterion (paid follow-up task)         | Outside the game.                                                                                                |
+| 5   | Careful-responding indicators in the questionnaire | Outside the game.                                                                                                |
+| 6   | Retest interval                                    | Study design; `seedPolicy: "participant"` keeps the station identical on retest.                                 |
+| 7   | Consent and debrief text                           | `apps/workshop/public/consent.json` (placeholder; `check-deploy` refuses it).                                    |

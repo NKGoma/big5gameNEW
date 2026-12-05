@@ -1,0 +1,543 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { HOOK_COUNT, TINS, TOOL_IDS, type ToolId } from "@little-worlds/schema";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useStore } from "zustand";
+import { PropsBin, ScrapPiece, TinOnShelf } from "./props.tsx";
+import { BinArt, ScrapArt } from "../art/PropArt.tsx";
+import { ToolArt } from "../art/ToolArt.tsx";
+import { ToyArt } from "../art/ToyArt.tsx";
+import { TOOL_LABELS, tinLabel } from "../projects/projects.ts";
+import { DRAG_PROFILE } from "./interaction.ts";
+import { BENCH, BIN, FLOOR, HOOKS, PEGBOARD, TOY, WINDOW, SHELF, keyboardSpot, toolIndex, type Rect } from "./layout.ts";
+import { allStepsDone, currentStep, type StationStore, type ToolTarget } from "./store.ts";
+import type { Point, ScrapPlace, ToolLoc } from "./types.ts";
+
+/** Length of the Test animation (PRD §5.6: about 6–8 s); shorter with reduced motion. */
+export const TEST_ANIMATION_MS = 6500;
+export const TEST_ANIMATION_REDUCED_MS = 2500;
+
+type DragItem = { kind: "tool"; tool: ToolId } | { kind: "scrap"; id: number };
+type Zone = "toy" | "pegboard" | "bin" | "bench" | "floor" | "scene";
+/** When zones overlap, the smaller, more specific one wins. */
+const ZONE_PRIORITY: readonly Zone[] = ["toy", "pegboard", "bin", "bench", "floor", "scene"];
+
+const collision: CollisionDetection = (args) =>
+  pointerWithin(args).sort((a, b) => ZONE_PRIORITY.indexOf(a.id as Zone) - ZONE_PRIORITY.indexOf(b.id as Zone));
+
+const rectStyle = (r: Rect): CSSProperties => ({ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` });
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** The hook nearest to a point on the pegboard (the store then picks the nearest free one). */
+function hookAt(p: Point): number {
+  let best = 0;
+  for (let i = 1; i < HOOK_COUNT; i++) if (Math.abs(HOOKS[i]!.x - p.x) < Math.abs(HOOKS[best]!.x - p.x)) best = i;
+  return best;
+}
+
+export function StationScreen({ store, onNext }: { store: StationStore; onNext: () => void }) {
+  const s = useStore(store);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState<DragItem | null>(null);
+  const [menu, setMenu] = useState<DragItem | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_PROFILE.activationDistance } }));
+  const step = currentStep(s);
+  const done = allStepsDone(s);
+
+  const toScene = (clientX: number, clientY: number): Point => {
+    const r = sceneRef.current!.getBoundingClientRect();
+    return { x: ((clientX - r.left) / r.width) * 100, y: ((clientY - r.top) / r.height) * 100 };
+  };
+
+  const onDragStart = (e: DragStartEvent) => {
+    const item = e.active.data.current as DragItem;
+    setMenu(null);
+    setDragging(item);
+    if (item.kind === "tool") store.getState().pickUp(item.tool);
+  };
+
+  const onDragEnd = (e: DragEndEvent) => {
+    const item = e.active.data.current as DragItem;
+    setDragging(null);
+    const start = e.activatorEvent as PointerEvent;
+    const p = toScene(start.clientX + e.delta.x, start.clientY + e.delta.y);
+    const zone = (e.over?.id ?? null) as Zone | null;
+    const st = store.getState();
+    if (item.kind === "tool") {
+      if (zone === null) return st.returnTool(item.tool);
+      const target: ToolTarget =
+        zone === "pegboard"
+          ? { zone: "hook", hook: hookAt(p) }
+          : zone === "toy" || zone === "bench" || zone === "floor"
+            ? { zone, ...p }
+            : zone === "bin"
+              ? { zone: "floor", ...p } // a tool dropped at the bin lands on the floor in front of it
+              : { zone: "other", ...p };
+      st.dropTool(item.tool, target);
+    } else {
+      const to: ScrapPlace | null =
+        zone === "bin" ? "bin" : zone === "bench" || zone === "toy" ? "bench" : zone === "floor" ? "floor" : null;
+      if (to) st.moveScrap(item.id, { zone: to, ...p });
+    }
+  };
+
+  const onDragCancel = () => {
+    if (dragging?.kind === "tool") store.getState().returnTool(dragging.tool);
+    setDragging(null);
+  };
+
+  const startTest = () => {
+    if (!done || s.testPressedAt !== null) return;
+    store.getState().pressTest();
+    window.setTimeout(
+      () => store.getState().testFinished(),
+      prefersReducedMotion() ? TEST_ANIMATION_REDUCED_MS : TEST_ANIMATION_MS,
+    );
+  };
+
+  const pulseFirstTool = s.stationId === 1 && !s.anyPickup;
+  const needsTin = step?.tin && !s.tins[step.tin] ? step.tin : null;
+  const toyLabel = `${s.project.name}${step ? `. Next: ${needsTin ? `${tinLabel(needsTin, s.project.fasteners)} and ` : ""}${TOOL_LABELS[step.tool].toLowerCase()}` : ""}`;
+
+  return (
+    <main className="workshop" data-testid="station" data-station={s.stationId}>
+      <header className="workshop-bar">
+        <span className="workshop-bar-spacer" />
+        {done && s.testPressedAt === null && (
+          <button type="button" className="btn btn--primary" onClick={startTest} data-testid="test">
+            {s.project.testLabel}
+          </button>
+        )}
+        {s.testPressedAt !== null && !s.testing && (
+          <button type="button" className="btn btn--primary" onClick={onNext} data-testid="next-project">
+            Next project
+          </button>
+        )}
+      </header>
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        onDragCancel={onDragCancel}
+      >
+        <div className="scene-wrap">
+          <div className="scene" ref={sceneRef} data-testid="scene">
+            <Backdrop />
+            <DropZone id="scene" rect={{ x: 0, y: 0, w: 100, h: 100 }} className="zone--scene" />
+            <DropZone id="pegboard" rect={PEGBOARD} className="pegboard" testId="pegboard">
+              {HOOKS.map((h, i) => (
+                <span
+                  key={i}
+                  className="hook"
+                  style={{
+                    left: `${((h.x - PEGBOARD.x) / PEGBOARD.w) * 100}%`,
+                    top: `${((h.y - PEGBOARD.y) / PEGBOARD.h) * 100}%`,
+                  }}
+                />
+              ))}
+            </DropZone>
+            <div className="shelf" style={rectStyle(SHELF)} />
+            <SweepZone id="bench" rect={BENCH} store={store} toScene={toScene} className="zone--bench" />
+            <div className="bench" style={{ left: `${BENCH.x - 2}%`, width: `${BENCH.w + 4}%` }} aria-hidden="true">
+              <div className="bench-top" />
+              <div className="bench-leg bench-leg--l" />
+              <div className="bench-leg bench-leg--r" />
+            </div>
+            <SweepZone id="floor" rect={FLOOR} store={store} toScene={toScene} className="zone--floor" />
+            <DropZone id="bin" rect={BIN} className="bin" testId="bin">
+              <BinArt />
+            </DropZone>
+            <DropZone id="toy" rect={TOY} className={`toy ${step ? "is-current" : ""}`} testId="toy" label={toyLabel}>
+              <div key={s.buildTick} className={`toy-body ${s.buildTick > 0 ? "is-built" : ""}`}>
+                <ToyArt project={s.project} stage={s.stepsDone} paint={s.paint} />
+                {s.buildTick > 0 && <Sawdust />}
+              </div>
+              {step && !s.painting && (
+                <span className="step-badge" data-testid="step-badge" aria-hidden="true">
+                  {needsTin && <span className={`badge-tin badge-tin--${needsTin}`} />}
+                  <span className="badge-tool">
+                    <ToolArt tool={step.tool} />
+                  </span>
+                </span>
+              )}
+            </DropZone>
+
+            {TINS.map((tin) => (
+              <TinOnShelf key={tin} tin={tin} store={store} pulse={needsTin === tin} />
+            ))}
+            <PropsBin store={store} />
+            {s.scraps
+              .filter((x) => x.loc.at !== "bin")
+              .map((x) => (
+                <ScrapPiece
+                  key={x.id}
+                  id={x.id}
+                  loc={x.loc}
+                  hidden={dragging?.kind === "scrap" && dragging.id === x.id}
+                  onMenu={() => setMenu({ kind: "scrap", id: x.id })}
+                />
+              ))}
+            {TOOL_IDS.map((t) => (
+              <ToolPiece
+                key={t}
+                tool={t}
+                loc={s.tools[t]}
+                hidden={dragging?.kind === "tool" && dragging.tool === t}
+                pulse={pulseFirstTool && step?.tool === t}
+                onMenu={() => setMenu({ kind: "tool", tool: t })}
+              />
+            ))}
+
+            {s.painting && <PaintPicker store={store} />}
+            {menu && <MoveMenu item={menu} store={store} onClose={() => setMenu(null)} />}
+          </div>
+        </div>
+        <DragOverlay dropAnimation={null}>{dragging ? <DragGhost item={dragging} store={store} /> : null}</DragOverlay>
+      </DndContext>
+
+      {s.testing && <TestScene store={store} />}
+    </main>
+  );
+}
+
+function Backdrop() {
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <div className="window" style={rectStyle(WINDOW)}>
+        <span className="window-light" />
+      </div>
+      <div className="floor-boards" style={rectStyle(FLOOR)} />
+    </div>
+  );
+}
+
+function DropZone({
+  id,
+  rect,
+  className,
+  testId,
+  label,
+  children,
+}: {
+  id: Zone;
+  rect: Rect;
+  className?: string;
+  testId?: string;
+  label?: string;
+  children?: ReactNode;
+}) {
+  const { setNodeRef } = useDroppable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`zone ${className ?? ""}`}
+      style={rectStyle(rect)}
+      data-testid={testId}
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Bench and floor: drop zones that also take the sweep gesture. Pressing on an empty spot and
+ * dragging across scraps sends the scraps it passes into the bin (PRD §5.4), with the same
+ * plain treatment as any other placement.
+ */
+function SweepZone({
+  id,
+  rect,
+  store,
+  toScene,
+  className,
+}: {
+  id: "bench" | "floor";
+  rect: Rect;
+  store: StationStore;
+  toScene: (x: number, y: number) => Point;
+  className: string;
+}) {
+  const { setNodeRef } = useDroppable({ id });
+  const swept = useRef<Set<number> | null>(null);
+  const last = useRef<Point | null>(null);
+
+  const touch = (p: Point) => {
+    const prev = last.current ?? p;
+    last.current = p;
+    const steps = Math.max(1, Math.ceil(Math.hypot(p.x - prev.x, p.y - prev.y) / 1.5));
+    for (const scrap of store.getState().scraps) {
+      if (scrap.loc.at === "bin" || swept.current!.has(scrap.id)) continue;
+      for (let i = 0; i <= steps; i++) {
+        const x = prev.x + ((p.x - prev.x) * i) / steps;
+        const y = prev.y + ((p.y - prev.y) * i) / steps;
+        if (Math.abs(scrap.loc.x - x) < 2.6 && Math.abs(scrap.loc.y - y) < 4.2) {
+          swept.current!.add(scrap.id);
+          break;
+        }
+      }
+    }
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || e.target !== e.currentTarget) return;
+    swept.current = new Set();
+    last.current = null;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    touch(toScene(e.clientX, e.clientY));
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (swept.current) touch(toScene(e.clientX, e.clientY));
+  };
+  const onPointerUp = () => {
+    const ids = swept.current;
+    swept.current = null;
+    last.current = null;
+    if (ids && ids.size > 0) store.getState().sweep([...ids]);
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`zone zone--sweep ${className}`}
+      style={rectStyle(rect)}
+      data-testid={`zone-${id}`}
+      aria-hidden="true"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    />
+  );
+}
+
+function toolStyle(loc: ToolLoc): CSSProperties {
+  if (loc.at === "hook") {
+    const h = HOOKS[loc.hook]!;
+    return { left: `${h.x}%`, top: `${h.y}%` };
+  }
+  return { left: `${loc.x}%`, top: `${loc.y}%` };
+}
+
+function ToolPiece({
+  tool,
+  loc,
+  hidden,
+  pulse,
+  onMenu,
+}: {
+  tool: ToolId;
+  loc: ToolLoc;
+  hidden: boolean;
+  pulse: boolean;
+  onMenu: () => void;
+}) {
+  const { setNodeRef, listeners, attributes } = useDraggable({
+    id: `tool:${tool}`,
+    data: { kind: "tool", tool } satisfies DragItem,
+  });
+  const upright = loc.at === "hook";
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={`item tool ${upright ? "tool--upright" : "tool--flat"} ${hidden ? "is-lifted" : ""} ${pulse ? "is-pulsing" : ""}`}
+      style={{ ...toolStyle(loc), zIndex: upright ? 4 : 6 + toolIndex(tool) }}
+      aria-label={TOOL_LABELS[tool]}
+      aria-roledescription={attributes["aria-roledescription"]}
+      aria-describedby={attributes["aria-describedby"]}
+      aria-haspopup="menu"
+      data-testid={`tool-${tool}`}
+      data-at={loc.at}
+      onClick={onMenu}
+      {...listeners}
+    >
+      <ToolArt tool={tool} upright={upright} />
+    </button>
+  );
+}
+
+function DragGhost({ item, store }: { item: DragItem; store: StationStore }) {
+  const loc = useStore(store, (s) => (item.kind === "tool" ? s.tools[item.tool] : null));
+  if (item.kind === "scrap") {
+    return (
+      <div className="ghost ghost--scrap">
+        <ScrapArt variant={item.id} />
+      </div>
+    );
+  }
+  return (
+    <div className="ghost">
+      <ToolArt tool={item.tool} upright={loc?.at === "hook"} />
+    </div>
+  );
+}
+
+/** Building juice (PRD §5.7): a puff of sawdust when a step completes. Tidying never gets this. */
+function Sawdust() {
+  return (
+    <span className="sawdust" aria-hidden="true">
+      {Array.from({ length: 8 }, (_, i) => (
+        <span key={i} style={{ "--i": i } as CSSProperties} />
+      ))}
+    </span>
+  );
+}
+
+function PaintPicker({ store }: { store: StationStore }) {
+  const project = useStore(store, (s) => s.project);
+  const paint = useStore(store, (s) => s.paint);
+  return (
+    <div className="paint-picker" role="group" aria-label="Paint" data-testid="paint-picker">
+      {project.paintParts.map((part) => (
+        <div key={part.id} className="paint-row" role="radiogroup" aria-label={part.label}>
+          <span className="paint-part">{part.label}</span>
+          {project.colors.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={paint[part.id] === c.id}
+              aria-label={c.label}
+              className={`swatch ${paint[part.id] === c.id ? "is-on" : ""}`}
+              style={{ "--swatch": c.hex } as CSSProperties}
+              data-testid={`paint-${part.id}-${c.id}`}
+              onClick={() => store.getState().choosePaint(part.id, c.id)}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Destinations for the keyboard / click alternative to dragging, in fixed alphabetical order (PRD §13). */
+function destinations(
+  item: DragItem,
+  tools: Record<ToolId, ToolLoc>,
+): { label: string; go: (st: ReturnType<StationStore["getState"]>) => void }[] {
+  if (item.kind === "scrap") {
+    const spot = (z: "bench" | "floor") => keyboardSpot(z, TOOL_IDS.length + (item.id % 6));
+    return [
+      { label: "Bench", go: (st) => st.moveScrap(item.id, { zone: "bench", ...spot("bench") }) },
+      { label: "Bin", go: (st) => st.moveScrap(item.id, { zone: "bin", x: 0, y: 0 }) },
+      { label: "Floor", go: (st) => st.moveScrap(item.id, { zone: "floor", ...spot("floor") }) },
+    ];
+  }
+  const t = item.tool;
+  const move = (target: ToolTarget) => (st: ReturnType<StationStore["getState"]>) => {
+    st.pickUp(t);
+    st.dropTool(t, target);
+  };
+  const taken = new Set(
+    TOOL_IDS.filter((o) => o !== t && tools[o].at === "hook").map((o) => (tools[o] as { hook: number }).hook),
+  );
+  const hooks = Array.from({ length: HOOK_COUNT }, (_, i) => i)
+    .filter((i) => !taken.has(i))
+    .map((i) => ({ label: `Hook ${i + 1}`, go: move({ zone: "hook", hook: i }) }));
+  const i = toolIndex(t);
+  const list = [
+    { label: "Bench", go: move({ zone: "bench", ...keyboardSpot("bench", i) }) },
+    { label: "Floor", go: move({ zone: "floor", ...keyboardSpot("floor", i) }) },
+    ...hooks,
+    { label: "Shelf", go: move({ zone: "other", ...keyboardSpot("other", i) }) },
+    { label: "Toy", go: move({ zone: "toy", ...keyboardSpot("toy", i) }) },
+  ];
+  return list.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
+}
+
+function MoveMenu({ item, store, onClose }: { item: DragItem; store: StationStore; onClose: () => void }) {
+  const tools = useStore(store, (s) => s.tools);
+  const scraps = useStore(store, (s) => s.scraps);
+  const ref = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    opener.current = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
+  const close = () => {
+    onClose();
+    opener.current?.focus?.();
+  };
+  const anchor: Point =
+    item.kind === "tool"
+      ? tools[item.tool].at === "hook"
+        ? HOOKS[(tools[item.tool] as { hook: number }).hook]!
+        : (tools[item.tool] as Point)
+      : (scraps.find((x) => x.id === item.id)?.loc ?? { x: 50, y: 50 });
+  const name = item.kind === "tool" ? TOOL_LABELS[item.tool] : "Wood scrap";
+  return (
+    <div
+      ref={ref}
+      className="move-menu"
+      role="menu"
+      aria-label={`Move ${name.toLowerCase()} to`}
+      style={{ left: `${Math.min(80, anchor.x)}%`, top: `${Math.min(60, anchor.y + 4)}%` }}
+      data-testid="move-menu"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          close();
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+          const at = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+        }
+      }}
+    >
+      <p className="move-menu-title">{name}</p>
+      {destinations(item, tools).map((d) => (
+        <button
+          key={d.label}
+          type="button"
+          role="menuitem"
+          className="move-menu-item"
+          onClick={() => {
+            d.go(store.getState());
+            close();
+          }}
+        >
+          {d.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The reward moment (PRD §5.6): identical for every player, whatever the workshop looks like. */
+function TestScene({ store }: { store: StationStore }) {
+  const project = useStore(store, (s) => s.project);
+  const paint = useStore(store, (s) => s.paint);
+  return (
+    <div
+      className={`test-scene test-scene--${project.id}`}
+      data-testid="test-scene"
+      role="img"
+      aria-label={`${project.name} test`}
+    >
+      <div className="test-sky" />
+      <div className="test-water" />
+      <div className="test-toy">
+        <ToyArt project={project} stage={project.steps.length} paint={paint} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,203 @@
+import { GameEventSchema, TOOL_IDS, type AnyGameEvent, type ToolId } from "@little-worlds/schema";
+import { describe, expect, it } from "vitest";
+import { makeStation } from "../../test/fixtures.ts";
+import { homeHook } from "./types.ts";
+import type { StationStore } from "./store.ts";
+
+const ofType = <T extends AnyGameEvent["type"]>(events: readonly AnyGameEvent[], t: T) =>
+  events.filter((e) => e.type === t) as Extract<AnyGameEvent, { type: T }>[];
+
+/** Uses `tool` on the toy the way a drag would: pick up, drop on the toy. */
+function applyTool(store: StationStore, tool: ToolId) {
+  store.getState().pickUp(tool);
+  store.getState().dropTool(tool, { zone: "toy", x: 44, y: 55 });
+}
+
+/** Builds the sailboat without ever putting anything back. */
+function buildSailboat(store: StationStore) {
+  const s = () => store.getState();
+  applyTool(store, "saw");
+  s().toggleTin("fasteners");
+  applyTool(store, "hammer");
+  applyTool(store, "clamp");
+  s().toggleTin("paint");
+  applyTool(store, "brush");
+  s().choosePaint("hull", "red");
+  s().choosePaint("sail", "white");
+}
+
+describe("station store: building", () => {
+  it("logs station_enter, then each step with its tool; sawing spawns 6 scraps", () => {
+    const { store, events } = makeStation();
+    buildSailboat(store);
+    const ev = events();
+    expect(ofType(ev, "station_enter").map((e) => e.payload)).toEqual([{ stationId: 1 }]);
+    expect(ofType(ev, "step_complete").map((e) => [e.payload.step, e.payload.toolId])).toEqual([
+      ["saw_hull", "saw"],
+      ["assemble_hull", "hammer"],
+      ["attach_mast_sail", "clamp"],
+      ["paint", "brush"],
+    ]);
+    expect(ofType(ev, "scrap_spawn").map((e) => e.payload)).toEqual([{ stationId: 1, count: 6 }]);
+    expect(store.getState().scraps).toHaveLength(6);
+    expect(ofType(ev, "paint_choice").map((e) => [e.payload.part, e.payload.color])).toEqual([
+      ["hull", "red"],
+      ["sail", "white"],
+    ]);
+    for (const e of ev) expect(GameEventSchema.safeParse(e).success).toBe(true);
+  });
+
+  it("a step waits for its tin; the wrong tool on the toy just lies there", () => {
+    const { store, events } = makeStation();
+    applyTool(store, "saw");
+    applyTool(store, "hammer"); // nails tin still closed
+    expect(store.getState().stepsDone).toBe(1);
+    applyTool(store, "brush"); // not the current step
+    expect(store.getState().stepsDone).toBe(1);
+    expect(store.getState().tools.brush.at).toBe("toy");
+    store.getState().toggleTin("fasteners");
+    applyTool(store, "hammer");
+    expect(store.getState().stepsDone).toBe(2);
+    expect(ofType(events(), "tool_drop").map((e) => e.payload.to)).toEqual(["toy", "toy", "toy", "toy"]);
+  });
+
+  it("pickup and drop log where the tool came from and went, with the home hook", () => {
+    const { store, events } = makeStation();
+    const s = () => store.getState();
+    s().pickUp("saw");
+    s().dropTool("saw", { zone: "bench", x: 20, y: 60 });
+    s().pickUp("saw");
+    s().dropTool("saw", { zone: "floor", x: 20, y: 90 });
+    s().pickUp("saw");
+    s().dropTool("saw", { zone: "hook", hook: homeHook("hammer") }); // occupied: nearest free hook
+    s().pickUp("hammer");
+    s().dropTool("hammer", { zone: "hook", hook: homeHook("saw") });
+    expect(ofType(events(), "tool_pickup").map((e) => [e.payload.toolId, e.payload.from])).toEqual([
+      ["saw", "hook"],
+      ["saw", "bench"],
+      ["saw", "floor"],
+      ["hammer", "hook"],
+    ]);
+    const drops = ofType(events(), "tool_drop").map((e) => [e.payload.toolId, e.payload.to, e.payload.homeHook]);
+    expect(drops).toEqual([
+      ["saw", "bench", false],
+      ["saw", "floor", false],
+      ["saw", "hook", true], // the hammer's hook is taken; the only free one is the saw's own
+      ["hammer", "hook", true], // the saw's hook is taken again; the only free one is the hammer's own
+    ]);
+  });
+
+  it("two tools can never share a hook", () => {
+    const { store } = makeStation();
+    const s = () => store.getState();
+    s().pickUp("saw");
+    s().dropTool("saw", { zone: "bench", x: 20, y: 60 });
+    s().pickUp("hammer");
+    s().dropTool("hammer", { zone: "hook", hook: homeHook("saw") });
+    s().pickUp("saw");
+    s().dropTool("saw", { zone: "hook", hook: homeHook("saw") });
+    const hooks = TOOL_IDS.map((t) => s().tools[t])
+      .filter((l) => l.at === "hook")
+      .map((l) => (l as { hook: number }).hook);
+    expect(new Set(hooks).size).toBe(hooks.length);
+    expect(s().tools.hammer).toEqual({ at: "hook", hook: homeHook("saw") });
+    expect(s().tools.saw).toEqual({ at: "hook", hook: homeHook("hammer") });
+  });
+
+  it("a cancelled drag puts the tool back and logs the drop there", () => {
+    const { store, events } = makeStation();
+    store.getState().pickUp("clamp");
+    store.getState().returnTool("clamp");
+    expect(store.getState().tools.clamp).toEqual({ at: "hook", hook: homeHook("clamp") });
+    expect(ofType(events(), "tool_drop").map((e) => e.payload)).toEqual([
+      { toolId: "clamp", stationId: 1, to: "hook", homeHook: true },
+    ]);
+  });
+
+  it("scraps: drag one to the bin, sweep several; already cleared ones do not count again", () => {
+    const { store, events } = makeStation();
+    applyTool(store, "saw");
+    const s = () => store.getState();
+    s().moveScrap(0, { zone: "floor", x: 30, y: 90 });
+    s().moveScrap(1, { zone: "bin", x: 0, y: 0 });
+    s().sweep([1, 2, 3]);
+    s().sweep([2]);
+    expect(ofType(events(), "scrap_clear").map((e) => [e.payload.count, e.payload.method])).toEqual([
+      [1, "drag"],
+      [2, "sweep"],
+    ]);
+    expect(
+      s()
+        .scraps.filter((x) => x.loc.at !== "bin")
+        .map((x) => x.id),
+    ).toEqual([0, 4, 5]);
+  });
+});
+
+describe("station store: Test and leaving", () => {
+  it("Test is only possible when every step is done; it logs test_pressed and one test snapshot", () => {
+    const { store, events } = makeStation();
+    store.getState().pressTest();
+    expect(ofType(events(), "test_pressed")).toHaveLength(0);
+    buildSailboat(store);
+    store.getState().pressTest();
+    store.getState().pressTest();
+    expect(ofType(events(), "test_pressed")).toHaveLength(1);
+    const snaps = ofType(events(), "snapshot");
+    expect(snaps.map((e) => e.payload.trigger)).toEqual(["test"]);
+    expect(snaps[0]!.payload.msSinceTestPressed).toBe(0);
+  });
+
+  it("the leave snapshot is emitted exactly once, then station_leave; the station is then frozen", () => {
+    const { store, events, time } = makeStation();
+    buildSailboat(store);
+    store.getState().pressTest();
+    expect(store.getState().leave()).toBe(false); // still testing
+    store.getState().testFinished();
+    time.advance(4000);
+    expect(store.getState().leave()).toBe(true);
+    expect(store.getState().leave()).toBe(false);
+    const ev = events();
+    const leave = ofType(ev, "snapshot").filter((e) => e.payload.trigger === "leave");
+    expect(leave).toHaveLength(1);
+    expect(leave[0]!.payload.msSinceTestPressed).toBe(4000);
+    expect(ev.at(-1)!.type).toBe("station_leave");
+    store.getState().toggleTin("paint");
+    expect(ofType(events(), "tin_toggle")).toHaveLength(2); // nothing after leaving
+  });
+
+  it("never tidying: everything used stays out", () => {
+    const { store, events } = makeStation();
+    buildSailboat(store);
+    store.getState().pressTest();
+    store.getState().testFinished();
+    store.getState().leave();
+    const snap = ofType(events(), "snapshot").find((e) => e.payload.trigger === "leave")!.payload;
+    expect(snap).toMatchObject({ requiredToolsStored: 0, tinsOpen: 2, scrapsSpawned: 6, scrapsRemaining: 6, clutterItems: 12 });
+  });
+
+  it("tidying everything after the test: return rate 1, tins closed, scraps cleared", () => {
+    const { store, events } = makeStation();
+    const s = () => store.getState();
+    buildSailboat(store);
+    s().pressTest();
+    s().testFinished();
+    for (const t of ["saw", "hammer", "clamp", "brush"] as const) {
+      s().pickUp(t);
+      s().dropTool(t, { zone: "hook", hook: homeHook(t) });
+    }
+    s().toggleTin("fasteners");
+    s().toggleTin("paint");
+    s().sweep(s().scraps.map((x) => x.id));
+    s().leave();
+    const snaps = ofType(events(), "snapshot").map((e) => e.payload);
+    expect(snaps.find((p) => p.trigger === "test")).toMatchObject({ requiredToolsStored: 0, tinsOpen: 2, scrapsRemaining: 6 });
+    expect(snaps.find((p) => p.trigger === "leave")).toMatchObject({
+      requiredToolsStored: 4,
+      requiredToolsOnHomeHook: 4,
+      tinsOpen: 0,
+      scrapsRemaining: 0,
+      clutterItems: 0,
+    });
+  });
+});

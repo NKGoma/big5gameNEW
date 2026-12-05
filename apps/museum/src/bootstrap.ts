@@ -1,6 +1,7 @@
 import type { Manifest, ResearchConfig } from "@little-worlds/schema";
 import type { InitialStep } from "./App.tsx";
-import { deviceClass, uuidV4, type ValidationPolicy } from "@little-worlds/measurement";
+import { uuidV4, type ValidationPolicy } from "@little-worlds/measurement";
+import { startSession } from "@little-worlds/ui-kit";
 import { MuseumSession } from "./measurement/session.ts";
 
 export interface BootArgs {
@@ -12,8 +13,8 @@ export interface BootArgs {
 }
 
 /**
- * Creates the measurement session and decides the first screen. Everything here runs once,
- * outside React, so no event can be logged twice by a re-render.
+ * Creates the measurement session and decides the first screen (startSession in
+ * @little-worlds/ui-kit). The archive order is logged once the device is allowed, before consent.
  */
 export function bootSession(args: BootArgs): { session: MuseumSession; initialStep: InitialStep } {
   const sessionId = uuidV4();
@@ -26,21 +27,6 @@ export function bootSession(args: BootArgs): { session: MuseumSession; initialSt
     appVersion: args.appVersion,
     validation: args.validation,
   });
-  session.start();
-  session.attachPageLifecycle();
-
-  if (!args.config.allowedDevices.includes(deviceClass())) {
-    // PRD §11: friendly screen, log device_info only (no consent screen is reached).
-    session.enableTransport();
-    void session.transport.flush(true);
-    return { session, initialStep: "device-blocked" };
-  }
-
-  session.logArchiveOrder();
-  if (!args.config.showConsent) {
-    session.enableTransport();
-    session.enterPhase("intro");
-    return { session, initialStep: "intro" };
-  }
-  return { session, initialStep: "consent" };
+  const initialStep = startSession(session, { beforeConsent: () => session.logArchiveOrder() });
+  return { session, initialStep };
 }

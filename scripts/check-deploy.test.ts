@@ -3,9 +3,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import baseConfig from "../apps/museum/public/research.config.json" with { type: "json" };
 import baseConsent from "../apps/museum/public/consent.json" with { type: "json" };
+import workshopConfig from "../apps/workshop/public/research.config.json" with { type: "json" };
+import workshopConsent from "../apps/workshop/public/consent.json" with { type: "json" };
 import { checkDeploy, checkDeployDir } from "./check-deploy.ts";
 
-const publicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "museum", "public");
+const appsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps");
+const publicDir = join(appsDir, "museum", "public");
 
 const ready = {
   config: {
@@ -75,5 +78,55 @@ describe("check-deploy", () => {
       consent: { ...ready.consent, paragraphs: ["This game measures your personality."] },
     });
     expect(warnings.join("\n")).toMatch(/guardrail 8/);
+  });
+});
+
+describe("check-deploy --app workshop", () => {
+  const production = {
+    studyId: "pilot1",
+    consentVersion: "ethics-2027-01",
+    logEndpoint: "https://log.example.org/events",
+    allowedOrigins: ["https://game.example.org"],
+    completionRedirectUrl: "https://platform.example/done?pid={pid}",
+  };
+  const readyWorkshop = {
+    app: "workshop" as const,
+    config: { ...workshopConfig, ...production },
+    consent: { ...workshopConsent, version: "ethics-2027-01", placeholder: false },
+    manifestProblems: [],
+    manifestWarnings: [],
+    env: {},
+  };
+
+  it("the workshop as shipped is not ready for participants, for the right reasons", async () => {
+    const { errors } = await checkDeployDir(join(appsDir, "workshop", "public"), {}, "workshop");
+    const text = errors.join("\n");
+    expect(text).toMatch(/studyId is "dev"/);
+    expect(text).toMatch(/consentVersion/);
+    expect(text).toMatch(/logEndpoint is empty/);
+    expect(text).toMatch(/allowedOrigins is empty/);
+    expect(text).toMatch(/consent.json is still the placeholder/);
+    expect(text).not.toMatch(/manifest/);
+  });
+
+  it("a complete workshop setup passes, with the TO VERIFY defaults as warnings", () => {
+    const { errors, warnings } = checkDeploy(readyWorkshop);
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([expect.stringMatching(/disciplineWindowMs/), expect.stringMatching(/idleThresholdMs/)]);
+    const confirmed = checkDeploy({
+      ...readyWorkshop,
+      config: { ...readyWorkshop.config, disciplineWindowMs: 120000, idleThresholdMs: 20000 },
+    });
+    expect(confirmed).toEqual({ errors: [], warnings: [] });
+  });
+
+  it("flags a museum config passed as the workshop's, and the experimental planning aids", () => {
+    const wrong = checkDeploy({ ...readyWorkshop, config: { ...ready.config } });
+    expect(wrong.errors.join("\n")).toMatch(/research.config.json is invalid/);
+    const aids = checkDeploy({
+      ...readyWorkshop,
+      config: { ...readyWorkshop.config, modules: { ...readyWorkshop.config.modules, planningAids: true } },
+    });
+    expect(aids.warnings.join("\n")).toMatch(/planningAids is on/);
   });
 });

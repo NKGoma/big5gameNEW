@@ -4,7 +4,7 @@ import {
   type AnyGameEvent,
   type EventType,
   type GameEvent,
-  type Mode,
+  type EnvelopeMode as Mode,
   type PayloadFor,
 } from "@little-worlds/schema";
 import type { SessionClock } from "./env.ts";
@@ -65,7 +65,7 @@ export class Logger {
     };
     const result = validateEvent(candidate);
     if (!result.ok) {
-      const msg = `[tiny-museum] invalid "${type}" event: ${result.error}`;
+      const msg = `[little-worlds] invalid "${type}" event: ${result.error}`;
       if (this.opts.validation === "throw") throw new Error(msg);
       console.warn(msg);
       return null;

@@ -1,45 +1,25 @@
-import { useState } from "react";
-import { completionUrl } from "../config/loadConfig.ts";
-import type { MuseumSession } from "../measurement/session.ts";
+import { ConsentScreen as KitConsentScreen, EndScreen as KitEndScreen, type FinishState } from "@little-worlds/ui-kit";
 import { useApp } from "../config/AppContext.tsx";
 
-/**
- * Consent wording comes from public/consent.json (ethics board, OPEN_QUESTIONS #6). It must
- * describe the study in general terms only: never mention personality or what behavior is
- * measured (guardrail 8).
- */
+export {
+  DeclinedScreen,
+  DeviceBlockedScreen,
+  ErrorScreen,
+  finishSession,
+  useFinish,
+  type FinishState,
+} from "@little-worlds/ui-kit";
+
+/** The shared consent screen (@little-worlds/ui-kit) with the museum's consent.json wording. */
 export function ConsentScreen({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
   const { consent } = useApp();
-  return (
-    <main className="screen screen--paper" data-testid="consent">
-      <div className="card prose">
-        <h1>{consent.title}</h1>
-        {consent.placeholder && <p className="todo-note">[Consent text to be supplied by the ethics board — TO VERIFY]</p>}
-        {consent.paragraphs.map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
-        <div className="actions">
-          <button type="button" className="btn btn--primary" onClick={onAccept}>
-            {consent.agreeLabel}
-          </button>
-          <button type="button" className="btn btn--quiet" onClick={onDecline}>
-            {consent.declineLabel}
-          </button>
-        </div>
-      </div>
-    </main>
-  );
+  return <KitConsentScreen consent={consent} onAccept={onAccept} onDecline={onDecline} />;
 }
 
-export function DeclinedScreen() {
-  return (
-    <main className="screen screen--paper" data-testid="declined">
-      <div className="card prose">
-        <h1>Thank you</h1>
-        <p>You have chosen not to take part. You can close this window now.</p>
-      </div>
-    </main>
-  );
+/** The shared thank-you / debrief screen with the museum's wording and redirect setting. */
+export function EndScreen({ state }: { state: FinishState }) {
+  const { config, consent } = useApp();
+  return <KitEndScreen state={state} consent={consent} redirect={config.completionRedirectUrl.trim() !== ""} />;
 }
 
 const INTRO_TEXT = {
@@ -69,73 +49,4 @@ export function IntroScreen({ onBegin }: { onBegin: () => void }) {
       </div>
     </main>
   );
-}
-
-export type FinishState = "saving" | "saved" | "unsaved";
-
-/** Logs session_end, flushes the queue, then redirects (if configured). */
-export async function finishSession(session: MuseumSession, onState: (s: FinishState) => void): Promise<void> {
-  session.enterPhase("end");
-  onState("saving");
-  let ok: boolean;
-  try {
-    ok = await session.finish();
-  } catch {
-    ok = false;
-  }
-  onState(ok ? "saved" : "unsaved");
-  const template = session.config.completionRedirectUrl.trim();
-  if (template) {
-    const url = completionUrl(template, {
-      pid: session.participantId,
-      study: session.config.studyId,
-      session: session.sessionId,
-    });
-    window.setTimeout(() => window.location.assign(url), 1200);
-  }
-}
-
-export function EndScreen({ state }: { state: FinishState }) {
-  const { config, consent } = useApp();
-  const redirect = config.completionRedirectUrl.trim() !== "";
-  return (
-    <main className="screen screen--paper" data-testid="end" data-state={state}>
-      <div className="card prose center">
-        <h1>Thank you!</h1>
-        {state === "saving" && <p aria-live="polite">Saving…</p>}
-        {state !== "saving" && redirect && <p aria-live="polite">Taking you back…</p>}
-        {state !== "saving" && !redirect && <p aria-live="polite">You can close this window now.</p>}
-        {/* the debrief is shown only once the session has ended and been saved (or failed to) */}
-        {state !== "saving" && consent.debrief.map((p, i) => <p key={i}>{p}</p>)}
-      </div>
-    </main>
-  );
-}
-
-export function DeviceBlockedScreen() {
-  return (
-    <main className="screen screen--paper" data-testid="device-blocked">
-      <div className="card prose center">
-        <h1>Please play on a computer</h1>
-        <p>This game is designed for a computer with a mouse or trackpad. Please open this link on a computer.</p>
-      </div>
-    </main>
-  );
-}
-
-export function ErrorScreen({ message }: { message: string }) {
-  return (
-    <main className="screen screen--paper" data-testid="error">
-      <div className="card prose">
-        <h1>Something went wrong</h1>
-        <p>The game could not start. Please try reloading the page.</p>
-        <pre className="error-detail">{message}</pre>
-      </div>
-    </main>
-  );
-}
-
-export function useFinish() {
-  const [state, setState] = useState<FinishState>("saving");
-  return { state, setState };
 }

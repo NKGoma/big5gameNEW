@@ -1,7 +1,9 @@
 /**
  * M7 dry run: 10 scripted test sessions against a local game + log server, then the analysis.
  *
- *   npm run dry-run
+ *   npm run dry-run [-- --app museum]
+ *
+ * Museum only for now: the workshop bots come with the workshop's own dry run (workshop M8).
  *
  * Starts the Vite dev server and the log server on spare ports, plays 10 sessions in headless
  * Chromium (3 in Mode A, 3 in Mode B, 4 in Mode C; desktop and phone emulation), waits until every
@@ -21,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, devices, type Browser, type Page } from "@playwright/test";
 import baseConfig from "../apps/museum/public/research.config.json" with { type: "json" };
 import { mulberry32 } from "@little-worlds/measurement";
+import { APPS, appArg } from "./app-arg.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP_PORT = 5177;
@@ -382,6 +385,9 @@ async function serverLines(dataDir: string): Promise<string[]> {
 }
 
 async function main(): Promise<void> {
+  if (appArg(process.argv.slice(2), { allowed: APPS }).includes("workshop")) {
+    throw new Error("the workshop dry run comes in workshop M8; use --app museum");
+  }
   const dataDir = await mkdtemp(join(tmpdir(), "tiny-museum-dryrun-"));
   const endpoint = `http://127.0.0.1:${SERVER_PORT}/events`;
   const children = [

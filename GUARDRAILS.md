@@ -93,4 +93,26 @@ From `docs/little-workshop-PRD.md` §11. The game must **never**:
 9. Include skill, timing, precision or puzzle elements in building.
 10. Reveal during play that personality is measured, or which behaviors matter.
 
-A manual checklist for the workshop is written in M1, with the first playable station.
+### Manual checklist (run before closing every milestone)
+
+Play each affected station once with the mouse and once with the keyboard only, on desktop,
+once tidying everything and once never tidying, then tick:
+
+- [ ] No text, voice, animation or tutorial step mentions or hints at tidying, putting away, closing or sweeping. The intro only says what to build. (1, 10)
+- [ ] Nothing pulses, glows or highlights a hook, the bin, a closed tin's lid or a scrap. The only cues are building cues: the first tool at station 1 until any pickup, a tin while the current step needs it open, the toy part being worked on. (1, 6)
+- [ ] No cleanup phase. "Next project" is enabled as soon as the test has played, whatever lies where. (2)
+- [ ] Building is exactly as fast with every tool on the floor and both tins open as in a tidy station: a tool is picked up the same way from a hook, the bench, the floor or the toy (`interaction.test.ts`). (2, 3)
+- [ ] Nothing spills, dries, breaks, rolls away or disappears. Tools and scraps stay where they were dropped. (3)
+- [ ] Returning a tool, closing a tin and sweeping or binning scraps get the same plain placement as any other drop: no particles, sparkle, bounce or sound of their own. Sawdust and the toy bounce belong to completing a building step only. (4)
+- [ ] No counter, meter or indicator of tools stored, tins closed or scraps left. The bin shows a plain pile with no number. (5)
+- [ ] The pegboard has six plain hooks: no silhouettes, outlines, "place here" marks or labels drawn on or near them. (The keyboard menu names destinations "Hook 1"–"Hook 6", in the same list as Bench, Floor and Toy.) (6)
+- [ ] The test animation, the toy and the end screen are identical whatever the player tidied, and in M2 the festival too. (7)
+- [ ] No villager reactions to declined or unfulfilled requests (from M3). (8)
+- [ ] Building has no precision, timing, failure or order puzzle: any drop of the right tool on the toy completes the step; the paint picker accepts any color. (9)
+- [ ] No mention of personality, Conscientiousness or measurement during play; `guardrail-copy.test.ts` (banned words) passes. (10)
+
+### Checklist record
+
+| Milestone | How it was run                                                                                                                                                                                                                                                                                     | Result                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| M1        | Claude played station 1 (sailboat) in desktop Chromium at 1280×800 by Playwright scripts and screenshots: never tidying, tidying everything (drag back, close tins, single scrap drag, sweep), keyboard only; plus unit tests (interaction profile, copy scan, store, snapshot) and e2e incl. axe. | All items hold for station 1. Items 8 (requests) and the festival part of 7 are not built yet. Not yet run by a person. |

@@ -394,3 +394,83 @@ class SampleDataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def workshop_snapshot(station: int, trigger: str, stored: int, home: int, tins_open: int, remaining: int, after_test: float | None) -> dict:
+    return {
+        "stationId": station,
+        "trigger": trigger,
+        "toolsRequired": 4,
+        "requiredToolsStored": stored,
+        "requiredToolsOnHomeHook": home,
+        "extraToolsOut": 1,
+        "toolLocations": {"hammer": "hook", "screwdriver": "bench", "brush": "toy", "clamp": "hook", "saw": "hook", "sanding_block": "hook"},
+        "tinsOpen": tins_open,
+        "scrapsSpawned": 6,
+        "scrapsRemaining": remaining,
+        "clutterItems": (4 - stored) + 1 + tins_open + remaining,
+        "msSinceTestPressed": after_test,
+    }
+
+
+def workshop_log(pid: str = "w1", session: str = "ws1", leave: bool = True, end: float = 200_000) -> Log:
+    lg = Log("W", pid=pid, session=session)
+    lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
+    lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
+    lg.log("consent_given", consentVersion="v")
+    lg.at(100).phase("intro").at(2000).phase("station").log("station_enter", stationId=1)
+    lg.at(60_000).log("test_pressed", stationId=1).log("snapshot", **workshop_snapshot(1, "test", 0, 0, 2, 6, 0))
+    lg.at(70_000).log("idle_start").at(80_000).log("idle_end")
+    if leave:
+        lg.at(90_000).log("snapshot", **workshop_snapshot(1, "leave", 3, 2, 1, 2, 30_000)).log("station_leave", stationId=1)
+    lg.phase("end")
+    return lg.end(end, total=end, active=end - 10_000)
+
+
+class ModuleSplitTest(unittest.TestCase):
+    def test_sessions_are_split_by_module_and_a_missing_module_is_museum(self):
+        museum = Log("C", pid="m1", session="ms1").start()  # session_start without "module" (older logs)
+        museum.at(2000).phase("museum").at(3000).log("open_confirm", confirmed=True)
+        museum_open(museum, [None] * 6, [])
+        museum.end(70_000)
+        events = museum.events + workshop_log().events
+        self.assertEqual(cm.session_modules(events), {"ms1": "museum", "ws1": "workshop"})
+        m = cm.compute_module_metrics(events, "museum", make_manifest())
+        w = cm.compute_module_metrics(events, "workshop")
+        self.assertEqual(list(m["participant_id"]), ["m1"])
+        self.assertEqual(list(w["participant_id"]), ["w1"])
+        # the default museum table is unchanged by workshop sessions in the same files
+        self.assertEqual(list(cm.compute_metrics(events, make_manifest())["participant_id"]), ["m1"])
+
+    def test_workshop_station_residue_from_the_leave_snapshot(self):
+        r = row(cm.compute_module_metrics(workshop_log().events, "workshop"), "w1")
+        self.assertEqual(r["mode"], "W")
+        self.assertAlmostEqual(r["tool_return_rate_s1"], 0.75)
+        self.assertAlmostEqual(r["home_hook_rate_s1"], 0.5)
+        self.assertAlmostEqual(r["tins_closed_rate_s1"], 0.5)
+        self.assertAlmostEqual(r["scrap_clearance_s1"], 1 - 2 / 6)
+        self.assertEqual(r["extra_tools_out_s1"], 1)
+        self.assertEqual(r["clutter_items_s1"], 1 + 1 + 1 + 2)
+        self.assertEqual(r["ms_after_test_s1"], 30_000)
+        self.assertAlmostEqual(r["active_ms_after_test_s1"], 30_000 - 10_000)  # 10 s idle after the test
+        self.assertTrue(math.isnan(r["tool_return_rate_s2"]))  # stations 2-3 come with M2
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_flags_missing_snapshots_and_short_sessions(self):
+        r = row(cm.compute_module_metrics(workshop_log(leave=False, end=120_000).events, "workshop"), "w1")
+        self.assertTrue(math.isnan(r["tool_return_rate_s1"]))
+        self.assertEqual(r["quality_flags"].split(";"), [cm.FLAG_SHORT, cm.FLAG_MISSING_SNAPSHOTS])
+
+    def test_cli_module_option(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "w.ndjson"
+            f.write_text("\n".join(json.dumps(e) for e in workshop_log().events) + "\n", encoding="utf-8")
+            out = Path(d) / "out.csv"
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(cm.main([str(f), "--module", "workshop", "-o", str(out)]), 0)
+            self.assertEqual(len(pd.read_csv(out)), 1)
+            self.assertIn("1 workshop participants", err.getvalue())
+            with redirect_stderr(err):
+                cm.main([str(f), "-o", str(out)])
+            self.assertIn("1 workshop session(s) not in this table", err.getvalue())

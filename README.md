@@ -6,13 +6,13 @@ each built around a different way personality shows in behavior. See
 [`GUARDRAILS.md`](GUARDRAILS.md) for the hard rules, and [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md)
 for decisions awaiting the research team.
 
-| Location        | Trait             | Spec                                                         | Code                     |
-| --------------- | ----------------- | ------------------------------------------------------------ | ------------------------ |
-| Tiny Museum     | Openness          | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum` (complete) |
-| Little Workshop | Conscientiousness | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (next)   |
+| Location        | Trait             | Spec                                                         | Code                              |
+| --------------- | ----------------- | ------------------------------------------------------------ | --------------------------------- |
+| Tiny Museum     | Openness          | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum` (complete)          |
+| Little Workshop | Conscientiousness | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (M1: one station) |
 
-All apps share one measurement layer (`packages/schema`, `packages/measurement`) and one log
-server (`server/`).
+All apps share one measurement layer (`packages/schema`, `packages/measurement`), the shared
+screens in `packages/ui-kit` (consent, debrief) and one log server (`server/`).
 
 ## Tiny Museum
 
@@ -38,23 +38,35 @@ ALLOWED_ORIGINS=http://localhost:5173 npm run dev:server
 
 and set `"logEndpoint": "http://127.0.0.1:8787/events"` in `apps/museum/public/research.config.json`.
 
+## Little Workshop
+
+The player builds three wooden toys at a workbench; the game logs what the workshop looks like
+when they leave each station. M1 has the first station (the sailboat).
+
+```bash
+npm run dev:workshop
+```
+
+Open <http://localhost:5175/?debug=1> (`pid`, `study` and `debug` as in the museum).
+
 ## Checks
 
 ```bash
 npm run check          # typecheck, lint, manifest validation, unit tests
-npm run test:e2e       # Playwright end-to-end tests
+npm run test:e2e       # Playwright end-to-end tests (add `-- --app museum` or `-- --app workshop`)
 npm run test:analysis  # analysis script tests (Python 3 + pandas)
-npm run dry-run        # 10 scripted sessions -> analysis/sample_data/ (metrics table)
-npm run check-deploy   # is apps/museum/public ready for participants?
+npm run dry-run        # 10 scripted museum sessions -> analysis/sample_data/ (metrics table)
+npm run check-deploy   # is apps/museum/public ready for participants? (`-- --app workshop`)
 ```
 
 ## Analysis
 
 ```bash
 python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module workshop -o workshop.csv
 ```
 
-One row per participant with candidate variables and quality flags; see
+One row per participant (per location) with candidate variables and quality flags; see
 [`analysis/README.md`](analysis/README.md).
 
 See [`CLAUDE.md`](CLAUDE.md) for the repository layout and conventions, and

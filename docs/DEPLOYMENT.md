@@ -3,6 +3,13 @@
 This guide takes Tiny Museum from the repository to participants. The game is a static site
 (Vite build) plus a small log server (Fastify) that appends events to NDJSON files.
 
+> **Little Workshop** follows the same steps with `apps/workshop` (no artworks): its config and
+> consent are in `apps/workshop/public/`, `npm run check-deploy -- --app workshop` checks them,
+> `npm run build` builds both apps (`apps/workshop/dist`), and the same log server takes both
+> (add the workshop's origin to `ALLOWED_ORIGINS`). Analyse with
+> `compute_metrics.py --module workshop`. The workshop's own deployment guide and dry run come
+> with workshop M8.
+
 ```
 participant browser ──(static files)── web host / CDN       https://game.example.org
         │

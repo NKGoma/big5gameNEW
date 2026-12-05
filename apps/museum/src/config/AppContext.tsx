@@ -1,4 +1,5 @@
 import type { Artwork, ConsentText, Manifest, ResearchConfig } from "@little-worlds/schema";
+import { DEFAULT_CONSENT } from "@little-worlds/ui-kit";
 import { createContext, useContext, type ReactNode } from "react";
 import type { MuseumSession } from "../measurement/session.ts";
 
@@ -48,18 +49,7 @@ export function useArtworkLabel(): (id: string) => string {
 }
 
 /** The wording shipped in public/consent.json; used where no consent.json is loaded (tests). */
-export const DEFAULT_CONSENT: ConsentText = {
-  version: "TO_VERIFY",
-  placeholder: true,
-  title: "Before you begin",
-  paragraphs: [
-    "This is a short study in which you play a small game in your web browser. The game records how you interact with it (for example which buttons you press and when). No name or contact details are collected.",
-    "Taking part is voluntary. You can stop at any time by closing this window.",
-  ],
-  agreeLabel: "I agree, start",
-  declineLabel: "No, thanks",
-  debrief: [],
-};
+export { DEFAULT_CONSENT };
 
 export function makeAppData(
   args: Omit<AppData, "byId" | "assetUrl" | "order" | "consent"> & { base?: string; consent?: ConsentText },

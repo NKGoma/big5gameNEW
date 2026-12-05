@@ -25,7 +25,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/*/src/**/*.{ts,tsx}"],
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/ui-kit/src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {
       "react-hooks/rules-of-hooks": "error",
@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/*/src/**/*.{ts,tsx}", "packages/**/*.ts", "server/src/**/*.ts"],
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}", "server/src/**/*.ts"],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: noMathRandom,
   },

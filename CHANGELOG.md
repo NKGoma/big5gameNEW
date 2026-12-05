@@ -1,5 +1,40 @@
 # Changelog
 
+## Little Workshop M1 — Station core
+
+- New app `apps/workshop` (`npm run dev:workshop`, http://localhost:5175/?debug=1): consent →
+  intro → station 1 (sailboat) → Test → Next project → thank-you screen. The station has the
+  pegboard with 6 plain hooks, 6 tools, 2 lidded tins on a shelf, bench, floor, scrap bin and the
+  toy. Drag and drop with dnd-kit (pointer and keyboard); a click or Enter on a tool or scrap
+  opens a menu of destinations. Sawing leaves 6 scraps at fixed positions; scraps can be dragged
+  one by one or swept into the bin. Paint step with 4 colors per part. A 6.5 s test animation
+  (2.5 s with reduced motion), then "Next project" (always enabled).
+- Picking up a tool has the same interaction profile from every place (unit-tested); tidying
+  actions get the same plain placement as any drop, while completing a building step gets
+  sawdust and a bounce (PRD §5.7).
+- Measurement: `WorkshopSession` (on the shared `MeasurementSession`); events `station_enter`,
+  `station_leave`, `step_complete`, `tool_pickup`, `tool_drop`, `tin_toggle`, `scrap_spawn`,
+  `scrap_clear`, `paint_choice`, `test_pressed` and `snapshot` (triggers `test_pressed` and
+  `leave`, each once per station; pure snapshot builder, PRD §8).
+- `packages/schema`: mode `"W"`, `session_start.module` (`"museum"` added to the museum's,
+  additive, still `v: 1`), `WorkshopConfigSchema`, workshop ids and payloads, and a check that an
+  event's type, mode, module and phase belong to the same location.
+- New `packages/ui-kit`: consent, declined, end (debrief), device and error screens, debug
+  console, dialog, config helpers and the start/finish flow, shared by both apps. The museum
+  moved to it with no change in behavior or logs.
+- Tests: each app has its own e2e folder (`apps/museum/e2e`, `apps/workshop/e2e`, shared helpers
+  in `scripts/e2e`); `npm run test:e2e -- --app museum|workshop`. Workshop unit tests cover the
+  snapshot builder, project data (exactly 4 of 6 tools), the store, the interaction profile,
+  the station screen, banned words in the copy and `Math.random`; e2e covers never tidying,
+  tidying everything (rates 1.0), keyboard-only play and an accessibility scan.
+- Scripts: `--app` argument (`scripts/app-arg.ts`); `check-deploy -- --app workshop` checks the
+  workshop config and consent; `validate-manifest` and `dry-run` stay museum only.
+- Analysis: `compute_metrics.py --module museum|workshop` (default museum). The workshop table
+  has per-station tool return rate, home-hook rate, extra tools out, tins closed rate, scrap
+  clearance, clutter, and time and active time after the test, from the `leave` snapshots.
+- `GUARDRAILS.md`: Little Workshop manual checklist and M1 record. `OPEN_QUESTIONS.md`: "Little
+  Workshop M1" (implementation choices and PRD §17).
+
 ## Tiny Museum update — decisions from the workshop M0 review
 
 - Desktop archive: a 6 × 4 grid in a wider drawer (`clamp(440px, 42vw, 680px)`), so all 24

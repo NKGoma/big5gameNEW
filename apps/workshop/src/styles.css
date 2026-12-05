@@ -1,0 +1,515 @@
+/* Little Workshop — warm wood, sawdust, soft daylight. Tokens, buttons and the shared screens come
+   from @little-worlds/ui-kit/ui-kit.css (imported first in main.tsx).
+   Feedback asymmetry (PRD §5.7): only building gets motion (.toy-body.is-built, .sawdust). Every
+   placement (hook, bench, floor, bin, shelf) and every tin toggle is plain and identical. */
+
+:root {
+  --wall: #e9dcc6;
+  --wall-2: #e2d3ba;
+  --plank: #b07f50;
+  --plank-dark: #8c6239;
+  --peg: #d7bf98;
+}
+
+/* ---------- intro ---------- */
+
+.screen--workshop-intro {
+  background:
+    radial-gradient(ellipse at 50% 20%, rgb(255 244 214 / 0.8), transparent 60%),
+    repeating-linear-gradient(90deg, var(--wall) 0 64px, var(--wall-2) 64px 66px);
+}
+.intro {
+  max-width: 560px;
+  text-align: center;
+}
+.intro-line {
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.45;
+  margin: 0 0 32px;
+}
+
+/* ---------- station layout ---------- */
+
+.workshop {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background: #3d2c1f;
+}
+.workshop-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px clamp(10px, 2vw, 18px);
+  background: linear-gradient(#fbf7f0, #efe6d6);
+  box-shadow: 0 1px 0 rgb(42 36 29 / 0.12);
+}
+.workshop-bar-spacer {
+  flex: 1;
+}
+.scene-wrap {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.scene {
+  position: relative;
+  width: min(100vw, calc((100dvh - 64px) * 1.6));
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 53% 18%, rgb(255 246 220 / 0.85), transparent 45%),
+    repeating-linear-gradient(90deg, var(--wall) 0 6.5%, var(--wall-2) 6.5% 6.7%);
+}
+.window {
+  position: absolute;
+  border: 1.2cqw solid #9b7049;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(160deg, #cfe6f2, #f6efd9 70%);
+  box-shadow: inset 0 0 0 0.35cqw #b48a5f;
+}
+.window::before,
+.window::after {
+  content: "";
+  position: absolute;
+  background: #9b7049;
+}
+.window::before {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 0.5cqw;
+  transform: translateX(-50%);
+}
+.window::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 0.5cqw;
+}
+.window-light {
+  position: absolute;
+  left: -40%;
+  top: 100%;
+  width: 180%;
+  height: 160%;
+  background: linear-gradient(rgb(255 240 200 / 0.35), transparent);
+  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.floor-boards {
+  position: absolute;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 0.25%, transparent 0.25% 14%),
+    linear-gradient(var(--plank), var(--plank-dark));
+  box-shadow: inset 0 0.5cqw 0 rgb(0 0 0 / 0.12);
+}
+
+.zone {
+  position: absolute;
+}
+.zone--scene {
+  z-index: 0;
+}
+.zone--sweep {
+  z-index: 2;
+  touch-action: none;
+}
+.pegboard {
+  z-index: 1;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, rgb(90 64 38 / 0.35) 0.22cqw, transparent 0.3cqw) 0 0 / 2cqw 2cqw,
+    linear-gradient(#dcc49c, var(--peg));
+  box-shadow:
+    inset 0 0 0 0.4cqw #c3a77c,
+    0 0.4cqw 1cqw rgb(60 40 20 / 0.18);
+}
+/* Plain, identical hooks: no outlines, silhouettes or labels (guardrail 6). */
+.hook {
+  position: absolute;
+  width: 1cqw;
+  height: 1cqw;
+  border-radius: 50%;
+  background: #8b9096;
+  box-shadow: 0 0.15cqw 0 #61656a;
+  transform: translate(-50%, -50%);
+}
+.shelf {
+  position: absolute;
+  z-index: 1;
+  border-radius: 2px;
+  background: linear-gradient(#a7774c, #8a5d37);
+  box-shadow: 0 0.6cqw 0.8cqw rgb(60 40 20 / 0.2);
+}
+.bench {
+  position: absolute;
+  z-index: 1;
+  top: 64%;
+  bottom: 16%;
+  pointer-events: none;
+}
+.bench-top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 22%;
+  border-radius: 3px;
+  background: linear-gradient(#c99a6b, #a7774c);
+  box-shadow: 0 0.4cqw 0 #85592f;
+}
+.bench-leg {
+  position: absolute;
+  top: 22%;
+  bottom: 0;
+  width: 3%;
+  background: linear-gradient(90deg, #8a5d37, #a7774c);
+}
+.bench-leg--l {
+  left: 6%;
+}
+.bench-leg--r {
+  right: 6%;
+}
+.bin {
+  z-index: 3;
+}
+.bin svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bin-pile {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.bin-scrap {
+  position: absolute;
+  width: 36%;
+}
+
+/* ---------- toy ---------- */
+
+.toy {
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.toy-body {
+  position: relative;
+  width: 100%;
+}
+.toy-body svg {
+  display: block;
+  width: 100%;
+}
+.toy.is-current .toy-body svg {
+  filter: drop-shadow(0 0 0.8cqw rgb(255 222 150 / 0.95));
+}
+.toy-body.is-built {
+  animation: build-bounce 380ms var(--ease);
+}
+@keyframes build-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.06, 0.95);
+  }
+  70% {
+    transform: scale(0.98, 1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+.sawdust {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  pointer-events: none;
+}
+.sawdust span {
+  position: absolute;
+  width: 0.7cqw;
+  height: 0.7cqw;
+  border-radius: 50%;
+  background: #e9c999;
+  opacity: 0;
+  animation: sawdust 520ms ease-out both;
+  --a: calc(var(--i) * 45deg);
+}
+@keyframes sawdust {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(7cqw);
+  }
+}
+.step-badge {
+  position: absolute;
+  right: -16%;
+  bottom: 30%;
+  display: flex;
+  gap: 0.4cqw;
+  align-items: center;
+  padding: 0.5cqw 0.8cqw;
+  border-radius: 999px;
+  background: rgb(255 253 249 / 0.95);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.badge-tool {
+  display: block;
+  width: 5.5cqw;
+}
+.badge-tool svg {
+  display: block;
+  width: 100%;
+}
+.badge-tin {
+  display: block;
+  width: 1.8cqw;
+  height: 2cqw;
+  border-radius: 0.3cqw 0.3cqw 0.6cqw 0.6cqw;
+  background: #9aa3a9;
+  box-shadow: inset 0 0.45cqw 0 #c3c9cd;
+}
+.badge-tin--paint {
+  background: #d9d4c7;
+}
+
+/* ---------- items: tools, scraps, tins ---------- */
+
+.item {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  line-height: 0;
+  transform: translate(-50%, -50%);
+}
+.item svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.item:focus-visible {
+  outline-offset: 0;
+  border-radius: 6px;
+}
+.tool--flat {
+  width: 11%;
+  aspect-ratio: 3 / 1;
+}
+.tool--upright {
+  width: calc(11% / 3);
+  aspect-ratio: 1 / 3;
+  transform: translate(-50%, -8%);
+}
+.scrap {
+  z-index: 5;
+  width: 4%;
+  aspect-ratio: 34 / 20;
+  padding: 0.3cqw;
+}
+.tin {
+  z-index: 5;
+  width: 7.5%;
+  aspect-ratio: 80 / 70;
+  cursor: pointer;
+  transform: translate(-50%, -100%);
+}
+/* lifted: the item travels with the pointer (DragOverlay); same for every item and place */
+.item.is-lifted {
+  opacity: 0.25;
+}
+.ghost {
+  width: 100%;
+  height: 100%;
+  cursor: grabbing;
+  transform: scale(1.04);
+  transition: transform 120ms var(--ease);
+}
+.ghost svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the soft pulse on the first tool at station 1 and on a tin a step needs (building cues only) */
+.is-pulsing {
+  animation: soft-pulse 2.2s ease-in-out infinite;
+}
+@keyframes soft-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgb(255 214 140 / 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 0.9cqw rgb(255 214 140 / 1));
+  }
+}
+
+/* ---------- paint picker ---------- */
+
+.paint-picker {
+  position: absolute;
+  z-index: 20;
+  left: 56%;
+  top: 30%;
+  display: grid;
+  gap: 0.8cqw;
+  padding: 1cqw 1.2cqw;
+  border-radius: var(--radius);
+  background: #fffdf9;
+  box-shadow: var(--shadow-lift);
+}
+.paint-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+}
+.paint-part {
+  min-width: 4.5em;
+  font-weight: 600;
+  font-size: clamp(0.8rem, 1.3cqw, 1rem);
+}
+.swatch {
+  width: max(36px, 3.4cqw);
+  height: max(36px, 3.4cqw);
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  background: var(--swatch);
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 0.15),
+    0 1px 2px rgb(0 0 0 / 0.2);
+}
+.swatch.is-on {
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 0.15),
+    0 0 0 3px #fffdf9,
+    0 0 0 5px var(--ink);
+}
+
+/* ---------- move menu (keyboard / click alternative to dragging) ---------- */
+
+.move-menu {
+  position: absolute;
+  z-index: 30;
+  min-width: 140px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fffdf9;
+  box-shadow: var(--shadow-lift);
+}
+.move-menu-title {
+  margin: 4px 8px 6px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.move-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.move-menu-item:hover,
+.move-menu-item:focus-visible {
+  background: var(--paper-2);
+}
+
+/* ---------- Test animation ---------- */
+
+.test-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  animation: ui-fade-in 300ms var(--ease) both;
+}
+.test-sky {
+  position: absolute;
+  inset: 0 0 40%;
+  background: linear-gradient(#bfe0f0, #f4efdc);
+}
+.test-water {
+  position: absolute;
+  inset: 60% 0 0;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.15) 0 3%, transparent 3% 9%), linear-gradient(#6aa7c4, #3f7fa0);
+}
+.test-toy {
+  position: absolute;
+  left: 0;
+  bottom: 34%;
+  width: min(30vw, 340px);
+  animation:
+    sail-across 6.5s ease-in-out both,
+    bob 1.4s ease-in-out infinite;
+}
+.test-toy svg {
+  display: block;
+  width: 100%;
+}
+@keyframes sail-across {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 105%;
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toy-body.is-built,
+  .sawdust span {
+    animation: none;
+  }
+  .is-pulsing {
+    animation: none;
+    filter: drop-shadow(0 0 0.7cqw rgb(255 214 140 / 1));
+  }
+  .test-toy {
+    left: 35%;
+    animation: ui-fade-in 600ms both;
+  }
+  .ghost {
+    transition: none;
+  }
+}

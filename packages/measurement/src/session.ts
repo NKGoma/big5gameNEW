@@ -1,4 +1,4 @@
-import type { Mode, PayloadFor, Phase } from "@little-worlds/schema";
+import type { EnvelopeMode as Mode, PayloadFor, Phase } from "@little-worlds/schema";
 import { ActivityTracker, browserActivityPlatform, type ActivityPlatform } from "./activity.ts";
 import { deviceInfo } from "./device.ts";
 import { browserTimers, createSessionClock, type SessionClock, type TimerApi } from "./env.ts";

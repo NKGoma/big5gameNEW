@@ -1,11 +1,32 @@
 import { z } from "zod";
-import { ModeSchema, ResearchConfigSchema, SafeIdSchema } from "./config.ts";
+import {
+  EnvelopeModeSchema,
+  ResearchConfigSchema,
+  SafeIdSchema,
+  WorkshopConfigSchema,
+  moduleOfMode,
+  type EnvelopeMode,
+  type Module,
+} from "./config.ts";
+import {
+  StationIdSchema,
+  StationSnapshotSchema,
+  TinSchema,
+  ToolIdSchema,
+  ToolPlaceSchema,
+  WorkshopStepIdSchema,
+} from "./workshop.ts";
 
 export const EVENT_SCHEMA_VERSION = 1 as const;
 
-export const PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "end"] as const;
+export const MUSEUM_PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "end"] as const;
+export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] as const;
+export const PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "station", "walk", "festival", "end"] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
+export type MuseumPhase = (typeof MUSEUM_PHASES)[number];
+export type WorkshopPhase = (typeof WORKSHOP_PHASES)[number];
+export const PHASES_BY_MODULE: Record<Module, readonly Phase[]> = { museum: MUSEUM_PHASES, workshop: WORKSHOP_PHASES };
 
 export const SLOT_COUNT = 6;
 
@@ -41,14 +62,29 @@ export type MuseumSettings = z.infer<typeof MuseumSettingsSchema>;
 
 /** One zod schema per event type. Payloads are strict: unknown keys are errors. */
 export const PayloadSchemas = {
-  session_start: z
-    .object({
-      seed: z.number().int().min(0),
-      appVersion: z.string(),
-      manifestVersion: z.string(),
-      config: ResearchConfigSchema,
-    })
-    .strict(),
+  /**
+   * `module` names the location. Museum sessions logged before it existed have no `module`;
+   * a missing module means "museum" (additive change, still v 1).
+   */
+  session_start: z.union([
+    z
+      .object({
+        module: z.literal("museum").optional(),
+        seed: z.number().int().min(0),
+        appVersion: z.string(),
+        manifestVersion: z.string(),
+        config: ResearchConfigSchema,
+      })
+      .strict(),
+    z
+      .object({
+        module: z.literal("workshop"),
+        seed: z.number().int().min(0),
+        appVersion: z.string(),
+        config: WorkshopConfigSchema,
+      })
+      .strict(),
+  ]),
   device_info: z
     .object({
       userAgent: z.string(),
@@ -121,6 +157,24 @@ export const PayloadSchemas = {
   walkthrough_skip: Empty,
   save_image: Empty,
   revisit_customize: Empty,
+
+  // ---- Little Workshop (workshop PRD §9)
+  station_enter: z.object({ stationId: StationIdSchema }).strict(),
+  station_leave: z.object({ stationId: StationIdSchema }).strict(),
+  step_complete: z.object({ stationId: StationIdSchema, step: WorkshopStepIdSchema, toolId: ToolIdSchema }).strict(),
+  /** `from` adds "other" to the PRD's list: a tool left on the shelf or by the bin can be picked up again. */
+  tool_pickup: z.object({ toolId: ToolIdSchema, stationId: StationIdSchema, from: ToolPlaceSchema }).strict(),
+  tool_drop: z.object({ toolId: ToolIdSchema, stationId: StationIdSchema, to: ToolPlaceSchema, homeHook: z.boolean() }).strict(),
+  tin_toggle: z.object({ tin: TinSchema, stationId: StationIdSchema, open: z.boolean() }).strict(),
+  scrap_spawn: z.object({ stationId: StationIdSchema, count: z.number().int().min(1) }).strict(),
+  scrap_clear: z
+    .object({ stationId: StationIdSchema, count: z.number().int().min(1), method: z.enum(["sweep", "drag"]) })
+    .strict(),
+  paint_choice: z.object({ stationId: StationIdSchema, part: WorkshopStepIdSchema, color: WorkshopStepIdSchema }).strict(),
+  test_pressed: z.object({ stationId: StationIdSchema }).strict(),
+  snapshot: StationSnapshotSchema,
+
+  // ---- shared
   idle_start: Empty,
   idle_end: Empty,
   visibility_change: z.object({ visible: z.boolean() }).strict(),
@@ -130,6 +184,40 @@ export const PayloadSchemas = {
 export type EventType = keyof typeof PayloadSchemas;
 export const EVENT_TYPES = Object.keys(PayloadSchemas) as EventType[];
 export type PayloadFor<T extends EventType> = z.infer<(typeof PayloadSchemas)[T]>;
+
+/** Events every location logs (shared measurement layer). */
+export const SHARED_EVENT_TYPES = [
+  "session_start",
+  "device_info",
+  "consent_given",
+  "phase_enter",
+  "phase_exit",
+  "idle_start",
+  "idle_end",
+  "visibility_change",
+  "session_end",
+] as const satisfies readonly EventType[];
+
+export const WORKSHOP_EVENT_TYPES = [
+  "station_enter",
+  "station_leave",
+  "step_complete",
+  "tool_pickup",
+  "tool_drop",
+  "tin_toggle",
+  "scrap_spawn",
+  "scrap_clear",
+  "paint_choice",
+  "test_pressed",
+  "snapshot",
+] as const satisfies readonly EventType[];
+
+/** Which location may log each event type ("shared": any). */
+export function moduleOfEventType(type: EventType): Module | "shared" {
+  if ((SHARED_EVENT_TYPES as readonly string[]).includes(type)) return "shared";
+  if ((WORKSHOP_EVENT_TYPES as readonly string[]).includes(type)) return "workshop";
+  return "museum";
+}
 
 const envelopeBase = {
   v: z.literal(EVENT_SCHEMA_VERSION),
@@ -141,7 +229,7 @@ const envelopeBase = {
     // printable characters only: no control characters
     .regex(/^[^\p{Cc}]+$/u, "must not contain control characters"),
   sessionId: z.uuid(),
-  mode: ModeSchema,
+  mode: EnvelopeModeSchema,
   seq: z.number().int().min(0),
   t: Ms,
   wall: z.iso.datetime(),
@@ -157,20 +245,43 @@ function envelopeFor<T extends EventType>(type: T) {
     .strict();
 }
 
-export const GameEventSchema = z.discriminatedUnion(
-  "type",
-  EVENT_TYPES.map((type) => envelopeFor(type)) as unknown as [
-    ReturnType<typeof envelopeFor>,
-    ...ReturnType<typeof envelopeFor>[],
-  ],
-);
+/**
+ * Mode, event type, `session_start.module` and phase must belong to the same location: a museum
+ * event never carries mode "W", a workshop event never carries A/B/C.
+ */
+export function modeConsistencyProblem(e: { mode: EnvelopeMode; type: EventType; payload: unknown }): string | null {
+  const module = moduleOfMode(e.mode);
+  const owner = moduleOfEventType(e.type);
+  if (owner !== "shared" && owner !== module) return `${e.type} is a ${owner} event but mode ${e.mode} is ${module}`;
+  const p = e.payload as { module?: Module; phase?: Phase };
+  if (e.type === "session_start" && (p.module ?? "museum") !== module) {
+    return `session_start.module ${p.module ?? "(none: museum)"} does not match mode ${e.mode}`;
+  }
+  if ((e.type === "phase_enter" || e.type === "phase_exit") && p.phase && !PHASES_BY_MODULE[module].includes(p.phase)) {
+    return `phase ${p.phase} is not a ${module} phase`;
+  }
+  return null;
+}
+
+export const GameEventSchema = z
+  .discriminatedUnion(
+    "type",
+    EVENT_TYPES.map((type) => envelopeFor(type)) as unknown as [
+      ReturnType<typeof envelopeFor>,
+      ...ReturnType<typeof envelopeFor>[],
+    ],
+  )
+  .superRefine((e, ctx) => {
+    const problem = modeConsistencyProblem(e as { mode: EnvelopeMode; type: EventType; payload: unknown });
+    if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["mode"] });
+  });
 
 export interface GameEvent<T extends EventType = EventType> {
   v: typeof EVENT_SCHEMA_VERSION;
   studyId: string;
   participantId: string;
   sessionId: string;
-  mode: "A" | "B" | "C";
+  mode: EnvelopeMode;
   seq: number;
   t: number;
   wall: string;

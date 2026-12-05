@@ -3,12 +3,15 @@
  * schema errors, count != 24, styles != 6 x 4, duplicate ids, missing files, or a
  * license other than CC0 / public-domain.
  *
- * Usage: npm run validate-manifest [-- path/to/manifest.json]
+ * Usage: npm run validate-manifest [-- path/to/manifest.json] [--app museum]
+ *
+ * Only the museum has an artwork manifest; `--app workshop` is refused rather than passing silently.
  */
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ManifestSchema, manifestProblems } from "@little-worlds/schema";
+import { appArg, withoutAppArg } from "./app-arg.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,7 +45,9 @@ export async function validateManifestFile(path: string): Promise<{ problems: st
 }
 
 async function main(): Promise<void> {
-  const path = resolve(process.argv[2] ?? join(root, "apps", "museum", "public", "artworks", "manifest.json"));
+  const argv = process.argv.slice(2);
+  if (appArg(argv).includes("workshop")) throw new Error("only the museum has an artwork manifest (--app museum)");
+  const path = resolve(withoutAppArg(argv)[0] ?? join(root, "apps", "museum", "public", "artworks", "manifest.json"));
   const { problems, warnings } = await validateManifestFile(path);
   if (warnings.length > 0) {
     const placeholders = warnings.filter((w) => w.includes("placeholder")).length;

@@ -1,0 +1,132 @@
+/**
+ * Shared Playwright setup for every app's e2e folder (apps/<app>/e2e): ports, the log server,
+ * and helpers that read what the server stored.
+ */
+import { readFile, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, devices, type Page, type PlaywrightTestConfig, type TestInfo } from "@playwright/test";
+import { GameEventSchema, type AnyGameEvent } from "@little-worlds/schema";
+
+export const APPS = ["museum", "workshop"] as const;
+export type AppName = (typeof APPS)[number];
+
+export const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** Each app's e2e run gets its own dev-server port, log-server port and data folder. */
+export const E2E_PORTS: Record<AppName, { app: number; server: number }> = {
+  museum: { app: 5174, server: 8788 },
+  workshop: { app: 5176, server: 8789 },
+};
+
+export function e2eEnv(app: AppName) {
+  const ports = E2E_PORTS[app];
+  return {
+    appPort: ports.app,
+    serverPort: ports.server,
+    dataDir: process.env.E2E_DATA_DIR ?? join(tmpdir(), `little-worlds-e2e-${app}`),
+    endpoint: `http://127.0.0.1:${ports.server}/events`,
+  };
+}
+
+/** Playwright config for one app: its dev server and a log server writing to a temporary folder. */
+export function playwrightConfig(app: AppName, projects: PlaywrightTestConfig["projects"]): PlaywrightTestConfig {
+  const env = e2eEnv(app);
+  return {
+    testDir: "./e2e",
+    timeout: 90_000,
+    fullyParallel: true,
+    retries: process.env.CI ? 1 : 0,
+    reporter: process.env.CI ? "github" : "list",
+    outputDir: join(REPO_ROOT, "test-results", app),
+    use: { baseURL: `http://localhost:${env.appPort}`, trace: "off" },
+    projects,
+    webServer: [
+      {
+        command: `npm run dev -w @little-worlds/${app} -- --port ${env.appPort} --strictPort`,
+        cwd: REPO_ROOT,
+        url: `http://localhost:${env.appPort}`,
+        reuseExistingServer: !process.env.CI,
+        stdout: "ignore",
+      },
+      {
+        command: `npx tsx server/src/main.ts`,
+        cwd: REPO_ROOT,
+        url: `http://127.0.0.1:${env.serverPort}/health`,
+        reuseExistingServer: !process.env.CI,
+        env: {
+          PORT: String(env.serverPort),
+          DATA_DIR: env.dataDir,
+          ALLOWED_ORIGINS: `http://localhost:${env.appPort}`,
+          RATE_LIMIT_PER_MIN: "100000",
+        },
+        stdout: "ignore",
+      },
+    ],
+  };
+}
+
+export const DESKTOP = { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } };
+export const MOBILE = { name: "mobile", use: { ...devices["Pixel 7"] } };
+
+export function uniqueStudy(testInfo: TestInfo): string {
+  const slug = testInfo.title.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 30);
+  return `e2e_${testInfo.project.name}_${slug}_${Date.now().toString(36)}`;
+}
+
+export async function serverEvents(dataDir: string, study: string): Promise<AnyGameEvent[]> {
+  const dir = join(dataDir, study);
+  let files: string[];
+  try {
+    files = (await readdir(dir)).filter((f) => f.endsWith(".ndjson")).sort();
+  } catch {
+    return [];
+  }
+  const out: AnyGameEvent[] = [];
+  for (const f of files) {
+    for (const line of (await readFile(join(dir, f), "utf8")).split("\n")) if (line.trim()) out.push(JSON.parse(line));
+  }
+  return out.sort((a, b) => (a.sessionId === b.sessionId ? a.seq - b.seq : a.sessionId < b.sessionId ? -1 : 1));
+}
+
+export async function waitForServerEvent(
+  dataDir: string,
+  study: string,
+  predicate: (e: AnyGameEvent) => boolean,
+  timeout = 15_000,
+): Promise<AnyGameEvent[]> {
+  let events: AnyGameEvent[] = [];
+  await expect
+    .poll(
+      async () => {
+        events = await serverEvents(dataDir, study);
+        return events.some(predicate);
+      },
+      { timeout, intervals: [250, 500, 1000] },
+    )
+    .toBe(true);
+  return events;
+}
+
+/** Every stored event is schema-valid and each session's seq runs 0..n-1 without gaps. */
+export function expectCleanLog(events: AnyGameEvent[]): void {
+  const bySession = new Map<string, number[]>();
+  for (const e of events) {
+    expect(GameEventSchema.safeParse(e).success, `${e.type} #${e.seq} invalid`).toBe(true);
+    bySession.set(e.sessionId, [...(bySession.get(e.sessionId) ?? []), e.seq]);
+  }
+  for (const seqs of bySession.values()) {
+    const sorted = [...seqs].sort((a, b) => a - b);
+    expect(sorted).toEqual(sorted.map((_, i) => i));
+  }
+}
+
+export function ofType<T extends AnyGameEvent["type"]>(events: AnyGameEvent[], type: T): Extract<AnyGameEvent, { type: T }>[] {
+  return events.filter((e) => e.type === type) as Extract<AnyGameEvent, { type: T }>[];
+}
+
+/** The placeholder consent button (ui-kit DEFAULT_CONSENT / public/consent.json). */
+export async function acceptConsent(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "I agree, start" }).click();
+}

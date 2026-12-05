@@ -10,7 +10,10 @@ python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
 python3 -m unittest discover -s analysis                # tests (npm run test:analysis)
 ```
 
-Options: `--manifest` (default `apps/museum/public/artworks/manifest.json`: styles and complexity
+Options: `--module museum|workshop` (default `museum`: which location's table to write; each
+session's `session_start.module` says where it belongs, and sessions logged before the field
+existed are museum sessions; the number of sessions of the other location is reported on stderr),
+`--manifest` (default `apps/museum/public/artworks/manifest.json`: styles and complexity
 come from it, so use the manifest the study ran with) and `--complexity-split` (see below).
 
 `sample_data/` holds the output of `npm run dry-run`: 10 scripted bot sessions and their
@@ -106,3 +109,25 @@ browser's `session_end.activeMs` on the sample data.
 | `archive_not_all_seen`      | Mode B/C: the archive was opened, but fewer thumbnails were in view than artworks (e.g. a phone, or a very small window) |
 
 Flags describe; they do not exclude. Exclusion rules are the research team's decision.
+
+## Little Workshop (`--module workshop`)
+
+One row per participant from the `snapshot` events with `trigger: "leave"` (workshop PRD §8,
+§12). Per station `n` (1–3; M1 logs station 1 only), columns end in `_s<n>` and are empty when
+the station has no leave snapshot:
+
+| Column                      | Definition                                                         |
+| --------------------------- | ------------------------------------------------------------------ |
+| `tool_return_rate_s<n>`     | Required tools on any hook ÷ tools required (4)                    |
+| `home_hook_rate_s<n>`       | Required tools on their own hook ÷ 4 (secondary)                   |
+| `extra_tools_out_s<n>`      | Tools the project does not need that are off their hook            |
+| `tins_closed_rate_s<n>`     | Closed tins ÷ 2                                                    |
+| `scrap_clearance_s<n>`      | 1 − scraps not in the bin ÷ scraps spawned (empty if none spawned) |
+| `clutter_items_s<n>`        | Tools off a hook + open tins + scraps not in the bin               |
+| `ms_after_test_s<n>`        | Time from pressing Test to leaving the station (session time)      |
+| `active_ms_after_test_s<n>` | The same, minus idle time                                          |
+
+Plus `total_ms`, `active_ms`, `n_idle_periods`, `device_pointer_type`, and the flags
+`short_session` (here: under 3 minutes, PRD §12), `mostly_idle`, `missing_session_end`,
+`seq_gap`, `multiple_sessions` and `missing_snapshots` (a station was entered but has no leave
+snapshot). Aggregates over stations are left to the analysis plan.

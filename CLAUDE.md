@@ -4,12 +4,12 @@ Read [`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) firs
 reference above all location PRDs: research question, design principles, universal guardrails,
 shared architecture and study design. Then read the PRD of the location you are working on.
 
-| Location                     | Trait                       | Spec                                                         | Code                      | Status             |
-| ---------------------------- | --------------------------- | ------------------------------------------------------------ | ------------------------- | ------------------ |
-| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum`             | M0–M7 done         |
-| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (from M1) | M0 (monorepo) done |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | `docs/lantern-festival-PRD.md`                               | —                         | PRD to write       |
-| Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                 | —                         | PRD to write       |
+| Location                     | Trait                       | Spec                                                         | Code            | Status       |
+| ---------------------------- | --------------------------- | ------------------------------------------------------------ | --------------- | ------------ |
+| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum`   | M0–M7 done   |
+| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` | M0–M1 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | `docs/lantern-festival-PRD.md`                               | —               | PRD to write |
+| Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                 | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -25,7 +25,8 @@ When the GDD and a location PRD disagree, flag it rather than choosing silently.
   they never fork it. New event types go into `packages/schema`, zod-validated.
 - Measurement code is deterministic and tested. No `Math.random()` in `packages/measurement`,
   `packages/schema`, `server/src`, or an app's `src` (ESLint rule; `apps/museum/test/no-math-random.test.ts`
-  also scans `apps/museum/src/{measurement,modes,museum,rating}` and `packages/measurement`).
+  also scans `apps/museum/src/{measurement,modes,museum,rating}` and `packages/measurement`;
+  `apps/workshop/test/no-math-random.test.ts` scans all of `apps/workshop/src`).
   Use the seeded PRNG in `packages/measurement/src/rng.ts`.
 - The measurement layer is separate from the game layer. Game components report interactions
   through the app's session (`useMeasurement()`), a subclass of the shared `MeasurementSession`:
@@ -42,18 +43,29 @@ docs/                    master GDD + location PRDs (verbatim; not formatted by 
 packages/schema          zod schemas + types shared by apps, server and scripts (events, config, manifest)
 packages/measurement     shared measurement layer: Logger, ActivityTracker, seeded rng, Transport,
                          device info, MeasurementSession (base class); ./testing has FakeTime / FakePlatform
+packages/ui-kit          shared screens (consent, declined, end/debrief, device, error), debug console,
+                         dialog, config helpers, startSession/finishSession; ./testing/jsdom-setup
 apps/museum/             Tiny Museum (Vite + React 18)
   src/measurement        MuseumSession (archive order) + ViewingTracker (artwork open/zoom/pan)
   src/modes              Mode A / B / C flows, consent, intro, end, device gate
   src/museum             room, wall slots, archive, inspect view, customize, opening, walkthrough, store
   src/rating             rating screen shared by Modes A and B
-  src/ui                 shared components (zoomable image, debug console, dialogs)
+  src/ui                 museum components (zoomable image, sound toggle, audio)
   src/config             research.config.json / consent.json loading and URL overrides
   public/                research.config.json, consent.json, artworks/manifest.json + images
+  e2e/                   Playwright tests (desktop + mobile emulation)
+apps/workshop/           Little Workshop (Vite + React 18, dnd-kit, zustand)
+  src/measurement        WorkshopSession (module "workshop", snapshot once per station and trigger)
+  src/projects           the three toys: steps, tools, tins, paint colors
+  src/stations           station store (actions -> events), layout, interaction profile, StationScreen
+  src/snapshot           pure snapshot builder (PRD §8)
+  src/art                SVG tools, props and toys
+  src/flow               consent -> intro -> station -> end
+  e2e/                   Playwright tests (desktop)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas) + sample data
-scripts/                 museum tooling: validate-manifest, make-placeholders, dry-run, check-deploy
-e2e/                     Playwright tests (museum)
+scripts/                 shared tooling with --app museum|workshop: e2e runner + helpers (scripts/e2e),
+                         check-deploy; museum only: validate-manifest, make-placeholders, dry-run
 ```
 
 ## Commands
@@ -61,14 +73,16 @@ e2e/                     Playwright tests (museum)
 ```bash
 npm install
 npm run dev               # museum at http://localhost:5173/?mode=C&debug=1
+npm run dev:workshop      # workshop at http://localhost:5175/?debug=1
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
-npm run test:e2e          # Playwright (desktop Chromium + mobile emulation)
+npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for one
 npm run validate-manifest
 npm run test:analysis     # python3 -m unittest discover -s analysis
 npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
-npm run check-deploy      # production readiness of apps/museum/public
-python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
+npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop)
+npm run build             # both apps -> apps/*/dist
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop
 ```
 
 ## Definition of done (per milestone)

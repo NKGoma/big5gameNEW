@@ -22,7 +22,7 @@ export class MuseumSession extends MeasurementSession<ResearchConfig> {
     const { manifestVersion, artworkIds, appVersion, ...rest } = init;
     super({
       ...rest,
-      sessionStart: (seed) => ({ seed, appVersion, manifestVersion, config: init.config }),
+      sessionStart: (seed) => ({ module: "museum", seed, appVersion, manifestVersion, config: init.config }),
     });
     this.archiveOrder = computeArchiveOrder(artworkIds, this.seed);
     this.viewing = new ViewingTracker(this.logger, this.activity, this.timers);

@@ -17,7 +17,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useRef, useState } from "react";
 import { useArtworkLabel, useMeasurement } from "../config/AppContext.tsx";
 import { sfx } from "../ui/audio.ts";
-import { Dialog } from "../ui/Dialog.tsx";
+import { Dialog } from "@little-worlds/ui-kit";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
 import { Archive, ThumbGhost } from "./Archive.tsx";
 import { CustomizePanel } from "./CustomizePanel.tsx";

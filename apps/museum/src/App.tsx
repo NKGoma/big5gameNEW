@@ -1,24 +1,16 @@
-import { useEffect } from "react";
+import { DebugConsole, useNdjsonShortcut } from "@little-worlds/ui-kit";
 import { AppProvider, type AppData } from "./config/AppContext.tsx";
 import { ModeA } from "./modes/ModeA.tsx";
 import { ModeB } from "./modes/ModeB.tsx";
 import { ModeC } from "./modes/ModeC.tsx";
 import { DeviceBlockedScreen } from "./modes/screens.tsx";
-import { DebugConsole, downloadNdjson } from "./ui/DebugConsole.tsx";
 
 export type InitialStep = "consent" | "intro" | "device-blocked";
 
 export function App({ data, initialStep }: { data: AppData; initialStep: InitialStep }) {
   const { session } = data;
 
-  useEffect(() => {
-    if (!session.transport.consoleOnly) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.shiftKey && (e.key === "L" || e.key === "l") && !(e.target instanceof HTMLInputElement)) downloadNdjson(session);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [session]);
+  useNdjsonShortcut(session, "tiny-museum");
 
   let body;
   if (initialStep === "device-blocked") body = <DeviceBlockedScreen />;

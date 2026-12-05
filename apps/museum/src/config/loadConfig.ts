@@ -1,14 +1,15 @@
 import {
-  ConsentTextSchema,
   ManifestSchema,
   ModeSchema,
   ResearchConfigSchema,
-  SafeIdSchema,
   manifestProblems,
   type ConsentText,
   type Manifest,
   type ResearchConfig,
 } from "@little-worlds/schema";
+import { ConfigError, applyCommonOverrides, parseConsent as parseConsentText } from "@little-worlds/ui-kit";
+
+export { ConfigError, completionUrl, fetchJson } from "@little-worlds/ui-kit";
 
 export interface ResolvedConfig {
   config: ResearchConfig;
@@ -17,13 +18,10 @@ export interface ResolvedConfig {
   debug: boolean;
 }
 
-export class ConfigError extends Error {}
-
 /**
- * Applies URL overrides (mode, study, pid, debug) to the base research config and validates it.
- * `debugAllowed` is false in production builds unless VITE_ALLOW_DEBUG=true. Only when it is
- * true, `?devices=all` allows every device class (development on a phone); the override is
- * visible in the config logged with `session_start`.
+ * Applies URL overrides to the base research config and validates it: `mode` (museum only) plus
+ * the overrides every app accepts (`study`, `pid`, `debug`, `devices=all` in development builds;
+ * see applyCommonOverrides in @little-worlds/ui-kit).
  */
 export function resolveConfig(base: unknown, search: URLSearchParams, debugAllowed: boolean): ResolvedConfig {
   const parsed = ResearchConfigSchema.safeParse(base);
@@ -36,25 +34,7 @@ export function resolveConfig(base: unknown, search: URLSearchParams, debugAllow
     if (!m.success) throw new ConfigError(`unknown mode "${mode}" (expected A, B or C)`);
     config.mode = m.data;
   }
-
-  const study = search.get("study");
-  if (study !== null) {
-    const s = SafeIdSchema.safeParse(study);
-    if (!s.success) throw new ConfigError(`invalid study id "${study}"`);
-    config.studyId = s.data;
-  }
-
-  if (debugAllowed && search.get("devices") === "all") config.allowedDevices = ["desktop", "mobile"];
-
-  let participantId: string | null = null;
-  const pid = search.get("pid");
-  if (pid !== null && pid.trim() !== "") {
-    const trimmed = pid.trim();
-    if (trimmed.length > 128 || /\p{Cc}/u.test(trimmed)) throw new ConfigError("invalid participant id");
-    participantId = trimmed;
-  }
-
-  return { config, participantId, debug: debugAllowed && search.get("debug") === "1" };
+  return applyCommonOverrides(config, search, debugAllowed);
 }
 
 export function parseManifest(raw: unknown): Manifest {
@@ -67,26 +47,5 @@ export function parseManifest(raw: unknown): Manifest {
 
 /** Parses consent.json and checks that it is the version the config says will be logged. */
 export function parseConsent(raw: unknown, config: ResearchConfig): ConsentText {
-  const parsed = ConsentTextSchema.safeParse(raw);
-  if (!parsed.success) throw new ConfigError(`consent.json is invalid: ${parsed.error.message}`);
-  if (parsed.data.version !== config.consentVersion) {
-    throw new ConfigError(
-      `consent.json version "${parsed.data.version}" does not match research.config.json consentVersion "${config.consentVersion}"`,
-    );
-  }
-  return parsed.data;
-}
-
-export async function fetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new ConfigError(`could not load ${url} (${res.status})`);
-  return res.json() as Promise<unknown>;
-}
-
-/** Replaces {pid}, {study}, {session} placeholders in the completion redirect URL. */
-export function completionUrl(template: string, vars: { pid: string; study: string; session: string }): string {
-  return template
-    .replaceAll("{pid}", encodeURIComponent(vars.pid))
-    .replaceAll("{study}", encodeURIComponent(vars.study))
-    .replaceAll("{session}", encodeURIComponent(vars.session));
+  return parseConsentText(raw, config.consentVersion);
 }

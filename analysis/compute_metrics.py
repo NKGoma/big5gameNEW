@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""Tiny Museum: per-participant candidate variables from NDJSON event logs (PRD section 12).
+"""Little Worlds: per-participant candidate variables from NDJSON event logs, per location.
 
     python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
+    python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module workshop -o workshop.csv
+
+Sessions are split by location (`session_start.module`; a session without it is a museum
+session, as logged before the field existed). Each run writes one table for one module:
+Tiny Museum (museum PRD section 12, the default) or Little Workshop (workshop PRD section 12;
+station residue from the leave snapshots so far, the full set of variables comes with M8).
 
 These are candidate variables only, with no weights and no interpretation. The game never
 computes scores; this script is the only place where behavior is summarized, and only for the
@@ -37,8 +43,28 @@ ZOOM_EPS = 1e-3
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent.parent / "apps" / "museum" / "public" / "artworks" / "manifest.json"
 
-# Every event type the game can log (packages/schema/src/events.ts). A test keeps them in sync.
-KNOWN_TYPES = frozenset(
+# Little Workshop event types (workshop PRD section 9).
+WORKSHOP_TYPES = frozenset(
+    {
+        "station_enter",
+        "station_leave",
+        "step_complete",
+        "tool_pickup",
+        "tool_drop",
+        "tin_toggle",
+        "scrap_spawn",
+        "scrap_clear",
+        "paint_choice",
+        "test_pressed",
+        "snapshot",
+    }
+)
+MODULES = ("museum", "workshop")
+WORKSHOP_STATIONS = (1, 2, 3)
+WORKSHOP_SHORT_SESSION_MS = 180_000  # workshop PRD section 12: session < 3 min
+
+# Every event type the games can log (packages/schema/src/events.ts). A test keeps them in sync.
+KNOWN_TYPES = WORKSHOP_TYPES | frozenset(
     {
         "session_start",
         "device_info",
@@ -82,6 +108,7 @@ FLAG_NO_MUSEUM = "no_museum_open"  # Mode B/C without museum_open (left before o
 FLAG_INCOMPLETE = "incomplete_ratings"  # Mode A/B with fewer ratings than artworks
 FLAG_MANIFEST = "manifest_version_mismatch"  # logged manifestVersion differs from --manifest
 FLAG_THUMBS = "archive_not_all_seen"  # Mode B/C: archive opened, but not every thumbnail was in view
+FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station was entered but has no leave snapshot
 
 
 # --------------------------------------------------------------------------------------------
@@ -453,18 +480,142 @@ def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], comp
 def compute_metrics(
     events: list[dict[str, Any]], manifest: dict[str, Any], complexity_split: float | None = None
 ) -> pd.DataFrame:
-    by_participant: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    """The museum table (the default; see compute_module_metrics for any module)."""
+    return compute_module_metrics(events, "museum", manifest, complexity_split)
+
+
+def session_modules(events: Iterable[dict[str, Any]]) -> dict[str, str]:
+    """Module of every session: session_start.module, else the envelope mode ("W" = workshop), else museum."""
+    out: dict[str, str] = {}
     for e in events:
+        sid = e["sessionId"]
+        if e["type"] == "session_start":
+            out[sid] = e["payload"].get("module", "museum")
+        elif sid not in out:
+            out[sid] = "workshop" if e.get("mode") == "W" else "museum"
+    return out
+
+
+def split_by_module(events: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    modules = session_modules(events)
+    out: dict[str, list[dict[str, Any]]] = {m: [] for m in MODULES}
+    for e in events:
+        out.setdefault(modules[e["sessionId"]], []).append(e)
+    return out
+
+
+def compute_module_metrics(
+    events: list[dict[str, Any]], module: str, manifest: dict[str, Any] | None = None, complexity_split: float | None = None
+) -> pd.DataFrame:
+    """One row per (studyId, participantId) among the sessions of `module`."""
+    mine = split_by_module(events).get(module, [])
+    by_participant: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for e in mine:
         by_participant[(e["studyId"], e["participantId"])].append(e)
-    rows = [participant_row(evs, manifest, complexity_split) for _, evs in sorted(by_participant.items())]
+    if module == "museum":
+        if manifest is None:
+            raise ValueError("the museum table needs the artwork manifest")
+        rows = [participant_row(evs, manifest, complexity_split) for _, evs in sorted(by_participant.items())]
+    elif module == "workshop":
+        rows = [workshop_row(evs) for _, evs in sorted(by_participant.items())]
+    else:
+        raise ValueError(f"unknown module {module!r}")
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------------------------
+# Little Workshop (workshop PRD section 12). Candidate variables only: no combined score.
+
+
+def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
+    by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_session[e["sessionId"]].append(e)
+    sessions = sorted(
+        (Session.build(sid, evs) for sid, evs in by_session.items()),
+        key=lambda s: (s.events[0]["wall"], s.session_id),
+    )
+    all_events = [e for s in sessions for e in s.events]
+    first = sessions[0].events[0]
+    starts = [e for e in all_events if e["type"] == "session_start"]
+    row: dict[str, Any] = {
+        "study_id": first["studyId"],
+        "participant_id": first["participantId"],
+        "mode": "|".join(sorted({e["mode"] for e in all_events})),
+        "n_sessions": len(sessions),
+        "first_wall": first["wall"],
+        "app_version": starts[0]["payload"]["appVersion"] if starts else None,
+        "seed": starts[0]["payload"]["seed"] if starts else None,
+    }
+
+    # Station residue from the last leave snapshot of each station (PRD section 8.3)
+    leave: dict[int, dict[str, Any]] = {}
+    tested: dict[int, tuple[Session, float]] = {}
+    left: dict[int, tuple[Session, float]] = {}
+    entered: set[int] = set()
+    for s in sessions:
+        for e in s.events:
+            p = e["payload"]
+            if e["type"] == "snapshot" and p["trigger"] == "leave":
+                leave[p["stationId"]] = p
+            elif e["type"] == "station_enter":
+                entered.add(p["stationId"])
+            elif e["type"] == "test_pressed":
+                tested[p["stationId"]] = (s, float(e["t"]))
+            elif e["type"] == "station_leave":
+                left[p["stationId"]] = (s, float(e["t"]))
+    for st in WORKSHOP_STATIONS:
+        snap = leave.get(st)
+        k = f"_s{st}"
+        if snap is None:
+            for col in ("tool_return_rate", "home_hook_rate", "extra_tools_out", "tins_closed_rate", "scrap_clearance", "clutter_items", "ms_after_test", "active_ms_after_test"):
+                row[col + k] = nan()
+            continue
+        req = snap["toolsRequired"]
+        row["tool_return_rate" + k] = snap["requiredToolsStored"] / req
+        row["home_hook_rate" + k] = snap["requiredToolsOnHomeHook"] / req
+        row["extra_tools_out" + k] = snap["extraToolsOut"]
+        row["tins_closed_rate" + k] = (2 - snap["tinsOpen"]) / 2
+        row["scrap_clearance" + k] = 1 - snap["scrapsRemaining"] / snap["scrapsSpawned"] if snap["scrapsSpawned"] > 0 else nan()
+        row["clutter_items" + k] = snap["clutterItems"]
+        row["ms_after_test" + k] = snap["msSinceTestPressed"] if snap["msSinceTestPressed"] is not None else nan()
+        if st in tested and st in left and tested[st][0] is left[st][0]:
+            sess, t0 = tested[st]
+            row["active_ms_after_test" + k] = sess.active_ms_between(t0, left[st][1])
+        else:
+            row["active_ms_after_test" + k] = nan()
+
+    total_ms = sum(s.total_ms() for s in sessions)
+    active_ms = sum(s.active_ms() for s in sessions)
+    row["total_ms"] = total_ms
+    row["active_ms"] = active_ms
+    row["n_idle_periods"] = sum(1 for e in all_events if e["type"] == "idle_start")
+    pointers = sorted({e["payload"]["pointerType"] for e in all_events if e["type"] == "device_info"})
+    row["device_pointer_type"] = "|".join(pointers) if pointers else None
+
+    flags: list[str] = []
+    if total_ms < WORKSHOP_SHORT_SESSION_MS:
+        flags.append(FLAG_SHORT)
+    if total_ms > 0 and (total_ms - active_ms) / total_ms > MAX_IDLE_SHARE:
+        flags.append(FLAG_IDLE)
+    if any(s.last_end is None for s in sessions):
+        flags.append(FLAG_NO_END)
+    if not all(s.seq_ok() for s in sessions):
+        flags.append(FLAG_SEQ_GAP)
+    if len(sessions) > 1:
+        flags.append(FLAG_MULTI)
+    if any(st not in leave for st in entered):
+        flags.append(FLAG_MISSING_SNAPSHOTS)
+    row["quality_flags"] = ";".join(flags)
+    return row
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="+", help="NDJSON log files (server/data/<study>/*.ndjson)")
     ap.add_argument("-o", "--output", help="CSV output path (default: stdout)")
-    ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST), help="artwork manifest.json (styles, complexity)")
+    ap.add_argument("--module", choices=MODULES, default="museum", help="which location's table to write (default: museum)")
+    ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST), help="museum: artwork manifest.json (styles, complexity)")
     ap.add_argument(
         "--complexity-split",
         type=float,
@@ -475,11 +626,13 @@ def main(argv: list[str] | None = None) -> int:
 
     report = LoadReport()
     events = load_events(args.files, report)
-    manifest = load_manifest(args.manifest)
-    df = compute_metrics(events, manifest, args.complexity_split)
+    manifest = load_manifest(args.manifest) if args.module == "museum" else None
+    df = compute_module_metrics(events, args.module, manifest, args.complexity_split)
+    other = {m: n for m, n in Counter(session_modules(events).values()).items() if m != args.module}
     print(
         f"read {report.lines} lines: {len(events)} events, {report.malformed} malformed, "
-        f"{report.unknown_type} unknown type, {report.duplicates} duplicates -> {len(df)} participants",
+        f"{report.unknown_type} unknown type, {report.duplicates} duplicates -> {len(df)} {args.module} participants"
+        + "".join(f"; {n} {m} session(s) not in this table (--module {m})" for m, n in sorted(other.items())),
         file=sys.stderr,
     )
     if args.output:
