@@ -3,11 +3,14 @@ import type { StationId } from "@little-worlds/schema";
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptConsent,
+  answerOffer,
   buildStation,
   drag,
   dragToScene,
   expectCleanLog,
   leaveStation,
+  makeItem,
+  MODULES_OFF,
   ofType,
   openWorkshop,
   runTest,
@@ -18,12 +21,17 @@ import {
 const STATIONS: readonly StationId[] = [1, 2, 3];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-async function enterStation(page: Page) {
+/** Consent, intro, Begin; with the commitments module on, `firstAnswer` answers the first request. */
+async function enterStation(page: Page, firstAnswer?: boolean) {
   await acceptConsent(page);
   await expect(page.getByText("The village festival is in three days.")).toBeVisible();
   await page.getByRole("button", { name: "Begin" }).click();
+  if (firstAnswer !== undefined) await answerOffer(page, "top", firstAnswer);
   await expect(page.getByTestId("station")).toBeVisible();
 }
+
+/** The request offered after the test at stations 1 and 2 (PRD §7.1). */
+const AFTER_TEST: Partial<Record<StationId, string>> = { 1: "whistle", 2: "yoyo" };
 
 /** A station as it is entered: every tool on its hook, both tins closed, no scraps (PRD §4). */
 async function expectCleanStation(page: Page) {
@@ -56,16 +64,20 @@ const ALL_TIDIED = {
   clutterItems: 0,
 };
 
-test("A whole session, never tidying (the speedrun path): three stations, two walks, the festival, under 4 minutes", async ({
+test("The speedrun path (never tidy, decline every request): three stations, two walks, the same festival, under 4 minutes", async ({
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const { study } = await openWorkshop(page, testInfo);
-  await enterStation(page);
+  const { study } = await openWorkshop(page, testInfo); // all modules as configured: commitments on
+  await enterStation(page, false);
   for (const id of STATIONS) {
     await expectCleanStation(page);
+    // declined requests leave nothing on the request shelf
+    await expect(page.locator(".request-shelf")).toHaveCount(1);
+    await expect(page.locator(".request-item")).toHaveCount(0);
     await buildStation(page, id);
     await runTest(page, id);
+    if (AFTER_TEST[id]) await answerOffer(page, AFTER_TEST[id], false);
     await expect(page.getByTestId("next-project")).toHaveText(id === 3 ? "Go to the festival" : "Next project");
     if (id < 3) {
       await page.getByTestId("next-project").click();
@@ -154,7 +166,19 @@ test("A whole session, never tidying (the speedrun path): three stations, two wa
     screwdriver: "hook",
     sanding_block: "hook",
   });
-  // the festival begins only after station 3's end snapshot, with no requests fulfilled (none exist in this build)
+  // three requests offered and declined; the first before station 1, the others after the tests
+  expect(ofType(events, "commitment_response").map((e) => e.payload)).toEqual([
+    { requestId: "top", accepted: false },
+    { requestId: "whistle", accepted: false },
+    { requestId: "yoyo", accepted: false },
+  ]);
+  const seqOf = (type: string) => events.find((e) => e.type === type)!.seq;
+  expect(seqOf("commitment_offer")).toBeLessThan(seqOf("station_enter"));
+  expect(ofType(events, "commitment_offer").find((e) => e.payload.requestId === "whistle")!.seq).toBeGreaterThan(
+    seqOf("test_pressed"),
+  );
+  expect(ofType(events, "commitment_step")).toHaveLength(0);
+  // the festival begins only after station 3's end snapshot, with no requested item handed over
   const festivalStart = ofType(events, "festival_start");
   expect(festivalStart.map((e) => e.payload)).toEqual([{ fulfilledRequests: [] }]);
   const endSnap = ofType(events, "snapshot").find((e) => e.payload.trigger === "end")!;
@@ -167,11 +191,14 @@ test("A whole session, never tidying (the speedrun path): three stations, two wa
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("Tidying everything at every station gives 4 stored, 0 open, 0 scraps three times", async ({ page }, testInfo) => {
+  test("All modules off, tidying everything at every station: 4 stored, 0 open, 0 scraps three times", async ({
+    page,
+  }, testInfo) => {
     test.setTimeout(120_000);
-    const { study } = await openWorkshop(page, testInfo);
+    const { study } = await openWorkshop(page, testInfo, { config: MODULES_OFF });
     await enterStation(page);
     for (const id of STATIONS) {
+      await expect(page.locator(".request-shelf, .request-item")).toHaveCount(0);
       await expectCleanStation(page);
       await buildStation(page, id);
       await runTest(page, id);
@@ -196,17 +223,61 @@ test.describe("with reduced motion", () => {
       expect(p).toMatchObject(ALL_TIDIED);
       expect(Object.values(p.toolLocations).every((l) => l === "hook")).toBe(true);
     }
+    // module off: no module event at all (PRD §15), and nothing handed over
+    expect(events.filter((e) => e.type.startsWith("commitment_"))).toEqual([]);
+    expect(ofType(events, "festival_start")[0]!.payload).toEqual({ fulfilledRequests: [] });
+  });
+
+  test("Accepting every request and making each item at a different station: all three are handed over", async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const { study } = await openWorkshop(page, testInfo);
+    await enterStation(page, true);
+    const makeAt: Record<StationId, string> = { 1: "top", 2: "whistle", 3: "yoyo" };
+    for (const id of STATIONS) {
+      await expectCleanStation(page);
+      // the shelf carries the accepted items from station to station
+      await expect(page.locator(".request-item")).toHaveCount(id);
+      await buildStation(page, id);
+      await makeItem(page, makeAt[id]);
+      await runTest(page, id);
+      if (AFTER_TEST[id]) await answerOffer(page, AFTER_TEST[id], true);
+      await leaveStation(page, id);
+    }
+    for (const r of ["top", "whistle", "yoyo"]) await expect(page.getByTestId(`handed-${r}`)).toBeVisible();
+    expect((await page.getByTestId("festival").innerText()).trim()).toBe("");
+    await finishFestival(page);
+
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    expectCleanLog(events);
+    expect(ofType(events, "commitment_fulfilled").map((e) => e.payload)).toEqual([
+      { requestId: "top", stationId: 1 },
+      { requestId: "whistle", stationId: 2 },
+      { requestId: "yoyo", stationId: 3 },
+    ]);
+    expect(ofType(events, "commitment_step")).toHaveLength(6);
+    expect(ofType(events, "festival_start")[0]!.payload).toEqual({ fulfilledRequests: ["top", "whistle", "yoyo"] });
+    // making the items took out no tool the projects do not use
+    for (const p of ofType(events, "snapshot").map((e) => e.payload)) expect(p.extraToolsOut).toBe(0);
   });
 
   test("Keyboard only: a whole session through the alphabetical menu, the walks and the festival", async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const { study } = await openWorkshop(page, testInfo);
-    await enterStation(page);
-    const moveToToy = async (name: string) => {
+    await acceptConsent(page);
+    await page.getByRole("button", { name: "Begin" }).press("Enter");
+    // the request: the dialog has the focus, no answer is preselected; Tab reaches "Sure" first
+    await expect(page.getByRole("dialog")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Sure" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const moveTo = async (name: string, place: string) => {
       await page.getByRole("button", { name, exact: true }).focus();
       await page.keyboard.press("Enter");
-      await page.getByRole("menuitem", { name: "Toy" }).press("Enter");
+      await page.getByRole("menuitem", { name: place }).press("Enter");
     };
+    const moveToToy = (name: string) => moveTo(name, "Toy");
     const station = async (
       id: StationId,
       moves: (string | null)[],
@@ -222,6 +293,20 @@ test.describe("with reduced motion", () => {
       await page.getByRole("radiogroup", { name: part1 }).getByRole("radio", { name: color1 }).press("Enter");
       await page.getByRole("radiogroup", { name: part2 }).getByRole("radio", { name: color2 }).press("Enter");
       await page.getByTestId("test").press("Enter");
+      if (id < 3) {
+        // decline the request after the test: Tab twice to "Sorry, not this time"
+        await expect(page.getByRole("dialog")).toBeFocused({ timeout: 12_000 });
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Sorry, not this time" })).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      if (id === 1) {
+        // make the spinning top through the menu
+        await moveTo("Saw", "Spinning top");
+        await moveTo("Hammer", "Spinning top");
+        await expect(page.getByTestId("item-top")).toHaveAttribute("data-stage", "2");
+      }
       await page.getByTestId("next-project").press("Enter", { timeout: 12_000 });
     };
     // null: open the next tin
@@ -259,26 +344,36 @@ test.describe("with reduced motion", () => {
       "leave",
       "end",
     ]);
-    expect(ofType(events, "festival_start")).toHaveLength(1);
+    expect(ofType(events, "festival_start").map((e) => e.payload)).toEqual([{ fulfilledRequests: ["top"] }]);
+    expect(ofType(events, "commitment_response").map((e) => e.payload.accepted)).toEqual([true, false, false]);
   });
 
-  test("The station, the walk and the festival have no WCAG A/AA violations", async ({ page }, testInfo) => {
+  test("The request, the station with its shelf, the walk and the festival have no WCAG A/AA violations", async ({
+    page,
+  }, testInfo) => {
     test.setTimeout(120_000);
     await openWorkshop(page, testInfo);
-    await enterStation(page);
     const scan = async () => {
       const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     };
+    await acceptConsent(page);
+    await page.getByRole("button", { name: "Begin" }).click();
+    await expect(page.getByTestId("offer")).toBeVisible();
+    await scan();
+    await answerOffer(page, "top", true);
     await buildStation(page, 1);
     await scan();
     await runTest(page, 1);
+    await scan(); // the second request, over the station
+    await answerOffer(page, "whistle", false);
     await page.getByTestId("next-project").click();
     await expect(page.getByTestId("walk")).toBeVisible();
     await scan();
     for (const id of [2, 3] as const) {
       await buildStation(page, id);
       await runTest(page, id);
+      if (AFTER_TEST[id]) await answerOffer(page, AFTER_TEST[id], false);
       await leaveStation(page, id);
     }
     await scan();
@@ -288,7 +383,7 @@ test.describe("with reduced motion", () => {
 });
 
 test("Tidying station 1 after the test (drag, close, sweep) gives 4 stored, 0 open, 0 scraps", async ({ page }, testInfo) => {
-  const { study } = await openWorkshop(page, testInfo);
+  const { study } = await openWorkshop(page, testInfo, { config: MODULES_OFF });
   await enterStation(page);
   await buildStation(page, 1);
   await runTest(page, 1);
@@ -339,7 +434,7 @@ async function toolUnderItsMiddle(page: Page, tool: string): Promise<string | nu
 test("A messy bench never slows building: six tools dropped on one spot, each required tool is picked up on the first try", async ({
   page,
 }, testInfo) => {
-  const { study } = await openWorkshop(page, testInfo);
+  const { study } = await openWorkshop(page, testInfo, { config: MODULES_OFF });
   await enterStation(page);
   const tools = ["hammer", "screwdriver", "brush", "clamp", "saw", "sanding_block"];
   for (const t of tools) await dragToScene(page, `[data-testid="tool-${t}"]`, { x: 20, y: 60 });

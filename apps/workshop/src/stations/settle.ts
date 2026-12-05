@@ -265,3 +265,11 @@ export function usedToolSpot(tool: ToolId, dropped: Point, scene: SettleScene): 
   };
   return settleTool(tool, "bench", wanted, scene, [TOY_BOX]);
 }
+
+/**
+ * Where a tool that was just used on a requested item (on the request shelf) comes to rest: on
+ * the bench, at its end nearest the shelf, never over the toy; else the floor.
+ */
+export function itemToolSpot(tool: ToolId, scene: SettleScene): { at: RestZone } & Point {
+  return settleTool(tool, "bench", { x: REST.bench.x[1], y: REST.bench.y[1] }, scene, [TOY_BOX]);
+}

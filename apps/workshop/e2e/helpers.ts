@@ -115,3 +115,24 @@ export async function tidyByDragging(page: Page): Promise<void> {
     await expect(page.getByTestId("scrap")).toHaveCount(n - 1);
   }
 }
+
+/** research.config.json `modules` with every module off (PRD §15: "all modules off"). */
+export const MODULES_OFF = { modules: { commitments: false, sanding: false, trainSet: false, planningAids: false } };
+
+/** Answers the villager's request that is open now (and checks which one it is). */
+export async function answerOffer(page: Page, request: string, accept: boolean): Promise<void> {
+  const offer = page.getByTestId("offer");
+  await expect(offer).toHaveAttribute("data-request", request);
+  await page.getByTestId(accept ? "offer-accept" : "offer-decline").click();
+  await expect(offer).toHaveCount(0);
+}
+
+/** Makes an accepted item on the request shelf: the saw, then the hammer, each dragged onto it. */
+export async function makeItem(page: Page, id: string): Promise<void> {
+  const item = page.getByTestId(`item-${id}`);
+  for (const [i, tool] of ["saw", "hammer"].entries()) {
+    await expect(item).toHaveAttribute("data-stage", String(i));
+    await drag(page, `[data-testid="tool-${tool}"]`, `[data-testid="item-${id}"]`);
+  }
+  await expect(item).toHaveAttribute("data-stage", "2");
+}

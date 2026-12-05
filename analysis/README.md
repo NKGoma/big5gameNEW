@@ -128,6 +128,23 @@ snapshot. Each variable also has a `_mean` column: the plain mean over the stati
 | `ms_after_test_s<n>`        | Time from pressing Test to leaving the station (session time)      |
 | `active_ms_after_test_s<n>` | The same, minus idle time                                          |
 
+Dutifulness (commitments module, PRD §7.1). Accepting (helpfulness, Agreeableness-related) and
+fulfilling are kept apart. With no `commitment_offer` at all (module off, or the session ended
+first) every column is empty: an opportunity never encountered is missing, not "no" (GDD §6.8).
+
+| Column                 | Definition                                                         |
+| ---------------------- | ------------------------------------------------------------------ |
+| `n_offered`            | Requests shown (0–3)                                               |
+| `n_accepted`           | Requests answered "Sure"                                           |
+| `accept_rate`          | Accepted ÷ answered                                                |
+| `n_started`            | Accepted items with at least one step made                         |
+| `n_fulfilled`          | Accepted items made (both steps)                                   |
+| `fulfil_rate_accepted` | Made ÷ accepted (primary; empty if none accepted)                  |
+| `fulfil_latency_ms`    | Mean time from "Sure" to the item being made (session time)        |
+| `response_ms`          | Mean time a request stayed open before it was answered             |
+| `accepted_<id>`        | 1 / 0 per request (`top`, `whistle`, `yoyo`); empty if not offered |
+| `fulfilled_<id>`       | 1 / 0 per request; empty unless it was accepted                    |
+
 Plus `n_stations_left` (stations with a leave snapshot, so a `_mean` over fewer than 3 stations
 can be spotted), `festival_reached` (1 if `festival_start` was logged), `total_ms`, `active_ms`,
 `n_idle_periods`, `device_pointer_type`, and the flags `short_session` (here: under 3 minutes,

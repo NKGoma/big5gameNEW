@@ -61,5 +61,15 @@ export const StationSnapshotSchema = z
   .strict();
 export type StationSnapshot = z.infer<typeof StationSnapshotSchema>;
 
+/**
+ * Villagers' requests (commitments module, PRD §7.1): three small items, offered at fixed moments
+ * in this order: before station 1, after the test at station 1, after the test at station 2.
+ */
+export const REQUEST_IDS = ["top", "whistle", "yoyo"] as const;
+export const RequestIdSchema = z.enum(REQUEST_IDS);
+export type RequestId = z.infer<typeof RequestIdSchema>;
+/** Each requested item takes two steps. */
+export const REQUEST_STEPS = 2;
+
 /** Step and part ids come from the project data (apps/workshop/src/projects). */
 export const WorkshopStepIdSchema = SafeIdSchema;

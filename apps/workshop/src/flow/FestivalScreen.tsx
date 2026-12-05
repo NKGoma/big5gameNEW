@@ -1,5 +1,9 @@
 import type { CSSProperties } from "react";
+import type { RequestId } from "@little-worlds/schema";
+import { ItemArt } from "../art/ItemArt.tsx";
 import { ToyArt } from "../art/ToyArt.tsx";
+import { VILLAGER_LOOKS, VillagerArt } from "../art/VillagerArt.tsx";
+import { requestDef } from "../modules/commitments/requests.ts";
 import type { ProjectDef } from "../projects/projects.ts";
 
 /** How long the finale plays before "Finish" appears; shorter with reduced motion. */
@@ -12,53 +16,38 @@ export interface FestivalToy {
   paint: Record<string, string | null>;
 }
 
-/** Villagers: fixed positions and colors, the same for every player. */
-const VILLAGERS: readonly { x: number; h: number; body: string; head: string; d: number }[] = [
-  { x: 9, h: 15, body: "#c96f4a", head: "#f0c9a5", d: 0 },
-  { x: 26, h: 10, body: "#4f7aa6", head: "#d9a77f", d: 0.4 },
-  { x: 39, h: 14, body: "#7a9a58", head: "#f2d0b0", d: 0.9 },
-  { x: 58, h: 11, body: "#e2b04a", head: "#c98f69", d: 0.2 },
-  { x: 71, h: 15, body: "#8f5d8c", head: "#f0c9a5", d: 0.7 },
-  { x: 92, h: 10, body: "#d0614f", head: "#e0b48e", d: 0.5 },
+/** Where the six villagers stand (percent of the width) and when each cheers: fixed for every player. */
+const VILLAGER_SPOTS: readonly { x: number; d: number }[] = [
+  { x: 9, d: 0 },
+  { x: 26, d: 0.4 },
+  { x: 39, d: 0.9 },
+  { x: 58, d: 0.2 },
+  { x: 71, d: 0.7 },
+  { x: 92, d: 0.5 },
 ];
 
 const BULBS = Array.from({ length: 23 }, (_, i) => i);
 const BULB_COLORS = ["#ffd36b", "#ff9f6b", "#fff1b8", "#9fd6ff"];
 
-function Villager({ v }: { v: (typeof VILLAGERS)[number] }) {
-  return (
-    <svg
-      className="villager"
-      viewBox="0 0 40 80"
-      style={{ left: `${v.x}%`, height: `${v.h}%`, "--d": `${v.d}s` } as CSSProperties}
-      aria-hidden="true"
-    >
-      <rect x="10" y="30" width="20" height="40" rx="9" fill={v.body} />
-      <rect x="12" y="66" width="6" height="14" rx="3" fill="#4a3a2c" />
-      <rect x="22" y="66" width="6" height="14" rx="3" fill="#4a3a2c" />
-      <path d="M11 38l-8-12M29 38l8-12" stroke={v.body} strokeWidth="6" strokeLinecap="round" />
-      <circle cx="20" cy="18" r="12" fill={v.head} />
-      <circle cx="16" cy="17" r="1.6" fill="#3b2f25" />
-      <circle cx="24" cy="17" r="1.6" fill="#3b2f25" />
-      <path d="M15 23q5 4 10 0" stroke="#3b2f25" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /**
  * The festival finale (PRD §6): the three toys at the village festival, villagers playing with
- * them, lights. Identical for every player apart from the colors they painted; nothing here
+ * them, lights. Identical for every player apart from the colors they painted and the requested
+ * items that were made: each is handed to the villager who asked for it (PRD §6), who then holds
+ * it. Items not made are simply not shown; the villager looks exactly the same. Nothing here
  * depends on how the workshop was left, and no one says anything (no text but "Finish").
  */
 export function FestivalScreen({
   toys,
+  handedOver = [],
   canFinish,
   onFinish,
 }: {
   toys: readonly FestivalToy[];
+  handedOver?: readonly RequestId[];
   canFinish: boolean;
   onFinish: () => void;
 }) {
+  const holding = new Map(handedOver.map((id, i) => [requestDef(id).villager, { id, i }]));
   const [boat, train, house] = toys;
   return (
     <main className="festival" data-testid="festival">
@@ -126,9 +115,25 @@ export function FestivalScreen({
           </svg>
         ))}
 
-        {VILLAGERS.map((v) => (
-          <Villager key={v.x} v={v} />
-        ))}
+        {VILLAGER_SPOTS.map((v, i) => {
+          const look = VILLAGER_LOOKS[i]!;
+          const item = holding.get(i);
+          return (
+            <div
+              key={i}
+              className="villager"
+              style={{ left: `${v.x}%`, height: `${look.h}%`, "--d": `${v.d}s` } as CSSProperties}
+              data-testid={item ? `handed-${item.id}` : undefined}
+            >
+              <VillagerArt look={look} />
+              {item && (
+                <span className="festival-item" style={{ "--i": item.i } as CSSProperties}>
+                  <ItemArt id={item.id} stage={2} />
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
       {canFinish && (
         <button type="button" className="btn btn--primary btn--large festival-finish" onClick={onFinish} data-testid="finish">

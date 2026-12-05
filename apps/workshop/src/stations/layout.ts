@@ -36,6 +36,13 @@ export const BENCH: Rect = { x: 7, y: 40, w: 72, h: 26 };
 /** The toy in the middle of the bench (drop a tool here to use it). */
 export const TOY: Rect = { x: 32, y: 30, w: 22, h: 34 };
 export const BIN: Rect = { x: 84, y: 62, w: 11, h: 28 };
+/**
+ * The request shelf (commitments module, PRD §7.1): a small shelf on the wall above the bin, the
+ * same at every station. Each request has its own fixed place on it, in request order, so an
+ * accepted item always stands in the same spot.
+ */
+export const REQUEST_SHELF: Rect = { x: 80, y: 51.5, w: 15.5, h: 1.6 };
+export const ITEM_SLOTS: readonly Rect[] = [0, 1, 2].map((i) => ({ x: 80.6 + i * 5, y: 41, w: 4.6, h: 10.5 }));
 export const FLOOR: Rect = { x: 0, y: 84, w: 100, h: 16 };
 
 export type RestZone = "bench" | "floor" | "toy" | "other";

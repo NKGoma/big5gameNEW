@@ -4,7 +4,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { buildSnapshot } from "../snapshot/buildSnapshot.ts";
 import type { ProjectDef, StepDef } from "../projects/projects.ts";
 import { HOOKS, SCRAP_SPOTS, scrapRestPoint } from "./layout.ts";
-import { settleScrap, settleTool, usedToolSpot, type SettleScene } from "./settle.ts";
+import { itemToolSpot, settleScrap, settleTool, usedToolSpot, type SettleScene } from "./settle.ts";
 import { cleanStart, homeHook, type Point, type ScrapPlace, type StationTraceState, type ToolLoc } from "./types.ts";
 
 /** Where a dragged or keyboard-moved tool is put down. */
@@ -34,6 +34,8 @@ export interface StationActions {
   enter(): void;
   pickUp(tool: ToolId): void;
   dropTool(tool: ToolId, target: ToolTarget): void;
+  /** A tool used on a requested item: it comes to rest on the bench (logged as a drop there). */
+  restItemTool(tool: ToolId): void;
   /** A cancelled drag: the tool goes back where it was (logged as a drop there). */
   returnTool(tool: ToolId): void;
   toggleTin(tin: Tin): void;
@@ -154,6 +156,13 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         if (!used) return;
         if (step.paint) set({ painting: true });
         else completeStep(step);
+      },
+
+      restItemTool(tool) {
+        if (get().left) return;
+        const loc = itemToolSpot(tool, settleScene());
+        set({ tools: { ...get().tools, [tool]: loc } });
+        logger.log("tool_drop", { toolId: tool, stationId, to: loc.at, homeHook: false });
       },
 
       returnTool(tool) {

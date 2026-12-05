@@ -9,6 +9,8 @@ import {
   type Module,
 } from "./config.ts";
 import {
+  REQUEST_STEPS,
+  RequestIdSchema,
   StationIdSchema,
   StationSnapshotSchema,
   TinSchema,
@@ -173,8 +175,21 @@ export const PayloadSchemas = {
   paint_choice: z.object({ stationId: StationIdSchema, part: WorkshopStepIdSchema, color: WorkshopStepIdSchema }).strict(),
   test_pressed: z.object({ stationId: StationIdSchema }).strict(),
   snapshot: StationSnapshotSchema,
-  /** The finale begins (PRD §6). Commitment toys handed over come with M3; until then always []. */
+  /** The finale begins (PRD §6): the requested items that were made, in request order. */
   festival_start: z.object({ fulfilledRequests: z.array(z.string().min(1).max(64)).max(16) }).strict(),
+  // commitments module (PRD §7.1). The offer is logged when it is shown (encountered, GDD §6.8).
+  commitment_offer: z.object({ requestId: RequestIdSchema }).strict(),
+  commitment_response: z.object({ requestId: RequestIdSchema, accepted: z.boolean() }).strict(),
+  /** One step of an accepted item made at a station; `step` 1 or 2 and the tool used are additive to the PRD. */
+  commitment_step: z
+    .object({
+      requestId: RequestIdSchema,
+      stationId: StationIdSchema,
+      step: z.number().int().min(1).max(REQUEST_STEPS),
+      toolId: ToolIdSchema,
+    })
+    .strict(),
+  commitment_fulfilled: z.object({ requestId: RequestIdSchema, stationId: StationIdSchema }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -213,6 +228,10 @@ export const WORKSHOP_EVENT_TYPES = [
   "test_pressed",
   "snapshot",
   "festival_start",
+  "commitment_offer",
+  "commitment_response",
+  "commitment_step",
+  "commitment_fulfilled",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

@@ -49,6 +49,10 @@ WORKSHOP_TYPES = frozenset(
         "station_enter",
         "station_leave",
         "festival_start",
+        "commitment_offer",
+        "commitment_response",
+        "commitment_step",
+        "commitment_fulfilled",
         "step_complete",
         "tool_pickup",
         "tool_drop",
@@ -539,6 +543,54 @@ def compute_module_metrics(
 # --------------------------------------------------------------------------------------------
 # Little Workshop (workshop PRD section 12). Candidate variables only: no combined score.
 
+WORKSHOP_REQUESTS = ("top", "whistle", "yoyo")
+
+
+def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
+    """Dutifulness (PRD section 7.1, 12). Accepting (helpfulness, Agreeableness-related) and
+    fulfilling are kept apart. A request that was never offered is missing, not "no" (GDD 6.8):
+    with no offer at all (module off, or the session ended first) every column is empty."""
+    offered: dict[str, tuple[Session, float]] = {}
+    answered: dict[str, tuple[Session, float, bool]] = {}
+    steps: dict[str, int] = defaultdict(int)
+    fulfilled: dict[str, tuple[Session, float]] = {}
+    for s in sessions:
+        for e in s.events:
+            p = e["payload"]
+            if e["type"] == "commitment_offer":
+                offered.setdefault(p["requestId"], (s, float(e["t"])))
+            elif e["type"] == "commitment_response":
+                answered.setdefault(p["requestId"], (s, float(e["t"]), bool(p["accepted"])))
+            elif e["type"] == "commitment_step":
+                steps[p["requestId"]] += 1
+            elif e["type"] == "commitment_fulfilled":
+                fulfilled.setdefault(p["requestId"], (s, float(e["t"])))
+    out: dict[str, Any] = {}
+    for r in WORKSHOP_REQUESTS:
+        acc = answered.get(r)
+        out[f"accepted_{r}"] = nan() if acc is None else int(acc[2])
+        out[f"fulfilled_{r}"] = nan() if acc is None or not acc[2] else int(r in fulfilled)
+    accepted = [r for r, a in answered.items() if a[2]]
+    n_offered = len(offered)
+    if n_offered == 0:
+        for col in ("n_offered", "n_accepted", "accept_rate", "n_fulfilled", "n_started", "fulfil_rate_accepted", "fulfil_latency_ms", "response_ms"):
+            out[col] = nan()
+        return out
+    out["n_offered"] = n_offered
+    out["n_accepted"] = len(accepted)
+    out["accept_rate"] = len(accepted) / len(answered) if answered else nan()
+    out["n_fulfilled"] = sum(1 for r in accepted if r in fulfilled)
+    out["n_started"] = sum(1 for r in accepted if steps[r] > 0)
+    out["fulfil_rate_accepted"] = out["n_fulfilled"] / len(accepted) if accepted else nan()
+    # from the answer "Sure" to the item being made, in session time (same session only)
+    out["fulfil_latency_ms"] = mean(
+        fulfilled[r][1] - answered[r][1] for r in accepted if r in fulfilled and fulfilled[r][0] is answered[r][0]
+    )
+    # how long each offer stayed open (a covariate; it is part of the time after the test at stations 1-2)
+    out["response_ms"] = mean(answered[r][1] - offered[r][1] for r in answered if r in offered and offered[r][0] is answered[r][0])
+    return out
+
+
 
 def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -607,6 +659,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         row[col + "_mean"] = mean(row[f"{col}_s{st}"] for st in WORKSHOP_STATIONS)
     row["n_stations_left"] = len(leave)
     row["festival_reached"] = int(festival)
+    row.update(workshop_commitments(sessions))
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)

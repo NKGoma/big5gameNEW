@@ -20,6 +20,9 @@ import { ToolArt } from "../art/ToolArt.tsx";
 import { ToyArt } from "../art/ToyArt.tsx";
 import { TOOL_LABELS, tinLabel } from "../projects/projects.ts";
 import { FrozenContext, useTestId } from "./frozen.ts";
+import { RequestShelf, toolOnItem, useOpenItems } from "../modules/commitments/RequestShelf.tsx";
+import { REQUESTS, type RequestDef } from "../modules/commitments/requests.ts";
+import { useCommitments, type CommitmentStore } from "../modules/commitments/store.ts";
 import { DRAG_PROFILE } from "./interaction.ts";
 import {
   BENCH,
@@ -48,8 +51,9 @@ type Zone = "toy" | "pegboard" | "bin" | "bench" | "floor" | "scene";
 /** When zones overlap, the smaller, more specific one wins. */
 const ZONE_PRIORITY: readonly Zone[] = ["toy", "pegboard", "bin", "bench", "floor", "scene"];
 
-const collision: CollisionDetection = (args) =>
-  pointerWithin(args).sort((a, b) => ZONE_PRIORITY.indexOf(a.id as Zone) - ZONE_PRIORITY.indexOf(b.id as Zone));
+/** Requested items on the request shelf come first: they are the smallest zones. */
+const priority = (id: string | number) => (String(id).startsWith("item:") ? -1 : ZONE_PRIORITY.indexOf(id as Zone));
+const collision: CollisionDetection = (args) => pointerWithin(args).sort((a, b) => priority(a.id) - priority(b.id));
 
 const rectStyle = (r: Rect): CSSProperties => ({ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` });
 
@@ -71,10 +75,16 @@ export function StationScreen({
   store,
   onNext,
   nextLabel = NEXT_PROJECT_LABEL,
+  onTestFinished,
+  blocked = false,
 }: {
   store: StationStore;
   onNext: () => void;
   nextLabel?: string;
+  /** Called (from the test's timer) once the test animation has played. */
+  onTestFinished?: () => void;
+  /** A dialog is open over the station: the station cannot be used meanwhile. */
+  blocked?: boolean;
 }) {
   const s = useStore(store);
   const done = allStepsDone(s);
@@ -83,13 +93,21 @@ export function StationScreen({
     if (!done || s.testPressedAt !== null) return;
     store.getState().pressTest();
     window.setTimeout(
-      () => store.getState().testFinished(),
+      () => {
+        store.getState().testFinished();
+        onTestFinished?.();
+      },
       prefersReducedMotion() ? TEST_ANIMATION_REDUCED_MS : TEST_ANIMATION_MS,
     );
   };
 
   return (
-    <main className="workshop" data-testid="station" data-station={s.stationId}>
+    <main
+      className="workshop"
+      data-testid="station"
+      data-station={s.stationId}
+      {...(blocked ? { inert: "", "aria-hidden": true } : {})}
+    >
       <header className="workshop-bar">
         <span className="workshop-bar-spacer" />
         {done && s.testPressedAt === null && (
@@ -130,6 +148,7 @@ export function StationScene({ store, frozen = false }: { store: StationStore; f
 function LiveScene({ store }: { store: StationStore }) {
   const s = useStore(store);
   const tid = useTestId();
+  const commitments = useCommitments();
   const sceneRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<DragItem | null>(null);
   const [menu, setMenu] = useState<DragItem | null>(null);
@@ -155,6 +174,12 @@ function LiveScene({ store }: { store: StationStore }) {
     const p = toScene(start.clientX + e.delta.x, start.clientY + e.delta.y);
     const zone = (e.over?.id ?? null) as Zone | null;
     const st = store.getState();
+    const request = REQUESTS.find((r) => `item:${r.id}` === e.over?.id);
+    if (request) {
+      // a tool on a requested item makes its next step, else it falls like any drop on the wall
+      if (item.kind === "tool") toolOnItem(st, commitments, item.tool, request, { zone: fallZone(p), ...p });
+      return;
+    }
     if (item.kind === "tool") {
       if (zone === null) return st.returnTool(item.tool);
       const target: ToolTarget =
@@ -236,6 +261,7 @@ function LiveScene({ store }: { store: StationStore }) {
           {TINS.map((tin) => (
             <TinOnShelf key={tin} tin={tin} store={store} pulse={needsTin === tin} />
           ))}
+          {commitments && <RequestShelf commitments={commitments} />}
           <PropsBin store={store} />
           {s.scraps
             .filter((x) => x.loc.at !== "bin")
@@ -486,6 +512,8 @@ function PaintPicker({ store }: { store: StationStore }) {
 function destinations(
   item: DragItem,
   tools: Record<ToolId, ToolLoc>,
+  items: readonly RequestDef[],
+  commitments: CommitmentStore | null,
 ): { label: string; go: (st: ReturnType<StationStore["getState"]>) => void }[] {
   if (item.kind === "scrap") {
     const spot = (z: "bench" | "floor") => keyboardSpot(z, TOOL_IDS.length + (item.id % 6));
@@ -513,6 +541,14 @@ function destinations(
     ...hooks,
     { label: "Shelf", go: move({ zone: "other", ...keyboardSpot("other", i) }) },
     { label: "Toy", go: move({ zone: "toy", ...keyboardSpot("toy", i) }) },
+    // requested items on the request shelf (only accepted ones not made yet)
+    ...items.map((r) => ({
+      label: r.item,
+      go: (st: ReturnType<StationStore["getState"]>) => {
+        st.pickUp(t);
+        toolOnItem(st, commitments, t, r, { zone: "floor", ...keyboardSpot("floor", i) });
+      },
+    })),
   ];
   return list.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }
@@ -520,6 +556,8 @@ function destinations(
 function MoveMenu({ item, store, onClose }: { item: DragItem; store: StationStore; onClose: () => void }) {
   const tools = useStore(store, (s) => s.tools);
   const scraps = useStore(store, (s) => s.scraps);
+  const items = useOpenItems();
+  const commitments = useCommitments();
   const ref = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -559,7 +597,7 @@ function MoveMenu({ item, store, onClose }: { item: DragItem; store: StationStor
       }}
     >
       <p className="move-menu-title">{name}</p>
-      {destinations(item, tools).map((d) => (
+      {destinations(item, tools, items, commitments).map((d) => (
         <button
           key={d.label}
           type="button"

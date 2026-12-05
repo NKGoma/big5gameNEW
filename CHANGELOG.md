@@ -1,5 +1,28 @@
 # Changelog
 
+## Little Workshop M3 — Commitments
+
+- Commitments module (PRD §7.1; `config.modules.commitments`, default on): three villagers ask
+  for a small item (spinning top, whistle, yo-yo) before station 1 and after the tests at
+  stations 1 and 2. The request dialog has two equal answers, "Sure" and "Sorry, not this time",
+  neither preselected; Escape and clicks outside do nothing.
+- A request shelf at every station (on the wall above the bin): accepted items stand in fixed
+  places and are made in two steps (saw, then hammer) by dragging the tool onto the item or with
+  the keyboard menu (open items are listed by name). Used tools rest on the bench; a wrong tool
+  just lands below. Items carry over from station to station.
+- Festival: each made item is held by the villager who asked; items not made are not shown.
+  `festival_start.fulfilledRequests` lists them. No thank-you: flagged as a conflict between
+  PRD §6 and universal guardrail 2 (OPEN_QUESTIONS).
+- Schema: `commitment_offer`, `commitment_response`, `commitment_step` (with `step` and `toolId`),
+  `commitment_fulfilled`; `REQUEST_IDS`.
+- Analysis: Dutifulness columns (`n_offered`, `n_accepted`, `accept_rate`, `n_started`,
+  `n_fulfilled`, `fulfil_rate_accepted`, `fulfil_latency_ms`, `response_ms`, per request
+  `accepted_<id>`, `fulfilled_<id>`); empty when nothing was offered.
+- Tests: requests data (same frame, tools every project needs), store, shelf and keyboard menu,
+  wrong tool, module off, offer dialog focus, festival handover; e2e: speedrun declining every
+  request, accepting and making every item, keyboard only with requests, all modules off, axe on
+  the request dialog and the shelf; analysis.
+
 ## Little Workshop — after the M2 review
 
 - A tool used on the toy (the drop that completes a step or starts the paint step) now comes to

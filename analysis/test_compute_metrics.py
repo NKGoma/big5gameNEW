@@ -427,17 +427,31 @@ def workshop_log(pid: str = "w1", session: str = "ws1", leave: bool = True, end:
     return lg.end(end, total=end, active=end - 10_000)
 
 
-def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool = True) -> Log:
+def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool = True, commitments: bool = False) -> Log:
     """Three stations with walks between them, then the festival (M2). Station s stores s tools."""
     lg = Log("W", pid=pid, session=session)
     lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
     lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
     lg.log("consent_given", consentVersion="v")
     lg.at(100).phase("intro")
+    if commitments:
+        # top accepted (made at stations 1 and 2), whistle declined, yoyo accepted (started, not made)
+        lg.at(1000).log("commitment_offer", requestId="top").at(1500).log("commitment_response", requestId="top", accepted=True)
     t = 2000
     for st in (1, 2, 3):
         lg.at(t).phase("station").log("station_enter", stationId=st)
+        if commitments and st == 1:
+            lg.at(t + 30_000).log("commitment_step", requestId="top", stationId=1, step=1, toolId="saw")
+        if commitments and st == 2:
+            lg.at(t + 30_000).log("commitment_step", requestId="top", stationId=2, step=2, toolId="hammer")
+            lg.log("commitment_fulfilled", requestId="top", stationId=2)
+        if commitments and st == 3:
+            lg.at(t + 30_000).log("commitment_step", requestId="yoyo", stationId=3, step=1, toolId="saw")
         lg.at(t + 60_000).log("test_pressed", stationId=st).log("snapshot", **workshop_snapshot(st, "test", 0, 0, 2, 6, 0))
+        if commitments and st in (1, 2):
+            rid = "whistle" if st == 1 else "yoyo"
+            lg.at(t + 62_000).log("commitment_offer", requestId=rid)
+            lg.at(t + 66_000).log("commitment_response", requestId=rid, accepted=st == 2)
         lg.at(t + 70_000).log("snapshot", **workshop_snapshot(st, "leave", st, 0, 2 - (st == 3) * 2, 6, 10_000)).log("station_leave", stationId=st)
         if st < 3:
             lg.phase("walk")
@@ -445,7 +459,7 @@ def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool 
     lg.at(t).phase("festival")
     if end_snapshot:
         lg.log("snapshot", **workshop_snapshot(3, "end", 3, 0, 0, 6, 11_500))
-    lg.log("festival_start", fulfilledRequests=[])
+    lg.log("festival_start", fulfilledRequests=["top"] if commitments else [])
     lg.at(t + 12_000).phase("end")
     return lg.end(t + 13_000, total=t + 13_000, active=t + 13_000)
 
@@ -491,6 +505,28 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertEqual(r["n_stations_left"], 3)
         self.assertEqual(r["festival_reached"], 1)
         self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_commitments_accepting_and_fulfilling_kept_apart(self):
+        r = row(cm.compute_module_metrics(workshop_full_log(commitments=True).events, "workshop"), "w2")
+        self.assertEqual(r["n_offered"], 3)
+        self.assertEqual(r["n_accepted"], 2)
+        self.assertAlmostEqual(r["accept_rate"], 2 / 3)
+        self.assertEqual(r["n_fulfilled"], 1)
+        self.assertEqual(r["n_started"], 2)
+        self.assertAlmostEqual(r["fulfil_rate_accepted"], 0.5)
+        # top: "Sure" at 1.5 s, made at station 2 (t = 77 s + 30 s)
+        self.assertAlmostEqual(r["fulfil_latency_ms"], 107_000 - 1_500)
+        self.assertAlmostEqual(r["response_ms"], (500 + 4_000 + 4_000) / 3)
+        self.assertEqual((r["accepted_top"], r["accepted_whistle"], r["accepted_yoyo"]), (1, 0, 1))
+        self.assertEqual(r["fulfilled_top"], 1)
+        self.assertTrue(math.isnan(r["fulfilled_whistle"]))  # declined: not a fulfilment opportunity
+        self.assertEqual(r["fulfilled_yoyo"], 0)
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_without_offers_dutifulness_is_missing_not_zero(self):
+        r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
+        for col in ("n_offered", "n_accepted", "n_fulfilled", "fulfil_rate_accepted", "accepted_top", "fulfilled_top"):
+            self.assertTrue(math.isnan(r[col]), col)
 
     def test_workshop_mean_skips_stations_not_left(self):
         r = row(cm.compute_module_metrics(workshop_log().events, "workshop"), "w1")
