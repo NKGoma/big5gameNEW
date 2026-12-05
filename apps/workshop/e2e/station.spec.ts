@@ -131,26 +131,26 @@ test("A whole session, never tidying (the speedrun path): three stations, two wa
   ]);
   for (const p of snaps.filter((x) => x.trigger !== "test")) expect(p).toMatchObject(NEVER_TIDIED);
   expect(snaps[1]!.toolLocations).toEqual({
-    saw: "toy",
-    hammer: "toy",
-    clamp: "toy",
-    brush: "toy",
+    saw: "bench",
+    hammer: "bench",
+    clamp: "bench",
+    brush: "bench",
     screwdriver: "hook",
     sanding_block: "hook",
   });
   expect(snaps[3]!.toolLocations).toEqual({
-    saw: "toy",
-    screwdriver: "toy",
-    hammer: "toy",
-    brush: "toy",
+    saw: "bench",
+    screwdriver: "bench",
+    hammer: "bench",
+    brush: "bench",
     clamp: "hook",
     sanding_block: "hook",
   });
   expect(snaps[5]!.toolLocations).toEqual({
-    saw: "toy",
-    clamp: "toy",
-    hammer: "toy",
-    brush: "toy",
+    saw: "bench",
+    clamp: "bench",
+    hammer: "bench",
+    brush: "bench",
     screwdriver: "hook",
     sanding_block: "hook",
   });
@@ -352,8 +352,11 @@ test("A messy bench never slows building: six tools dropped on one spot, each re
   const badge = page.getByTestId("step-badge");
   const use = async (t: string) => {
     expect(await toolUnderItsMiddle(page, t)).toBe(`tool-${t}`);
+    const before = await page.getByTestId("step-badge").getAttribute("data-step");
     await drag(page, `[data-testid="tool-${t}"]`, '[data-testid="toy"]', { y: 60 });
-    await expect(page.getByTestId(`tool-${t}`)).not.toHaveAttribute("data-at", "bench");
+    // used: the step moves on, and the tool rests on the bench beside the toy
+    await expect(page.locator(`[data-testid="step-badge"][data-step="${before}"]`)).toHaveCount(0);
+    await expect(page.getByTestId(`tool-${t}`)).toHaveAttribute("data-at", "bench");
   };
   await use("saw");
   await expect(page.getByTestId("scrap")).toHaveCount(6);

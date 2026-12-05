@@ -1,7 +1,9 @@
 import { GameEventSchema, TOOL_IDS, type AnyGameEvent, type ToolId } from "@little-worlds/schema";
 import { describe, expect, it } from "vitest";
 import { makeStation } from "../../test/fixtures.ts";
-import { homeHook } from "./types.ts";
+import { mulberry32 } from "@little-worlds/measurement";
+import { layoutProblems, toolBox, TOY_BOX } from "./settle.ts";
+import { homeHook, type ToolLoc } from "./types.ts";
 import type { StationStore } from "./store.ts";
 
 const ofType = <T extends AnyGameEvent["type"]>(events: readonly AnyGameEvent[], t: T) =>
@@ -58,7 +60,8 @@ describe("station store: building", () => {
     store.getState().toggleTin("fasteners");
     applyTool(store, "hammer");
     expect(store.getState().stepsDone).toBe(2);
-    expect(ofType(events(), "tool_drop").map((e) => e.payload.to)).toEqual(["toy", "toy", "toy", "toy"]);
+    // used tools rest on the bench beside the toy; the hammer (tin closed) and the brush (not its step) stay on the toy
+    expect(ofType(events(), "tool_drop").map((e) => e.payload.to)).toEqual(["bench", "toy", "toy", "bench"]);
   });
 
   it("pickup and drop log where the tool came from and went, with the home hook", () => {
@@ -211,6 +214,71 @@ function buildAny(store: StationStore) {
     if (step.paint) for (const part of s().project.paintParts) s().choosePaint(part.id, s().project.colors[0]!.id);
   }
 }
+
+describe("a tool used on the toy rests on the bench beside it (PRD §5.2)", () => {
+  const overToy = (l: ToolLoc) =>
+    l.at !== "hook" &&
+    toolBox(l).x1 > TOY_BOX.x0 &&
+    toolBox(l).x0 < TOY_BOX.x1 &&
+    toolBox(l).y1 > TOY_BOX.y0 &&
+    toolBox(l).y0 < TOY_BOX.y1;
+  for (const id of [1, 2, 3] as const) {
+    it(`station ${id}: after every step the used tool is on the bench, off the toy`, () => {
+      const { store, events } = makeStation(id);
+      const s = () => store.getState();
+      for (const step of s().project.steps) {
+        if (step.tin && !s().tins[step.tin]) s().toggleTin(step.tin);
+        applyTool(store, step.tool);
+        expect(s().tools[step.tool].at).toBe("bench");
+        expect(overToy(s().tools[step.tool])).toBe(false);
+        if (step.paint) for (const part of s().project.paintParts) s().choosePaint(part.id, s().project.colors[0]!.id);
+      }
+      expect(s().stepsDone).toBe(4);
+      expect(TOOL_IDS.every((t) => !overToy(s().tools[t]))).toBe(true);
+      expect(layoutProblems({ tools: s().tools, scraps: s().scraps, reserved: [] })).toEqual([]);
+      expect(ofType(events(), "tool_drop").map((e) => e.payload.to)).toEqual(["bench", "bench", "bench", "bench"]);
+    });
+  }
+
+  it("on the side of the toy where it was dropped, and the same for every drop point on that side", () => {
+    const left = makeStation(1).store;
+    left.getState().pickUp("saw");
+    left.getState().dropTool("saw", { zone: "toy", x: 35, y: 55 });
+    const right = makeStation(1).store;
+    right.getState().pickUp("saw");
+    right.getState().dropTool("saw", { zone: "toy", x: 50, y: 40 });
+    const l = left.getState().tools.saw as { x: number };
+    const r = right.getState().tools.saw as { x: number };
+    expect(l.x).toBeLessThan(TOY_BOX.x0);
+    expect(r.x).toBeGreaterThan(TOY_BOX.x1);
+  });
+
+  it("with the bench crowded, a used tool still never lies on the toy (seeded random sessions)", () => {
+    const rnd = mulberry32(2026_12_05);
+    for (let run = 0; run < 60; run++) {
+      const { store } = makeStation(((run % 3) + 1) as 1 | 2 | 3);
+      const s = () => store.getState();
+      // first scatter the unused tools over the bench and floor
+      for (const t of TOOL_IDS.filter((x) => !s().project.steps.some((st) => st.tool === x))) {
+        s().pickUp(t);
+        s().dropTool(
+          t,
+          rnd() < 0.5 ? { zone: "bench", x: 10 + rnd() * 67, y: 56 + rnd() * 6 } : { zone: "floor", x: 5 + rnd() * 70, y: 90 },
+        );
+      }
+      for (const step of s().project.steps) {
+        if (step.tin && !s().tins[step.tin]) s().toggleTin(step.tin);
+        s().pickUp(step.tool);
+        s().dropTool(step.tool, { zone: "toy", x: 34 + rnd() * 18, y: 32 + rnd() * 30 });
+        expect(["bench", "floor"]).toContain(s().tools[step.tool].at);
+        expect(overToy(s().tools[step.tool])).toBe(false);
+        if (step.paint) for (const part of s().project.paintParts) s().choosePaint(part.id, s().project.colors[0]!.id);
+      }
+      expect(s().stepsDone).toBe(4);
+      expect(layoutProblems({ tools: s().tools, scraps: s().scraps, reserved: [] })).toEqual([]);
+    }
+  });
+});
 
 describe("stations 2 and 3", () => {
   for (const id of [1, 2, 3] as const) {

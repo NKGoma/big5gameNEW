@@ -69,7 +69,7 @@ Consent → Intro (1 screen) → [Module: Commitment offer 1]
 ```
 
 - **Fixed order for every player:** projects, stations, tool layouts and module events are identical. Individual-differences research needs everyone to face the same situations.
-- **Three comparable stations** in one long workshop room, each starting in the same clean, standardized state. The player walks from one to the next (a short pan). Earlier stations stay visible in the background but cannot be returned to (P0). Returning is a P2 experiment.
+- **Three comparable stations** in one long workshop room, each starting in the same clean, standardized state. The player walks from one to the next (a short pan). Earlier stations are visible only during the walk between stations; at a bench, only that bench is shown. They cannot be returned to (P0). Returning is a P2 experiment.
 - **Intro text (only text):** "The village festival is in three days. Your workshop is ready. Let's make some toys."
 
 ---
@@ -89,7 +89,7 @@ Consent → Intro (1 screen) → [Module: Commitment offer 1]
 ### 5.2 Tools
 - Drag a tool from its hook to the bench or the toy. Dropping it anywhere leaves it there.
 - **Each project requires exactly 4 of the 6 tools** (constant denominator; different combinations across projects so the sequence doesn't repeat). Unused tools may still be taken out; log them.
-- Using a tool: drag it onto the highlighted part of the toy. The step animates and completes. No precision, timing or failure.
+- Using a tool: drag it onto the highlighted part of the toy. The step animates and completes. No precision, timing or failure. After the step, the tool comes to rest on the bench beside the toy, never on the toy itself, so tools never cover the player's creation.
 - Returning: drag a tool back onto any hook. "Stored" = on any hook. Correct home hook is logged as a secondary variable.
 - **Tools are always reachable wherever they lie:** taking a tool from the bench is exactly as easy as from the wall. Tidiness must never make building faster.
 

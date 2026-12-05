@@ -1,5 +1,5 @@
 import { TINS, TOOL_IDS, type ToolId } from "@little-worlds/schema";
-import { REST, SCENE_ASPECT, TIN_SPOTS, type RestZone } from "./layout.ts";
+import { REST, SCENE_ASPECT, TIN_SPOTS, TOY, type RestZone } from "./layout.ts";
 import type { Point, Scrap, ScrapLoc, ToolLoc } from "./types.ts";
 
 /**
@@ -12,6 +12,8 @@ import type { Point, Scrap, ScrapLoc, ToolLoc } from "./types.ts";
  * nearest spot on the same surface that does (on the tool shelf: the nearest of its four places);
  * if that surface is full (the shelf holds four
  * tools), it falls to the surface below (shelf → bench or floor, toy → bench, bench → floor).
+ * A tool that has just been used on the toy rests on the bench beside the toy, never over it
+ * (`usedToolSpot`), so tools never cover the player's creation (PRD §5.2).
  *
  * Stacking (StationScreen): toy, bin and tins < tools < scraps. Scraps are small and lie on top,
  * so they never hide a tool's grab area and never cover each other's: tools keep their grab
@@ -179,11 +181,21 @@ function below(zone: RestZone, x: number): RestZone | null {
   return null;
 }
 
-/** The zone and point where a tool put down at `wanted` in `zone` comes to rest. */
-export function settleTool(tool: ToolId, zone: RestZone, wanted: Point, scene: SettleScene): { at: RestZone } & Point {
+/**
+ * The zone and point where a tool put down at `wanted` in `zone` comes to rest. `avoid`: areas
+ * the tool may not overlap at all this time (a tool just used rests beside the toy, never on it).
+ */
+export function settleTool(
+  tool: ToolId,
+  zone: RestZone,
+  wanted: Point,
+  scene: SettleScene,
+  avoid: readonly Box[] = [],
+): { at: RestZone } & Point {
   const others = lyingTools(scene.tools, tool).map((o) => o.c);
   const scraps = looseScraps(scene.scraps);
-  const ok = (c: Point) => toolSpotProblems(c, others, scraps, scene.reserved).length === 0;
+  const ok = (c: Point) =>
+    toolSpotProblems(c, others, scraps, scene.reserved).length === 0 && !avoid.some((a) => hits(toolBox(c), a));
   for (let z: RestZone | null = zone; z; z = below(z, wanted.x)) {
     const c = nearestOk(z, wanted, ok);
     if (c) return { at: z, ...c };
@@ -234,4 +246,22 @@ export function layoutProblems(scene: SettleScene): string[] {
       out.push(`scrap ${s.id}: ${p}`);
   }
   return [...new Set(out)];
+}
+
+/** The toy as drawn on the bench (layout `TOY`): a tool just used may not lie over any of it. */
+export const TOY_BOX: Box = { x0: TOY.x, y0: TOY.y, x1: TOY.x + TOY.w, y1: TOY.y + TOY.h };
+
+/**
+ * Where a tool that was just used on the toy comes to rest: on the bench, beside the toy on the
+ * side where it was dropped (left of the toy's middle: left), as close to the toy as the settle
+ * rules allow; if that side has no room, the nearest free spot of the bench off the toy, else the
+ * floor.
+ */
+export function usedToolSpot(tool: ToolId, dropped: Point, scene: SettleScene): { at: RestZone } & Point {
+  const left = dropped.x < TOY.x + TOY.w / 2;
+  const wanted = {
+    x: left ? TOY_BOX.x0 - TOOL_HALF.w - 0.5 : TOY_BOX.x1 + TOOL_HALF.w + 0.5,
+    y: Math.min(REST.bench.y[1], Math.max(REST.bench.y[0], dropped.y)),
+  };
+  return settleTool(tool, "bench", wanted, scene, [TOY_BOX]);
 }

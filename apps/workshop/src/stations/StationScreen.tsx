@@ -224,7 +224,7 @@ function LiveScene({ store }: { store: StationStore }) {
               {s.buildTick > 0 && <Sawdust />}
             </div>
             {step && !s.painting && (
-              <span className="step-badge" data-testid={tid("step-badge")} aria-hidden="true">
+              <span className="step-badge" data-testid={tid("step-badge")} data-step={step.id} aria-hidden="true">
                 {needsTin && <span className={`badge-tin badge-tin--${needsTin}`} />}
                 <span className="badge-tool">
                   <ToolArt tool={step.tool} />

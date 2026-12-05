@@ -4,7 +4,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { buildSnapshot } from "../snapshot/buildSnapshot.ts";
 import type { ProjectDef, StepDef } from "../projects/projects.ts";
 import { HOOKS, SCRAP_SPOTS, scrapRestPoint } from "./layout.ts";
-import { settleScrap, settleTool, type SettleScene } from "./settle.ts";
+import { settleScrap, settleTool, usedToolSpot, type SettleScene } from "./settle.ts";
 import { cleanStart, homeHook, type Point, type ScrapPlace, type StationTraceState, type ToolLoc } from "./types.ts";
 
 /** Where a dragged or keyboard-moved tool is put down. */
@@ -138,7 +138,12 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
 
       dropTool(tool, target) {
         if (get().left) return;
-        const loc = place(tool, target);
+        // the right tool on the toy (with its tin open) is used: the step completes (or painting
+        // starts) and the tool comes to rest on the bench beside the toy, never on it (PRD §5.2)
+        const step = currentStep(get());
+        const used =
+          target.zone === "toy" && !!step && step.tool === tool && !get().painting && !(step.tin && !get().tins[step.tin]);
+        const loc = used ? usedToolSpot(tool, target as Point, settleScene()) : place(tool, target);
         set({ tools: { ...get().tools, [tool]: loc } });
         logger.log("tool_drop", {
           toolId: tool,
@@ -146,11 +151,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           to: loc.at,
           homeHook: loc.at === "hook" && loc.hook === homeHook(tool),
         });
-        // the tool was used on the toy, wherever it then settles
-        if (target.zone !== "toy") return;
-        const step = currentStep(get());
-        if (!step || step.tool !== tool || get().painting) return;
-        if (step.tin && !get().tins[step.tin]) return;
+        if (!used) return;
         if (step.paint) set({ painting: true });
         else completeStep(step);
       },

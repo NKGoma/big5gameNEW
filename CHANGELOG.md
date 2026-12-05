@@ -1,5 +1,19 @@
 # Changelog
 
+## Little Workshop — after the M2 review
+
+- A tool used on the toy (the drop that completes a step or starts the paint step) now comes to
+  rest on the bench beside the toy, on the side where it was dropped, never over the toy
+  (`usedToolSpot` in `stations/settle.ts`; PRD §5.2). A tool dropped on the toy without being
+  used still lies on it, so `"toy"` stays a valid, rare location.
+- `docs/little-workshop-PRD.md` synced with the research team's update (§4 earlier stations
+  visible only during the walk, §5.2 tools after a step).
+- Tests: after every step at every station the used tool is on the bench and off the toy (also
+  in 60 seeded sessions with a crowded bench); e2e expectations updated (`toolLocations` now
+  `bench` for used tools).
+- `OPEN_QUESTIONS.md`: earlier stations, walk and festival timings, and tools after a step
+  decided.
+
 ## Little Workshop M2 — Three projects and the finale
 
 - The full session is playable: consent → intro → station 1 (sailboat) → walk → station 2
