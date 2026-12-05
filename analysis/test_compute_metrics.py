@@ -116,6 +116,8 @@ class ModeCTest(unittest.TestCase):
     def build(self) -> Log:
         lg = Log("C").start().at(100).phase("intro").at(2000).phase("museum")
         lg.at(3000).log("archive_toggle", open=True)
+        for aw in ALL_IDS:
+            lg.log("thumb_visible", artworkId=aw)
         lg.view("aw_01", 4000, 9000, active=5000, max_zoom=2.5)  # renaissance, zoomed
         lg.at(9500).log("favorite_toggle", artworkId="aw_01", on=True, **{"from": "inspect"})
         lg.view("aw_07", 10000, 12000, active=2000)  # impressionism
@@ -163,6 +165,33 @@ class ModeCTest(unittest.TestCase):
         self.assertEqual(r["n_rearrangements"], 3)  # replace, swap, remove
         self.assertEqual(r["used_autofill"], 0)
         self.assertEqual(r["autofill_on_open"], 1)
+        self.assertEqual(r["archive_opened"], 1)
+        self.assertEqual(r["n_thumbs_seen"], 24)
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_thumb_visible_is_not_voluntary_and_partial_sighting_is_flagged(self):
+        lg = Log("C").start().at(100).phase("intro").at(2000).phase("museum")
+        lg.at(3000).log("archive_toggle", open=True)
+        for aw in ALL_IDS[:12]:
+            lg.log("thumb_visible", artworkId=aw)
+        lg.log("thumb_visible", artworkId="aw_01")  # a repeat counts once
+        lg.at(4000).log("open_confirm", confirmed=True)
+        museum_open(lg, [None] * 6, [])
+        lg.phase("opening").at(70000).phase("walkthrough").phase("end")
+        r = row(metrics(lg.end(70000)))
+        self.assertEqual(r["n_thumbs_seen"], 12)
+        self.assertEqual(r["n_voluntary_events"], 1)  # the archive_toggle only
+        self.assertEqual(r["quality_flags"], cm.FLAG_THUMBS)
+
+    def test_archive_never_opened_is_not_flagged(self):
+        lg = Log("C").start().at(100).phase("intro").at(2000).phase("museum")
+        lg.at(3000).log("open_confirm", confirmed=True)
+        museum_open(lg, [None] * 6, [])
+        lg.phase("opening").at(70000).phase("walkthrough").phase("end")
+        r = row(metrics(lg.end(70000)))
+        self.assertEqual(r["archive_opened"], 0)
+        self.assertEqual(r["n_thumbs_seen"], 0)
+        self.assertNotIn(cm.FLAG_THUMBS, r["quality_flags"])
 
     def test_voluntary_events_and_active_time(self):
         r = row(metrics(self.build()))

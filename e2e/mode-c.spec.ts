@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { acceptConsent, expectCleanLog, ofType, openGame, serverEvents, waitForServerEvent } from "./helpers.ts";
+import { acceptConsent, expectCleanLog, ofType, openGame, serverEvents, uniqueStudy, waitForServerEvent } from "./helpers.ts";
 
 async function enterMuseum(page: Page) {
   await acceptConsent(page);
@@ -173,4 +173,53 @@ test("Reloading mid-session does not duplicate events on the server", async ({ p
   const ends = ofType(events, "session_end").map((e) => e.payload.reason);
   expect(ends).toContain("pagehide");
   expect(ends).toContain("finish");
+});
+
+test("Desktop archive: all 24 thumbnails fit without scrolling and each logs thumb_visible once", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop layout");
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1280, height: 800 },
+    { width: 1024, height: 700 },
+  ]) {
+    await page.setViewportSize(size);
+    const study = `${uniqueStudy(testInfo)}_${size.width}x${size.height}`;
+    await openGame(page, testInfo, { mode: "C", study });
+    await enterMuseum(page);
+    await openArchive(page);
+    const thumbs = page.getByTestId("thumb");
+    await expect(thumbs).toHaveCount(24);
+    // let the drawer finish sliding in
+    await page.waitForTimeout(500);
+    const grid = page.locator(".thumb-grid");
+    const scroll = await grid.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+    expect(scroll.sh, `${size.width}x${size.height}: the grid must not scroll`).toBeLessThanOrEqual(scroll.ch);
+    for (const box of await thumbs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(size.height);
+      expect(box.width).toBeGreaterThanOrEqual(60);
+    }
+    // the wall slots stay fully on screen beside the open archive (drag targets)
+    const drawer = (await page.getByTestId("archive").boundingBox())!;
+    for (const box of await page.getByTestId("slot").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(drawer.x);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`archive-${size.width}x${size.height}.png`) });
+    // closing and reopening does not log again
+    await page.getByRole("button", { name: "Close archive" }).click();
+    await openArchive(page);
+    await page.getByRole("button", { name: "Close archive" }).click();
+    await page.getByTestId("fill").click();
+    await page.getByTestId("open-museum").click();
+    await page.getByTestId("confirm-open").click();
+    await page.getByTestId("skip-opening").click();
+    await page.getByTestId("finish").click();
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    expectCleanLog(events);
+    const order = ofType(events, "archive_order")[0]!.payload.order;
+    const seen = ofType(events, "thumb_visible").map((e) => e.payload.artworkId);
+    expect([...seen].sort()).toEqual([...order].sort());
+    expect(new Set(seen).size).toBe(24);
+  }
 });

@@ -658,7 +658,7 @@ img {
   padding: 28px 0 18px;
 }
 .wall-slots {
-  --slot-w: clamp(84px, calc((84cqw - 110px) / 6.3), 220px);
+  --slot-w: clamp(60px, calc((84cqw - 110px) / 6.3), 220px);
   --slot-h: calc(var(--slot-w) * 1.25);
   --gap: clamp(10px, 2cqw, 30px);
   list-style: none;
@@ -920,8 +920,11 @@ img {
 
 /* ---------- archive drawer ---------- */
 
+/* Desktop: wide enough for a 6 × 4 grid, so all 24 thumbnails are visible without scrolling. */
+:root {
+  --archive-w: clamp(440px, 42vw, 680px);
+}
 .archive {
-  --archive-w: 380px;
   position: fixed;
   z-index: 30;
   top: 62px;
@@ -965,8 +968,9 @@ img {
   margin: 0;
   padding: 8px 14px 24px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1090,7 +1094,7 @@ img {
 
 @media (min-width: 761px) {
   .builder.archive-is-open .builder-stage {
-    padding-right: 380px;
+    padding-right: var(--archive-w);
   }
 }
 
@@ -1408,7 +1412,7 @@ img {
     box-shadow: 0 -8px 24px rgb(42 36 29 / 0.2);
   }
   .thumb-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
   }
   .archive-handle {

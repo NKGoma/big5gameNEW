@@ -12,7 +12,7 @@
     "showCounter": true
   },
   "showPlaquesInWalkthrough": true,
-  "allowedDevices": ["desktop", "mobile"],
+  "allowedDevices": ["desktop"],
   "logEndpoint": "",
   "allowedOrigins": [],
   "completionRedirectUrl": ""

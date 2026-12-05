@@ -84,7 +84,9 @@ export function checkDeploy(input: {
     }
     if (c.idleThresholdMs === 15000) warnings.push("open question 4: idleThresholdMs is the PRD default (15000); confirm");
     if (c.allowedDevices.includes("mobile")) {
-      warnings.push("open question 5: mobile devices are allowed (the PRD recommends desktop only for the pilot); confirm");
+      warnings.push(
+        "allowedDevices includes mobile: the research default is desktop only (on a phone the archive scrolls, so not every artwork is seen when it opens); confirm",
+      );
     }
     if (consent.success && consent.data.version !== c.consentVersion) {
       errors.push(`consent.json version "${consent.data.version}" differs from consentVersion "${c.consentVersion}"`);

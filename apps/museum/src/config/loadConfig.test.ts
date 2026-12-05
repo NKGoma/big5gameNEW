@@ -25,6 +25,15 @@ describe("resolveConfig", () => {
     expect(resolveConfig(baseConfig, new URLSearchParams("debug=1"), false).debug).toBe(false);
   });
 
+  it("ships desktop-only; ?devices=all allows phones in development builds only", () => {
+    expect(resolveConfig(baseConfig, new URLSearchParams(""), true).config.allowedDevices).toEqual(["desktop"]);
+    expect(resolveConfig(baseConfig, new URLSearchParams("devices=all"), true).config.allowedDevices).toEqual([
+      "desktop",
+      "mobile",
+    ]);
+    expect(resolveConfig(baseConfig, new URLSearchParams("devices=all"), false).config.allowedDevices).toEqual(["desktop"]);
+  });
+
   it("rejects bad overrides", () => {
     expect(() => resolveConfig(baseConfig, new URLSearchParams("mode=D"), true)).toThrow(ConfigError);
     expect(() => resolveConfig(baseConfig, new URLSearchParams("study=../x"), true)).toThrow(ConfigError);

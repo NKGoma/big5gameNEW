@@ -42,6 +42,9 @@ depth, preference and customization in Mode A.
 | `n_voluntary_events_museum`                                                                                 | The same, museum phase only (comparable between B and C)                                                                                                                                                                                    |
 | `active_ms_total`                                                                                           | Active ms over the whole session (= `active_ms`, kept under both names as in the PRD)                                                                                                                                                       |
 | `active_ms_museum_phase`                                                                                    | Active ms while the museum phase was current, rebuilt from `idle_start` / `idle_end`; includes later visits ("Keep decorating")                                                                                                             |
+| **Encountered (B, C)**                                                                                      |                                                                                                                                                                                                                                             |
+| `archive_opened`                                                                                            | 1 if the archive was opened at least once. On desktop the 6 × 4 grid shows all 24 thumbnails without scrolling, so opening it encounters every artwork                                                                                      |
+| `n_thumbs_seen`                                                                                             | Distinct artworks whose thumbnail was ≥ 50% in view (`thumb_visible`, logged once per artwork and session). A check on `archive_opened`, not a behavior                                                                                     |
 | **Breadth (B, C)** — voluntary inspect views only (rating screens excluded)                                 |                                                                                                                                                                                                                                             |
 | `n_unique_opened`                                                                                           | Distinct artworks opened in the inspect view (0–24)                                                                                                                                                                                         |
 | `n_styles_opened`                                                                                           | Distinct styles among them (0–4)                                                                                                                                                                                                            |
@@ -78,8 +81,8 @@ screens: rating does not require them), `favorite_toggle`, manual `slot_place`, 
 
 Not counted: consent, the 24 rating screens (`rating_shown`, `rating_given` and their
 `artwork_open`/`artwork_close`), opening the museum (`open_confirm` confirmed, `museum_open`),
-automatic fills and placements, `artwork_close` (the end of an open, not a new action), activity,
-phase and lifecycle events.
+automatic fills and placements, `artwork_close` (the end of an open, not a new action),
+`thumb_visible` (something the player saw, not an action), activity, phase and lifecycle events.
 
 ### Durations and idle time
 
@@ -90,15 +93,16 @@ browser's `session_end.activeMs` on the sample data.
 
 ## Quality flags
 
-| Flag                        | Meaning                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------ |
-| `short_session`             | `total_ms` < 60 s                                                              |
-| `mostly_idle`               | More than 50% of `total_ms` inactive                                           |
-| `missing_session_end`       | A session has no `session_end` (closed before the end and the beacon was lost) |
-| `seq_gap`                   | A session's `seq` is not 0, 1, 2, … without gaps (lost events)                 |
-| `multiple_sessions`         | More than one session for the participant (e.g. a reload)                      |
-| `no_museum_open`            | Mode B/C participant who never opened the museum                               |
-| `incomplete_ratings`        | Mode A/B participant with fewer ratings than artworks                          |
-| `manifest_version_mismatch` | The logged manifest version differs from `--manifest`                          |
+| Flag                        | Meaning                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `short_session`             | `total_ms` < 60 s                                                                                                        |
+| `mostly_idle`               | More than 50% of `total_ms` inactive                                                                                     |
+| `missing_session_end`       | A session has no `session_end` (closed before the end and the beacon was lost)                                           |
+| `seq_gap`                   | A session's `seq` is not 0, 1, 2, … without gaps (lost events)                                                           |
+| `multiple_sessions`         | More than one session for the participant (e.g. a reload)                                                                |
+| `no_museum_open`            | Mode B/C participant who never opened the museum                                                                         |
+| `incomplete_ratings`        | Mode A/B participant with fewer ratings than artworks                                                                    |
+| `manifest_version_mismatch` | The logged manifest version differs from `--manifest`                                                                    |
+| `archive_not_all_seen`      | Mode B/C: the archive was opened, but fewer thumbnails were in view than artworks (e.g. a phone, or a very small window) |
 
 Flags describe; they do not exclude. Exclusion rules are the research team's decision.

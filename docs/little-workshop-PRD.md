@@ -317,7 +317,7 @@ Quality flags: session < 3 min, > 50% idle, missing snapshots, gaps in `seq`.
 Same stack as Tiny Museum (Vite, React 18, TypeScript strict, Zustand, dnd-kit, Framer Motion, zod, Vitest, Playwright, Fastify server).
 
 ```
-big-five-games/
+little-worlds/
 ├── CLAUDE.md
 ├── GUARDRAILS.md
 ├── OPEN_QUESTIONS.md

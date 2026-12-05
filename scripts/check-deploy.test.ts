@@ -37,17 +37,23 @@ describe("check-deploy", () => {
   it("a complete production setup passes; TO VERIFY settings left at their defaults are listed as warnings", () => {
     const { errors, warnings } = checkDeploy(ready);
     expect(errors).toEqual([]);
-    expect(warnings.map((w) => w.slice(0, 15))).toEqual(["open question 1", "open question 4", "open question 5"]);
+    expect(warnings.map((w) => w.slice(0, 15))).toEqual(["open question 1", "open question 4"]);
     const confirmed = checkDeploy({
+      ...ready,
+      config: { ...ready.config, idleThresholdMs: 20000, ratingScale: { ...ready.config.ratingScale, question: "Q?" } },
+    });
+    expect(confirmed).toEqual({ errors: [], warnings: [] });
+    const phones = checkDeploy({
       ...ready,
       config: {
         ...ready.config,
         idleThresholdMs: 20000,
-        allowedDevices: ["desktop"],
+        allowedDevices: ["desktop", "mobile"],
         ratingScale: { ...ready.config.ratingScale, question: "Q?" },
       },
     });
-    expect(confirmed).toEqual({ errors: [], warnings: [] });
+    expect(phones.errors).toEqual([]);
+    expect(phones.warnings).toEqual([expect.stringMatching(/^allowedDevices includes mobile/)]);
   });
 
   it("refuses http endpoints, non-origin entries, debug builds and a consent version mismatch", () => {

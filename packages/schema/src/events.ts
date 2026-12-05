@@ -73,6 +73,8 @@ export const PayloadSchemas = {
     })
     .strict(),
   archive_toggle: z.object({ open: z.boolean() }).strict(),
+  /** First time in the session a thumbnail is at least 50% inside the viewport (logging only). */
+  thumb_visible: z.object({ artworkId: ArtworkId }).strict(),
   artwork_open: z.object({ artworkId: ArtworkId, source: z.enum(["thumb", "arrow", "slot"]) }).strict(),
   artwork_close: z.object({ artworkId: ArtworkId, openMs: Ms, activeMs: Ms, maxZoom: Scale }).strict(),
   zoom: z

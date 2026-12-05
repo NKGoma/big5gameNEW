@@ -93,6 +93,7 @@ async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
 
 class Bot {
   private readonly rng: () => number;
+  private browsedArchive = false;
   constructor(
     readonly page: Page,
     readonly spec: BotSpec,
@@ -149,6 +150,17 @@ class Bot {
     if (await this.page.getByTestId("archive").evaluate((el) => el.classList.contains("is-open"))) return;
     await this.page.getByTestId("archive-handle").click();
     await this.page.waitForTimeout(400);
+    if (this.spec.mobile && !this.browsedArchive) {
+      // on a phone the grid scrolls: browse it once, top to bottom and back
+      this.browsedArchive = true;
+      const grid = this.page.locator(".thumb-grid");
+      for (let i = 0; i < 6; i++) {
+        await grid.evaluate((el) => el.scrollBy(0, el.clientHeight * 0.6));
+        await this.pause(300, 700);
+      }
+      await grid.evaluate((el) => el.scrollTo(0, 0));
+      await this.pause(300, 700);
+    }
   }
 
   async closeArchive(): Promise<void> {
@@ -337,7 +349,9 @@ async function runBot(browser: Browser, spec: BotSpec, endpoint: string): Promis
     spec.mobile ? { ...devices["Pixel 7"] } : { viewport: { width: 1280, height: 800 }, acceptDownloads: true },
   );
   const page = await ctx.newPage();
-  await page.route("**/research.config.json", (route) => route.fulfill({ json: { ...baseConfig, logEndpoint: endpoint } }));
+  await page.route("**/research.config.json", (route) =>
+    route.fulfill({ json: { ...baseConfig, logEndpoint: endpoint, allowedDevices: ["desktop", "mobile"] } }),
+  );
   await page.goto(`http://localhost:${APP_PORT}/?mode=${spec.mode}&pid=${spec.pid}&study=${STUDY}`);
   const bot = new Bot(page, spec);
   const t0 = Date.now();

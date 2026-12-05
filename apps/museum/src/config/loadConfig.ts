@@ -21,7 +21,9 @@ export class ConfigError extends Error {}
 
 /**
  * Applies URL overrides (mode, study, pid, debug) to the base research config and validates it.
- * `debugAllowed` is false in production builds unless VITE_ALLOW_DEBUG=true.
+ * `debugAllowed` is false in production builds unless VITE_ALLOW_DEBUG=true. Only when it is
+ * true, `?devices=all` allows every device class (development on a phone); the override is
+ * visible in the config logged with `session_start`.
  */
 export function resolveConfig(base: unknown, search: URLSearchParams, debugAllowed: boolean): ResolvedConfig {
   const parsed = ResearchConfigSchema.safeParse(base);
@@ -41,6 +43,8 @@ export function resolveConfig(base: unknown, search: URLSearchParams, debugAllow
     if (!s.success) throw new ConfigError(`invalid study id "${study}"`);
     config.studyId = s.data;
   }
+
+  if (debugAllowed && search.get("devices") === "all") config.allowedDevices = ["desktop", "mobile"];
 
   let participantId: string | null = null;
   const pid = search.get("pid");

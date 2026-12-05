@@ -11,7 +11,10 @@ export function uniqueStudy(testInfo: TestInfo): string {
   return `e2e_${testInfo.project.name}_${slug}_${Date.now().toString(36)}`;
 }
 
-/** Opens the game with research.config.json patched to log to the e2e server. */
+/**
+ * Opens the game with research.config.json patched to log to the e2e server. Phones are allowed
+ * unless the test passes its own `allowedDevices` (the shipped default is desktop only).
+ */
 export async function openGame(
   page: Page,
   testInfo: TestInfo,
@@ -20,7 +23,7 @@ export async function openGame(
   const study = opts.study ?? uniqueStudy(testInfo);
   const pid = opts.pid ?? `pid_${testInfo.workerIndex}_${Date.now().toString(36)}`;
   await page.route("**/research.config.json", (route) =>
-    route.fulfill({ json: { ...baseConfig, logEndpoint: E2E_ENDPOINT, ...opts.config } }),
+    route.fulfill({ json: { ...baseConfig, logEndpoint: E2E_ENDPOINT, allowedDevices: ["desktop", "mobile"], ...opts.config } }),
   );
   const q = new URLSearchParams({ mode: opts.mode, pid, study });
   if (opts.debug) q.set("debug", "1");

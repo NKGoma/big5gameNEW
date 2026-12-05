@@ -49,6 +49,7 @@ KNOWN_TYPES = frozenset(
         "rating_shown",
         "rating_given",
         "archive_toggle",
+        "thumb_visible",
         "artwork_open",
         "artwork_close",
         "zoom",
@@ -80,6 +81,7 @@ FLAG_MULTI = "multiple_sessions"  # the participant has more than one session (e
 FLAG_NO_MUSEUM = "no_museum_open"  # Mode B/C without museum_open (left before opening)
 FLAG_INCOMPLETE = "incomplete_ratings"  # Mode A/B with fewer ratings than artworks
 FLAG_MANIFEST = "manifest_version_mismatch"  # logged manifestVersion differs from --manifest
+FLAG_THUMBS = "archive_not_all_seen"  # Mode B/C: archive opened, but not every thumbnail was in view
 
 
 # --------------------------------------------------------------------------------------------
@@ -359,6 +361,11 @@ def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], comp
         per_art[v.artwork_id].append(v)
     opened = list(per_art)
     style_counts = Counter(style_of.get(a) for a in opened if style_of.get(a))
+    # Encountered opportunities: the archive opened, and the thumbnails that were at least half in view
+    archive_opened = any(e["payload"]["open"] for e in of_type("archive_toggle"))
+    thumbs_seen = {e["payload"]["artworkId"] for e in of_type("thumb_visible")}
+    row["archive_opened"] = int(archive_opened) if museum else nan()
+    row["n_thumbs_seen"] = len(thumbs_seen) if museum else nan()
     row["n_unique_opened"] = len(opened) if museum else nan()
     row["n_styles_opened"] = len(style_counts) if museum else nan()
     row["style_entropy_opened"] = entropy_bits(style_counts.values()) if museum else nan()
@@ -431,6 +438,8 @@ def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], comp
         flags.append(FLAG_NO_MUSEUM)
     if rated and len(ratings) < len(art):
         flags.append(FLAG_INCOMPLETE)
+    if museum and archive_opened and len(thumbs_seen) < len(art):
+        flags.append(FLAG_THUMBS)
     if row["manifest_version"] is not None and row["manifest_version"] != manifest.get("version"):
         flags.append(FLAG_MANIFEST)
     row["quality_flags"] = ";".join(flags)

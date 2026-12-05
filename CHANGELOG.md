@@ -1,5 +1,22 @@
 # Changelog
 
+## Tiny Museum update — decisions from the workshop M0 review
+
+- Desktop archive: a 6 × 4 grid in a wider drawer (`clamp(440px, 42vw, 680px)`), so all 24
+  thumbnails are visible without scrolling; opening the archive counts as encountering all 24
+  (universal guardrail 8). Wall slots may shrink to 60 px on narrow desktops so they stay beside
+  the open archive. Mobile is unchanged (4-column bottom sheet).
+- New event `thumb_visible {artworkId}`: the first time each thumbnail is ≥ 50% in view
+  (IntersectionObserver), once per artwork and session. Logging only.
+- Analysis: `archive_opened`, `n_thumbs_seen` and the quality flag `archive_not_all_seen`.
+- `research.config.json` defaults to `allowedDevices: ["desktop"]`; development builds accept
+  `?devices=all`. e2e tests and the dry run allow phones explicitly; `check-deploy` warns when
+  a research config allows mobile.
+- `GUARDRAILS.md` universal rule 2: applies to voluntary measured behaviors, not to progress
+  through required tasks that are identical across modes.
+- `docs/little-workshop-PRD.md`: repository name `little-worlds/` (corrected copy).
+- Museum PRD §7.2, §9.4, §11 and §18 and `OPEN_QUESTIONS.md` record the decisions.
+
 ## Little Workshop M0 — Monorepo
 
 - Docs: `docs/little-worlds-master-GDD.md` and `docs/little-workshop-PRD.md` added; `PRD.md`

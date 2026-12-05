@@ -14,14 +14,14 @@ participant browser ──(static files)── web host / CDN       https://game
 
 These are research decisions (see `OPEN_QUESTIONS.md`); the code ships with PRD defaults only.
 
-| What                                               | Where                                              | Status in the repository                                    |
-| -------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
-| 24 public-domain artworks + complexity pre-ratings | `apps/museum/public/artworks/` (manifest + images) | **Placeholders**: must be replaced                          |
-| Consent and debrief wording, approved version      | `apps/museum/public/consent.json`                  | **Placeholder**                                             |
-| Rating question, anchors, counter                  | `research.config.json` `ratingScale`               | PRD default, to verify                                      |
-| Idle threshold                                     | `idleThresholdMs`                                  | 15000, to verify                                            |
-| Device policy                                      | `allowedDevices`                                   | desktop + mobile; PRD recommends desktop only for the pilot |
-| Plaques in the walkthrough                         | `showPlaquesInWalkthrough`                         | true, to verify                                             |
+| What                                               | Where                                              | Status in the repository                                     |
+| -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| 24 public-domain artworks + complexity pre-ratings | `apps/museum/public/artworks/` (manifest + images) | **Placeholders**: must be replaced                           |
+| Consent and debrief wording, approved version      | `apps/museum/public/consent.json`                  | **Placeholder**                                              |
+| Rating question, anchors, counter                  | `research.config.json` `ratingScale`               | PRD default, to verify                                       |
+| Idle threshold                                     | `idleThresholdMs`                                  | 15000, to verify                                             |
+| Device policy                                      | `allowedDevices`                                   | desktop only (decided); `?devices=all` in development builds |
+| Plaques in the walkthrough                         | `showPlaquesInWalkthrough`                         | true, to verify                                              |
 
 ### Artworks
 

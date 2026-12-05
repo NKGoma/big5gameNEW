@@ -1,7 +1,10 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import type { MouseEvent } from "react";
-import { useApp, useArtworkLabel } from "../config/AppContext.tsx";
+import { useEffect, useRef, type MouseEvent } from "react";
+import { useApp, useArtworkLabel, useMeasurement } from "../config/AppContext.tsx";
 import { useMuseum } from "./MuseumContext.tsx";
+
+/** A thumbnail counts as seen when at least this share of it is in view. */
+const VISIBLE_RATIO = 0.5;
 
 interface ArchiveProps {
   onOpenArtwork: (id: string) => void;
@@ -11,6 +14,11 @@ interface ArchiveProps {
  * The archive drawer: all 24 thumbnails in the participant's archive order, which never
  * changes. Every thumbnail has the same size and treatment; the "on display" mark and the
  * favorite heart look the same for every artwork. No counters, no badges, no "new" markers.
+ *
+ * On desktop all 24 fit without scrolling (6 × 4), so opening the archive shows every artwork.
+ * While it is open, an IntersectionObserver logs `thumb_visible` the first time each thumbnail
+ * is at least half inside the viewport (and the grid's scroll area). Logging only: nothing in
+ * the game reacts to it.
  */
 export function Archive({ onOpenArtwork }: ArchiveProps) {
   const { order } = useApp();
@@ -18,6 +26,26 @@ export function Archive({ onOpenArtwork }: ArchiveProps) {
   const seen = useMuseum((s) => s.archiveSeen);
   const setOpen = useMuseum((s) => s.setArchiveOpen);
   const { setNodeRef, isOver } = useDroppable({ id: "archive" });
+  const session = useMeasurement();
+  const gridRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!open || !grid || typeof IntersectionObserver === "undefined") return;
+    // The callback is the logging handler; the session ignores repeats, so a second observer
+    // (an effect run twice) cannot log twice.
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const id = (e.target as HTMLElement).dataset.artwork;
+          if (id && e.isIntersecting && e.intersectionRatio >= VISIBLE_RATIO) session.thumbVisible(id);
+        }
+      },
+      { threshold: VISIBLE_RATIO },
+    );
+    for (const el of grid.querySelectorAll<HTMLElement>("[data-artwork]")) io.observe(el);
+    return () => io.disconnect();
+  }, [open, session]);
 
   return (
     <>
@@ -47,7 +75,7 @@ export function Archive({ onOpenArtwork }: ArchiveProps) {
             ×
           </button>
         </header>
-        <ul className="thumb-grid">
+        <ul className="thumb-grid" ref={gridRef}>
           {order.map((id) => (
             <li key={id}>
               <Thumb id={id} onOpen={() => onOpenArtwork(id)} />

@@ -24,6 +24,19 @@ describe("MuseumSession", () => {
     expect(session.archiveOrder).toHaveLength(24);
   });
 
+  it("thumb_visible is logged once per artwork, however often the thumbnail comes into view", () => {
+    const { session } = makeTestSession("C");
+    session.start();
+    const [first, second] = session.archiveOrder;
+    expect(session.thumbVisible(first!)).toBe(true);
+    expect(session.thumbVisible(first!)).toBe(false);
+    expect(session.thumbVisible(second!)).toBe(true);
+    expect(session.thumbVisible("not-an-artwork")).toBe(false);
+    const seen = session.logger.events().filter((e) => e.type === "thumb_visible");
+    expect(seen.map((e) => e.type === "thumb_visible" && e.payload.artworkId)).toEqual([first, second]);
+    for (const e of seen) expect(GameEventSchema.safeParse(e).success).toBe(true);
+  });
+
   it("phase transitions log exit then enter", () => {
     const { session } = makeTestSession("C");
     session.start();

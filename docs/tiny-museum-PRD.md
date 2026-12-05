@@ -198,6 +198,7 @@ Priorities: **P0** = required for the pilot · **P1** = should have · **P2** = 
 ### 7.2 Archive (P0)
 
 - A drawer: side panel on desktop, bottom sheet on mobile.
+- On desktop the grid is 6 × 4, so all 24 thumbnails are visible without scrolling: opening the archive counts as encountering all 24 artworks (research decision, Little Workshop M0 review).
 - Shows all 24 thumbnails in a grid, **in the participant's randomized order** (Section 10). The order never changes during the session (no sorting, no filtering, no grouping by style).
 - All thumbnails have the same size and treatment. No badges, no "new" markers, no counters such as "12 / 24 viewed".
 - Tapping/clicking a thumbnail opens the Inspect view.
@@ -328,6 +329,7 @@ A single `ActivityTracker` decides whether the player is **active**:
 | `rating_shown` | `{ artworkId, index }` | A, B |
 | `rating_given` | `{ artworkId, index, value: 1-7, latencyMs, changedWithin300ms: boolean }` | A, B |
 | `archive_toggle` | `{ open: boolean }` | B, C |
+| `thumb_visible` | `{ artworkId }`: first time in the session a thumbnail is ≥ 50% in view (IntersectionObserver); logging only | B, C |
 | `artwork_open` | `{ artworkId, source: "thumb"\|"arrow"\|"slot" }` | all* |
 | `artwork_close` | `{ artworkId, openMs, activeMs, maxZoom }` | all* |
 | `zoom` | `{ artworkId, fromScale, toScale, input: "wheel"\|"pinch"\|"button" }` (debounced 250 ms) | all |
@@ -392,14 +394,16 @@ A single `ActivityTracker` decides whether the player is **active**:
     "showCounter": true
   },
   "showPlaquesInWalkthrough": true,
-  "allowedDevices": ["desktop", "mobile"],
+  "allowedDevices": ["desktop"],
   "logEndpoint": "",
   "allowedOrigins": [],
   "completionRedirectUrl": ""
 }
 ```
 
-URL parameters: `mode`, `pid`, `study`, and `debug=1` (shows an on-screen event console; never in production builds unless explicitly enabled).
+URL parameters: `mode`, `pid`, `study`, and `debug=1` (shows an on-screen event console; never in production builds unless explicitly enabled). Development builds also accept `devices=all`, which allows phones (the override is visible in the logged config).
+
+`allowedDevices` defaults to desktop only in research mode (decision on open question 5). Mobile stays supported for development (`?devices=all`) and can be enabled in the config for a later study.
 
 If `allowedDevices` excludes the current device class, show a friendly "Please play on a computer" screen and log `device_info` only.
 
@@ -560,7 +564,7 @@ Tests pass, `validate-manifest` passes, no guardrail violations (manual checklis
 2. Final list of 24 public-domain artworks, with consensual complexity pre-ratings.
 3. Whether plaques (title/artist) appear in the walkthrough.
 4. Idle threshold (default 15 s).
-5. Device policy for the pilot (recommendation: desktop only, since mobile changes zoom and browsing behavior).
+5. Device policy for the pilot (recommendation: desktop only, since mobile changes zoom and browsing behavior). **Decided:** desktop only by default; mobile available for development.
 6. Consent text and debrief wording from the ethics board.
 7. Recruitment platform and completion redirect URL.
 8. Hosting and data-retention rules for the logging server.

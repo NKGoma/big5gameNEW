@@ -11,7 +11,7 @@ confirm. Each is implemented as configuration or a documented default; none is f
 | 2   | Final 24 public-domain/CC0 artworks with consensual complexity pre-ratings                | 24 generated placeholders, `complexity: null`                                                                                    | `apps/museum/public/artworks/manifest.json`                        |
 | 3   | Plaques (title/artist) in the walkthrough                                                 | on                                                                                                                               | `showPlaquesInWalkthrough`                                         |
 | 4   | Idle threshold                                                                            | 15,000 ms                                                                                                                        | `idleThresholdMs`                                                  |
-| 5   | Device policy for the pilot (PRD recommends desktop only)                                 | desktop + mobile                                                                                                                 | `allowedDevices`                                                   |
+| 5   | Device policy for the pilot (PRD recommends desktop only)                                 | **Decided:** desktop only (`["desktop"]`); `?devices=all` allows phones in development builds                                    | `allowedDevices`                                                   |
 | 6   | Consent text and debrief wording                                                          | placeholder text, `consentVersion: "TO_VERIFY"`, no debrief                                                                      | `apps/museum/public/consent.json`, `consentVersion`                |
 | 7   | Recruitment platform and completion redirect URL                                          | none (`""`)                                                                                                                      | `completionRedirectUrl` (supports `{pid}`, `{study}`, `{session}`) |
 | 8   | Hosting and data-retention rules for the logging server                                   | local NDJSON files under `server/data/`                                                                                          | `server/` (`DATA_DIR`)                                             |
@@ -102,18 +102,23 @@ confirm. Each is implemented as configuration or a documented default; none is f
 
 ## Monorepo and the master GDD (Little Workshop M0)
 
-Points found while merging the GDD's universal guardrails and moving to the monorepo. None of
-them changed any behavior; each needs a decision.
+Points found while merging the GDD's universal guardrails and moving to the monorepo, with the
+research team's decisions. Guardrails 8 and 2 and the names are settled in the museum update; the UI kit,
+the schema and per-app tooling are workshop M1 work.
 
-- **Universal guardrail 8 vs. the museum (opportunities encountered).** The museum logs no
-  `opportunity_encountered` event. Breadth variables (`n_unique_opened`, …) assume all 24
-  artworks are available from the moment the museum phase starts (the archive is one click away
-  and always visible), but a thumbnail scrolled out of view is never logged as seen. Is "archive
-  available" an encountered opportunity, or should thumbnail visibility be logged? Logging it
-  would add events to the museum, so it waits for a decision.
-- **Universal guardrail 2 vs. the museum's "n / 24" counter.** The counter shows progress
-  through the required rating task (Modes A/B), not a measured behavior, and the museum's own
-  guardrail 4 allows it. Kept; please confirm.
+- **Universal guardrail 8 vs. the museum (opportunities encountered). Decided: both.** On
+  desktop the archive is a 6 × 4 grid with all 24 thumbnails visible without scrolling, so
+  opening the archive counts as encountering all 24 (e2e-tested at 1024×700, 1280×720 and
+  1280×800). In addition, `thumb_visible {artworkId}` is logged the first time each thumbnail is
+  ≥ 50% in view (IntersectionObserver; logging only). The analysis adds `archive_opened`,
+  `n_thumbs_seen` and the flag `archive_not_all_seen`. Notes: visibility is geometric (inside
+  the viewport and the grid's scroll area), so a thumbnail under the inspect view still counts;
+  on a phone the grid scrolls, which is one reason research mode is desktop only. The archive
+  is wider than before (`clamp(440px, 42vw, 680px)` instead of 380 px), and the wall slots may
+  shrink to 60 px on narrow desktops so they stay beside the open archive.
+- **Universal guardrail 2 vs. the museum's "n / 24" counter. Decided:** not a conflict; kept.
+  GUARDRAILS universal rule 2 now says it applies to voluntary measured behaviors, not to
+  progress through required tasks that are identical across modes.
 - **Shared UI kit.** The GDD's layout has `packages/ui-kit` (consent, debrief, cozy components).
   M0 did not create it (not in the M0 list); the consent screen still lives in `apps/museum`.
   Proposal: extract consent/debrief into it in workshop M1, when the second app needs them.
@@ -121,7 +126,8 @@ them changed any behavior; each needs a decision.
   is `A | B | C`. Workshop M1 adds `mode: "W"`, the `module: "workshop"` field and the
   workshop config (workshop PRD §9–10) to `packages/schema`; `compute_metrics.py` will then
   select rows by `module`.
-- **Names.** The GDD calls the repository `little-worlds/`, the workshop PRD `big-five-games/`.
-  Packages are now `@little-worlds/*`; the git repository itself is unchanged.
+- **Names. Decided:** Little Worlds everywhere. The workshop PRD now says `little-worlds/` (the
+  research team's corrected copy). Packages are `@little-worlds/*`; the git repository itself
+  is unchanged.
 - **Museum-only tooling at the root.** `scripts/` and `e2e/` still serve the museum only; the
   workshop will get its own e2e specs and dev-server entry in M1.
