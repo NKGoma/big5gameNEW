@@ -35,6 +35,24 @@ export const COPY = {
   /** The release (identical for everyone). */
   release: "Lanterns rise over the canals.",
   endAfternoonDebug: "End the afternoon (debug)",
-  /** Day 2 is built from milestone F5; until then the day ends after the intro (development only). */
-  day2NotYet: "The parade preparations open in a later version of this build.",
+  /** Day 2 token disclosure (PRD §6.2, verbatim) and the payment rule (§6.3). TO VERIFY. */
+  disclosure: [
+    "Some of your choices today decide festival tokens for you and for another participant in this study. Tokens become a real bonus payment. The other participant is a real person, chosen at random later. You won't meet them.",
+    "At the trading dock you will fill six cargo manifests. One of the six will be chosen at random, and its tokens are paid.",
+  ],
+  continue: "Continue",
+  tradingDock: "Trading dock",
+  manifestOf: (k: number, n: number) => `Manifest ${k} of ${n}`,
+  manifestHint: "Choose how to split this cargo.",
+  yourCargo: "Your cargo",
+  otherCargo: "Other participant's cargo",
+  optionLabel: (self: number, other: number) => `Your cargo ${self}, other participant's cargo ${other}`,
+  dispatch: "Dispatch cargo",
+  /** Bonus summary (PRD §6.6): neutral and factual. */
+  summaryTitle: "Festival tokens",
+  yourTokens: (x: number) => `Your tokens: ${x}.`,
+  otherTokens: (y: number) => `Tokens your choices gave other participants: ${y}.`,
+  rate: (r: string) => `Bonus is paid at ${r}.`,
+  /** Deliveries come with milestone F6; until then the day goes from the dock to the summary. */
+  deliveriesNotYet: "The deliveries open in a later version of this build.",
 };

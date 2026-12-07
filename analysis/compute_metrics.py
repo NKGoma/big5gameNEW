@@ -105,6 +105,10 @@ FESTIVAL_TYPES = frozenset(
         "finale_position",
         "quiet_complete",
         "activity_leave",
+        "svo_item_shown",
+        "svo_item_answer",
+        "svo_paid_item",
+        "bonus_summary",
         "day_start",
         "boat_customize",
         "sail_to",
@@ -167,6 +171,8 @@ FLAG_INCOMPLETE = "incomplete_ratings"  # Mode A/B with fewer ratings than artwo
 FLAG_MANIFEST = "manifest_version_mismatch"  # logged manifestVersion differs from --manifest
 FLAG_THUMBS = "archive_not_all_seen"  # Mode B/C: archive opened, but not every thumbnail was in view
 FLAG_DAY1_INCOMPLETE = "day1_incomplete"  # festival: a day 1 session without a lantern release (finale_position)
+FLAG_DAY2_INCOMPLETE = "day2_incomplete"  # festival: a day 2 session without the bonus summary
+FLAG_SVO_INCOMPLETE = "svo_incomplete"  # festival: fewer than 6 SVO answers on day 2
 FLAG_TIME_SCALED = "time_scaled"  # festival: the afternoon clock was sped up (?speed=, development only)
 FLAG_MOMENT_LATE = "moment_late"  # festival: a scheduled moment waited more than 20 s (another dialog was open)
 FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station entered without a leave snapshot, or the festival without station 3's end snapshot
@@ -1168,6 +1174,58 @@ def festival_day1(sessions: list[Session]) -> dict[str, Any]:
     return row
 
 
+# SVO Slider Measure (Murphy et al., 2011): angle cut-offs in degrees (TO VERIFY against the paper)
+SVO_CUTOFFS = ((57.15, "altruistic"), (22.45, "prosocial"), (-12.04, "individualistic"))
+
+
+def svo_category(angle: float) -> str | None:
+    if math.isnan(angle):
+        return None
+    for cut, name in SVO_CUTOFFS:
+        if angle > cut:
+            return name
+    return "competitive"
+
+
+def festival_day2(sessions: list[Session]) -> dict[str, Any]:
+    """Day 2 candidate variables (PRD section 13): the SVO angle from the six primary items, the
+    paid item and the bonus summary. Deliveries come with F6."""
+    evs = [e for s in sessions for e in s.events]
+
+    def of(t: str) -> list[dict[str, Any]]:
+        return [e["payload"] for e in evs if e["type"] == t]
+
+    row: dict[str, Any] = {}
+    answers: dict[int, dict[str, Any]] = {}
+    for p in of("svo_item_answer"):
+        answers.setdefault(p["item"], p)  # one answer per item (a reload starts again: keep the first)
+    row["svo_n_items"] = len(answers)
+    if len(answers) == 6:
+        ms = mean(float(p["self"]) for p in answers.values())
+        mo = mean(float(p["other"]) for p in answers.values())
+        row["svo_mean_self"] = ms
+        row["svo_mean_other"] = mo
+        row["svo_angle"] = math.degrees(math.atan2(mo - 50.0, ms - 50.0))
+    else:
+        row["svo_mean_self"] = row["svo_mean_other"] = row["svo_angle"] = nan()
+    row["svo_category"] = svo_category(row["svo_angle"])
+    for k in range(1, 7):
+        row[f"svo_item{k}_option"] = answers[k]["itemOptionIndex"] if k in answers else nan()
+    row["svo_latency_ms_mean"] = mean(float(p["latencyMs"]) for p in answers.values())
+    row["svo_changes"] = sum(int(p["changes"]) for p in answers.values()) if answers else nan()
+    shown = sorted(of("svo_item_shown"), key=lambda p: p["order"])
+    row["svo_order"] = ",".join(str(p["item"]) for p in shown[:6]) if shown else None
+    row["svo_reversed"] = ",".join(str(p["item"]) for p in shown[:6] if p["direction"] == "reversed") if shown else None
+    paid = of("svo_paid_item")
+    row["svo_paid_item"] = paid[0]["item"] if paid else nan()
+    row["svo_paid_self"] = paid[0]["self"] if paid else nan()
+    row["svo_paid_other"] = paid[0]["other"] if paid else nan()
+    bonus = of("bonus_summary")
+    row["bonus_self_tokens"] = bonus[-1]["selfTokens"] if bonus else nan()
+    row["bonus_other_tokens"] = bonus[-1]["otherTokens"] if bonus else nan()
+    return row
+
+
 def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in events:
@@ -1191,6 +1249,7 @@ def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         "seed": starts[0]["payload"]["seed"] if starts else None,
     }
     row.update(festival_day1(by_day.get(1, [])))
+    row.update(festival_day2(by_day.get(2, [])))
     for d in (1, 2):
         ss = by_day.get(d, [])
         row[f"d{d}_total_ms"] = sum(s.total_ms() for s in ss) if ss else nan()
@@ -1215,6 +1274,10 @@ def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         flags.append(FLAG_MULTI)
     if by_day.get(1) and not any(e["type"] == "finale_position" for s in by_day[1] for e in s.events):
         flags.append(FLAG_DAY1_INCOMPLETE)
+    if by_day.get(2) and not any(e["type"] == "bonus_summary" for s in by_day[2] for e in s.events):
+        flags.append(FLAG_DAY2_INCOMPLETE)
+    if by_day.get(2) and row["svo_n_items"] < 6:
+        flags.append(FLAG_SVO_INCOMPLETE)
     if any(float(e["payload"]["config"].get("timeScale", 1)) != 1 for e in starts):
         flags.append(FLAG_TIME_SCALED)
     if any(

@@ -29,7 +29,8 @@
     "check-deploy": "tsx scripts/check-deploy.ts",
     "build:research": "tsx scripts/build-research.ts",
     "test:analysis": "python3 -m unittest discover -s analysis",
-    "check": "npm run typecheck && npm run lint && npm run validate-manifest && npm test"
+    "check": "npm run typecheck && npm run lint && npm run validate-manifest && npm test",
+    "festival-data": "tsx scripts/festival-data.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

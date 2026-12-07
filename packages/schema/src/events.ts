@@ -25,6 +25,7 @@ import {
 } from "./workshop.ts";
 import {
   QuietDockIdSchema,
+  SvoPayoffSchema,
   ActivityIdSchema,
   BoatDesignSchema,
   ButtonOrderSchema,
@@ -428,6 +429,39 @@ export const PayloadSchemas = {
       reason: z.enum(["back", "gathering", "sunset"]),
     })
     .strict(),
+  // day 2: the trading dock (PRD §6.2, §6.3)
+  /** An SVO manifest on screen: `order` 1..6, the options as shown (left to right). */
+  svo_item_shown: z
+    .object({
+      item: z.number().int().min(1).max(6),
+      order: z.number().int().min(1).max(6),
+      direction: z.enum(["forward", "reversed"]),
+      options: z.array(SvoPayoffSchema).length(9),
+    })
+    .strict(),
+  /**
+   * "Dispatch cargo". `optionIndex`: as shown (0 = left); `itemOptionIndex`: in the data file's
+   * order. `changes`: how many times the selection moved before dispatching.
+   */
+  svo_item_answer: z
+    .object({
+      item: z.number().int().min(1).max(6),
+      order: z.number().int().min(1).max(6),
+      direction: z.enum(["forward", "reversed"]),
+      optionIndex: z.number().int().min(0).max(8),
+      itemOptionIndex: z.number().int().min(0).max(8),
+      self: z.number().int().min(0),
+      other: z.number().int().min(0),
+      changes: z.number().int().min(0),
+      latencyMs: Ms,
+    })
+    .strict(),
+  /** The item paid (seeded draw, the same whatever the answers), with its chosen payoff. */
+  svo_paid_item: z
+    .object({ item: z.number().int().min(1).max(6), self: z.number().int().min(0), other: z.number().int().min(0) })
+    .strict(),
+  /** The bonus summary at the end of day 2 (PRD §6.6). */
+  bonus_summary: z.object({ selfTokens: z.number().int().min(0), otherTokens: z.number().int().min(0) }).strict(),
   // shared measurement primitives (packages/measurement), introduced by the festival (PRD §7)
   /** An opportunity is available and on screen (≥ 50% visible); rates use these as denominators. */
   opportunity_encountered: z
@@ -524,6 +558,10 @@ export const FESTIVAL_EVENT_TYPES = [
   "finale_position",
   "quiet_complete",
   "activity_leave",
+  "svo_item_shown",
+  "svo_item_answer",
+  "svo_paid_item",
+  "bonus_summary",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

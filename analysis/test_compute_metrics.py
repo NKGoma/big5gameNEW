@@ -50,6 +50,10 @@ class Log:
         return self
 
     def log(self, type_: str, **payload) -> "Log":
+        return self.logd(type_, payload)
+
+    def logd(self, type_: str, payload: dict) -> "Log":
+        """Like log, with the payload as a dict (for keys such as "self")."""
         self.events.append(
             {
                 "v": 1,
@@ -893,6 +897,100 @@ class FestivalTest(unittest.TestCase):
         for col in ("company_seeking", "contact_initiation", "invitation_acceptance", "speaking_up", "group_follow_rate", "finale_crowd"):
             self.assertTrue(math.isnan(r[col]), col)
         self.assertIn("day1_incomplete", r["quality_flags"])
+
+
+SVO_PUBLISHED = {
+    1: ([85] * 9, [85, 76, 68, 59, 50, 41, 33, 24, 15]),
+    2: ([85, 87, 89, 91, 93, 94, 96, 98, 100], [15, 19, 24, 28, 33, 37, 41, 46, 50]),
+    3: ([50, 54, 59, 63, 68, 72, 76, 81, 85], [100, 98, 96, 94, 93, 91, 89, 87, 85]),
+    4: ([50, 54, 59, 63, 68, 72, 76, 81, 85], [100, 89, 79, 68, 58, 47, 36, 26, 15]),
+    5: ([100, 94, 88, 81, 75, 69, 63, 56, 50], [50, 56, 63, 69, 75, 81, 88, 94, 100]),
+    6: ([100, 98, 96, 94, 93, 91, 89, 87, 85], [50, 54, 59, 63, 68, 72, 76, 81, 85]),
+}
+
+
+def festival_day2_log(pid: str = "f1", session: str = "fd2", picks: dict[int, int] | None = None, items: int = 6, summary: bool = True) -> Log:
+    """Day 2 up to the summary: the six manifests answered with `picks` (data-file option index)."""
+    picks = picks or {k: 0 for k in range(1, 7)}
+    lg = Log("F", pid=pid, session=session)
+    lg.log("session_start", module="festival", day=2, seed=1, appVersion="0.0.0", config={})
+    lg.at(100).phase("intro").log("day_start", day=2, spotOrder=["solo", "group", "companion"], profile="loaded")
+    lg.at(1_000).phase("disclosure").at(5_000).phase("dock")
+    order = [3, 1, 6, 2, 5, 4]
+    for k, item in enumerate(order[:items]):
+        selves, others = SVO_PUBLISHED[item]
+        reversed_ = item % 2 == 0
+        opts = [{"self": a, "other": b} for a, b in zip(selves, others)]
+        shown = list(reversed(opts)) if reversed_ else opts
+        lg.at(5_000 + k * 10_000).log("svo_item_shown", item=item, order=k + 1, direction="reversed" if reversed_ else "forward", options=shown)
+        i = picks[item]
+        lg.at(5_000 + k * 10_000 + 4_000).logd(
+            "svo_item_answer",
+            {
+                "item": item,
+                "order": k + 1,
+                "direction": "reversed" if reversed_ else "forward",
+                "optionIndex": 8 - i if reversed_ else i,
+                "itemOptionIndex": i,
+                "self": selves[i],
+                "other": others[i],
+                "changes": 1,
+                "latencyMs": 4_000,
+            },
+        )
+    if items == 6:
+        paid = 6
+        lg.logd("svo_paid_item", {"item": paid, "self": SVO_PUBLISHED[paid][0][picks[paid]], "other": SVO_PUBLISHED[paid][1][picks[paid]]})
+    if summary:
+        lg.at(70_000).phase("summary").log("bonus_summary", selfTokens=100, otherTokens=50)
+    lg.at(80_000).phase("end")
+    return lg.end(80_000, total=80_000, active=80_000)
+
+
+class FestivalDay2Test(unittest.TestCase):
+    def angle(self, picks: dict[int, int]) -> float:
+        return row(cm.compute_module_metrics(festival_day2_log(picks=picks).events, "festival"), "f1")["svo_angle"]
+
+    def test_svo_angle_matches_the_published_formula(self):
+        # all-prosocial answers (the options where both get 85 or the joint maximum) give about 45 degrees
+        prosocial = {1: 0, 2: 8, 3: 8, 4: 0, 5: 4, 6: 8}
+        ms = sum(SVO_PUBLISHED[k][0][i] for k, i in prosocial.items()) / 6
+        mo = sum(SVO_PUBLISHED[k][1][i] for k, i in prosocial.items()) / 6
+        self.assertAlmostEqual(self.angle(prosocial), math.degrees(math.atan((mo - 50) / (ms - 50))))
+        self.assertGreater(self.angle(prosocial), 22.45)
+        # the most for the player every time: individualistic
+        selfish = {k: max(range(9), key=lambda i: (SVO_PUBLISHED[k][0][i], -SVO_PUBLISHED[k][1][i])) for k in range(1, 7)}
+        a = self.angle(selfish)
+        self.assertLess(a, 22.45)
+        r = row(cm.compute_module_metrics(festival_day2_log(picks=selfish).events, "festival"), "f1")
+        self.assertIn(r["svo_category"], ("individualistic", "competitive"))
+        self.assertEqual(r["svo_n_items"], 6)
+        self.assertEqual(r["svo_order"], "3,1,6,2,5,4")
+        self.assertEqual(r["svo_reversed"], "6,2,4")
+        self.assertEqual(r["svo_paid_item"], 6)
+        self.assertEqual(r["bonus_self_tokens"], 100)
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_categories(self):
+        self.assertEqual(cm.svo_category(60.0), "altruistic")
+        self.assertEqual(cm.svo_category(40.0), "prosocial")
+        self.assertEqual(cm.svo_category(0.0), "individualistic")
+        self.assertEqual(cm.svo_category(-20.0), "competitive")
+
+    def test_incomplete_day2_is_flagged_and_the_angle_empty(self):
+        r = row(cm.compute_module_metrics(festival_day2_log(items=4, summary=False).events, "festival"), "f1")
+        self.assertTrue(math.isnan(r["svo_angle"]))
+        self.assertEqual(set(r["quality_flags"].split(";")), {"day2_incomplete", "svo_incomplete"})
+
+    def test_both_days_in_one_row(self):
+        events = festival_day1_log().events + festival_day2_log().events
+        df = cm.compute_module_metrics(events, "festival")
+        self.assertEqual(len(df), 1)
+        r = row(df, "f1")
+        self.assertEqual(r["days"], "1|2")
+        self.assertEqual(r["company_seeking"], 1.0)
+        self.assertEqual(r["svo_n_items"], 6)
+        self.assertNotIn("multiple_sessions", r["quality_flags"])
 
 
 if __name__ == "__main__":

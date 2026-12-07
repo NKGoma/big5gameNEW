@@ -129,6 +129,8 @@ export const FestivalConfigSchema = z.object({
   proximityRadius: z.number().positive().max(1),
   /** Tokens to money (day 2; TO VERIFY). */
   tokenRate: z.union([z.literal("TO_VERIFY"), z.number().positive()]),
+  /** How the rate reads in the bonus summary, e.g. "1 penny per token" (TO VERIFY with `tokenRate`). */
+  tokenRateLabel: z.string().min(1).default("TO_VERIFY"),
   modules: FestivalModulesSchema,
   /**
    * Development only (additive): the afternoon clock runs this many times faster, so a playtest or

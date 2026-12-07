@@ -8,7 +8,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
 | Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F4 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F5 done   |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
@@ -79,7 +79,9 @@ apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
   src/activities         attraction steps (same at every spot), activity runs, scenes and art
   src/afternoon          day 1 afternoon store (clock, moments, companions, samples), dialogs for invitations,
                          group decisions (data/group-decisions.json), the lantern bell and the sunset finale
-  src/flow               consent -> intro -> customize -> afternoon (finale and release at the end) -> end
+  src/day2               day 2: SVO plan (data/svo-primary.json), trading dock store, disclosure, manifests, summary
+  src/flow               day 1: consent -> intro -> customize -> afternoon (finale and release at the end) -> end;
+                         day 2: consent -> intro -> disclosure -> dock -> deliveries (F6) -> summary -> end
   e2e/                   Playwright tests (desktop)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas) + sample data
@@ -102,6 +104,7 @@ npm run validate-manifest
 npm run test:analysis     # python3 -m unittest discover -s analysis
 npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
                           # -- --app workshop: 10 workshop bots -> workshop_{dryrun.ndjson,metrics.csv}
+npm run festival-data     # regenerate apps/festival/data (SVO items); -- --check to verify
 npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop)
 npm run build             # both apps -> apps/*/dist (development settings)
 npm run build:research -- --app workshop   # check-deploy on apps/workshop/deploy, then the participant build

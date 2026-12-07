@@ -13,6 +13,7 @@
   "cargoSpeedFactor": 0.208,
   "proximityRadius": 0.15,
   "tokenRate": "TO_VERIFY",
+  "tokenRateLabel": "TO_VERIFY",
   "modules": {
     "echoes": false,
     "compensation": false,

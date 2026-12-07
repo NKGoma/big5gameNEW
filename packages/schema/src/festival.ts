@@ -92,3 +92,22 @@ export const GroupDecisionsFileSchema = z
   })
   .strict();
 export type GroupDecisionDef = z.infer<typeof GroupDecisionsFileSchema>["decisions"][number];
+
+/** One option of an SVO item: tokens for the player and for another participant (integers). */
+export const SvoPayoffSchema = z.object({ self: z.number().int().min(0), other: z.number().int().min(0) }).strict();
+export type SvoPayoff = z.infer<typeof SvoPayoffSchema>;
+
+/**
+ * `apps/festival/data/svo-primary.json` (PRD §6.3; TO VERIFY against Murphy et al., 2011): the six
+ * primary items of the SVO Slider Measure, nine options each, in the published left-to-right order.
+ */
+export const SvoFileSchema = z
+  .object({
+    note: z.string(),
+    items: z
+      .array(z.object({ item: z.number().int().min(1).max(6), options: z.array(SvoPayoffSchema).length(9) }).strict())
+      .length(6)
+      .refine((items) => items.every((it, i) => it.item === i + 1), "items 1..6 in order"),
+  })
+  .strict();
+export type SvoItemDef = z.infer<typeof SvoFileSchema>["items"][number];

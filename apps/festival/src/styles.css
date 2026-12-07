@@ -457,3 +457,110 @@ button.spot-btn:hover {
     animation: none;
   }
 }
+
+/* ---------- day 2: disclosure, the trading dock, the summary ---------- */
+
+.disclosure {
+  max-width: 640px;
+}
+.dock {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#f4dfb8, #e9c58f 60%, #6fa3b8);
+}
+.dock-panel {
+  width: min(920px, 94vw);
+  padding: 24px 28px;
+  border-radius: 18px;
+  background: #fffaf2;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.dock-place {
+  margin: 0;
+  opacity: 0.75;
+}
+.dock-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.dock-title:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 4px;
+}
+.dock-hint {
+  margin: 0;
+}
+.dock-legend {
+  display: flex;
+  gap: 18px;
+}
+.legend::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.legend--self::before,
+.crate--self {
+  background: #3c6e8f;
+}
+.legend--other::before,
+.crate--other {
+  background: #b9855c;
+}
+.manifest {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.manifest-option {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: #f4ecdd;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+.manifest-option.is-selected {
+  border-color: #2a241d;
+  background: #fff;
+}
+.manifest-option:focus-within {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.crates {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+}
+.crate {
+  width: 16px;
+  border-radius: 3px 3px 0 0;
+}
+.manifest-values {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.value--self {
+  color: #2c5470;
+  font-weight: 600;
+}
+.value--other {
+  color: #7d5532;
+  font-weight: 600;
+}

@@ -234,7 +234,21 @@ Day 1 (Extraversion):
 | `alr_social_solo`, `alr_quiet_solo`                     | ln((social + 1 s) / (solo + 1 s)) and ln((quiet + 1 s) / (solo + 1 s)); the 1 s zero replacement is TO VERIFY                                                                  |
 | Covariates                                              | `button_order`, `spot_order`, `moment_deferred_ms_mean`/`_max`, `activities_visited`, `customize_ms`, `quiet_completed`, `activities_completed`                                |
 
+Day 2 (Agreeableness):
+
+| Column                                             | Definition                                                                                                                             |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `svo_angle`                                        | atan2(mean other − 50, mean self − 50) in degrees over the six primary items (Murphy et al., 2011); empty unless all six were answered |
+| `svo_category`                                     | > 57.15 altruistic, > 22.45 prosocial, > −12.04 individualistic, else competitive (TO VERIFY)                                          |
+| `svo_mean_self`, `svo_mean_other`                  | Mean tokens chosen for the player and for the other participant                                                                        |
+| `svo_item<k>_option`                               | The option chosen for item k, 0–8 in the published left-to-right order (whatever the direction shown)                                  |
+| `svo_order`, `svo_reversed`                        | Covariates: items in the order shown, and the items shown right to left                                                                |
+| `svo_latency_ms_mean`, `svo_changes`               | Mean time to dispatch; selection changes before dispatching                                                                            |
+| `svo_paid_item`, `svo_paid_self`, `svo_paid_other` | The seeded paid item and its chosen payoffs                                                                                            |
+| `bonus_self_tokens`, `bonus_other_tokens`          | From the bonus summary                                                                                                                 |
+
 Festival quality flags (for review): `short_session` (a session < 60 s), `mostly_idle`,
 `missing_session_end`, `seq_gap`, `multiple_sessions` (more than one session for the same day),
-`day1_incomplete` (a day 1 session without a lantern release), `time_scaled` (the afternoon was
+`day1_incomplete` (a day 1 session without a lantern release), `day2_incomplete` (a day 2
+session without the bonus summary), `svo_incomplete` (fewer than six SVO answers), `time_scaled` (the afternoon was
 sped up, development only), `moment_late` (a scheduled moment waited more than 20 s).

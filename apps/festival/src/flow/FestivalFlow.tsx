@@ -10,6 +10,10 @@ import { useFestival } from "../config/AppContext.tsx";
 import { saveProfile } from "../config/profile.ts";
 import { COPY } from "../copy.ts";
 import { buttonOrderFor, spotOrderFor } from "../measurement/counterbalance.ts";
+import { BonusSummary, Disclosure, DockView } from "../day2/Day2Screens.tsx";
+import { createDock, type DockStore } from "../day2/dock.ts";
+
+type PaidItem = { item: number; self: number; other: number };
 
 type Step =
   | { kind: "consent" }
@@ -17,7 +21,10 @@ type Step =
   | { kind: "intro" }
   | { kind: "customize" }
   | { kind: "afternoon"; design: BoatDesign; afternoon: Afternoon }
-  | { kind: "day2"; design: BoatDesign }
+  | { kind: "disclosure"; design: BoatDesign }
+  | { kind: "dock"; design: BoatDesign; dock: DockStore }
+  | { kind: "deliveries"; design: BoatDesign; paid: PaidItem }
+  | { kind: "summary"; selfTokens: number; otherTokens: number }
   | { kind: "end" };
 
 export function prefersReducedMotion(): boolean {
@@ -27,7 +34,8 @@ export function prefersReducedMotion(): boolean {
 /**
  * Day 1: Consent → Intro (one line) → Boat customization → the afternoon on the canals → the
  * sunset lantern release → Thank you
- * (festival PRD §5.1). Day 2 (from F5): Consent → Intro → … Everything is logged in handlers (and
+ * (festival PRD §5.1). Day 2 (§6.1): Consent → Intro → token disclosure → trading dock (6 SVO
+ * manifests) → deliveries (F6) → bonus summary → Thank you. Everything is logged in handlers (and
  * timers they start), never in effects.
  */
 export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
@@ -49,7 +57,8 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       session.enterPhase("customize");
       setStep({ kind: "customize" });
     } else {
-      setStep({ kind: "day2", design: savedBoat ?? DEFAULT_BOAT });
+      session.enterPhase("disclosure");
+      setStep({ kind: "disclosure", design: savedBoat ?? DEFAULT_BOAT });
     }
   };
 
@@ -72,6 +81,28 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
     session.logger.log("dock_arrive", { dockId: "square" });
     afternoon.start();
     setStep({ kind: "afternoon", design, afternoon });
+  };
+
+  const openDock = (design: BoatDesign) => {
+    session.enterPhase("dock");
+    const dock = createDock({
+      logger: session.logger,
+      now: () => session.now(),
+      seed: session.seed,
+      onDone: (paid) => {
+        // F6 adds the deliveries between the dock and the summary
+        session.enterPhase("deliveries");
+        setStep({ kind: "deliveries", design, paid });
+      },
+    });
+    dock.getState().start();
+    setStep({ kind: "dock", design, dock });
+  };
+
+  const summary = (selfTokens: number, otherTokens: number) => {
+    session.enterPhase("summary");
+    session.logger.log("bonus_summary", { selfTokens, otherTokens });
+    setStep({ kind: "summary", selfTokens, otherTokens });
   };
 
   const end = () => {
@@ -134,17 +165,35 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           onFinish={end}
         />
       );
-    case "day2":
+    case "disclosure":
+      return <Disclosure design={step.design} onContinue={() => openDock(step.design)} />;
+    case "dock":
+      return <DockView dock={step.dock} />;
+    case "deliveries":
       return (
-        <main className="screen screen--festival-intro" data-testid="day-2">
+        <main className="screen screen--festival-intro" data-testid="deliveries">
           <div className="intro">
             <BoatArt design={step.design} className="day2-boat" />
-            <p className="festival-note">{COPY.day2NotYet}</p>
-            <button type="button" className="btn btn--primary" onClick={end} data-testid="finish">
-              {COPY.finish}
+            <p className="festival-note">{COPY.deliveriesNotYet}</p>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => summary(step.paid.self, step.paid.other)}
+              data-testid="deliveries-done"
+            >
+              {COPY.continue}
             </button>
           </div>
         </main>
+      );
+    case "summary":
+      return (
+        <BonusSummary
+          selfTokens={step.selfTokens}
+          otherTokens={step.otherTokens}
+          rateLabel={config.tokenRateLabel}
+          onFinish={end}
+        />
       );
     case "end":
       return <EndScreen state={finish.state} consent={consent} redirect={config.completionRedirectUrl.trim() !== ""} />;

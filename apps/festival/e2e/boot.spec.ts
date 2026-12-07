@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fillManifests } from "./day2.ts";
 import { acceptConsent, endAfternoon, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
 
 for (const day of [1, 2] as const) {
@@ -12,7 +13,12 @@ for (const day of [1, 2] as const) {
     if (day === 1) {
       await page.getByTestId("ready").click(); // boat customization (F1)
       await endAfternoon(page);
-    } else await page.getByTestId("finish").click();
+    } else {
+      await page.getByTestId("disclosure-continue").click();
+      await fillManifests(page, "keep");
+      await page.getByTestId("deliveries-done").click();
+      await page.getByTestId("finish").click();
+    }
     await expect(page.getByText(/saved|thank/i).first()).toBeVisible();
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");
     expectCleanLog(events);
