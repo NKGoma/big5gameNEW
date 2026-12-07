@@ -428,7 +428,12 @@ def workshop_log(pid: str = "w1", session: str = "ws1", leave: bool = True, end:
 
 
 def workshop_full_log(
-    pid: str = "w2", session: str = "ws2", end_snapshot: bool = True, commitments: bool = False, sanding: bool = False
+    pid: str = "w2",
+    session: str = "ws2",
+    end_snapshot: bool = True,
+    commitments: bool = False,
+    sanding: bool = False,
+    trainset: bool = False,
 ) -> Log:
     """Three stations with walks between them, then the festival (M2). Station s stores s tools."""
     lg = Log("W", pid=pid, session=session)
@@ -453,6 +458,19 @@ def workshop_full_log(
             lg.log("commitment_fulfilled", requestId="top", stationId=2)
         if commitments and st == 3:
             lg.at(t + 30_000).log("commitment_step", requestId="yoyo", stationId=3, step=1, toolId="saw")
+        if trainset and st == 2:
+            # wheels at +10 s, the train set arrives; played with for 30 s; back to building at +45 s
+            lg.at(t + 5_000).log("step_complete", stationId=2, step="saw_body", toolId="saw")
+            lg.at(t + 10_000).log("step_complete", stationId=2, step="attach_wheels", toolId="screwdriver")
+            lg.log("trainset_arrive", stationId=2, afterStep="wheels")
+            lg.at(t + 12_000).log("trainset_enter", stationId=2).log("trainset_action", stationId=2, action="go")
+            lg.at(t + 42_000).log("trainset_exit", stationId=2, activeMs=30_000, ms=30_000)
+            lg.at(t + 45_000).log("tool_pickup", toolId="hammer", stationId=2, **{"from": "hook"})
+            lg.log("step_complete", stationId=2, step="fit_chimney", toolId="hammer")
+            lg.at(t + 50_000).log("step_complete", stationId=2, step="paint", toolId="brush")
+        if trainset and st == 3:
+            lg.at(t + 20_000).log("trainset_enter", stationId=3)
+            lg.at(t + 30_000).log("trainset_exit", stationId=3, activeMs=10_000, ms=10_000)
         if sanding:
             # the cue at every station; sanding at stations 1 (12 strokes, 2 scraps) and 3 (3 strokes)
             lg.at(t + 40_000).log("sanding_cue", stationId=st)
@@ -550,6 +568,36 @@ class ModuleSplitTest(unittest.TestCase):
     def test_workshop_without_the_sanding_cue_sanding_is_missing_not_zero(self):
         r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
         for col in ("sanding_strokes_s1", "sanding_any_mean", "sanding_active_ms_total", "sanding_scraps_s3"):
+            self.assertTrue(math.isnan(r[col]), col)
+
+    def test_workshop_trainset_window_and_totals(self):
+        r = row(cm.compute_module_metrics(workshop_full_log(trainset=True).events, "workshop"), "w2")
+        # arrival at 87 s; window 180 s (default): both visits (30 s at station 2, 10 s at station 3) fall in it
+        self.assertEqual(r["trainset_ms_window"], 40_000)
+        self.assertEqual(r["trainset_active_ms_window"], 40_000)
+        self.assertEqual(r["trainset_entered_in_window"], 1)
+        self.assertEqual(r["ms_to_first_trainset"], 2_000)
+        self.assertEqual(r["ms_to_return_to_build"], 35_000)
+        self.assertEqual(r["project_completed_in_window"], 1)
+        # the session ends at 240 s, before the window does (267 s)
+        self.assertEqual(r["trainset_window_truncated"], 1)
+        self.assertEqual((r["trainset_visits"], r["trainset_actions"]), (2, 1))
+        self.assertEqual((r["trainset_active_ms_s2"], r["trainset_active_ms_s3"]), (30_000, 10_000))
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_trainset_window_comes_from_the_config(self):
+        lg = workshop_full_log(trainset=True)
+        lg.events[0]["payload"]["config"] = {"disciplineWindowMs": 20_000}
+        r = row(cm.compute_module_metrics(lg.events, "workshop"), "w2")
+        # window 87-107 s: 18 s of the first visit (89-107 s); the locomotive was finished after it
+        self.assertEqual(r["trainset_ms_window"], 18_000)
+        self.assertEqual(r["project_completed_in_window"], 0)
+        self.assertEqual(r["trainset_window_truncated"], 0)
+        self.assertEqual(r["trainset_ms_total"], 40_000)
+
+    def test_workshop_without_the_train_set_its_columns_are_missing(self):
+        r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
+        for col in ("trainset_ms_window", "ms_to_return_to_build", "project_completed_in_window", "trainset_visits"):
             self.assertTrue(math.isnan(r[col]), col)
 
     def test_workshop_without_offers_dutifulness_is_missing_not_zero(self):

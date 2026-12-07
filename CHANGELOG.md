@@ -1,5 +1,19 @@
 # Changelog
 
+## Little Workshop M5 — Train set
+
+- Train set (PRD §7.4, module `trainSet`): at station 2, right after the wheels step, "Your train
+  set is here!" appears in the bar with a "Train set" button. The train set is its own view: drive
+  the train, switch between the big loop and the branch, toot the horn; "Back to the bench" returns
+  to the station as it was. Available until the end of station 3.
+- Schema: `trainset_arrive`, `trainset_enter`, `trainset_exit` (`activeMs`, `ms`),
+  `trainset_action`.
+- Analysis: Self-Discipline columns within the `disciplineWindowMs` window (from the session's
+  config) and over the whole session; missing when the train set never arrived.
+- Tests: arrival after the wheels step in 100 seeded random sessions, store, view, station screen,
+  flow (inert station, focus back, station 3); e2e train-set session; the speedrun asserts the
+  arrival and that it was ignored.
+
 ## Little Workshop M4 — Sanding
 
 - Optional sanding (PRD §7.2, module `sanding`): once a toy is finished, the sanding block glows

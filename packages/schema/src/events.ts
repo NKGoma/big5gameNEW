@@ -16,6 +16,7 @@ import {
   StationSnapshotSchema,
   TinSchema,
   ToolIdSchema,
+  TrainSetActionSchema,
   ToolPlaceSchema,
   WorkshopStepIdSchema,
 } from "./workshop.ts";
@@ -200,6 +201,14 @@ export const PayloadSchemas = {
   sanding_cue: z.object({ stationId: StationIdSchema }).strict(),
   /** Strokes made since the previous sanding_stroke (at most one event per 500 ms; summed in analysis). */
   sanding_stroke: z.object({ stationId: StationIdSchema, strokes: z.number().int().min(1) }).strict(),
+  // train set module (PRD §7.4). It arrives once, at station 2, right after the wheels step.
+  trainset_arrive: z.object({ stationId: z.literal(2), afterStep: z.literal("wheels") }).strict(),
+  /** `stationId` is additive to the PRD: where the player was when they went to the train set. */
+  trainset_enter: z.object({ stationId: StationIdSchema }).strict(),
+  /** Back from the train set: active time (PRD) and wall-clock time (additive) spent there. */
+  trainset_exit: z.object({ stationId: StationIdSchema, activeMs: Ms, ms: Ms }).strict(),
+  /** Playing with the train set (additive): drive, stop, switch tracks, toot the horn. */
+  trainset_action: z.object({ stationId: StationIdSchema, action: TrainSetActionSchema }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -244,6 +253,10 @@ export const WORKSHOP_EVENT_TYPES = [
   "commitment_fulfilled",
   "sanding_cue",
   "sanding_stroke",
+  "trainset_arrive",
+  "trainset_enter",
+  "trainset_exit",
+  "trainset_action",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

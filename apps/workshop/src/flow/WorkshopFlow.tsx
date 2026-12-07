@@ -5,6 +5,8 @@ import { useStore } from "zustand";
 import { OfferDialog } from "../modules/commitments/OfferDialog.tsx";
 import { requestDef, requestOnArrival } from "../modules/commitments/requests.ts";
 import { CommitmentsContext, answerOrderFor, createCommitmentStore } from "../modules/commitments/store.ts";
+import { TrainSetView } from "../modules/trainset/TrainSetView.tsx";
+import { TrainSetContext, arriveAfterWheels, createTrainSetStore } from "../modules/trainset/store.ts";
 import { useWorkshop } from "../config/AppContext.tsx";
 import { projectForStation } from "../projects/projects.ts";
 import { NEXT_PROJECT_LABEL, StationScreen } from "../stations/StationScreen.tsx";
@@ -46,6 +48,11 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
   const commitmentsOn = config.modules.commitments;
   const [commitments] = useState(() => createCommitmentStore(session.logger, answerOrderFor(session.seed)));
   const openRequest = useStore(commitments, (s) => s.open);
+  const trainSetOn = config.modules.trainSet;
+  const [trainset] = useState(() =>
+    createTrainSetStore({ logger: session.logger, activeMsBetween: (a, b) => session.activity.activeMsBetween(a, b) }),
+  );
+  const atTrainSet = useStore(trainset, (s) => s.open);
 
   const offerDialog = openRequest && (
     <OfferDialog
@@ -62,6 +69,8 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       logSnapshot: (s) => session.logSnapshot(s),
       sanding: config.modules.sanding,
       sandingGlow: config.sandingGlow,
+      // the train set arrives at station 2 right after the wheels step, for everyone (PRD §7.4)
+      onStepComplete: arriveAfterWheels(trainSetOn ? trainset : null, id),
     });
 
   /** Arrival at a station: station_enter, then (module on) that station's request, before any building. */
@@ -109,7 +118,11 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
     );
   };
 
-  return <CommitmentsContext.Provider value={commitmentsOn ? commitments : null}>{screen()}</CommitmentsContext.Provider>;
+  return (
+    <CommitmentsContext.Provider value={commitmentsOn ? commitments : null}>
+      <TrainSetContext.Provider value={trainSetOn ? trainset : null}>{screen()}</TrainSetContext.Provider>
+    </CommitmentsContext.Provider>
+  );
 
   function screen() {
     switch (step.kind) {
@@ -151,9 +164,15 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
               store={current}
               nextLabel={id === LAST_STATION ? TO_FESTIVAL_LABEL : NEXT_PROJECT_LABEL}
               onNext={() => leaveStation(step.stores)}
-              blocked={openRequest !== null}
+              blocked={openRequest !== null || atTrainSet}
             />
             {offerDialog}
+            {trainSetOn && atTrainSet && (
+              <TrainSetView
+                store={trainset}
+                onExit={() => document.querySelector<HTMLElement>('[data-testid="trainset-open"]')?.focus()}
+              />
+            )}
           </>
         );
       }

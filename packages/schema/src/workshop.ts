@@ -80,3 +80,8 @@ export type AnswerOrder = z.infer<typeof AnswerOrderSchema>;
 
 /** Step and part ids come from the project data (apps/workshop/src/projects). */
 export const WorkshopStepIdSchema = SafeIdSchema;
+
+/** Train set (Self-Discipline module, PRD §7.4): what the player can do with it. */
+export const TRAINSET_ACTIONS = ["go", "stop", "switch", "horn"] as const;
+export const TrainSetActionSchema = z.enum(TRAINSET_ACTIONS);
+export type TrainSetAction = z.infer<typeof TrainSetActionSchema>;

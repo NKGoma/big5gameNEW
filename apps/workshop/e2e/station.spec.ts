@@ -192,6 +192,13 @@ test("The speedrun path (never tidy, decline every request): three stations, two
   }
   expectNoOfferAfterTests(events);
   expect(ofType(events, "commitment_step")).toHaveLength(0);
+  // the train set arrived right after the wheels step and was ignored (PRD §15 speedrun)
+  const wheels = ofType(events, "step_complete").find((e) => e.payload.step === "attach_wheels")!;
+  expect(ofType(events, "trainset_arrive").map((e) => e.seq)).toEqual([wheels.seq + 1]);
+  expect(ofType(events, "trainset_enter")).toHaveLength(0);
+  // the sanding cue was shown at each station and ignored
+  expect(ofType(events, "sanding_cue").map((e) => e.payload.stationId)).toEqual([1, 2, 3]);
+  expect(ofType(events, "sanding_stroke")).toHaveLength(0);
   // the festival begins only after station 3's end snapshot, with no requested item handed over
   const festivalStart = ofType(events, "festival_start");
   expect(festivalStart.map((e) => e.payload)).toEqual([{ fulfilledRequests: [] }]);
@@ -532,4 +539,57 @@ test("Sanding with the mouse (PRD §7.2): back and forth over the finished toy; 
   // the sanding block is not a tool the sailboat needs: out, it counts as an extra tool
   expect(leave.extraToolsOut).toBe(1);
   expect(leave.requiredToolsStored).toBe(0);
+});
+
+test("Train set (PRD §7.4): it arrives after the wheels step at station 2, can be played with, and is still there at station 3", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { study } = await openWorkshop(page, testInfo, { config: { modules: { ...MODULES_OFF.modules, trainSet: true } } });
+  await enterStation(page);
+  await buildStation(page, 1);
+  await expect(page.getByTestId("trainset-open")).toHaveCount(0);
+  await runTest(page, 1);
+  await leaveStation(page, 1);
+  // station 2: saw, then the wheels
+  await drag(page, '[data-testid="tool-saw"]', '[data-testid="toy"]', { y: 60 });
+  await expect(page.getByTestId("trainset-open")).toHaveCount(0);
+  await page.getByTestId("tin-fasteners").click();
+  await drag(page, '[data-testid="tool-screwdriver"]', '[data-testid="toy"]', { x: -40, y: 60 });
+  await expect(page.getByTestId("trainset-arrival")).toHaveText("Your train set is here!");
+  await page.getByTestId("trainset-open").click();
+  const set = page.getByTestId("trainset");
+  await expect(set).toBeVisible();
+  await page.getByTestId("trainset-drive").click();
+  await page.getByTestId("trainset-switch").click();
+  await page.getByTestId("trainset-horn").click();
+  await page.waitForTimeout(1500); // the train drives round
+  await expect(set).toHaveAttribute("data-running", "true");
+  await page.getByTestId("trainset-exit").click();
+  await expect(set).toHaveCount(0);
+  await expect(page.getByTestId("trainset-open")).toBeFocused();
+  // the locomotive was waiting where it was left
+  await expect(page.getByTestId("step-badge")).toHaveAttribute("data-step", "fit_chimney");
+  await drag(page, '[data-testid="tool-hammer"]', '[data-testid="toy"]', { x: 40, y: 60 });
+  await page.getByTestId("tin-paint").click();
+  await drag(page, '[data-testid="tool-brush"]', '[data-testid="toy"]', { y: 70 });
+  await page.getByTestId("paint-body-green").click();
+  await page.getByTestId("paint-cab-red").click();
+  await runTest(page, 2);
+  await leaveStation(page, 2);
+  // station 3: the train set is still there (its stops and route kept), without the delivery text
+  await expect(page.getByTestId("trainset-arrival")).toHaveCount(0);
+  await page.getByTestId("trainset-open").click();
+  await expect(page.getByTestId("trainset")).toHaveAttribute("data-route", "branch");
+  await page.getByTestId("trainset-exit").click();
+
+  const events = await waitForServerEvent(study, (e) => e.type === "trainset_exit" && e.payload.stationId === 3);
+  expectCleanLog(events);
+  const wheels = ofType(events, "step_complete").find((e) => e.payload.step === "attach_wheels")!;
+  expect(ofType(events, "trainset_arrive").map((e) => e.seq)).toEqual([wheels.seq + 1]);
+  expect(ofType(events, "trainset_enter").map((e) => e.payload.stationId)).toEqual([2, 3]);
+  expect(ofType(events, "trainset_action").map((e) => e.payload.action)).toEqual(["go", "switch", "horn"]);
+  const exits = ofType(events, "trainset_exit");
+  expect(exits[0]!.payload.ms).toBeGreaterThanOrEqual(1500);
+  expect(exits[0]!.payload.activeMs).toBeLessThanOrEqual(exits[0]!.payload.ms);
 });

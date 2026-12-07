@@ -34,6 +34,8 @@ import { REQUESTS, type RequestDef } from "../modules/commitments/requests.ts";
 import { useCommitments, type CommitmentStore } from "../modules/commitments/store.ts";
 import { KeyboardSanding } from "../modules/sanding/KeyboardSanding.tsx";
 import { StrokeCounter, smoothness } from "../modules/sanding/strokes.ts";
+import { TrainIcon } from "../modules/trainset/TrainSetView.tsx";
+import { TRAINSET_ARRIVAL_TEXT, noTrainSet, useTrainSet } from "../modules/trainset/store.ts";
 import { DRAG_PROFILE } from "./interaction.ts";
 import {
   BENCH,
@@ -96,6 +98,8 @@ export function StationScreen({
 }) {
   const s = useStore(store);
   const done = allStepsDone(s);
+  const trainset = useTrainSet();
+  const trainArrived = useStore(trainset ?? noTrainSet(), (t) => t.arrived);
 
   const startTest = () => {
     if (!done || s.testPressedAt !== null) return;
@@ -114,6 +118,23 @@ export function StationScreen({
       {...(blocked ? { inert: "", "aria-hidden": true } : {})}
     >
       <header className="workshop-bar">
+        {trainset && trainArrived && !s.testing && !s.left && (
+          <button
+            type="button"
+            className="btn trainset-open"
+            data-testid="trainset-open"
+            onClick={() => trainset.getState().enter(s.stationId)}
+          >
+            <TrainIcon />
+            Train set
+          </button>
+        )}
+        {trainset && trainArrived && s.stationId === 2 && (
+          // the delivery (PRD §7.4), announced once at station 2; it fades by itself
+          <p className="trainset-arrival" role="status" data-testid="trainset-arrival">
+            {TRAINSET_ARRIVAL_TEXT}
+          </p>
+        )}
         <span className="workshop-bar-spacer" />
         {done && s.testPressedAt === null && (
           <button type="button" className="btn btn--primary" onClick={startTest} data-testid="test">

@@ -117,6 +117,50 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
     expect(offers.map((e) => e.payload)).toEqual([{ requestId: "top", answerOrder: order }]);
   });
 
+  it("the train set arrives at station 2 after the wheels step; going there blocks the station; back puts focus on its button", async () => {
+    const { user, events } = renderFlow({
+      modules: { commitments: false, sanding: false, trainSet: true, planningAids: false },
+    });
+    await user.click(screen.getByRole("button", { name: "Begin" }));
+    await buildAndTest(user, 1);
+    expect(screen.queryByTestId("trainset-open")).toBeNull();
+    await next(user);
+    // station 2: saw, then the wheels (screws tin + screwdriver)
+    await user.click(screen.getByRole("button", { name: "Saw" }));
+    await user.click(screen.getByRole("menuitem", { name: "Toy" }));
+    expect(screen.queryByTestId("trainset-open")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Screws tin" }));
+    await user.click(screen.getByRole("button", { name: "Screwdriver" }));
+    await user.click(screen.getByRole("menuitem", { name: "Toy" }));
+    expect(screen.getByTestId("trainset-arrival")).toHaveTextContent("Your train set is here!");
+    await user.click(screen.getByTestId("trainset-open"));
+    expect(screen.getByTestId("station")).toHaveAttribute("inert");
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    await user.click(screen.getByRole("button", { name: "Back to the bench" }));
+    expect(screen.queryByTestId("trainset")).toBeNull();
+    expect(screen.getByTestId("station")).not.toHaveAttribute("inert");
+    expect(document.activeElement).toBe(screen.getByTestId("trainset-open"));
+    // the locomotive was waiting, unfinished: carry on
+    await user.click(screen.getByRole("button", { name: "Hammer" }));
+    await user.click(screen.getByRole("menuitem", { name: "Toy" }));
+    await user.click(screen.getByRole("button", { name: "Paint tin" }));
+    await user.click(screen.getByRole("button", { name: "Paintbrush" }));
+    await user.click(screen.getByRole("menuitem", { name: "Toy" }));
+    await user.click(screen.getByTestId("paint-body-green"));
+    await user.click(screen.getByTestId("paint-cab-red"));
+    await user.click(screen.getByRole("button", { name: "Run train" }));
+    expect(screen.queryByTestId("trainset-open")).toBeNull(); // not during the test
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    await next(user);
+    // station 3: still there, without the delivery text
+    expect(screen.getByTestId("trainset-open")).toBeTruthy();
+    expect(screen.queryByTestId("trainset-arrival")).toBeNull();
+    const types = events()
+      .filter((e) => e.type.startsWith("trainset_"))
+      .map((e) => e.type);
+    expect(types).toEqual(["trainset_arrive", "trainset_enter", "trainset_action", "trainset_exit"]);
+  });
+
   it("with the module off: Begin opens station 1, and no request ever opens", async () => {
     const { user, events } = renderFlow({
       modules: { commitments: false, sanding: false, trainSet: false, planningAids: false },
@@ -128,5 +172,8 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
       await next(user);
     }
     expect(events().filter((e) => e.type.startsWith("commitment_"))).toEqual([]);
+    // every module off: no module event at all
+    expect(events().filter((e) => /^(commitment|sanding|trainset|planning)_/.test(e.type))).toEqual([]);
+    expect(screen.queryByTestId("trainset-open")).toBeNull();
   });
 });

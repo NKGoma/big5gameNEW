@@ -55,6 +55,10 @@ WORKSHOP_TYPES = frozenset(
         "commitment_fulfilled",
         "sanding_cue",
         "sanding_stroke",
+        "trainset_arrive",
+        "trainset_enter",
+        "trainset_exit",
+        "trainset_action",
         "step_complete",
         "tool_pickup",
         "tool_drop",
@@ -650,6 +654,97 @@ def workshop_sanding(sessions: list["Session"]) -> dict[str, Any]:
     out["sanding_active_ms_total"] = sum(active[st] for st in cue) if cue else nan()
     return out
 
+DEFAULT_DISCIPLINE_WINDOW_MS = 180_000
+BUILD_ACTIONS = frozenset({"tool_pickup", "tin_toggle", "step_complete", "paint_choice"})
+
+
+def workshop_trainset(sessions: list["Session"]) -> dict[str, Any]:
+    """Self-Discipline (PRD section 7.4, 12). The window starts when the train set arrives (station 2,
+    right after the wheels step) and lasts `disciplineWindowMs` (from the session's config;
+    wall-clock). Missing when the train set never arrived (module off, or the session ended first).
+    - trainset_active_ms_window / trainset_ms_window: time at the train set within the window
+      (active, idle removed / wall-clock)
+    - trainset_entered_in_window: 1 if the player went to it within the window
+    - ms_to_first_trainset: from the arrival to the first visit (missing if none)
+    - ms_to_return_to_build: from the arrival to the first building action at station 2 made away
+      from the train set (pickup, tin, step or paint; missing if none)
+    - project_completed_in_window: 1 if the locomotive's last step was done within the window
+    - trainset_window_truncated: 1 if the session ended before the window did
+    - totals over the whole session (stations 2 and 3): trainset_active_ms_total, trainset_ms_total,
+      trainset_visits, trainset_actions, and trainset_active_ms_s2 / _s3 by where it was opened from"""
+    cols = (
+        "trainset_active_ms_window",
+        "trainset_ms_window",
+        "trainset_entered_in_window",
+        "ms_to_first_trainset",
+        "ms_to_return_to_build",
+        "project_completed_in_window",
+        "trainset_window_truncated",
+        "trainset_active_ms_total",
+        "trainset_ms_total",
+        "trainset_visits",
+        "trainset_actions",
+        "trainset_active_ms_s2",
+        "trainset_active_ms_s3",
+    )
+    out: dict[str, Any] = {c: nan() for c in cols}
+    for s in sessions:
+        arrive = next((e for e in s.events if e["type"] == "trainset_arrive"), None)
+        if arrive is None:
+            continue
+        start = next((e for e in s.events if e["type"] == "session_start"), None)
+        window = DEFAULT_DISCIPLINE_WINDOW_MS
+        if start is not None:
+            window = float(start["payload"].get("config", {}).get("disciplineWindowMs", window))
+        a = float(arrive["t"])
+        w_end = a + window
+        # visits: [enter, exit) spans, an unfinished one ends with the session
+        visits: list[tuple[int, float, float]] = []
+        open_at: tuple[int, float] | None = None
+        first_build: float | None = None
+        last_step: float | None = None
+        actions = 0
+        for e in s.events:
+            t, p = float(e["t"]), e["payload"]
+            if e["type"] == "trainset_enter":
+                open_at = (p["stationId"], t)
+            elif e["type"] == "trainset_exit" and open_at is not None:
+                visits.append((open_at[0], open_at[1], t))
+                open_at = None
+            elif e["type"] == "trainset_action":
+                actions += 1
+            elif (
+                e["type"] in BUILD_ACTIONS
+                and p.get("stationId") == 2
+                and t >= a
+                and e["seq"] > arrive["seq"]
+                and open_at is None
+                and first_build is None
+            ):
+                first_build = t
+            if e["type"] == "step_complete" and p["stationId"] == 2:
+                last_step = t
+        if open_at is not None:
+            visits.append((open_at[0], open_at[1], s.end_t))
+        in_window = [(max(t0, a), min(t1, w_end)) for _, t0, t1 in visits if t1 > a and t0 < w_end]
+        out["trainset_active_ms_window"] = sum(s.active_ms_between(t0, t1) for t0, t1 in in_window)
+        out["trainset_ms_window"] = sum(t1 - t0 for t0, t1 in in_window)
+        out["trainset_entered_in_window"] = int(any(t0 < w_end for _, t0, _t1 in visits))
+        out["ms_to_first_trainset"] = visits[0][1] - a if visits else nan()
+        out["ms_to_return_to_build"] = first_build - a if first_build is not None else nan()
+        steps2 = [e for e in s.events if e["type"] == "step_complete" and e["payload"]["stationId"] == 2]
+        done = len(steps2) >= 4 and last_step is not None
+        out["project_completed_in_window"] = int(done and last_step <= w_end)  # type: ignore[operator]
+        out["trainset_window_truncated"] = int(s.end_t < w_end)
+        out["trainset_active_ms_total"] = sum(s.active_ms_between(t0, t1) for _, t0, t1 in visits)
+        out["trainset_ms_total"] = sum(t1 - t0 for _, t0, t1 in visits)
+        out["trainset_visits"] = len(visits)
+        out["trainset_actions"] = actions
+        for st in (2, 3):
+            out[f"trainset_active_ms_s{st}"] = sum(s.active_ms_between(t0, t1) for sid, t0, t1 in visits if sid == st)
+        break  # the train set arrives once per participant; a reload starts a new session without it
+    return out
+
 
 def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -720,6 +815,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row["festival_reached"] = int(festival)
     row.update(workshop_commitments(sessions))
     row.update(workshop_sanding(sessions))
+    row.update(workshop_trainset(sessions))
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)

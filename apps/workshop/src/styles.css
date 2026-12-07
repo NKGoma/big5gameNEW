@@ -428,6 +428,104 @@
   outline-offset: 3px;
 }
 
+/* ---------- train set (PRD §7.4) ---------- */
+
+.trainset-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: ui-fade-in 400ms var(--ease) both;
+}
+/* the delivery: shown once at station 2, then it fades by itself */
+.trainset-arrival {
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff7e6;
+  box-shadow: 0 1px 4px rgb(42 36 29 / 0.18);
+  font-weight: 600;
+  animation: trainset-arrival 6s ease both;
+}
+@keyframes trainset-arrival {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  8%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.trainset {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: #e9dcc6;
+  outline: none;
+  animation: ui-fade-in 250ms var(--ease) both;
+}
+.trainset-bar {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  padding: 10px clamp(10px, 2vw, 18px);
+  background: linear-gradient(#fbf7f0, #efe6d6);
+  box-shadow: 0 1px 0 rgb(42 36 29 / 0.12);
+}
+.trainset-table {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: linear-gradient(#e9dcc6 0 70%, #b07f50 70%);
+}
+.trainset-layout {
+  width: min(92vw, calc((100dvh - 200px) * 1.9));
+  height: auto;
+  filter: drop-shadow(0 10px 14px rgb(42 36 29 / 0.25));
+}
+.trainset-controls {
+  display: flex;
+  gap: 12px;
+}
+.trainset-control[aria-pressed="true"] {
+  background: #f3e2c2;
+}
+.track {
+  opacity: 0.75;
+}
+.track.is-set {
+  opacity: 1;
+}
+.toot {
+  animation: toot 900ms ease-out both;
+}
+.toot.is-idle {
+  display: none;
+}
+@keyframes toot {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -14px) scale(1.4);
+  }
+}
+
 /* ---------- paint picker ---------- */
 
 .paint-picker {
@@ -962,6 +1060,12 @@
     animation: none;
     filter: drop-shadow(0 0 0.7cqw rgb(255 214 140 / 1));
   }
+  .trainset-arrival {
+    animation: trainset-arrival-still 6s steps(1) both;
+  }
+  .toot {
+    animation: toot-still 900ms steps(1) both;
+  }
   /* the one-time sanding cue: shown and gone without moving */
   .sanding-cue--faint {
     animation: sanding-cue-faint-still 1.8s steps(1) 1;
@@ -1004,5 +1108,22 @@
   }
   100% {
     filter: none;
+  }
+}
+@keyframes trainset-arrival-still {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes toot-still {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
