@@ -9,7 +9,8 @@ import { acceptConsent } from "./helpers.ts";
  */
 export const SPEED = 6;
 export const SESSION_SPEED = 4;
-export const E2E_CONFIG = { activityWatchMs: 5_000 };
+/** Short closing scenes; a longer decision wait, so a busy test machine still gets to suggest. */
+export const E2E_CONFIG = { activityWatchMs: 5_000, groupDecisionWaitMs: 15_000 };
 
 export interface Policy {
   accept: boolean;
@@ -17,11 +18,13 @@ export interface Policy {
   suggest: boolean;
   gathering: "group" | "alone" | "continued";
   finale: "crowd" | "quiet";
-  spot: "solo" | "group";
+  spot: "solo" | "companion" | "group";
   /** After the first tap at a group spot: move to the free spot and invite whoever is nearby. */
   invite: boolean;
   /** Docks to visit in order (each played to the end; a scene closed early is played again). */
   goals: string[];
+  /** Debug builds: once every goal is done, end the afternoon and skip the release (debug control). */
+  endWhenDone?: boolean;
 }
 
 export async function startAfternoon(page: Page) {
@@ -52,6 +55,12 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
   for (let guard = 0; guard < 2_000; guard++) {
     await page.mouse.move(5 + (guard % 7), 5); // stay active
 
+    // a finished goal counts at once, even if a moment covers it now
+    const open = page.locator('[data-testid^="scene-"]');
+    if (goals.length > 0 && (await attr(open, "data-testid")) === `scene-${goals[0]}`) {
+      if ((await attr(page.getByTestId("activity"), "data-done")) === "true") goals.shift();
+    }
+
     if (await visible(page, "invitation")) {
       await expect(page.locator("#invite-text")).toBeFocused(); // focus starts on the question
       await click(page, policy.accept ? "invite-accept" : "invite-decline");
@@ -79,6 +88,7 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
     const release = page.getByTestId("release");
     if (await release.isVisible()) {
       const crowd = (await attr(release, "data-crowd")) ?? "";
+      if (policy.endWhenDone) await click(page, "end-afternoon");
       await page.getByTestId("finish").click({ timeout: 30_000 });
       return crowd;
     }
@@ -100,7 +110,7 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
       }
       const activity = page.getByTestId("activity");
       if ((await attr(activity, "data-done")) === "true") {
-        goals.shift();
+        goals.shift(); // it may have ended since the check above
         await click(page, "back-to-boat");
         continue;
       }
@@ -128,6 +138,10 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
     }
 
     // on the map
+    if (policy.endWhenDone && goals.length === 0) {
+      await click(page, "end-afternoon");
+      continue;
+    }
     if (goals.length > 0 && !(await attr(page.getByTestId("map"), "data-sailing"))) {
       if (!(await click(page, `dock-${goals[0]}`))) await page.waitForTimeout(300);
     } else await page.waitForTimeout(300);

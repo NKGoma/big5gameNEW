@@ -324,7 +324,21 @@ button.spot-btn:hover {
     opacity: 0.55;
   }
 }
+@keyframes note-drift {
+  from {
+    transform: translateY(4px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(-10px);
+    opacity: 1;
+  }
+}
+.note-drift {
+  animation: note-drift 2.4s ease-in-out infinite alternate;
+}
 @media (prefers-reduced-motion: reduce) {
+  .note-drift,
   .duck,
   .glow {
     animation: none;

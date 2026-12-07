@@ -1,5 +1,5 @@
 {
-  "note": "TO VERIFY with the research team (festival PRD §5.3). Each decision: two villagers ask at `atMs` of the afternoon clock; `pair` is offered unless the player is at one of its attractions, then the first `fallbacks` pair without the player's attraction. MVP pairs from the three MVP attractions until F4.",
+  "note": "TO VERIFY with the research team (festival PRD \u00a75.3). Each decision: two villagers ask at `atMs` of the afternoon clock; `pair` is offered unless the player is at one of its attractions, then the first `fallbacks` pair without the player's attraction. Defaults from the PRD (Boat pond/Picnic, Lanterns/Painting, Music/Miniature railway); the fallbacks are disjoint from the pair, so they never include the player's attraction either.",
   "decisions": [
     {
       "decisionId": 1,
@@ -7,28 +7,28 @@
       "villagers": ["cal", "dina"],
       "pair": ["boat_pond", "picnic"],
       "fallbacks": [
-        ["lanterns", "boat_pond"],
-        ["lanterns", "picnic"]
+        ["lanterns", "painting"],
+        ["music", "railway"]
       ]
     },
     {
       "decisionId": 2,
       "atMs": 390000,
       "villagers": ["fen", "hal"],
-      "pair": ["lanterns", "picnic"],
+      "pair": ["lanterns", "painting"],
       "fallbacks": [
         ["boat_pond", "picnic"],
-        ["boat_pond", "lanterns"]
+        ["music", "railway"]
       ]
     },
     {
       "decisionId": 3,
       "atMs": 540000,
       "villagers": ["aki", "emil"],
-      "pair": ["lanterns", "boat_pond"],
+      "pair": ["music", "railway"],
       "fallbacks": [
-        ["picnic", "boat_pond"],
-        ["picnic", "lanterns"]
+        ["boat_pond", "picnic"],
+        ["lanterns", "painting"]
       ]
     }
   ]

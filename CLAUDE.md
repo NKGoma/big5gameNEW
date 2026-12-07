@@ -8,7 +8,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
 | Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F3 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F4 done   |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.

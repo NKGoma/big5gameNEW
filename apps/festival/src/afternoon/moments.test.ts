@@ -310,7 +310,7 @@ describe("group decisions (PRD §5.3)", () => {
     until(209_000);
     play(1_500);
     const offer = of("group_decision_offer")[0]!.payload as { pair: string[]; fallback: boolean; where: string };
-    expect(offer).toMatchObject({ fallback: true, where: "activity", pair: ["lanterns", "picnic"] });
+    expect(offer).toMatchObject({ fallback: true, where: "activity", pair: ["lanterns", "painting"] });
     for (const def of GROUP_DECISIONS) for (const cur of OPEN_ACTIVITIES) expect(pairFor(def, cur).pair).not.toContain(cur);
   });
 

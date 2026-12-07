@@ -17,7 +17,8 @@ export interface ActivityDef {
 }
 
 /**
- * The F2 attractions (PRD §5.2): Lanterns, Boat pond, Picnic. Each is a fixed list of steps,
+ * The six attractions (PRD §5.2): Lanterns, Boat pond, Picnic (F2), Music, Painting, Miniature
+ * railway (F4). Each is a fixed list of steps,
  * identical at the solo, companion and group spots (guardrail D1 1). Watch steps are the natural
  * pauses where a scheduled moment may appear.
  */
@@ -82,6 +83,76 @@ export const ACTIVITY_DEFS: readonly (ActivityDef & { id: ActivityId })[] = [
       { kind: "watch", id: "ducks_eat", ms: 12_000 },
     ],
     outcome: "tea and a snack by the water",
+  },
+  {
+    id: "music",
+    steps: [
+      { kind: "tap", id: "strum", label: "Strum", taps: 4 },
+      { kind: "watch", id: "tune", ms: 6_000 },
+      {
+        kind: "choose",
+        id: "song",
+        label: "Song",
+        options: [
+          { id: "lullaby", label: "Lullaby" },
+          { id: "jig", label: "Jig" },
+          { id: "waltz", label: "Waltz" },
+          { id: "shanty", label: "Sea shanty" },
+        ],
+      },
+      { kind: "watch", id: "play", ms: 15_000 },
+      { kind: "tap", id: "bell", label: "Ring the bell", taps: 1 },
+      { kind: "watch", id: "ring", ms: 4_000 },
+      { kind: "watch", id: "listen", ms: 30_000, linger: true },
+    ],
+    outcome: "a tune played to the end",
+  },
+  {
+    id: "painting",
+    steps: [
+      { kind: "tap", id: "wet", label: "Wet the brush", taps: 2 },
+      {
+        kind: "choose",
+        id: "color",
+        label: "Color",
+        options: [
+          { id: "blue", label: "Blue" },
+          { id: "red", label: "Red" },
+          { id: "gold", label: "Gold" },
+          { id: "green", label: "Green" },
+        ],
+      },
+      { kind: "tap", id: "paint", label: "Paint", taps: 4 },
+      { kind: "watch", id: "spread", ms: 8_000 },
+      { kind: "watch", id: "dry", ms: 12_000 },
+      { kind: "tap", id: "sign", label: "Sign it", taps: 1 },
+      { kind: "watch", id: "frame", ms: 5_000 },
+      { kind: "watch", id: "admire", ms: 30_000, linger: true },
+    ],
+    outcome: "a small painting of the canal",
+  },
+  {
+    id: "railway",
+    steps: [
+      { kind: "tap", id: "wind", label: "Wind up", taps: 3 },
+      { kind: "watch", id: "set", ms: 4_000 },
+      {
+        kind: "choose",
+        id: "route",
+        label: "Route",
+        options: [
+          { id: "hill", label: "Over the hill" },
+          { id: "river", label: "Along the river" },
+          { id: "tunnel", label: "Through the tunnel" },
+          { id: "town", label: "Round the town" },
+        ],
+      },
+      { kind: "watch", id: "ride", ms: 15_000 },
+      { kind: "tap", id: "whistle", label: "Whistle", taps: 1 },
+      { kind: "watch", id: "arrive", ms: 6_000 },
+      { kind: "watch", id: "wave", ms: 30_000, linger: true },
+    ],
+    outcome: "the little train back at its station",
   },
 ];
 

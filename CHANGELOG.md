@@ -1,5 +1,14 @@
 # Changelog
 
+## Lantern Festival F4 — Day 1 complete
+
+- Music, Painting and the Miniature railway, with their art; all six attractions and both quiet
+  docks on the day 1 map.
+- Group decisions use the PRD default pairs (Boat pond/Picnic, Lanterns/Painting, Music/Miniature
+  railway) with disjoint fallbacks.
+- Tests: matching for all six attractions, pairs never include the current attraction, e2e of the
+  three new attractions and their accessibility. The day 1 analysis table (F3) covers all six.
+
 ## Lantern Festival F3 — Day 1 moments
 
 - Playtest decisions synced into the PRD: `activityWatchMs` (the closing watch scene of every

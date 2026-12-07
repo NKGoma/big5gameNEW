@@ -42,6 +42,9 @@ export function ActivityArt(p: ArtProgress) {
       {p.activityId === "lanterns" && <LanternArt {...p} />}
       {p.activityId === "boat_pond" && <PondArt {...p} />}
       {p.activityId === "picnic" && <PicnicArt {...p} />}
+      {p.activityId === "music" && <MusicArt {...p} />}
+      {p.activityId === "painting" && <PaintingArt {...p} />}
+      {p.activityId === "railway" && <RailwayArt {...p} />}
       {p.activityId === "lily_pond" && <LilyArt {...p} />}
       {p.activityId === "willow_bend" && <WillowArt {...p} />}
     </svg>
@@ -205,6 +208,118 @@ function WillowArt(p: ArtProgress) {
         [14, 26].map((r) => (
           <ellipse key={r} cx="160" cy="135" rx={r * 1.6} ry={r / 2} fill="none" stroke="#e6f4f0" strokeWidth="2" />
         ))}
+    </g>
+  );
+}
+
+/** Music: a lute is tuned, a song plays (notes drift up), the bell rings, everyone listens. */
+function MusicArt(p: ArtProgress) {
+  const { passed, at } = where(p);
+  const strums = passed("strum") ? 4 : at === "strum" ? p.tapsDone : 0;
+  const playing = at === "play" || at === "ring" || at === "listen" || p.done || passed("play");
+  const rung = at === "ring" || passed("bell");
+  const song = p.choices["song"];
+  return (
+    <g>
+      <rect x="0" y="120" width="320" height="50" fill="#d9c29a" />
+      <ellipse cx="120" cy="105" rx="34" ry="40" fill="#b97a45" stroke="#7a5533" strokeWidth="3" />
+      <circle cx="120" cy="100" r="10" fill="#5a3a22" />
+      <rect x="114" y="20" width="12" height="60" fill="#8a5f3a" />
+      {[0, 1, 2, 3].map((k) => (
+        <line
+          key={k}
+          x1={116 + k * 3}
+          x2={116 + k * 3}
+          y1="24"
+          y2="135"
+          stroke={k < strums ? "#fff4c8" : "#e8d9b8"}
+          strokeWidth="1.5"
+        />
+      ))}
+      <path d="M230 60 q20 -30 40 0 v40 h-40 z" fill={rung ? "#f4c542" : "#c9a43a"} stroke="#7a5533" strokeWidth="2" />
+      <line x1="250" y1="30" x2="250" y2="20" stroke="#7a5533" strokeWidth="3" />
+      {playing &&
+        [0, 1, 2].map((k) => (
+          <text
+            key={k}
+            x={160 + k * 22}
+            y={70 - k * 14}
+            fontSize="22"
+            fill="#6a4a8a"
+            className={p.reducedMotion ? undefined : "note-drift"}
+            style={{ animationDelay: `${k * 0.6}s` }}
+          >
+            {song === "jig" ? "♫" : "♪"}
+          </text>
+        ))}
+    </g>
+  );
+}
+
+const PAINT_FILL: Record<string, string> = { blue: "#4f7fc2", red: "#c8513f", gold: "#d9a832", green: "#5f9a57" };
+
+/** Painting: an easel by the canal; the chosen color spreads over the canvas, dries, gets signed. */
+function PaintingArt(p: ArtProgress) {
+  const { passed, at } = where(p);
+  const color = p.choices["color"];
+  const strokes = passed("paint") ? 4 : at === "paint" ? p.tapsDone : 0;
+  const spread = passed("spread") || at === "dry" || p.done;
+  const signed = passed("sign");
+  const fill = color ? PAINT_FILL[color] : "#ccc";
+  return (
+    <g>
+      <rect x="0" y="110" width="320" height="60" fill="#8fc3d2" />
+      <line x1="120" y1="150" x2="140" y2="20" stroke="#7a5533" strokeWidth="5" />
+      <line x1="200" y1="150" x2="180" y2="20" stroke="#7a5533" strokeWidth="5" />
+      <rect x="110" y="30" width="100" height="80" fill="#fbf6ea" stroke="#7a5533" strokeWidth="4" />
+      {spread ? (
+        <path d="M115 95 Q160 60 205 85 L205 105 L115 105 Z" fill={fill} opacity="0.85" />
+      ) : (
+        [0, 1, 2, 3]
+          .slice(0, strokes)
+          .map((k) => <rect key={k} x={120 + k * 20} y={70 + (k % 2) * 8} width="16" height="8" rx="4" fill={fill} />)
+      )}
+      {signed && <path d="M180 100 q6 -6 10 0 t10 0" stroke="#3c2d22" strokeWidth="2" fill="none" />}
+      <circle cx="250" cy="130" r="14" fill="#efe3c6" stroke="#b8aa96" strokeWidth="2" />
+      {passed("wet") && <circle cx="250" cy="130" r="6" fill="#9cc7d9" />}
+    </g>
+  );
+}
+
+/** Miniature railway: a little train on an oval track, wound up, sent round, back at its station. */
+function RailwayArt(p: ArtProgress) {
+  const { passed, at } = where(p);
+  const wound = passed("wind") ? 3 : at === "wind" ? p.tapsDone : 0;
+  // 0 at the station, 1 halfway round, 2 back
+  let lap = 0;
+  if (at === "ride") lap = 1;
+  if (passed("ride")) lap = 2;
+  const steam = at === "whistle" || passed("whistle");
+  const angle = (lap / 2) * 360;
+  const ms = at === "ride" ? 14_000 : at === "arrive" ? 5_000 : 300;
+  return (
+    <g>
+      <rect x="0" y="0" width="320" height="170" fill="#cfe3c1" />
+      <ellipse cx="160" cy="95" rx="120" ry="55" fill="none" stroke="#8a6a4a" strokeWidth="10" />
+      <ellipse cx="160" cy="95" rx="120" ry="55" fill="none" stroke="#e8d9b8" strokeWidth="3" strokeDasharray="4 8" />
+      <rect x="140" y="140" width="40" height="20" fill="#c0603a" />
+      <path d="M135 140 L160 126 L185 140 Z" fill="#7a3a2a" />
+      <g
+        style={{
+          transformOrigin: "160px 95px",
+          transform: `rotate(${angle}deg)`,
+          ...(p.reducedMotion ? {} : { transition: `transform ${ms}ms ease-in-out` }),
+        }}
+      >
+        <g transform="translate(160 150)">
+          <rect x="-22" y="-14" width="30" height="14" rx="3" fill="#3f6f8f" />
+          <rect x="8" y="-20" width="12" height="20" rx="2" fill="#2f4f6f" />
+          <circle cx="-14" cy="2" r="4" fill="#333" />
+          <circle cx="12" cy="2" r="4" fill="#333" />
+          {steam && <circle cx="-18" cy="-24" r="7" fill="#fff" opacity="0.8" />}
+          {wound > 0 && <circle cx="-26" cy="-8" r={2 + wound} fill="#d9a832" />}
+        </g>
+      </g>
     </g>
   );
 }

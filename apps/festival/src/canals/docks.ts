@@ -13,12 +13,8 @@ export const DOCK_LABELS: Record<DockId, string> = {
   willow_bend: "Willow bend",
 };
 
-/**
- * Attraction docks open in this build: the square and the three day 1 MVP attractions (PRD §15,
- * F2). Music, Painting and the railway come with F4; until then their places on the map are plain
- * canal bends.
- */
-export const OPEN_DOCKS: readonly DockId[] = ["square", "lanterns", "boat_pond", "picnic"];
+/** The square and the six attraction docks (PRD §4.1). */
+export const OPEN_DOCKS: readonly DockId[] = ["square", "lanterns", "boat_pond", "music", "painting", "picnic", "railway"];
 
 /** The quiet docks (PRD §4.1): as pretty and as long-lasting as attractions, nobody else there. */
 export const QUIET_DOCKS: readonly DockId[] = ["lily_pond", "willow_bend"];

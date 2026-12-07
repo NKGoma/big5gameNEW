@@ -64,7 +64,7 @@ describe("the canal graph (PRD §4.2)", () => {
   });
 
   it("the keyboard list is alphabetical", () => {
-    expect(docksAlphabetical()).toEqual(["boat_pond", "lanterns", "picnic", "square"]);
+    expect(docksAlphabetical()).toEqual(["boat_pond", "lanterns", "railway", "music", "painting", "picnic", "square"]);
     expect(docksAlphabetical(DOCK_IDS)).toEqual([
       "boat_pond",
       "lanterns",
