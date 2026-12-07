@@ -1,5 +1,22 @@
 # Changelog
 
+## Little Workshop — M3 decisions
+
+- `docs/little-workshop-PRD.md` synced with the research team's version (§6 no thank-you, §7.1
+  request timing, focus and answer order).
+- Requests are offered on arrival at stations 1, 2 and 3 (top, whistle, yo-yo), right after
+  `station_enter` and before building; never after a test. The intro's Begin now opens station 1
+  directly. `requestOnArrival(stationId)` replaces the old moments.
+- The offer dialog puts keyboard focus on the question text, not on a button. The left/right (and
+  Tab) order of "Sure" / "Sorry, not this time" is counterbalanced per participant
+  (`answerOrderFor(seed)`, seeded) and logged in `commitment_offer.answerOrder` (schema).
+- Analysis: covariate `answer_order_accept_first`.
+- Tests: flow-level unit test (whole session in jsdom: offers on arrival, the station inert under
+  the dialog, no offer or answer between any `test_pressed` and `station_leave`, focus on the
+  question, module off); answer order split and fixed per seed; both orders in the dialog; e2e
+  asserts the same log rule in every commitments session and answers by keyboard in either order.
+- OPEN_QUESTIONS: thank-you, wording, offer moments and dialog marked decided.
+
 ## Little Workshop M3 — Commitments
 
 - Commitments module (PRD §7.1; `config.modules.commitments`, default on): three villagers ask

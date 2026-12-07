@@ -62,14 +62,21 @@ export const StationSnapshotSchema = z
 export type StationSnapshot = z.infer<typeof StationSnapshotSchema>;
 
 /**
- * Villagers' requests (commitments module, PRD §7.1): three small items, offered at fixed moments
- * in this order: before station 1, after the test at station 1, after the test at station 2.
+ * Villagers' requests (commitments module, PRD §7.1): three small items, offered in this order on
+ * arrival at stations 1, 2 and 3, before building starts.
  */
 export const REQUEST_IDS = ["top", "whistle", "yoyo"] as const;
 export const RequestIdSchema = z.enum(REQUEST_IDS);
 export type RequestId = z.infer<typeof RequestIdSchema>;
 /** Each requested item takes two steps. */
 export const REQUEST_STEPS = 2;
+/**
+ * The left/right order of the two answers ("Sure" / "Sorry, not this time"), counterbalanced per
+ * participant (seeded) and the same for all of that participant's requests (PRD §7.1).
+ */
+export const ANSWER_ORDERS = ["accept_first", "decline_first"] as const;
+export const AnswerOrderSchema = z.enum(ANSWER_ORDERS);
+export type AnswerOrder = z.infer<typeof AnswerOrderSchema>;
 
 /** Step and part ids come from the project data (apps/workshop/src/projects). */
 export const WorkshopStepIdSchema = SafeIdSchema;

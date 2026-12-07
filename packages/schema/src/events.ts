@@ -9,6 +9,7 @@ import {
   type Module,
 } from "./config.ts";
 import {
+  AnswerOrderSchema,
   REQUEST_STEPS,
   RequestIdSchema,
   StationIdSchema,
@@ -177,8 +178,9 @@ export const PayloadSchemas = {
   snapshot: StationSnapshotSchema,
   /** The finale begins (PRD §6): the requested items that were made, in request order. */
   festival_start: z.object({ fulfilledRequests: z.array(z.string().min(1).max(64)).max(16) }).strict(),
-  // commitments module (PRD §7.1). The offer is logged when it is shown (encountered, GDD §6.8).
-  commitment_offer: z.object({ requestId: RequestIdSchema }).strict(),
+  // commitments module (PRD §7.1). The offer is logged when it is shown (encountered, GDD §6.8),
+  // with the left/right order of its two answers (counterbalanced per participant).
+  commitment_offer: z.object({ requestId: RequestIdSchema, answerOrder: AnswerOrderSchema }).strict(),
   commitment_response: z.object({ requestId: RequestIdSchema, accepted: z.boolean() }).strict(),
   /** One step of an accepted item made at a station; `step` 1 or 2 and the tool used are additive to the PRD. */
   commitment_step: z

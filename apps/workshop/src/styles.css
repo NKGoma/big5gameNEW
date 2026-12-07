@@ -846,6 +846,14 @@
   font-size: 1.2rem;
   line-height: 1.45;
 }
+/* the question takes the focus when the dialog opens: a quiet ring, so neither answer stands out */
+.offer-text:focus {
+  outline: none;
+}
+.offer-text:focus-visible {
+  outline: 2px dotted #8a6a45;
+  outline-offset: 4px;
+}
 /* both answers look exactly alike: same style, same width, neither highlighted */
 .offer-answers {
   display: grid;

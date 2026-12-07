@@ -549,8 +549,11 @@ WORKSHOP_REQUESTS = ("top", "whistle", "yoyo")
 def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
     """Dutifulness (PRD section 7.1, 12). Accepting (helpfulness, Agreeableness-related) and
     fulfilling are kept apart. A request that was never offered is missing, not "no" (GDD 6.8):
-    with no offer at all (module off, or the session ended first) every column is empty."""
+    with no offer at all (module off, or the session ended first) every column is empty.
+    `answer_order_accept_first` is a covariate: 1 when "Sure" was the left (and first) answer,
+    0 when "Sorry, not this time" was (counterbalanced per participant, seeded)."""
     offered: dict[str, tuple[Session, float]] = {}
+    orders: list[str] = []
     answered: dict[str, tuple[Session, float, bool]] = {}
     steps: dict[str, int] = defaultdict(int)
     fulfilled: dict[str, tuple[Session, float]] = {}
@@ -559,6 +562,8 @@ def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
             p = e["payload"]
             if e["type"] == "commitment_offer":
                 offered.setdefault(p["requestId"], (s, float(e["t"])))
+                if "answerOrder" in p:
+                    orders.append(p["answerOrder"])
             elif e["type"] == "commitment_response":
                 answered.setdefault(p["requestId"], (s, float(e["t"]), bool(p["accepted"])))
             elif e["type"] == "commitment_step":
@@ -573,7 +578,7 @@ def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
     accepted = [r for r, a in answered.items() if a[2]]
     n_offered = len(offered)
     if n_offered == 0:
-        for col in ("n_offered", "n_accepted", "accept_rate", "n_fulfilled", "n_started", "fulfil_rate_accepted", "fulfil_latency_ms", "response_ms"):
+        for col in ("n_offered", "n_accepted", "accept_rate", "n_fulfilled", "n_started", "fulfil_rate_accepted", "fulfil_latency_ms", "response_ms", "answer_order_accept_first"):
             out[col] = nan()
         return out
     out["n_offered"] = n_offered
@@ -586,8 +591,12 @@ def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
     out["fulfil_latency_ms"] = mean(
         fulfilled[r][1] - answered[r][1] for r in accepted if r in fulfilled and fulfilled[r][0] is answered[r][0]
     )
-    # how long each offer stayed open (a covariate; it is part of the time after the test at stations 1-2)
+    # how long each offer stayed open (a covariate; offers come on arrival, before building)
     out["response_ms"] = mean(answered[r][1] - offered[r][1] for r in answered if r in offered and offered[r][0] is answered[r][0])
+    # the same for every offer of a participant; mixed (should not happen) stays empty
+    out["answer_order_accept_first"] = (
+        int(orders[0] == "accept_first") if orders and len(set(orders)) == 1 else nan()
+    )
     return out
 
 

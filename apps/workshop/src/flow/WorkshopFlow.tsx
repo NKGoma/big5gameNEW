@@ -3,8 +3,8 @@ import type { RequestId, StationId } from "@little-worlds/schema";
 import { useState } from "react";
 import { useStore } from "zustand";
 import { OfferDialog } from "../modules/commitments/OfferDialog.tsx";
-import { FIRST_REQUEST, requestAfterTest, requestDef } from "../modules/commitments/requests.ts";
-import { CommitmentsContext, createCommitmentStore } from "../modules/commitments/store.ts";
+import { requestDef, requestOnArrival } from "../modules/commitments/requests.ts";
+import { CommitmentsContext, answerOrderFor, createCommitmentStore } from "../modules/commitments/store.ts";
 import { useWorkshop } from "../config/AppContext.tsx";
 import { projectForStation } from "../projects/projects.ts";
 import { NEXT_PROJECT_LABEL, StationScreen } from "../stations/StationScreen.tsx";
@@ -33,27 +33,28 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * Consent → Intro → [request 1] → Station 1 (sailboat) [request 2 after its test] → walk →
- * Station 2 (locomotive) [request 3 after its test] → walk → Station 3 (birdhouse) → Festival
- * finale → Thank you (PRD §4, §7.1). The order is fixed for every player; the requests come only
- * with the commitments module on. Everything is logged in the handlers (and in timers they
- * start), never in effects.
+ * Consent → Intro → Station 1 (sailboat) → walk → Station 2 (locomotive) → walk → Station 3
+ * (birdhouse) → Festival finale → Thank you (PRD §4). With the commitments module on, a villager's
+ * request is offered on arrival at each station, before building starts, never after a test
+ * (PRD §7.1). The order is fixed for every player. Everything is logged in the handlers (and in
+ * timers they start), never in effects.
  */
 export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
   const { session, consent, config } = useWorkshop();
   const [step, setStep] = useState<Step>({ kind: initialStep });
   const finish = useFinish();
   const commitmentsOn = config.modules.commitments;
-  const [commitments] = useState(() => createCommitmentStore(session.logger));
+  const [commitments] = useState(() => createCommitmentStore(session.logger, answerOrderFor(session.seed)));
   const openRequest = useStore(commitments, (s) => s.open);
 
-  /** The answer to the open request; after the first one, station 1 opens. */
-  const answer = (accepted: boolean) => {
-    const id = commitments.getState().open;
-    commitments.getState().respond(accepted);
-    if (id === FIRST_REQUEST.id) openFirstStation();
-  };
-  const offerDialog = openRequest && <OfferDialog key={openRequest} request={requestDef(openRequest)} onAnswer={answer} />;
+  const offerDialog = openRequest && (
+    <OfferDialog
+      key={openRequest}
+      request={requestDef(openRequest)}
+      order={commitments.getState().answerOrder}
+      onAnswer={(accepted) => commitments.getState().respond(accepted)}
+    />
+  );
 
   const newStation = (id: StationId) =>
     createStationStore(projectForStation(id), {
@@ -61,10 +62,17 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       logSnapshot: (s) => session.logSnapshot(s),
     });
 
-  const openFirstStation = () => {
+  /** Arrival at a station: station_enter, then (module on) that station's request, before any building. */
+  const arrive = (store: StationStore) => {
     session.enterPhase("station");
-    const store = newStation(1);
     store.getState().enter();
+    const request = requestOnArrival(store.getState().stationId);
+    if (commitmentsOn && request) commitments.getState().offer(request.id);
+  };
+
+  const openFirstStation = () => {
+    const store = newStation(1);
+    arrive(store);
     setStep({ kind: "station", stores: [store] });
   };
 
@@ -92,8 +100,7 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
     setStep({ kind: "walk", stores: walking });
     window.setTimeout(
       () => {
-        session.enterPhase("station");
-        next.getState().enter();
+        arrive(next);
         setStep({ kind: "station", stores: walking });
       },
       reduced ? WALK_REDUCED_MS : WALK_MS,
@@ -126,21 +133,10 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
           <main className="screen screen--workshop-intro" data-testid="intro">
             <div className="intro">
               <p className="intro-line">{INTRO_TEXT}</p>
-              {!openRequest && (
-                <button
-                  type="button"
-                  className="btn btn--primary btn--large"
-                  onClick={() => {
-                    // the first request comes before station 1 (PRD §4); without the module, straight on
-                    if (!(commitmentsOn && commitments.getState().offer(FIRST_REQUEST.id))) openFirstStation();
-                  }}
-                  autoFocus
-                >
-                  Begin
-                </button>
-              )}
+              <button type="button" className="btn btn--primary btn--large" onClick={openFirstStation} autoFocus>
+                Begin
+              </button>
             </div>
-            {offerDialog}
           </main>
         );
       case "station": {
@@ -153,10 +149,6 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
               store={current}
               nextLabel={id === LAST_STATION ? TO_FESTIVAL_LABEL : NEXT_PROJECT_LABEL}
               onNext={() => leaveStation(step.stores)}
-              onTestFinished={() => {
-                const request = requestAfterTest(id);
-                if (commitmentsOn && request) commitments.getState().offer(request.id);
-              }}
               blocked={openRequest !== null}
             />
             {offerDialog}

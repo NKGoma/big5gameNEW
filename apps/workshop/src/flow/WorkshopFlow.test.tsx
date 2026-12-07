@@ -1,0 +1,132 @@
+import type { AnyGameEvent, ConsentText, StationId, WorkshopConfig } from "@little-worlds/schema";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import consent from "../../public/consent.json";
+import { makeTestSession } from "../../test/fixtures.ts";
+import { WorkshopProvider } from "../config/AppContext.tsx";
+import { answerOrderFor } from "../modules/commitments/store.ts";
+import { projectForStation, tinLabel, TOOL_LABELS } from "../projects/projects.ts";
+import { WorkshopFlow } from "./WorkshopFlow.tsx";
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function renderFlow(over: Partial<WorkshopConfig> = {}, participantId = "p1") {
+  const { session } = makeTestSession(over, participantId);
+  session.start();
+  session.consent();
+  session.enterPhase("intro");
+  const user = userEvent.setup();
+  render(
+    <WorkshopProvider value={{ session, config: session.config, consent: consent as ConsentText, debug: false }}>
+      <WorkshopFlow initialStep="intro" />
+    </WorkshopProvider>,
+  );
+  return { session, user, events: () => session.logger.events() as readonly AnyGameEvent[] };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Builds and tests the current station through the click / keyboard menu, then waits for the test to play. */
+async function buildAndTest(user: User, id: StationId) {
+  const project = projectForStation(id);
+  for (const step of project.steps) {
+    if (step.tin) {
+      const tin = screen.getByRole("button", { name: tinLabel(step.tin, project.fasteners) });
+      if (tin.getAttribute("aria-pressed") !== "true") await user.click(tin);
+    }
+    await user.click(screen.getByRole("button", { name: TOOL_LABELS[step.tool] }));
+    await user.click(screen.getByRole("menuitem", { name: "Toy" }));
+  }
+  for (const [i, part] of project.paintParts.entries()) {
+    await user.click(screen.getByTestId(`paint-${part.id}-${project.colors[i]!.id}`));
+  }
+  await user.click(screen.getByRole("button", { name: project.testLabel }));
+  // the whole test animation and the time after it: no request appears
+  for (let t = 0; t < 12_000; t += 500) {
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(screen.queryByTestId("offer")).toBeNull();
+  }
+  expect(screen.getByTestId("next-project")).toBeTruthy();
+}
+
+async function answer(user: User, request: string, accept: boolean) {
+  const offer = screen.getByTestId("offer");
+  expect(offer).toHaveAttribute("data-request", request);
+  await user.click(within(offer).getByRole("button", { name: accept ? "Sure" : "Sorry, not this time" }));
+  expect(screen.queryByTestId("offer")).toBeNull();
+}
+
+async function next(user: User) {
+  await user.click(screen.getByTestId("next-project"));
+  await act(() => vi.advanceTimersByTimeAsync(3000)); // the walk
+}
+
+const seqOf = (events: readonly AnyGameEvent[], pred: (e: AnyGameEvent) => boolean) => events.find(pred)!.seq;
+
+describe("request timing (PRD §7.1): on arrival, never after a test", { timeout: 60_000 }, () => {
+  it("each request opens on arrival at its station, after station_enter and before any building", async () => {
+    const { user, events } = renderFlow();
+    await user.click(screen.getByRole("button", { name: "Begin" }));
+    for (const [id, request] of [
+      [1, "top"],
+      [2, "whistle"],
+      [3, "yoyo"],
+    ] as const) {
+      expect(screen.getByTestId("station")).toHaveAttribute("data-station", String(id));
+      // the station is behind the dialog and cannot be used meanwhile
+      expect(screen.getByTestId("station")).toHaveAttribute("inert");
+      const enter = seqOf(events(), (e) => e.type === "station_enter" && e.payload.stationId === id);
+      const offer = seqOf(events(), (e) => e.type === "commitment_offer" && e.payload.requestId === request);
+      expect(offer).toBe(enter + 1);
+      await answer(user, request, id !== 2);
+      expect(screen.getByTestId("station")).not.toHaveAttribute("inert");
+      await buildAndTest(user, id);
+      await next(user);
+    }
+    expect(screen.getByTestId("festival")).toBeTruthy();
+
+    // no commitment_offer (and no offer dialog) between any station's test_pressed and station_leave
+    const log = events();
+    for (const id of [1, 2, 3] as const) {
+      const test = seqOf(log, (e) => e.type === "test_pressed" && e.payload.stationId === id);
+      const leave = seqOf(log, (e) => e.type === "station_leave" && e.payload.stationId === id);
+      expect(log.filter((e) => e.type === "commitment_offer" && e.seq > test && e.seq < leave)).toEqual([]);
+      // and nothing at all from the commitments module in that window
+      expect(log.filter((e) => e.type.startsWith("commitment_") && e.seq > test && e.seq < leave)).toEqual([]);
+    }
+    expect(log.filter((e) => e.type === "commitment_offer")).toHaveLength(3);
+  });
+
+  it("the answer order is the participant's, logged with every offer, and focus starts on the question", async () => {
+    const { user, events, session } = renderFlow();
+    await user.click(screen.getByRole("button", { name: "Begin" }));
+    const order = answerOrderFor(session.seed);
+    const dialog = screen.getByRole("dialog");
+    expect(document.activeElement).toBe(screen.getByText(/Could you make me a small spinning top/));
+    const labels = within(dialog)
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(labels).toEqual(order === "accept_first" ? ["Sure", "Sorry, not this time"] : ["Sorry, not this time", "Sure"]);
+    const offers = events().filter((e) => e.type === "commitment_offer");
+    expect(offers.map((e) => e.payload)).toEqual([{ requestId: "top", answerOrder: order }]);
+  });
+
+  it("with the module off: Begin opens station 1, and no request ever opens", async () => {
+    const { user, events } = renderFlow({
+      modules: { commitments: false, sanding: false, trainSet: false, planningAids: false },
+    });
+    await user.click(screen.getByRole("button", { name: "Begin" }));
+    for (const id of [1, 2, 3] as const) {
+      expect(screen.queryByTestId("offer")).toBeNull();
+      await buildAndTest(user, id);
+      await next(user);
+    }
+    expect(events().filter((e) => e.type.startsWith("commitment_"))).toEqual([]);
+  });
+});

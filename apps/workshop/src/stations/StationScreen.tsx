@@ -75,14 +75,11 @@ export function StationScreen({
   store,
   onNext,
   nextLabel = NEXT_PROJECT_LABEL,
-  onTestFinished,
   blocked = false,
 }: {
   store: StationStore;
   onNext: () => void;
   nextLabel?: string;
-  /** Called (from the test's timer) once the test animation has played. */
-  onTestFinished?: () => void;
   /** A dialog is open over the station: the station cannot be used meanwhile. */
   blocked?: boolean;
 }) {
@@ -93,10 +90,7 @@ export function StationScreen({
     if (!done || s.testPressedAt !== null) return;
     store.getState().pressTest();
     window.setTimeout(
-      () => {
-        store.getState().testFinished();
-        onTestFinished?.();
-      },
+      () => store.getState().testFinished(),
       prefersReducedMotion() ? TEST_ANIMATION_REDUCED_MS : TEST_ANIMATION_MS,
     );
   };

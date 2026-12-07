@@ -128,7 +128,7 @@ Consent → Intro (1 screen) → [Module: Commitment offer 1]
 
 - The three toys appear at the village festival; villagers play with them; music and lights.
 - **Identical for every player.** No villager ever mentions the workshop, tidiness or effort.
-- Commitment toys (Section 7.1) that were made are handed over with a thank-you. Missing ones are simply not shown. No disappointment, no reminder.
+- Commitment items (Section 7.1) that were made are held by the villager who asked, with no words and the same pose as every other villager. No thank-you (universal guardrail 2: no praise tied to a measured behavior). Missing ones are simply not shown. No disappointment, no reminder.
 - No score, no profile, no feedback about personality.
 
 ---
@@ -139,7 +139,8 @@ Each module is toggled in `config.modules`. All default **on** except Planning a
 
 ### 7.1 Commitments — Dutifulness (P1)
 
-- Three requests from villagers, offered at fixed moments: before Station 1, after the test at Station 1, and after the test at Station 2.
+- Three requests from villagers, offered at fixed moments: on arrival at Station 1, Station 2 and Station 3, before building starts. Never after a test: the time after the test is the main tidying window and must be uninterrupted at every station.
+- The two answer buttons look identical, neither is preselected, and keyboard focus starts on the question, not on a button. Their left/right order is counterbalanced per participant (seeded) and logged.
   - Example: "Could you make me a small spinning top for the festival? No rush." [Sure] [Sorry, not this time]
 - An accepted request adds a small 2-step item (top, whistle, yo-yo) to a **request shelf** visible at every station. It can be made at any station, any time before the festival, using tools at hand.
 - Declining has no consequence. Accepting gives nothing extra.

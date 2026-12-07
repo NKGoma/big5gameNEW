@@ -130,14 +130,17 @@ describe("workshop payloads", () => {
     expect(W("festival_start", {})).toBe(false);
     expect(ok(env("C", "festival_start", { fulfilledRequests: [] }))).toBe(false);
     // commitments (M3)
-    expect(W("commitment_offer", { requestId: "top" })).toBe(true);
-    expect(W("commitment_offer", { requestId: "kite" })).toBe(false);
+    expect(W("commitment_offer", { requestId: "top", answerOrder: "accept_first" })).toBe(true);
+    expect(W("commitment_offer", { requestId: "kite", answerOrder: "accept_first" })).toBe(false);
+    expect(W("commitment_offer", { requestId: "top", answerOrder: "decline_first" })).toBe(true);
+    expect(W("commitment_offer", { requestId: "top", answerOrder: "random" })).toBe(false);
+    expect(W("commitment_offer", { requestId: "top" })).toBe(false);
     expect(W("commitment_response", { requestId: "whistle", accepted: false })).toBe(true);
     expect(W("commitment_response", { requestId: "whistle" })).toBe(false);
     expect(W("commitment_step", { requestId: "yoyo", stationId: 2, step: 2, toolId: "hammer" })).toBe(true);
     expect(W("commitment_step", { requestId: "yoyo", stationId: 2, step: 3, toolId: "hammer" })).toBe(false);
     expect(W("commitment_fulfilled", { requestId: "top", stationId: 3 })).toBe(true);
     expect(W("commitment_fulfilled", { requestId: "top", stationId: 4 })).toBe(false);
-    expect(ok(env("C", "commitment_offer", { requestId: "top" }))).toBe(false);
+    expect(ok(env("C", "commitment_offer", { requestId: "top", answerOrder: "accept_first" }))).toBe(false);
   });
 });

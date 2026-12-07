@@ -434,12 +434,16 @@ def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool 
     lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
     lg.log("consent_given", consentVersion="v")
     lg.at(100).phase("intro")
-    if commitments:
-        # top accepted (made at stations 1 and 2), whistle declined, yoyo accepted (started, not made)
-        lg.at(1000).log("commitment_offer", requestId="top").at(1500).log("commitment_response", requestId="top", accepted=True)
+    # with commitments: each request on arrival (top at station 1, whistle at 2, yoyo at 3);
+    # top accepted (made at stations 1 and 2), whistle declined, yoyo accepted (started, not made)
     t = 2000
     for st in (1, 2, 3):
         lg.at(t).phase("station").log("station_enter", stationId=st)
+        if commitments:
+            rid = ("top", "whistle", "yoyo")[st - 1]
+            wait = 500 if st == 1 else 4000
+            lg.at(t + 10).log("commitment_offer", requestId=rid, answerOrder="decline_first")
+            lg.at(t + 10 + wait).log("commitment_response", requestId=rid, accepted=st != 2)
         if commitments and st == 1:
             lg.at(t + 30_000).log("commitment_step", requestId="top", stationId=1, step=1, toolId="saw")
         if commitments and st == 2:
@@ -448,10 +452,6 @@ def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool 
         if commitments and st == 3:
             lg.at(t + 30_000).log("commitment_step", requestId="yoyo", stationId=3, step=1, toolId="saw")
         lg.at(t + 60_000).log("test_pressed", stationId=st).log("snapshot", **workshop_snapshot(st, "test", 0, 0, 2, 6, 0))
-        if commitments and st in (1, 2):
-            rid = "whistle" if st == 1 else "yoyo"
-            lg.at(t + 62_000).log("commitment_offer", requestId=rid)
-            lg.at(t + 66_000).log("commitment_response", requestId=rid, accepted=st == 2)
         lg.at(t + 70_000).log("snapshot", **workshop_snapshot(st, "leave", st, 0, 2 - (st == 3) * 2, 6, 10_000)).log("station_leave", stationId=st)
         if st < 3:
             lg.phase("walk")
@@ -514,9 +514,10 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertEqual(r["n_fulfilled"], 1)
         self.assertEqual(r["n_started"], 2)
         self.assertAlmostEqual(r["fulfil_rate_accepted"], 0.5)
-        # top: "Sure" at 1.5 s, made at station 2 (t = 77 s + 30 s)
-        self.assertAlmostEqual(r["fulfil_latency_ms"], 107_000 - 1_500)
+        # top: offered on arrival at station 1, "Sure" at 2.51 s, made at station 2 (t = 77 s + 30 s)
+        self.assertAlmostEqual(r["fulfil_latency_ms"], 107_000 - 2_510)
         self.assertAlmostEqual(r["response_ms"], (500 + 4_000 + 4_000) / 3)
+        self.assertEqual(r["answer_order_accept_first"], 0)  # "Sorry, not this time" was on the left
         self.assertEqual((r["accepted_top"], r["accepted_whistle"], r["accepted_yoyo"]), (1, 0, 1))
         self.assertEqual(r["fulfilled_top"], 1)
         self.assertTrue(math.isnan(r["fulfilled_whistle"]))  # declined: not a fulfilment opportunity
@@ -525,7 +526,7 @@ class ModuleSplitTest(unittest.TestCase):
 
     def test_workshop_without_offers_dutifulness_is_missing_not_zero(self):
         r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
-        for col in ("n_offered", "n_accepted", "n_fulfilled", "fulfil_rate_accepted", "accepted_top", "fulfilled_top"):
+        for col in ("n_offered", "n_accepted", "n_fulfilled", "fulfil_rate_accepted", "accepted_top", "fulfilled_top", "answer_order_accept_first"):
             self.assertTrue(math.isnan(r[col]), col)
 
     def test_workshop_mean_skips_stations_not_left(self):

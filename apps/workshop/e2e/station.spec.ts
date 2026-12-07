@@ -21,17 +21,27 @@ import {
 const STATIONS: readonly StationId[] = [1, 2, 3];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-/** Consent, intro, Begin; with the commitments module on, `firstAnswer` answers the first request. */
-async function enterStation(page: Page, firstAnswer?: boolean) {
+/** Consent, intro, Begin: station 1 opens (with the commitments module on, under its request). */
+async function enterStation(page: Page) {
   await acceptConsent(page);
   await expect(page.getByText("The village festival is in three days.")).toBeVisible();
   await page.getByRole("button", { name: "Begin" }).click();
-  if (firstAnswer !== undefined) await answerOffer(page, "top", firstAnswer);
   await expect(page.getByTestId("station")).toBeVisible();
 }
 
-/** The request offered after the test at stations 1 and 2 (PRD §7.1). */
-const AFTER_TEST: Partial<Record<StationId, string>> = { 1: "whistle", 2: "yoyo" };
+/** The request offered on arrival at each station, before building (PRD §7.1). */
+const ON_ARRIVAL: Record<StationId, string> = { 1: "top", 2: "whistle", 3: "yoyo" };
+
+/** No request appears between a station's test_pressed and its station_leave (PRD §7.1). */
+function expectNoOfferAfterTests(events: Parameters<typeof ofType>[0]) {
+  for (const id of STATIONS) {
+    const test = ofType(events, "test_pressed").find((e) => e.payload.stationId === id)!.seq;
+    const leave = ofType(events, "station_leave").find((e) => e.payload.stationId === id)!.seq;
+    // the dialog (offer and answer); making an item there is the player's own choice and allowed
+    const dialog = ["commitment_offer", "commitment_response"];
+    expect(events.filter((e) => dialog.includes(e.type) && e.seq > test && e.seq < leave)).toEqual([]);
+  }
+}
 
 /** A station as it is entered: every tool on its hook, both tins closed, no scraps (PRD §4). */
 async function expectCleanStation(page: Page) {
@@ -69,15 +79,16 @@ test("The speedrun path (never tidy, decline every request): three stations, two
 }, testInfo) => {
   test.setTimeout(120_000);
   const { study } = await openWorkshop(page, testInfo); // all modules as configured: commitments on
-  await enterStation(page, false);
+  await enterStation(page);
   for (const id of STATIONS) {
+    await answerOffer(page, ON_ARRIVAL[id], false);
     await expectCleanStation(page);
     // declined requests leave nothing on the request shelf
     await expect(page.locator(".request-shelf")).toHaveCount(1);
     await expect(page.locator(".request-item")).toHaveCount(0);
     await buildStation(page, id);
     await runTest(page, id);
-    if (AFTER_TEST[id]) await answerOffer(page, AFTER_TEST[id], false);
+    await expect(page.getByTestId("offer")).toHaveCount(0);
     await expect(page.getByTestId("next-project")).toHaveText(id === 3 ? "Go to the festival" : "Next project");
     if (id < 3) {
       await page.getByTestId("next-project").click();
@@ -166,17 +177,20 @@ test("The speedrun path (never tidy, decline every request): three stations, two
     screwdriver: "hook",
     sanding_block: "hook",
   });
-  // three requests offered and declined; the first before station 1, the others after the tests
+  // three requests offered and declined, each right after arriving at its station (before building)
   expect(ofType(events, "commitment_response").map((e) => e.payload)).toEqual([
     { requestId: "top", accepted: false },
     { requestId: "whistle", accepted: false },
     { requestId: "yoyo", accepted: false },
   ]);
-  const seqOf = (type: string) => events.find((e) => e.type === type)!.seq;
-  expect(seqOf("commitment_offer")).toBeLessThan(seqOf("station_enter"));
-  expect(ofType(events, "commitment_offer").find((e) => e.payload.requestId === "whistle")!.seq).toBeGreaterThan(
-    seqOf("test_pressed"),
-  );
+  const offers = ofType(events, "commitment_offer");
+  expect(new Set(offers.map((e) => e.payload.answerOrder)).size).toBe(1);
+  for (const id of STATIONS) {
+    const enter = ofType(events, "station_enter").find((e) => e.payload.stationId === id)!;
+    const offer = offers.find((e) => e.payload.requestId === ON_ARRIVAL[id])!;
+    expect(offer.seq).toBe(enter.seq + 1);
+  }
+  expectNoOfferAfterTests(events);
   expect(ofType(events, "commitment_step")).toHaveLength(0);
   // the festival begins only after station 3's end snapshot, with no requested item handed over
   const festivalStart = ofType(events, "festival_start");
@@ -233,16 +247,15 @@ test.describe("with reduced motion", () => {
   }, testInfo) => {
     test.setTimeout(120_000);
     const { study } = await openWorkshop(page, testInfo);
-    await enterStation(page, true);
-    const makeAt: Record<StationId, string> = { 1: "top", 2: "whistle", 3: "yoyo" };
+    await enterStation(page);
     for (const id of STATIONS) {
+      await answerOffer(page, ON_ARRIVAL[id], true);
       await expectCleanStation(page);
       // the shelf carries the accepted items from station to station
       await expect(page.locator(".request-item")).toHaveCount(id);
       await buildStation(page, id);
-      await makeItem(page, makeAt[id]);
+      await makeItem(page, ON_ARRIVAL[id]);
       await runTest(page, id);
-      if (AFTER_TEST[id]) await answerOffer(page, AFTER_TEST[id], true);
       await leaveStation(page, id);
     }
     for (const r of ["top", "whistle", "yoyo"]) await expect(page.getByTestId(`handed-${r}`)).toBeVisible();
@@ -257,6 +270,7 @@ test.describe("with reduced motion", () => {
       { requestId: "yoyo", stationId: 3 },
     ]);
     expect(ofType(events, "commitment_step")).toHaveLength(6);
+    expectNoOfferAfterTests(events);
     expect(ofType(events, "festival_start")[0]!.payload).toEqual({ fulfilledRequests: ["top", "whistle", "yoyo"] });
     // making the items took out no tool the projects do not use
     for (const p of ofType(events, "snapshot").map((e) => e.payload)) expect(p.extraToolsOut).toBe(0);
@@ -267,11 +281,18 @@ test.describe("with reduced motion", () => {
     const { study } = await openWorkshop(page, testInfo);
     await acceptConsent(page);
     await page.getByRole("button", { name: "Begin" }).press("Enter");
-    // the request: the dialog has the focus, no answer is preselected; Tab reaches "Sure" first
-    await expect(page.getByRole("dialog")).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Sure" })).toBeFocused();
-    await page.keyboard.press("Enter");
+    /** On arrival: focus is on the question; Tab goes to the left answer first (the participant's order). */
+    const answerByKeyboard = async (accept: boolean) => {
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator("#offer-text")).toBeFocused({ timeout: 8000 });
+      const order = await page.getByTestId("offer").getAttribute("data-order");
+      const wantedFirst = (order === "accept_first") === accept;
+      await page.keyboard.press("Tab");
+      if (!wantedFirst) await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button", { name: accept ? "Sure" : "Sorry, not this time" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("offer")).toHaveCount(0);
+    };
     const moveTo = async (name: string, place: string) => {
       await page.getByRole("button", { name, exact: true }).focus();
       await page.keyboard.press("Enter");
@@ -285,6 +306,8 @@ test.describe("with reduced motion", () => {
       colors: [string, string, string, string],
     ) => {
       await expect(page.getByTestId("station")).toHaveAttribute("data-station", String(id), { timeout: 8000 });
+      // accept the spinning top at station 1, decline the others
+      await answerByKeyboard(id === 1);
       const [part1, color1, part2, color2] = colors;
       for (const m of moves) {
         if (m === null) await page.getByRole("button", { name: tinNames.shift()!, exact: true }).press("Enter");
@@ -293,14 +316,6 @@ test.describe("with reduced motion", () => {
       await page.getByRole("radiogroup", { name: part1 }).getByRole("radio", { name: color1 }).press("Enter");
       await page.getByRole("radiogroup", { name: part2 }).getByRole("radio", { name: color2 }).press("Enter");
       await page.getByTestId("test").press("Enter");
-      if (id < 3) {
-        // decline the request after the test: Tab twice to "Sorry, not this time"
-        await expect(page.getByRole("dialog")).toBeFocused({ timeout: 12_000 });
-        await page.keyboard.press("Tab");
-        await page.keyboard.press("Tab");
-        await expect(page.getByRole("button", { name: "Sorry, not this time" })).toBeFocused();
-        await page.keyboard.press("Enter");
-      }
       if (id === 1) {
         // make the spinning top through the menu
         await moveTo("Saw", "Spinning top");
@@ -346,6 +361,7 @@ test.describe("with reduced motion", () => {
     ]);
     expect(ofType(events, "festival_start").map((e) => e.payload)).toEqual([{ fulfilledRequests: ["top"] }]);
     expect(ofType(events, "commitment_response").map((e) => e.payload.accepted)).toEqual([true, false, false]);
+    expectNoOfferAfterTests(events);
   });
 
   test("The request, the station with its shelf, the walk and the festival have no WCAG A/AA violations", async ({
@@ -360,20 +376,19 @@ test.describe("with reduced motion", () => {
     await acceptConsent(page);
     await page.getByRole("button", { name: "Begin" }).click();
     await expect(page.getByTestId("offer")).toBeVisible();
-    await scan();
+    await scan(); // the first request, over station 1
     await answerOffer(page, "top", true);
     await buildStation(page, 1);
     await scan();
     await runTest(page, 1);
-    await scan(); // the second request, over the station
-    await answerOffer(page, "whistle", false);
     await page.getByTestId("next-project").click();
     await expect(page.getByTestId("walk")).toBeVisible();
     await scan();
     for (const id of [2, 3] as const) {
+      await expect(page.getByTestId("offer")).toBeVisible({ timeout: 8000 });
+      await answerOffer(page, ON_ARRIVAL[id], false);
       await buildStation(page, id);
       await runTest(page, id);
-      if (AFTER_TEST[id]) await answerOffer(page, AFTER_TEST[id], false);
       await leaveStation(page, id);
     }
     await scan();
