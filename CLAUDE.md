@@ -8,7 +8,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
 | Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F6 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F7 done   |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
@@ -81,6 +81,7 @@ apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
                          group decisions (data/group-decisions.json), the lantern bell and the sunset finale
   src/day2               day 2: SVO plan (data/svo-primary.json), trading dock store, disclosure, manifests,
                          delivery menus (data/delivery-menus.json), deliveries + parade store and view, summary
+  src/ui                 synthesized music and cues (the same everywhere), the sound toggle
   src/flow               day 1: consent -> intro -> customize -> afternoon (finale and release at the end) -> end;
                          day 2: consent -> intro -> disclosure -> dock -> deliveries -> parade -> summary -> end
   e2e/                   Playwright tests (desktop)

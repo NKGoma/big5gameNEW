@@ -6,6 +6,7 @@ import { COPY } from "../copy.ts";
 import { MapView } from "../map/MapView.tsx";
 import { PARADE_SIGNATURE, type Deliveries } from "./deliveries.ts";
 import { TRADING_DOCK, tripSeconds } from "./menus.ts";
+import { SoundToggle } from "../ui/SoundToggle.tsx";
 
 /** Day 2's dock names: the railway dock is the trading dock. */
 export const DAY2_LABELS: Record<DockId, string> = { ...DOCK_LABELS, [TRADING_DOCK]: COPY.tradingDock };
@@ -70,12 +71,12 @@ export function DeliveriesView({
             {COPY.menuTitle}
           </h2>
           <p className="cargo-menu-hint">{COPY.menuHint}</p>
-          <ul className="crates">
+          <ul className="cargo-crates">
             {menu.crates.map((c, k) => (
               <li key={c.crateId}>
                 <button
                   type="button"
-                  className="crate"
+                  className="cargo-crate"
                   data-testid={`crate-${k}`}
                   data-crate={c.crateId}
                   data-beneficiary={c.beneficiary}
@@ -93,7 +94,12 @@ export function DeliveriesView({
               </li>
             ))}
             <li>
-              <button type="button" className="crate crate--rest" data-testid="rest" onClick={() => s.getState().choose("rest")}>
+              <button
+                type="button"
+                className="cargo-crate cargo-crate--rest"
+                data-testid="rest"
+                onClick={() => s.getState().choose("rest")}
+              >
                 <span className="crate-who">{COPY.rest}</span>
                 <span className="crate-trip">{COPY.restTime}</span>
               </button>
@@ -134,6 +140,9 @@ export function DeliveriesView({
           )}
         </div>
       )}
+      <div className="sound-corner">
+        <SoundToggle />
+      </div>
       {debug && phase !== "done" && (
         <div className="festival-overlay">
           <button type="button" className="btn" data-testid="end-deliveries" onClick={() => s.getState().endNow()}>

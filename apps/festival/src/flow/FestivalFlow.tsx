@@ -13,6 +13,7 @@ import { BonusSummary, Disclosure, DockView } from "../day2/Day2Screens.tsx";
 import { createDock, type DockStore } from "../day2/dock.ts";
 import { DeliveriesView } from "../day2/DeliveriesView.tsx";
 import { createDeliveries, type Deliveries } from "../day2/deliveries.ts";
+import { startMusic, stopMusic } from "../ui/audio.ts";
 
 type PaidItem = { item: number; self: number; other: number };
 
@@ -49,6 +50,7 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
   const buttonOrder = buttonOrderFor(session.seed);
 
   const begin = () => {
+    startMusic(); // after a click: browsers start audio only after a gesture
     session.logger.log("day_start", {
       day,
       spotOrder,
@@ -119,6 +121,7 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
   };
 
   const end = () => {
+    stopMusic();
     setStep({ kind: "end" });
     void finishSession(session, finish.setState);
   };

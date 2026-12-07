@@ -11,6 +11,7 @@ import { villager } from "../villagers/villagers.ts";
 import { REGULAR_COLORS, SPOT_OCCUPANTS, activityPlan, emoteAt } from "./activities.ts";
 import { ActivityArt } from "./ActivityArt.tsx";
 import type { RunStore } from "./run.ts";
+import { cue } from "../ui/audio.ts";
 
 const PLAYER_COLOR = "#3c6e8f";
 
@@ -189,7 +190,16 @@ function RunPanel({ run, afternoon, reducedMotion }: { run: RunStore; afternoon:
       />
       <div className="activity-controls">
         {step?.kind === "tap" && (
-          <button ref={firstControl} type="button" className="btn btn--primary" data-testid="step-tap" onClick={() => st.tap()}>
+          <button
+            ref={firstControl}
+            type="button"
+            className="btn btn--primary"
+            data-testid="step-tap"
+            onClick={() => {
+              cue("tap");
+              st.tap();
+            }}
+          >
             {step.label}
             {step.taps > 1 && (
               <span className="tap-dots" aria-hidden="true">
@@ -207,7 +217,10 @@ function RunPanel({ run, afternoon, reducedMotion }: { run: RunStore; afternoon:
                 type="button"
                 className="btn"
                 data-testid={`step-choose-${o.id}`}
-                onClick={() => st.choose(o.id)}
+                onClick={() => {
+                  cue("tap");
+                  st.choose(o.id);
+                }}
               >
                 {o.label}
               </button>

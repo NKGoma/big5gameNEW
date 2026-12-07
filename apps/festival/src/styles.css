@@ -576,7 +576,7 @@ button.spot-btn:hover {
   left: 8px;
   top: 50%;
   transform: translateY(-50%);
-  width: 220px;
+  width: 250px;
   padding: 12px;
   border-radius: 14px;
   background: rgb(255 250 242 / 0.95);
@@ -594,7 +594,7 @@ button.spot-btn:hover {
   margin: 0 0 8px;
   font-size: 0.85rem;
 }
-.crates {
+.cargo-crates {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -602,10 +602,11 @@ button.spot-btn:hover {
   gap: 8px;
 }
 /* every crate looks the same, whoever it is for */
-.crate {
+.cargo-crate {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   column-gap: 8px;
+  row-gap: 2px;
   width: 100%;
   padding: 8px 10px;
   border-radius: 10px;
@@ -615,15 +616,15 @@ button.spot-btn:hover {
   text-align: left;
   cursor: pointer;
 }
-.crate:hover {
+.cargo-crate:hover {
   background: #fff3df;
 }
-.crate:focus-visible {
+.cargo-crate:focus-visible {
   outline: 3px solid #2f6f86;
   outline-offset: 2px;
 }
 .crate-box {
-  grid-row: span 3;
+  grid-row: span 2;
   align-self: center;
   width: 22px;
   height: 18px;
@@ -639,11 +640,19 @@ button.spot-btn:hover {
 .crate-who {
   font-weight: 600;
 }
+.crate-tokens {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .crate-trip {
+  grid-column: 2 / -1;
   font-size: 0.85rem;
 }
-.crate--rest {
+.cargo-crate--rest {
   grid-template-columns: 1fr;
+}
+.cargo-crate--rest .crate-trip {
+  grid-column: 1;
 }
 .cargo-strip,
 .delivered-note {
@@ -659,4 +668,29 @@ button.spot-btn:hover {
 }
 .delivered-note {
   top: 56px;
+}
+
+/* ---------- sound ---------- */
+
+.sound-corner {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+}
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 8px 10px;
+}
+
+/* reduced motion: nothing in the festival's page moves (the map has its own still versions) */
+@media (prefers-reduced-motion: reduce) {
+  .festival *,
+  .festival *::before,
+  .festival *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

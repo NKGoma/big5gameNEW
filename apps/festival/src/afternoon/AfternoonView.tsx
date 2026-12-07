@@ -10,6 +10,7 @@ import { villager } from "../villagers/villagers.ts";
 import { InvitationDialog } from "./InvitationDialog.tsx";
 import { DecisionDialog, FinaleDialog, GatheringDialog } from "./MomentDialogs.tsx";
 import type { Afternoon } from "./store.ts";
+import { SoundToggle } from "../ui/SoundToggle.tsx";
 
 /**
  * Day 1's afternoon on screen: the canal map, an attraction scene over it when docked, the
@@ -142,6 +143,9 @@ export function AfternoonView({
       {finale?.phase === "choose" && (
         <FinaleDialog order={finale.order} opportunities={opportunities} onChoose={(p) => s.getState().chooseFinale(p)} />
       )}
+      <div className="sound-corner">
+        <SoundToggle />
+      </div>
       {debug && (!finale || finale.phase === "release") && (
         <div className="festival-overlay">
           <button type="button" className="btn" data-testid="end-afternoon" onClick={() => s.getState().endNow()}>

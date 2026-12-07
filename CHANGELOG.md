@@ -1,5 +1,19 @@
 # Changelog
 
+## Lantern Festival F7 — Polish
+
+- Music: one soft synthesized loop, the same everywhere on both days, from "Begin" to the end; two
+  plain cues (mooring at any dock, an activity step at any spot); a sound toggle (on by default,
+  not logged).
+- The map: strings of paper lanterns along the outer canal with reflections, glowing more towards
+  sunset and above the dusk; a soft wake behind the player's boat.
+- Reduced motion: no page animation at all; the map's lanterns hang still and there is no wake.
+- Accessibility: a status line on the map says where the boat is; the delivery menu's styles no
+  longer clash with the manifest's.
+- Tests: sound symmetry (source scan), e2e for reduced motion, the toggle and the status line; the
+  day 1 driver checks the dialog focus independently of window focus.
+- Exit playtest (5 people per day): for the research team.
+
 ## Lantern Festival F6 — Day 2 deliveries
 
 - Day 2 flow: intro, disclosure, trading dock, deliveries until sunset, the lantern parade, bonus

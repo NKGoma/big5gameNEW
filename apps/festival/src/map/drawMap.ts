@@ -136,6 +136,35 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
   }
   world.addChild(docks);
 
+  // lantern strings between neighboring docks, with their reflections on the water (PRD §11)
+  const strings = new Graphics(); // drawn above the evening sky (added below), so it glows at dusk
+  const STRING_COLORS = [0xffcf70, 0xff9f6b, 0xffe3a3, 0xf7a8b8, 0xb8e0c8];
+  const ringEdges = EDGES.filter(
+    ([a, b]) => !a.startsWith("ring_") && !b.startsWith("ring_") && a !== "square" && b !== "square",
+  );
+  const stringLanterns = ringEdges.flatMap(([a, b], e) => {
+    const A = nodePoint(a);
+    const B = nodePoint(b);
+    // the string hangs on the outer side of the canal
+    const mx = (A.x + B.x) / 2 - CENTER.x;
+    const my = (A.y + B.y) / 2 - CENTER.y;
+    const len = Math.hypot(mx, my) || 1;
+    const off = { x: (mx / len) * 0.028, y: (my / len) * 0.028 };
+    return [1, 2, 3, 4, 5].map((k) => {
+      const f = k / 6;
+      const sag = Math.sin(f * Math.PI) * 0.012;
+      return {
+        x: A.x + (B.x - A.x) * f + off.x,
+        y: A.y + (B.y - A.y) * f + off.y + sag,
+        color: STRING_COLORS[(e * 5 + k) % STRING_COLORS.length]!,
+        phase: e * 1.3 + k * 0.7,
+      };
+    });
+  });
+  const wake = new Graphics();
+  world.addChild(wake);
+  const trail: Point[] = [];
+
   const othersLayer = new Container();
   world.addChild(othersLayer);
   const otherShapes = new Map<string, Container>();
@@ -157,7 +186,7 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
   // the release: every lantern rises the same way (above the sky veil, so they glow at dusk)
   const lanternLayer = new Graphics();
   const lanternWorld = new Container();
-  lanternWorld.addChild(lanternLayer);
+  lanternWorld.addChild(strings, lanternLayer);
   app.stage.addChild(lanternWorld);
   const playerLantern = hexNumber(LANTERN_HEX[deps.design.lanternColor]);
 
@@ -193,6 +222,36 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
         otherShapes.delete(id);
         lastOther.delete(id);
       }
+
+    // the strings glow more as the light fades
+    const evening = Math.max(Math.min(1, Math.max(0, deps.daylight?.() ?? 0)), Math.min(1, Math.max(0, deps.dusk?.() ?? 0)));
+    strings.clear();
+    for (const l of stringLanterns) {
+      const bob = deps.reducedMotion ? 0 : Math.sin(t / 1100 + l.phase) * 1.5;
+      const x = l.x * K;
+      const y = l.y * K + bob;
+      strings
+        .ellipse(x, y + 16, 4, 7)
+        .fill({ color: l.color, alpha: 0.12 + evening * 0.2 })
+        .circle(x, y, 9)
+        .fill({ color: l.color, alpha: 0.15 + evening * 0.35 })
+        .roundRect(x - 3.5, y - 4.5, 7, 9, 2.5)
+        .fill(l.color);
+    }
+
+    // a soft wake behind the player's boat while it moves
+    wake.clear();
+    if (!deps.reducedMotion) {
+      trail.push(p);
+      if (trail.length > 24) trail.shift();
+      for (let i = 0; i < trail.length - 1; i += 4) {
+        const q = trail[i]!;
+        const moved = Math.hypot(p.x - q.x, p.y - q.y);
+        if (moved < 1e-4) continue;
+        const age = (trail.length - i) / trail.length;
+        wake.circle(q.x * K, q.y * K + 6, 8 + age * 10).stroke({ width: 1.5, color: 0xffffff, alpha: 0.25 * (1 - age) });
+      }
+    }
 
     shimmer.clear();
     if (!deps.reducedMotion) {

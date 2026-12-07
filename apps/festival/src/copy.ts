@@ -67,4 +67,8 @@ export const COPY = {
   delivered: "Delivered.",
   parade: "Sunset: the lantern parade sails around the canals.",
   sunsetDebug: "Sunset now (debug)",
+  /** For screen readers: where the boat is (a visually hidden status line on the map). */
+  sailingTo: (dock: string) => `Sailing to ${dock}.`,
+  sailingOn: "Sailing along the canal.",
+  mooredAt: (dock: string) => `Moored at ${dock}.`,
 };

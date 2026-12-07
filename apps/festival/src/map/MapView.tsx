@@ -1,9 +1,11 @@
 import type { BoatDesign, DockId } from "@little-worlds/schema";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { BoatStore } from "../canals/boat.ts";
 import { DOCK_LABELS, docksAlphabetical } from "../canals/docks.ts";
+import { COPY } from "../copy.ts";
 import { MAP_HEIGHT, nodePoint, snapToCanal, type Point } from "../canals/graph.ts";
+import { cue } from "../ui/audio.ts";
 import { PixiStage } from "./PixiStage.tsx";
 import type { MapSceneDeps } from "./drawMap.ts";
 
@@ -60,6 +62,20 @@ export function MapView({
   const boatOverride = useRef(boatAt);
   boatOverride.current = boatAt;
   const sailing = useStore(boat, (s) => s.voyage?.dock ?? (s.voyage ? "canal" : null));
+  // the same soft sound on mooring at any dock (sound only: nothing is logged here)
+  const moored = useRef(docked);
+  useEffect(() => {
+    if (docked && docked !== moored.current) cue("arrive");
+    moored.current = docked;
+  }, [docked]);
+  const where =
+    sailing === "canal"
+      ? COPY.sailingOn
+      : sailing
+        ? COPY.sailingTo(labels[sailing as DockId])
+        : docked
+          ? COPY.mooredAt(labels[docked])
+          : "";
 
   const setup: Parameters<typeof PixiStage>[0]["setup"] = (app) => {
     let dispose: (() => void) | null = null;
@@ -91,6 +107,9 @@ export function MapView({
   return (
     <div className="map-frame" data-testid="map" data-docked={docked ?? ""} data-sailing={sailing ?? ""}>
       <PixiStage className="map-stage" label="The canals of the village" setup={setup} />
+      <p className="visually-hidden" role="status" data-testid="where">
+        {where}
+      </p>
       <nav className="map-docks" aria-label="Destinations" hidden={hideDocks}>
         <ul>
           {docksAlphabetical(docks, labels).map((d) => (

@@ -62,7 +62,10 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
     }
 
     if (await visible(page, "invitation")) {
-      await expect(page.locator("#invite-text")).toBeFocused(); // focus starts on the question
+      // focus starts on the question (read from the document: with two contexts side by side the
+      // window itself may not have the focus, which toBeFocused reports as "inactive")
+      const line = page.locator("#invite-text");
+      await expect.poll(() => line.evaluate((el) => el.ownerDocument.activeElement === el).catch(() => true)).toBe(true);
       await click(page, policy.accept ? "invite-accept" : "invite-decline");
       continue;
     }
