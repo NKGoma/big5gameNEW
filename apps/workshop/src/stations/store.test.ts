@@ -40,7 +40,7 @@ describe("station store: building", () => {
       ["attach_mast_sail", "clamp"],
       ["paint", "brush"],
     ]);
-    expect(ofType(ev, "scrap_spawn").map((e) => e.payload)).toEqual([{ stationId: 1, count: 6 }]);
+    expect(ofType(ev, "scrap_spawn").map((e) => e.payload)).toEqual([{ stationId: 1, count: 6, source: "saw" }]);
     expect(store.getState().scraps).toHaveLength(6);
     expect(ofType(ev, "paint_choice").map((e) => [e.payload.part, e.payload.color])).toEqual([
       ["hull", "red"],

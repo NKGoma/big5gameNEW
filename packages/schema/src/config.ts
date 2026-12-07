@@ -73,6 +73,11 @@ export const WorkshopConfigSchema = z.object({
   modules: WorkshopModulesSchema,
   /** Self-Discipline observation window (TO VERIFY, default 180000). */
   disciplineWindowMs: z.number().int().positive(),
+  /**
+   * Strength of the one-time sanding cue (PRD §7.2, open question 3: TO VERIFY, pilot both).
+   * "faint" (default) or "strong". Absent in older configs: "faint".
+   */
+  sandingGlow: z.enum(["faint", "strong"]).default("faint"),
   allowedDevices: z.array(DeviceClassSchema).min(1),
   logEndpoint: z.string(),
   allowedOrigins: z.array(z.string()),

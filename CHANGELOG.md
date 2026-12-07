@@ -1,5 +1,21 @@
 # Changelog
 
+## Little Workshop M4 — Sanding
+
+- Optional sanding (PRD §7.2, module `sanding`): once a toy is finished, the sanding block glows
+  once (`sanding_cue`; strength from config `sandingGlow`, "faint" by default). Moving the block
+  back and forth over the toy makes strokes; each smooths the toy's look a little, saturating at 30
+  strokes. Every 10 strokes leave 2 scraps beside the toy (6 at most). The block let go on the toy
+  rests beside it. Keyboard: "Toy" in the menu holds the block over the toy; arrows sand.
+- Schema: `sanding_cue`, `sanding_stroke` (strokes since the previous event, at most one per
+  500 ms, flushed on putting the block down, Test and leaving); `scrap_spawn.source`
+  ("saw" | "sanding"); config `sandingGlow`.
+- Analysis: `sanding_strokes`, `sanding_any`, `sanding_active_ms`, `sanding_scraps` per station and
+  mean, `sanding_active_ms_total`; missing where the cue was not shown.
+- Tests: stroke counter, saturation and scraps, cue once per station, logging, layout rules with
+  sanding scraps, identical test scene, cue strength, keyboard sanding, module off; e2e mouse
+  sanding.
+
 ## Little Workshop — M3 decisions
 
 - `docs/little-workshop-PRD.md` synced with the research team's version (§6 no thank-you, §7.1

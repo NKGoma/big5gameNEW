@@ -93,6 +93,8 @@ function checkWorkshop(input: { config: unknown; consent: unknown; env: Record<s
     if (c.disciplineWindowMs === 180000) {
       warnings.push("workshop open question 1: disciplineWindowMs is the PRD default (180000); confirm");
     }
+    if (c.modules.sanding)
+      warnings.push(`workshop open question 3: the sanding cue is "${c.sandingGlow}" (pilot "faint" and "strong"); confirm`);
     if (c.idleThresholdMs === 15000) warnings.push("idleThresholdMs is the default (15000); confirm");
     if (c.modules.planningAids)
       warnings.push("modules.planningAids is on: an experimental module (PRD §7.3, default off); confirm");

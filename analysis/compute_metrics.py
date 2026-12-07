@@ -53,6 +53,8 @@ WORKSHOP_TYPES = frozenset(
         "commitment_response",
         "commitment_step",
         "commitment_fulfilled",
+        "sanding_cue",
+        "sanding_stroke",
         "step_complete",
         "tool_pickup",
         "tool_drop",
@@ -600,6 +602,54 @@ def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
     return out
 
 
+SANDING_STATION_VARS = ("sanding_strokes", "sanding_any", "sanding_active_ms", "sanding_scraps")
+
+
+def workshop_sanding(sessions: list["Session"]) -> dict[str, Any]:
+    """Achievement-Striving (PRD section 7.2, 12), per station and as the mean over the stations
+    where the sanding cue was shown (the opportunity encountered, GDD 6.8; elsewhere: missing).
+    - sanding_strokes: strokes on the finished toy (sum of sanding_stroke.strokes)
+    - sanding_any: 1 if any stroke was made
+    - sanding_active_ms: active time holding the sanding block in bouts that sanded (from its
+      pickup to its drop), idle periods removed
+    - sanding_scraps: scraps sanding added (they also count in the station's scrap clearance;
+      keep the two signals apart, e.g. by controlling for this)"""
+    cue: set[int] = set()
+    strokes: dict[int, int] = defaultdict(int)
+    scraps: dict[int, int] = defaultdict(int)
+    active: dict[int, float] = defaultdict(float)
+    for s in sessions:
+        held: tuple[int, float] | None = None
+        sanded = False
+        for e in s.events:
+            p = e["payload"]
+            t = e["type"]
+            if t == "sanding_cue":
+                cue.add(p["stationId"])
+            elif t == "sanding_stroke":
+                strokes[p["stationId"]] += int(p["strokes"])
+                sanded = True
+            elif t == "scrap_spawn" and p.get("source") == "sanding":
+                scraps[p["stationId"]] += int(p["count"])
+            elif t == "tool_pickup" and p["toolId"] == "sanding_block":
+                held, sanded = (p["stationId"], float(e["t"])), False
+            elif t == "tool_drop" and p["toolId"] == "sanding_block" and held is not None:
+                if sanded:
+                    active[held[0]] += s.active_ms_between(held[1], float(e["t"]))
+                held, sanded = None, False
+    out: dict[str, Any] = {}
+    for st in WORKSHOP_STATIONS:
+        k = f"_s{st}"
+        seen = st in cue
+        out["sanding_strokes" + k] = strokes[st] if seen else nan()
+        out["sanding_any" + k] = int(strokes[st] > 0) if seen else nan()
+        out["sanding_active_ms" + k] = active[st] if seen else nan()
+        out["sanding_scraps" + k] = scraps[st] if seen else nan()
+    for col in SANDING_STATION_VARS:
+        out[col + "_mean"] = mean(out[f"{col}_s{st}"] for st in WORKSHOP_STATIONS)
+    out["sanding_active_ms_total"] = sum(active[st] for st in cue) if cue else nan()
+    return out
+
 
 def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -669,6 +719,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row["n_stations_left"] = len(leave)
     row["festival_reached"] = int(festival)
     row.update(workshop_commitments(sessions))
+    row.update(workshop_sanding(sessions))
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)

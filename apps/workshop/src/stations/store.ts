@@ -3,8 +3,9 @@ import { HOOK_COUNT, TOOL_IDS, type StationSnapshot, type Tin, type ToolId } fro
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { buildSnapshot } from "../snapshot/buildSnapshot.ts";
 import type { ProjectDef, StepDef } from "../projects/projects.ts";
-import { HOOKS, SCRAP_SPOTS, scrapRestPoint } from "./layout.ts";
+import { SANDING_SCRAP_SPOTS, HOOKS, SCRAP_SPOTS, scrapRestPoint } from "./layout.ts";
 import { itemToolSpot, settleScrap, settleTool, usedToolSpot, type SettleScene } from "./settle.ts";
+import { STROKE_LOG_MS, sandingScrapsAfter } from "../modules/sanding/strokes.ts";
 import { cleanStart, homeHook, type Point, type ScrapPlace, type StationTraceState, type ToolLoc } from "./types.ts";
 
 /** Where a dragged or keyboard-moved tool is put down. */
@@ -27,6 +28,12 @@ export interface StationView extends StationTraceState {
   anyPickup: boolean;
   /** Increments on every completed step (drives the building animation). */
   buildTick: number;
+  /** Sanding module (PRD §7.2): the one-time cue has been shown (the toy is finished). */
+  sandingCue: boolean;
+  /** Sanding strokes made on this station's toy. */
+  sandStrokes: number;
+  /** Strength of the sanding cue (config `sandingGlow`, open question 3). */
+  sandingGlow: "faint" | "strong";
 }
 
 export interface StationActions {
@@ -43,6 +50,10 @@ export interface StationActions {
   /** Sweep gesture: these scraps go into the bin. */
   sweep(ids: readonly number[]): void;
   choosePaint(part: string, color: string): void;
+  /** Sanding is possible now: module on, toy finished, not testing, not left. */
+  canSand(): boolean;
+  /** One sanding stroke over the finished toy (sanding block in hand). */
+  sandStroke(): void;
   pressTest(): void;
   testFinished(): void;
   /** Next project: the leave snapshot and station_leave, exactly once. Returns true the first time. */
@@ -57,6 +68,12 @@ export type StationStore = StoreApi<StationState>;
 export interface StationDeps {
   logger: Logger;
   logSnapshot: (s: StationSnapshot) => boolean;
+  /** The sanding module is on (PRD §7.2). Default off. */
+  sanding?: boolean;
+  /** Strength of its one-time cue (default "faint"). */
+  sandingGlow?: "faint" | "strong";
+  /** Called right after a building step completes, from the same handler (module events, M5). */
+  onStepComplete?: (step: StepDef) => void;
 }
 
 export function currentStep(s: Pick<StationView, "project" | "stepsDone">): StepDef | null {
@@ -91,6 +108,17 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
 
   return createStore<StationState>()((set, get) => {
     const locked = () => get().left || get().testing;
+    /** Sanding strokes not logged yet, when the last sanding_stroke was logged, strokes since the block was picked up. */
+    let pendingStrokes = 0;
+    let lastStrokeLog = -Infinity;
+    let heldStrokes = 0;
+
+    const flushStrokes = () => {
+      if (pendingStrokes === 0) return;
+      logger.log("sanding_stroke", { stationId, strokes: pendingStrokes });
+      pendingStrokes = 0;
+      lastStrokeLog = logger.now();
+    };
 
     const completeStep = (step: StepDef) => {
       logger.log("step_complete", { stationId, step: step.id, toolId: step.tool });
@@ -102,7 +130,13 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         patch.scrapsSpawned = first + spots.length;
       }
       set(patch);
-      if (step.scraps) logger.log("scrap_spawn", { stationId, count: step.scraps });
+      if (step.scraps) logger.log("scrap_spawn", { stationId, count: step.scraps, source: "saw" });
+      deps.onStepComplete?.(step);
+      // the toy is finished: the sanding block's one-time cue, the same at every station (PRD §7.2)
+      if (deps.sanding && allStepsDone(get()) && !get().sandingCue) {
+        set({ sandingCue: true });
+        logger.log("sanding_cue", { stationId });
+      }
     };
 
     /** Spots where scraps are still to come (sawing steps not yet done): kept free of tools' grab areas. */
@@ -127,6 +161,9 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       left: false,
       anyPickup: false,
       buildTick: 0,
+      sandingCue: false,
+      sandStrokes: 0,
+      sandingGlow: deps.sandingGlow ?? "faint",
 
       enter() {
         logger.log("station_enter", { stationId });
@@ -135,6 +172,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       pickUp(tool) {
         if (locked()) return;
         logger.log("tool_pickup", { toolId: tool, stationId, from: get().tools[tool].at });
+        if (tool === "sanding_block") heldStrokes = 0;
         if (!get().anyPickup) set({ anyPickup: true });
       },
 
@@ -143,6 +181,18 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         // the right tool on the toy (with its tin open) is used: the step completes (or painting
         // starts) and the tool comes to rest on the bench beside the toy, never on it (PRD §5.2)
         const step = currentStep(get());
+        // the sanding block let go on the toy after sanding it is a tool used on the toy too
+        const sanded = tool === "sanding_block" && heldStrokes > 0;
+        if (tool === "sanding_block") {
+          flushStrokes(); // a sanding bout ends when the block is put down
+          heldStrokes = 0;
+        }
+        if (sanded && target.zone === "toy") {
+          const loc = usedToolSpot(tool, target as Point, settleScene());
+          set({ tools: { ...get().tools, [tool]: loc } });
+          logger.log("tool_drop", { toolId: tool, stationId, to: loc.at, homeHook: false });
+          return;
+        }
         const used =
           target.zone === "toy" && !!step && step.tool === tool && !get().painting && !(step.tin && !get().tins[step.tin]);
         const loc = used ? usedToolSpot(tool, target as Point, settleScene()) : place(tool, target);
@@ -213,9 +263,39 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         }
       },
 
+      canSand() {
+        const s = get();
+        return !!deps.sanding && allStepsDone(s) && !s.left && !s.testing;
+      },
+
+      sandStroke() {
+        if (!get().canSand()) return;
+        const strokes = get().sandStrokes + 1;
+        heldStrokes++;
+        pendingStrokes++;
+        set({ sandStrokes: strokes });
+        if (logger.now() - lastStrokeLog >= STROKE_LOG_MS) flushStrokes();
+        // sanding leaves scraps (PRD §7.2): a few at fixed spots beside the toy, until the surface saturates
+        const add = sandingScrapsAfter(strokes) - sandingScrapsAfter(strokes - 1);
+        if (add > 0) {
+          const from = sandingScrapsAfter(strokes - 1);
+          let scraps = get().scraps;
+          let spawned = get().scrapsSpawned;
+          for (let i = 0; i < add; i++) {
+            const wanted = SANDING_SCRAP_SPOTS[from + i]!;
+            const loc = settleScrap(spawned, "bench", wanted, { ...settleScene(), scraps });
+            scraps = [...scraps, { id: spawned, loc }];
+            spawned++;
+          }
+          set({ scraps, scrapsSpawned: spawned });
+          logger.log("scrap_spawn", { stationId, count: add, source: "sanding" });
+        }
+      },
+
       pressTest() {
         const s = get();
         if (locked() || !allStepsDone(s) || s.testPressedAt !== null) return;
+        flushStrokes();
         const now = logger.now();
         set({ testPressedAt: now, testing: true });
         logger.log("test_pressed", { stationId });
@@ -229,6 +309,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       leave() {
         const s = get();
         if (s.left || s.testing || s.testPressedAt === null) return false;
+        flushStrokes();
         set({ left: true });
         deps.logSnapshot(buildSnapshot(get(), project, "leave", logger.now()));
         logger.log("station_leave", { stationId });

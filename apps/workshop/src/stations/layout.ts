@@ -81,6 +81,19 @@ export const SCRAP_SPOTS: readonly Point[] = [
   { x: 73, y: 58.5 },
 ];
 
+/**
+ * Where sanding puts its scraps (PRD §7.2), two at a time, beside the toy on the bench; settled
+ * like any scrap if a tool's grab area is there.
+ */
+export const SANDING_SCRAP_SPOTS: readonly Point[] = [
+  { x: 29, y: 60 },
+  { x: 57, y: 61 },
+  { x: 28, y: 57 },
+  { x: 58, y: 57.5 },
+  { x: 30.5, y: 62.5 },
+  { x: 56, y: 63 },
+];
+
 /** Where the keyboard menu puts things (one spot per tool / scrap, so nothing overlaps). */
 export function keyboardSpot(zone: "bench" | "floor" | "toy" | "other", index: number): Point {
   const r = REST[zone];

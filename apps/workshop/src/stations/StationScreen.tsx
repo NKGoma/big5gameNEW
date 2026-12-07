@@ -9,10 +9,19 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { HOOK_COUNT, TINS, TOOL_IDS, type ToolId } from "@little-worlds/schema";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { useStore } from "zustand";
 import { PropsBin, ScrapPiece, TinOnShelf } from "./props.tsx";
 import { BinArt, ScrapArt } from "../art/PropArt.tsx";
@@ -23,6 +32,8 @@ import { FrozenContext, useTestId } from "./frozen.ts";
 import { RequestShelf, toolOnItem, useOpenItems } from "../modules/commitments/RequestShelf.tsx";
 import { REQUESTS, type RequestDef } from "../modules/commitments/requests.ts";
 import { useCommitments, type CommitmentStore } from "../modules/commitments/store.ts";
+import { KeyboardSanding } from "../modules/sanding/KeyboardSanding.tsx";
+import { StrokeCounter, smoothness } from "../modules/sanding/strokes.ts";
 import { DRAG_PROFILE } from "./interaction.ts";
 import {
   BENCH,
@@ -146,6 +157,10 @@ function LiveScene({ store }: { store: StationStore }) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<DragItem | null>(null);
   const [menu, setMenu] = useState<DragItem | null>(null);
+  /** The keyboard sanding mode is on (the sanding block is held over the toy). */
+  const [kbSanding, setKbSanding] = useState(false);
+  const strokes = useRef<StrokeCounter | null>(null);
+  const frozen = useContext(FrozenContext);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_PROFILE.activationDistance } }));
   const step = currentStep(s);
 
@@ -159,11 +174,20 @@ function LiveScene({ store }: { store: StationStore }) {
     setMenu(null);
     setDragging(item);
     if (item.kind === "tool") store.getState().pickUp(item.tool);
+    strokes.current = item.kind === "tool" && item.tool === "sanding_block" ? new StrokeCounter(TOY) : null;
+  };
+
+  /** Sanding (PRD §7.2): the sanding block moved back and forth over the finished toy. */
+  const onDragMove = (e: DragMoveEvent) => {
+    if (!strokes.current || !store.getState().canSand()) return;
+    const start = e.activatorEvent as PointerEvent;
+    if (strokes.current.feed(toScene(start.clientX + e.delta.x, start.clientY + e.delta.y))) store.getState().sandStroke();
   };
 
   const onDragEnd = (e: DragEndEvent) => {
     const item = e.active.data.current as DragItem;
     setDragging(null);
+    strokes.current = null;
     const start = e.activatorEvent as PointerEvent;
     const p = toScene(start.clientX + e.delta.x, start.clientY + e.delta.y);
     const zone = (e.over?.id ?? null) as Zone | null;
@@ -195,6 +219,12 @@ function LiveScene({ store }: { store: StationStore }) {
   const onDragCancel = () => {
     if (dragging?.kind === "tool") store.getState().returnTool(dragging.tool);
     setDragging(null);
+    strokes.current = null;
+  };
+
+  const endKbSanding = () => {
+    setKbSanding(false);
+    sceneRef.current?.querySelector<HTMLElement>('[aria-label="Sanding block"]')?.focus();
   };
 
   const pulseFirstTool = s.stationId === 1 && !s.anyPickup;
@@ -206,6 +236,7 @@ function LiveScene({ store }: { store: StationStore }) {
       sensors={sensors}
       collisionDetection={collision}
       onDragStart={onDragStart}
+      onDragMove={onDragMove}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
@@ -238,7 +269,13 @@ function LiveScene({ store }: { store: StationStore }) {
             <BinArt />
           </DropZone>
           <DropZone id="toy" rect={TOY} className={`toy ${step ? "is-current" : ""}`} testId="toy" label={toyLabel}>
-            <div key={s.buildTick} className={`toy-body ${s.buildTick > 0 ? "is-built" : ""}`}>
+            <div
+              key={s.buildTick}
+              className={`toy-body ${s.buildTick > 0 ? "is-built" : ""}`}
+              style={{ "--smooth": smoothness(s.sandStrokes) } as CSSProperties}
+              data-testid={tid("toy-body")}
+              data-smooth={smoothness(s.sandStrokes).toFixed(2)}
+            >
               <ToyArt project={s.project} stage={s.stepsDone} paint={s.paint} />
               {s.buildTick > 0 && <Sawdust />}
             </div>
@@ -273,14 +310,16 @@ function LiveScene({ store }: { store: StationStore }) {
               key={t}
               tool={t}
               loc={s.tools[t]}
-              hidden={dragging?.kind === "tool" && dragging.tool === t}
+              hidden={(dragging?.kind === "tool" && dragging.tool === t) || (kbSanding && t === "sanding_block")}
               pulse={pulseFirstTool && step?.tool === t}
+              cue={t === "sanding_block" && s.sandingCue && !frozen ? s.sandingGlow : null}
               onMenu={() => setMenu({ kind: "tool", tool: t })}
             />
           ))}
 
           {s.painting && <PaintPicker store={store} />}
-          {menu && <MoveMenu item={menu} store={store} onClose={() => setMenu(null)} />}
+          {menu && <MoveMenu item={menu} store={store} onClose={() => setMenu(null)} onSand={() => setKbSanding(true)} />}
+          {kbSanding && <KeyboardSanding store={store} onDone={endKbSanding} />}
         </div>
       </div>
       <DragOverlay dropAnimation={null}>{dragging ? <DragGhost item={dragging} store={store} /> : null}</DragOverlay>
@@ -414,12 +453,15 @@ function ToolPiece({
   loc,
   hidden,
   pulse,
+  cue,
   onMenu,
 }: {
   tool: ToolId;
   loc: ToolLoc;
   hidden: boolean;
   pulse: boolean;
+  /** The sanding block's one-time cue (PRD §7.2), with its configured strength. */
+  cue: "faint" | "strong" | null;
   onMenu: () => void;
 }) {
   const { setNodeRef, listeners, attributes } = useDraggable({
@@ -432,7 +474,7 @@ function ToolPiece({
     <button
       ref={setNodeRef}
       type="button"
-      className={`item tool ${upright ? "tool--upright" : "tool--flat"} ${hidden ? "is-lifted" : ""} ${pulse ? "is-pulsing" : ""}`}
+      className={`item tool ${upright ? "tool--upright" : "tool--flat"} ${hidden ? "is-lifted" : ""} ${pulse ? "is-pulsing" : ""} ${cue ? `sanding-cue sanding-cue--${cue}` : ""}`}
       style={{ ...toolStyle(loc), zIndex: upright ? 4 : 6 + toolIndex(tool) }}
       aria-label={TOOL_LABELS[tool]}
       aria-roledescription={attributes["aria-roledescription"]}
@@ -547,7 +589,17 @@ function destinations(
   return list.sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }
 
-function MoveMenu({ item, store, onClose }: { item: DragItem; store: StationStore; onClose: () => void }) {
+function MoveMenu({
+  item,
+  store,
+  onClose,
+  onSand,
+}: {
+  item: DragItem;
+  store: StationStore;
+  onClose: () => void;
+  onSand: () => void;
+}) {
   const tools = useStore(store, (s) => s.tools);
   const scraps = useStore(store, (s) => s.scraps);
   const items = useOpenItems();
@@ -598,7 +650,15 @@ function MoveMenu({ item, store, onClose }: { item: DragItem; store: StationStor
           role="menuitem"
           className="move-menu-item"
           onClick={() => {
-            d.go(store.getState());
+            const st = store.getState();
+            if (d.label === "Toy" && item.kind === "tool" && item.tool === "sanding_block" && st.canSand()) {
+              // the sanding block onto the finished toy: hold it there to sand with the arrow keys
+              st.pickUp("sanding_block");
+              onClose();
+              onSand();
+              return;
+            }
+            d.go(st);
             close();
           }}
         >

@@ -427,7 +427,9 @@ def workshop_log(pid: str = "w1", session: str = "ws1", leave: bool = True, end:
     return lg.end(end, total=end, active=end - 10_000)
 
 
-def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool = True, commitments: bool = False) -> Log:
+def workshop_full_log(
+    pid: str = "w2", session: str = "ws2", end_snapshot: bool = True, commitments: bool = False, sanding: bool = False
+) -> Log:
     """Three stations with walks between them, then the festival (M2). Station s stores s tools."""
     lg = Log("W", pid=pid, session=session)
     lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
@@ -451,6 +453,17 @@ def workshop_full_log(pid: str = "w2", session: str = "ws2", end_snapshot: bool 
             lg.log("commitment_fulfilled", requestId="top", stationId=2)
         if commitments and st == 3:
             lg.at(t + 30_000).log("commitment_step", requestId="yoyo", stationId=3, step=1, toolId="saw")
+        if sanding:
+            # the cue at every station; sanding at stations 1 (12 strokes, 2 scraps) and 3 (3 strokes)
+            lg.at(t + 40_000).log("sanding_cue", stationId=st)
+            if st in (1, 3):
+                n = 12 if st == 1 else 3
+                lg.at(t + 41_000).log("tool_pickup", toolId="sanding_block", stationId=st, **{"from": "hook"})
+                lg.at(t + 42_000).log("sanding_stroke", stationId=st, strokes=n - 2)
+                if st == 1:
+                    lg.log("scrap_spawn", stationId=st, count=2, source="sanding")
+                lg.at(t + 45_000).log("sanding_stroke", stationId=st, strokes=2)
+                lg.log("tool_drop", toolId="sanding_block", stationId=st, to="bench", homeHook=False)
         lg.at(t + 60_000).log("test_pressed", stationId=st).log("snapshot", **workshop_snapshot(st, "test", 0, 0, 2, 6, 0))
         lg.at(t + 70_000).log("snapshot", **workshop_snapshot(st, "leave", st, 0, 2 - (st == 3) * 2, 6, 10_000)).log("station_leave", stationId=st)
         if st < 3:
@@ -523,6 +536,21 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertTrue(math.isnan(r["fulfilled_whistle"]))  # declined: not a fulfilment opportunity
         self.assertEqual(r["fulfilled_yoyo"], 0)
         self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_sanding_per_station_and_mean(self):
+        r = row(cm.compute_module_metrics(workshop_full_log(sanding=True).events, "workshop"), "w2")
+        self.assertEqual([r[f"sanding_strokes_s{s}"] for s in (1, 2, 3)], [12, 0, 3])
+        self.assertEqual([r[f"sanding_any_s{s}"] for s in (1, 2, 3)], [1, 0, 1])
+        self.assertAlmostEqual(r["sanding_strokes_mean"], 5)
+        self.assertEqual([r[f"sanding_active_ms_s{s}"] for s in (1, 2, 3)], [4000, 0, 4000])
+        self.assertEqual(r["sanding_active_ms_total"], 8000)
+        self.assertEqual([r[f"sanding_scraps_s{s}"] for s in (1, 2, 3)], [2, 0, 0])
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_workshop_without_the_sanding_cue_sanding_is_missing_not_zero(self):
+        r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
+        for col in ("sanding_strokes_s1", "sanding_any_mean", "sanding_active_ms_total", "sanding_scraps_s3"):
+            self.assertTrue(math.isnan(r[col]), col)
 
     def test_workshop_without_offers_dutifulness_is_missing_not_zero(self):
         r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")

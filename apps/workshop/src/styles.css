@@ -384,6 +384,50 @@
   }
 }
 
+/* sanding (PRD §7.2): the sanding block glows once when a toy is finished, the same at every
+   station; "faint" (default) or "strong" (config sandingGlow, open question 3) */
+.sanding-cue--faint {
+  animation: sanding-cue-faint 1.8s ease-in-out 1;
+}
+.sanding-cue--strong {
+  animation: sanding-cue-strong 1.8s ease-in-out 1;
+}
+@keyframes sanding-cue-faint {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgb(255 214 140 / 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 0.5cqw rgb(255 214 140 / 0.6));
+  }
+}
+@keyframes sanding-cue-strong {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgb(255 214 140 / 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 1cqw rgb(255 214 140 / 1));
+  }
+}
+/* the finished toy gets slightly smoother with every stroke, then stays the same (about 30) */
+.toy-body svg {
+  filter: brightness(calc(1 + var(--smooth, 0) * 0.06)) saturate(calc(1 + var(--smooth, 0) * 0.16))
+    contrast(calc(1 - var(--smooth, 0) * 0.06));
+}
+/* the sanding block held over the toy with the keyboard */
+.kb-sanding {
+  position: absolute;
+  z-index: 18;
+  width: 11%;
+  translate: -50% -50%;
+  outline: none;
+}
+.kb-sanding:focus-visible {
+  outline: 2px dotted #8a6a45;
+  outline-offset: 3px;
+}
+
 /* ---------- paint picker ---------- */
 
 .paint-picker {
@@ -918,6 +962,13 @@
     animation: none;
     filter: drop-shadow(0 0 0.7cqw rgb(255 214 140 / 1));
   }
+  /* the one-time sanding cue: shown and gone without moving */
+  .sanding-cue--faint {
+    animation: sanding-cue-faint-still 1.8s steps(1) 1;
+  }
+  .sanding-cue--strong {
+    animation: sanding-cue-strong-still 1.8s steps(1) 1;
+  }
   .test-toy,
   .test-scene--locomotive .test-toy,
   .test-scene--birdhouse .test-toy {
@@ -936,5 +987,22 @@
   }
   .ghost {
     transition: none;
+  }
+}
+
+@keyframes sanding-cue-faint-still {
+  0% {
+    filter: drop-shadow(0 0 0.5cqw rgb(255 214 140 / 0.6));
+  }
+  100% {
+    filter: none;
+  }
+}
+@keyframes sanding-cue-strong-still {
+  0% {
+    filter: drop-shadow(0 0 1cqw rgb(255 214 140 / 1));
+  }
+  100% {
+    filter: none;
   }
 }

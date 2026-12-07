@@ -60,6 +60,8 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
     createStationStore(projectForStation(id), {
       logger: session.logger,
       logSnapshot: (s) => session.logSnapshot(s),
+      sanding: config.modules.sanding,
+      sandingGlow: config.sandingGlow,
     });
 
   /** Arrival at a station: station_enter, then (module on) that station's request, before any building. */

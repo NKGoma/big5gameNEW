@@ -490,3 +490,46 @@ test("A messy bench never slows building: six tools dropped on one spot, each re
   expect(pickups.slice(6)).toEqual(["saw<bench", "hammer<bench", "clamp<bench", "brush<bench"]);
   expect(ofType(events, "step_complete")).toHaveLength(4);
 });
+
+test("Sanding with the mouse (PRD §7.2): back and forth over the finished toy; the block then rests beside it", async ({
+  page,
+}, testInfo) => {
+  const { study } = await openWorkshop(page, testInfo, { config: { modules: { ...MODULES_OFF.modules, sanding: true } } });
+  await enterStation(page);
+  const block = page.getByTestId("tool-sanding_block");
+  await expect(block).not.toHaveClass(/sanding-cue/);
+  await buildStation(page, 1);
+  // the one-time cue, on the sanding block only
+  await expect(block).toHaveClass(/sanding-cue--faint/);
+  await expect(page.locator(".sanding-cue")).toHaveCount(1);
+
+  const a = (await block.boundingBox())!;
+  const toy = (await page.getByTestId("toy").boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 3 });
+  const y = toy.y + toy.height * 0.7;
+  const [left, right] = [toy.x + toy.width * 0.25, toy.x + toy.width * 0.75];
+  await page.mouse.move(left, y, { steps: 10 });
+  for (let i = 0; i < 12; i++) await page.mouse.move(i % 2 === 0 ? right : left, y, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(120);
+
+  await expect(block).toHaveAttribute("data-at", "bench");
+  const smooth = Number(await page.getByTestId("toy-body").getAttribute("data-smooth"));
+  expect(smooth).toBeGreaterThanOrEqual(0.3);
+  // 12 passes make 12 strokes, so 2 scraps from sanding beside the 6 from sawing
+  await expect(page.getByTestId("scrap")).toHaveCount(8);
+  await runTest(page, 1);
+  await leaveStation(page, 1);
+
+  const events = await waitForServerEvent(study, (e) => e.type === "station_enter" && e.payload.stationId === 2);
+  expectCleanLog(events);
+  expect(ofType(events, "sanding_cue").map((e) => e.payload)).toEqual([{ stationId: 1 }]);
+  expect(ofType(events, "sanding_stroke").reduce((n, e) => n + e.payload.strokes, 0)).toBe(12);
+  const leave = ofType(events, "snapshot").find((e) => e.payload.trigger === "leave")!.payload;
+  expect(leave.scrapsSpawned).toBe(8);
+  // the sanding block is not a tool the sailboat needs: out, it counts as an extra tool
+  expect(leave.extraToolsOut).toBe(1);
+  expect(leave.requiredToolsStored).toBe(0);
+});

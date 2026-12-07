@@ -169,7 +169,10 @@ export const PayloadSchemas = {
   tool_pickup: z.object({ toolId: ToolIdSchema, stationId: StationIdSchema, from: ToolPlaceSchema }).strict(),
   tool_drop: z.object({ toolId: ToolIdSchema, stationId: StationIdSchema, to: ToolPlaceSchema, homeHook: z.boolean() }).strict(),
   tin_toggle: z.object({ tin: TinSchema, stationId: StationIdSchema, open: z.boolean() }).strict(),
-  scrap_spawn: z.object({ stationId: StationIdSchema, count: z.number().int().min(1) }).strict(),
+  /** `source` is additive to the PRD: sawing steps, or optional sanding (M4), kept apart for the analysis. */
+  scrap_spawn: z
+    .object({ stationId: StationIdSchema, count: z.number().int().min(1), source: z.enum(["saw", "sanding"]).optional() })
+    .strict(),
   scrap_clear: z
     .object({ stationId: StationIdSchema, count: z.number().int().min(1), method: z.enum(["sweep", "drag"]) })
     .strict(),
@@ -192,6 +195,11 @@ export const PayloadSchemas = {
     })
     .strict(),
   commitment_fulfilled: z.object({ requestId: RequestIdSchema, stationId: StationIdSchema }).strict(),
+  // sanding module (PRD §7.2). The cue is logged when it is shown (the opportunity is encountered,
+  // GDD §6.8): once per station, when the last building step completes.
+  sanding_cue: z.object({ stationId: StationIdSchema }).strict(),
+  /** Strokes made since the previous sanding_stroke (at most one event per 500 ms; summed in analysis). */
+  sanding_stroke: z.object({ stationId: StationIdSchema, strokes: z.number().int().min(1) }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -234,6 +242,8 @@ export const WORKSHOP_EVENT_TYPES = [
   "commitment_response",
   "commitment_step",
   "commitment_fulfilled",
+  "sanding_cue",
+  "sanding_stroke",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

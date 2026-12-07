@@ -12,6 +12,7 @@
     "planningAids": false
   },
   "disciplineWindowMs": 180000,
+  "sandingGlow": "faint",
   "allowedDevices": ["desktop"],
   "logEndpoint": "",
   "allowedOrigins": [],

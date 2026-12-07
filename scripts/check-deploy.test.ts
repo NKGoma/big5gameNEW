@@ -112,12 +112,27 @@ describe("check-deploy --app workshop", () => {
   it("a complete workshop setup passes, with the TO VERIFY defaults as warnings", () => {
     const { errors, warnings } = checkDeploy(readyWorkshop);
     expect(errors).toEqual([]);
-    expect(warnings).toEqual([expect.stringMatching(/disciplineWindowMs/), expect.stringMatching(/idleThresholdMs/)]);
+    expect(warnings).toEqual([
+      expect.stringMatching(/disciplineWindowMs/),
+      expect.stringMatching(/sanding cue is "faint"/),
+      expect.stringMatching(/idleThresholdMs/),
+    ]);
     const confirmed = checkDeploy({
       ...readyWorkshop,
       config: { ...readyWorkshop.config, disciplineWindowMs: 120000, idleThresholdMs: 20000 },
     });
-    expect(confirmed).toEqual({ errors: [], warnings: [] });
+    // the cue strength is a pilot condition, not a default to replace: it stays in the report
+    expect(confirmed).toEqual({ errors: [], warnings: [expect.stringMatching(/sanding cue/)] });
+    const noSanding = checkDeploy({
+      ...readyWorkshop,
+      config: {
+        ...readyWorkshop.config,
+        disciplineWindowMs: 120000,
+        idleThresholdMs: 20000,
+        modules: { ...readyWorkshop.config.modules, sanding: false },
+      },
+    });
+    expect(noSanding).toEqual({ errors: [], warnings: [] });
   });
 
   it("flags a museum config passed as the workshop's, and the experimental planning aids", () => {
