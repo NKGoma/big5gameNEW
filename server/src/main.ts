@@ -14,7 +14,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildServer } from "./app.ts";
-import { FileStorage } from "./storage.ts";
+import { FileProfileStore, FileStorage } from "./storage.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -39,6 +39,7 @@ async function main(): Promise<void> {
   const dataDir = resolve(process.env.DATA_DIR ?? join(root, "server", "data"));
   const app = await buildServer({
     storage: new FileStorage(dataDir),
+    profiles: new FileProfileStore(dataDir),
     allowedOrigins: origins,
     rateLimitPerMinute: Number(process.env.RATE_LIMIT_PER_MIN ?? 300),
     trustProxy: process.env.TRUST_PROXY === "1",

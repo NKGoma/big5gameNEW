@@ -1,5 +1,17 @@
 # Changelog
 
+## Lantern Festival F1 — Boat and canals
+
+- Boat customization (6 boat colors, 6 lantern colors, 3 sails; Ready), logged as `boat_customize`.
+- The design is saved to the log server (`GET/PUT /profile/:studyId/:pid`, cosmetic fields only) and
+  loaded on day 2 (`day_start.profile`: `loaded` or `default`).
+- The canal map (PixiJS): a radial canal graph with every dock equidistant from the square,
+  precomputed shortest routes, a fixed sailing speed. Sail by clicking a dock, tapping the water or
+  Enter on a dock button (alphabetical). `sail_to`, `dock_leave`, `dock_arrive`; voyages are
+  watched (activity holds).
+- Tests: canal graph and travel time (`canals.test.ts`), server profiles, e2e for sailing, profile
+  persistence and accessibility.
+
 ## Lantern Festival F0 — Scaffold
 
 - `apps/festival` (Vite, React 18, PixiJS 8): consent and debrief from the UI kit, the day's intro

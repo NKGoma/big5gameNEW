@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { AnyGameEvent } from "@little-worlds/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildServer } from "./app.ts";
-import { FileStorage, MemoryStorage } from "./storage.ts";
+import { FileProfileStore, FileStorage, MemoryProfileStore, MemoryStorage, profileFileName } from "./storage.ts";
 
 function ev(seq: number, over: Partial<AnyGameEvent> = {}): AnyGameEvent {
   return {
@@ -122,5 +122,33 @@ describe("FileStorage", () => {
     const s = new FileStorage(dir);
     const results = await Promise.all([s.append([ev(0)]), s.append([ev(0)]), s.append([ev(0)])]);
     expect(results.reduce((n, r) => n + r.stored, 0)).toBe(1);
+  });
+});
+
+describe("GET/PUT /profile/:studyId/:pid (festival boat design)", () => {
+  const design = { boatColor: "plum", lanternColor: "rose", sail: "twin" };
+
+  it("stores the design and returns it for the same study and participant only", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "lw-profile-"));
+    dirs.push(dir);
+    const app = await buildServer({ storage: new MemoryStorage(), profiles: new FileProfileStore(dir), allowedOrigins: [] });
+    expect((await app.inject({ method: "GET", url: "/profile/pilot/p%201" })).statusCode).toBe(404);
+    const put = await app.inject({ method: "PUT", url: "/profile/pilot/p%201", payload: design });
+    expect(put.statusCode).toBe(204);
+    const got = await app.inject({ method: "GET", url: "/profile/pilot/p%201" });
+    expect(got.statusCode).toBe(200);
+    expect(got.json()).toEqual(design);
+    expect((await app.inject({ method: "GET", url: "/profile/other/p%201" })).statusCode).toBe(404);
+    expect((await app.inject({ method: "GET", url: "/profile/pilot/p2" })).statusCode).toBe(404);
+    // the file name is a hash of the pid, never the pid itself
+    expect(await readdir(join(dir, "pilot", "profiles"))).toEqual([profileFileName("p 1")]);
+  });
+
+  it("accepts cosmetic fields only and refuses unsafe ids", async () => {
+    const app = await buildServer({ storage: new MemoryStorage(), profiles: new MemoryProfileStore(), allowedOrigins: [] });
+    const bad = await app.inject({ method: "PUT", url: "/profile/pilot/p1", payload: { ...design, tokens: 12 } });
+    expect(bad.statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/profile/pilot/p1", payload: { ...design, sail: "jet" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "GET", url: "/profile/..%2Fx/p1" })).statusCode).toBe(400);
   });
 });

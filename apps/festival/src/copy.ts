@@ -9,6 +9,7 @@ export const COPY = {
   introDay2: "Tonight is the lantern parade. There's cargo to move before sunset.",
   begin: "Begin",
   finish: "Finish",
+  backToBoat: "Back to the boat",
   /** Day 2 is built from milestone F5; until then the day ends after the intro (development only). */
   day2NotYet: "The parade preparations open in a later version of this build.",
 } as const;

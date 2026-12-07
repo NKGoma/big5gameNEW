@@ -1,11 +1,13 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
-import { EventBatchSchema, validateEvent, type AnyGameEvent } from "@little-worlds/schema";
+import { BoatDesignSchema, EventBatchSchema, SafeIdSchema, validateEvent, type AnyGameEvent } from "@little-worlds/schema";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { StorageAdapter } from "./storage.ts";
+import type { ProfileStore, StorageAdapter } from "./storage.ts";
 
 export interface ServerOptions {
   storage: StorageAdapter;
+  /** Festival boat designs (GET/PUT /profile/:studyId/:pid). Absent: the routes answer 404. */
+  profiles?: ProfileStore;
   /** Exact origins allowed to POST cross-origin. Empty = no cross-origin access. */
   allowedOrigins: readonly string[];
   /** Requests per IP per minute. */
@@ -34,7 +36,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   await app.register(cors, {
     origin: opts.allowedOrigins.length > 0 ? [...opts.allowedOrigins] : false,
-    methods: ["POST"],
+    methods: ["POST", "GET", "PUT"],
   });
   await app.register(rateLimit, { max: opts.rateLimitPerMinute ?? 300, timeWindow: "1 minute" });
 
@@ -56,6 +58,30 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
     const { stored, duplicates } = await opts.storage.append(valid);
     return reply.code(200).send({ accepted: stored, duplicates, rejected });
+  });
+
+  // Festival (PRD §4.1, §10): the cosmetic boat design only, so day 2 sails the boat made on day 1.
+  const profileParams = (p: unknown): { studyId: string; pid: string } | null => {
+    const { studyId, pid } = p as { studyId?: string; pid?: string };
+    if (!SafeIdSchema.safeParse(studyId).success) return null;
+    if (typeof pid !== "string" || pid.length === 0 || pid.length > 128 || /\p{Cc}/u.test(pid)) return null;
+    return { studyId: studyId!, pid };
+  };
+  app.get("/profile/:studyId/:pid", async (req, reply) => {
+    const k = profileParams(req.params);
+    if (!k) return reply.code(400).send({ error: "invalid study or participant id" });
+    const design = opts.profiles ? await opts.profiles.get(k.studyId, k.pid) : null;
+    if (!design) return reply.code(404).send({ error: "no profile" });
+    return reply.code(200).send(design);
+  });
+  app.put("/profile/:studyId/:pid", async (req, reply) => {
+    const k = profileParams(req.params);
+    if (!k) return reply.code(400).send({ error: "invalid study or participant id" });
+    const design = BoatDesignSchema.safeParse(req.body);
+    if (!design.success) return reply.code(400).send({ error: "expected { boatColor, lanternColor, sail } only" });
+    if (!opts.profiles) return reply.code(404).send({ error: "profiles are not kept by this server" });
+    await opts.profiles.put(k.studyId, k.pid, design.data);
+    return reply.code(204).send();
   });
 
   return app;

@@ -175,6 +175,7 @@ group spots), with the mouse and once with the keyboard only, then tick:
 
 ### Checklist record
 
-| Milestone | How it was run                                                                                                                                                | Result                                       |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| F0        | Scaffold only: consent, the day's intro line and an empty canal stage for day 1 and day 2 (e2e `boot.spec.ts`). Copy scan and no-`Math.random` scan in place. | All applicable items hold (no gameplay yet). |
+| Milestone | How it was run                                                                                                                                                                                                                                   | Result                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| F0        | Scaffold only: consent, the day's intro line and an empty canal stage for day 1 and day 2 (e2e `boot.spec.ts`). Copy scan and no-`Math.random` scan in place.                                                                                    | All applicable items hold (no gameplay yet). |
+| F1        | Customization (no scoring, default preselected), canal sailing by tap, water tap and keyboard, profile to day 2 (`canals.test.ts`, e2e `canals.spec.ts`, axe clean). Every dock equidistant from the square; travel time = length / fixed speed. | All applicable items hold.                   |

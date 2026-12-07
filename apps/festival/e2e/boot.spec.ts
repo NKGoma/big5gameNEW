@@ -9,6 +9,7 @@ for (const day of [1, 2] as const) {
     await acceptConsent(page);
     await expect(page.getByTestId("intro")).toHaveAttribute("data-day", String(day));
     await page.getByRole("button", { name: "Begin" }).click();
+    if (day === 1) await page.getByTestId("ready").click(); // boat customization (F1)
     await page.getByTestId("finish").click();
     await expect(page.getByText(/saved|thank/i).first()).toBeVisible();
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");

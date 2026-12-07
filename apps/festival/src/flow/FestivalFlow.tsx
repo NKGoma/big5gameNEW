@@ -1,15 +1,33 @@
+import { DEFAULT_BOAT, type BoatDesign, type DockId } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { useState } from "react";
+import { BoatArt } from "../boat/BoatArt.tsx";
+import { Customize } from "../boat/Customize.tsx";
+import { createBoatStore, type BoatStore } from "../canals/boat.ts";
+import { DOCK_LABELS, OPEN_DOCKS } from "../canals/docks.ts";
 import { useFestival } from "../config/AppContext.tsx";
+import { saveProfile } from "../config/profile.ts";
 import { COPY } from "../copy.ts";
-import { PixiStage } from "../map/PixiStage.tsx";
+import { MapView } from "../map/MapView.tsx";
 import { spotOrderFor } from "../measurement/counterbalance.ts";
 
-type Step = { kind: "consent" } | { kind: "declined" } | { kind: "intro" } | { kind: "day" } | { kind: "end" };
+type Step =
+  | { kind: "consent" }
+  | { kind: "declined" }
+  | { kind: "intro" }
+  | { kind: "customize" }
+  | { kind: "afternoon"; design: BoatDesign; boat: BoatStore; scene: DockId | null }
+  | { kind: "day2"; design: BoatDesign }
+  | { kind: "end" };
+
+export function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
 
 /**
- * Consent → Intro (one line) → the day → Thank you (festival PRD §5.1, §6.1). Everything is
- * logged in handlers (and timers they start), never in effects.
+ * Day 1: Consent → Intro (one line) → Boat customization → the afternoon on the canals → Thank you
+ * (festival PRD §5.1). Day 2 (from F5): Consent → Intro → … Everything is logged in handlers (and
+ * timers they start), never in effects.
  */
 export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
   const { session, consent, config, savedBoat } = useFestival();
@@ -23,8 +41,26 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       spotOrder: spotOrderFor(session.seed),
       profile: day === 1 ? "customized" : savedBoat ? "loaded" : "default",
     });
-    if (day === 1) session.enterPhase("afternoon");
-    setStep({ kind: "day" });
+    if (day === 1) {
+      session.enterPhase("customize");
+      setStep({ kind: "customize" });
+    } else {
+      setStep({ kind: "day2", design: savedBoat ?? DEFAULT_BOAT });
+    }
+  };
+
+  const startAfternoon = (design: BoatDesign) => {
+    session.enterPhase("afternoon");
+    const boat = createBoatStore({
+      logger: session.logger,
+      now: () => session.now(),
+      timers: session.clockTimers,
+      // sailing is watched: no input needed to stay active (ActivityTracker.watch)
+      watch: () => session.activity.watch(),
+      onArrive: (dock) => setStep((s) => (s.kind === "afternoon" && dock !== "square" ? { ...s, scene: dock } : s)),
+    });
+    session.logger.log("dock_arrive", { dockId: "square" });
+    setStep({ kind: "afternoon", design, boat, scene: null });
   };
 
   const end = () => {
@@ -61,12 +97,57 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           </div>
         </main>
       );
-    case "day":
+    case "customize":
       return (
-        <main className="festival" data-testid={`day-${day}`}>
-          <PixiStage className="festival-stage" label="The canals" setup={() => undefined} />
+        <Customize
+          initial={DEFAULT_BOAT}
+          now={() => session.now()}
+          onReady={(design, stats) => {
+            session.logger.log("boat_customize", { ...design, ...stats });
+            void saveProfile(config, session.participantId, design);
+            startAfternoon(design);
+          }}
+        />
+      );
+    case "afternoon": {
+      const { boat, scene } = step;
+      return (
+        <main className="festival" data-testid="day-1">
+          <MapView
+            boat={boat}
+            design={step.design}
+            docks={OPEN_DOCKS}
+            reducedMotion={prefersReducedMotion()}
+            onDock={(dock, source) => {
+              if (boat.getState().docked === dock) {
+                if (dock !== "square") setStep({ ...step, scene: dock });
+                return;
+              }
+              boat.getState().sailTo({ dock }, source);
+            }}
+          />
+          {scene && (
+            <section className="dock-scene" data-testid={`scene-${scene}`} aria-label={DOCK_LABELS[scene]}>
+              <h2>{DOCK_LABELS[scene]}</h2>
+              <button type="button" className="btn" autoFocus onClick={() => setStep({ ...step, scene: null })}>
+                {COPY.backToBoat}
+              </button>
+            </section>
+          )}
           <div className="festival-overlay">
-            {day === 2 && <p className="festival-note">{COPY.day2NotYet}</p>}
+            <button type="button" className="btn btn--primary" onClick={end} data-testid="finish">
+              {COPY.finish}
+            </button>
+          </div>
+        </main>
+      );
+    }
+    case "day2":
+      return (
+        <main className="screen screen--festival-intro" data-testid="day-2">
+          <div className="intro">
+            <BoatArt design={step.design} className="day2-boat" />
+            <p className="festival-note">{COPY.day2NotYet}</p>
             <button type="button" className="btn btn--primary" onClick={end} data-testid="finish">
               {COPY.finish}
             </button>

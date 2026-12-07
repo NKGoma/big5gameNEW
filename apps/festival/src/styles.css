@@ -47,3 +47,119 @@
   border-radius: 10px;
   background: rgb(255 255 255 / 0.85);
 }
+
+/* ---------- customization ---------- */
+
+.screen--customize {
+  background: radial-gradient(ellipse at 50% 10%, rgb(255 230 180 / 0.9), transparent 60%), linear-gradient(#f9e4c2, #e9c39a);
+}
+.customize {
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) minmax(280px, 460px);
+  gap: 32px;
+  align-items: center;
+}
+.customize-boat {
+  width: 100%;
+}
+.customize-choices {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.choice legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 104px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid rgb(60 45 34 / 0.18);
+  background: #fffaf2;
+  font: inherit;
+  cursor: pointer;
+}
+.swatch.is-on {
+  border-color: #3c2d22;
+}
+.swatch:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.swatch-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 0.2);
+}
+
+/* ---------- canal map ---------- */
+
+.festival {
+  display: grid;
+  place-items: center;
+  background: #8fbf7d;
+}
+.map-frame {
+  position: relative;
+  width: min(100vw, 160dvh);
+  aspect-ratio: 1 / 0.625;
+}
+.map-stage {
+  position: absolute;
+  inset: 0;
+}
+.map-docks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.map-dock {
+  position: absolute;
+  transform: translate(-50%, -150%);
+}
+.dock-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(60 45 34 / 0.25);
+  background: rgb(255 250 242 / 0.92);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dock-btn.is-here {
+  border-color: #3c2d22;
+}
+.dock-btn:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.dock-scene {
+  position: absolute;
+  inset: 10% 15%;
+  display: grid;
+  place-content: center;
+  gap: 16px;
+  text-align: center;
+  border-radius: 16px;
+  background: #fbf2e2;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+}
+.day2-boat {
+  width: min(320px, 70vw);
+}

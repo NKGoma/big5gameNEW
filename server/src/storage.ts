@@ -1,6 +1,7 @@
-import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AnyGameEvent } from "@little-worlds/schema";
+import { BoatDesignSchema, type AnyGameEvent, type BoatDesign } from "@little-worlds/schema";
 
 export interface AppendResult {
   stored: number;
@@ -114,5 +115,48 @@ export class MemoryStorage implements StorageAdapter {
       stored++;
     }
     return { stored, duplicates };
+  }
+}
+
+/** Cosmetic boat designs kept between the festival's two days (festival PRD §10). */
+export interface ProfileStore {
+  get(studyId: string, pid: string): Promise<BoatDesign | null>;
+  put(studyId: string, pid: string, design: BoatDesign): Promise<void>;
+}
+
+/** Profile file name: a hash of the participant id, so any printable pid is a safe file name. */
+export function profileFileName(pid: string): string {
+  return `${createHash("sha256").update(pid, "utf8").digest("hex")}.json`;
+}
+
+/** <dataDir>/<studyId>/profiles/<sha256(pid)>.json, overwritten on every save. */
+export class FileProfileStore implements ProfileStore {
+  constructor(private readonly dataDir: string) {}
+
+  async get(studyId: string, pid: string): Promise<BoatDesign | null> {
+    try {
+      const parsed = BoatDesignSchema.safeParse(
+        JSON.parse(await readFile(join(this.dataDir, studyId, "profiles", profileFileName(pid)), "utf8")),
+      );
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async put(studyId: string, pid: string, design: BoatDesign): Promise<void> {
+    const dir = join(this.dataDir, studyId, "profiles");
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, profileFileName(pid)), JSON.stringify(design) + "\n", "utf8");
+  }
+}
+
+export class MemoryProfileStore implements ProfileStore {
+  readonly saved = new Map<string, BoatDesign>();
+  async get(studyId: string, pid: string) {
+    return this.saved.get(`${studyId}/${pid}`) ?? null;
+  }
+  async put(studyId: string, pid: string, design: BoatDesign) {
+    this.saved.set(`${studyId}/${pid}`, design);
   }
 }
