@@ -1,0 +1,11 @@
+study_id,participant_id,session_id,svo_self_tokens,svo_other_tokens,delivery_self_tokens,delivery_other_tokens,own_tokens,gave_tokens,recipient_id,received_from,received_tokens,total_tokens,bonus,flags
+dryrun_festival,fdry01,1063a054-8123-4a1b-954c-491e52b780aa,100,50,17,0,117,50,fdry03,fdry04,73,190,,
+dryrun_festival,fdry02,5232e1e9-b3d3-4318-a7cc-e93f0a9dc0d6,50,100,0,10,50,110,fdry04,fdry10,90,140,,
+dryrun_festival,fdry03,e9e7e4fa-bafa-48c7-a588-2af193da5966,85,85,13,5,98,90,fdry05,fdry01,50,148,,
+dryrun_festival,fdry04,ba10a1e3-3a0e-4b7d-a8e6-a0c77b07a208,93,68,13,5,106,73,fdry01,fdry02,110,216,,
+dryrun_festival,fdry05,d4b95a36-b066-47b2-addd-e209cd96465c,88,63,17,0,105,63,fdry09,fdry03,90,195,,
+dryrun_festival,fdry06,43bfd6ec-5f55-452e-9a78-2684cf94fd6b,100,50,8,13,108,63,fdry10,fdry07,105,213,,
+dryrun_festival,fdry07,f318085d-f4ef-49eb-9ef1-3daa5c709dd0,50,100,13,5,63,105,fdry06,fdry08,50,113,,
+dryrun_festival,fdry08,4b9b2913-6ee9-48af-825a-a51b1d9d9888,85,50,17,0,102,50,fdry07,fdry09,50,152,,
+dryrun_festival,fdry09,aee65069-84e2-4ec2-9771-34607634070c,100,50,17,0,117,50,fdry08,fdry05,63,180,,
+dryrun_festival,fdry10,29f72dbb-5899-44fc-b2a9-d2823c240fc9,85,85,13,5,98,90,fdry02,fdry06,63,161,,

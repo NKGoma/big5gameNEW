@@ -800,7 +800,7 @@ class ModuleSplitTest(unittest.TestCase):
             self.assertIn("1 workshop session(s) not in this table", err.getvalue())
 
 
-def festival_day1_log(pid: str = "f1", session: str = "fs1", social: bool = True, time_scale: float = 1, finale: bool = True) -> Log:
+def festival_day1_log(pid: str = "f1", session: str = "fs1", social: bool = True, time_scale: float = 1, finale: bool = True, deferred_ms: int = 25_000) -> Log:
     """A day 1 afternoon: one attraction run (switched to the free spot when social), a quiet
     scene left at the bell, three invitations, three decisions, the bell and the sunset."""
     lg = Log("F", pid=pid, session=session)
@@ -830,7 +830,7 @@ def festival_day1_log(pid: str = "f1", session: str = "fs1", social: bool = True
             pair=["boat_pond", "picnic"],
             options=["boat_pond", "picnic"],
             fallback=False,
-            deferredMs=25_000 if k == 2 else 0,
+            deferredMs=deferred_ms if k == 2 else 0,
             where="map",
         )
         lg.at(at + 2_000).log("group_decision_response", decisionId=k + 1, choice="suggestA" if social and k < 2 else "none", destination="boat_pond", latencyMs=2_000)
@@ -869,6 +869,11 @@ class FestivalTest(unittest.TestCase):
         self.assertEqual(r["button_order"], "accept_first")
         self.assertEqual(r["customize_ms"], 4_800)
         self.assertEqual(r["quality_flags"], "moment_late")  # decision 3 waited 25 s
+
+    def test_moment_shown_at_the_pause_cap_is_not_late(self):
+        # mid-step, a moment waits at most 20 s and is then shown: timer jitter is not lateness
+        r = row(cm.compute_module_metrics(festival_day1_log(deferred_ms=20_040).events, "festival"), "f1")
+        self.assertEqual(r["quality_flags"], "")
 
     def test_day1_solo_variables(self):
         r = row(cm.compute_module_metrics(festival_day1_log(social=False).events, "festival"), "f1")

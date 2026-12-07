@@ -258,7 +258,8 @@ Festival quality flags (for review): `short_session` (a session < 60 s), `mostly
 `missing_session_end`, `seq_gap`, `multiple_sessions` (more than one session for the same day),
 `day1_incomplete` (a day 1 session without a lantern release), `day2_incomplete` (a day 2
 session without the bonus summary), `svo_incomplete` (fewer than six SVO answers), `time_scaled` (the afternoon was
-sped up, development only), `moment_late` (a scheduled moment waited more than 20 s).
+sped up, development only), `moment_late` (a scheduled moment waited more than 21 s: longer than the 20 s a moment may wait
+for a pause between activity steps, so another dialog held it).
 
 Delivery choices (`--module festival --choices choices.csv`): one row per menu choice, for a
 multilevel choice model (PRD §13): `menu_id`, `choice` (a crate id or `rest`), `chosen_position`,

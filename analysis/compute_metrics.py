@@ -178,7 +178,7 @@ FLAG_DAY1_INCOMPLETE = "day1_incomplete"  # festival: a day 1 session without a 
 FLAG_DAY2_INCOMPLETE = "day2_incomplete"  # festival: a day 2 session without the bonus summary
 FLAG_SVO_INCOMPLETE = "svo_incomplete"  # festival: fewer than 6 SVO answers on day 2
 FLAG_TIME_SCALED = "time_scaled"  # festival: the afternoon clock was sped up (?speed=, development only)
-FLAG_MOMENT_LATE = "moment_late"  # festival: a scheduled moment waited more than 20 s (another dialog was open)
+FLAG_MOMENT_LATE = "moment_late"  # festival: a scheduled moment waited more than 21 s (another dialog was open)
 FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station entered without a leave snapshot, or the festival without station 3's end snapshot
 
 
@@ -1070,7 +1070,11 @@ VILLAGER_IDS = frozenset({"aki", "bea", "cal", "dina", "emil", "fen", "gio", "ha
 QUIET_DOCK_IDS = frozenset({"lily_pond", "willow_bend"})
 # Zero replacement for the log-ratios of time per configuration (TO VERIFY, OPEN_QUESTIONS F3)
 FESTIVAL_LOGRATIO_ZERO_MS = 1_000.0
+# A moment that falls mid-step waits at most 20 s for a pause, then shows (MAX_DEFER_MS in
+# apps/festival/src/afternoon/moments.ts). Waiting longer means another dialog held it; the
+# tolerance absorbs timer jitter on the forced show.
 FESTIVAL_MAX_DEFER_MS = 20_000
+FESTIVAL_DEFER_TOLERANCE_MS = 1_000
 FESTIVAL_SHORT_SESSION_MS = 60_000
 
 
@@ -1346,7 +1350,8 @@ def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     if any(float(e["payload"]["config"].get("timeScale", 1)) != 1 for e in starts):
         flags.append(FLAG_TIME_SCALED)
     if any(
-        e["type"].endswith("_offer") and float(e["payload"].get("deferredMs", 0)) > FESTIVAL_MAX_DEFER_MS for e in all_events
+        e["type"].endswith("_offer") and float(e["payload"].get("deferredMs", 0)) > FESTIVAL_MAX_DEFER_MS + FESTIVAL_DEFER_TOLERANCE_MS
+        for e in all_events
     ):
         flags.append(FLAG_MOMENT_LATE)
     row["quality_flags"] = ";".join(flags)

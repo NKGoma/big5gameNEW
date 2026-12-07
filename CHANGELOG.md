@@ -10,6 +10,10 @@
   table, the delivery choices and the payout CSV in `analysis/sample_data/`.
 - `docs/DEPLOYMENT-festival.md`: settings, build, links, log and profile server, smoke test,
   analysis, payouts, dry run.
+- Analysis: `moment_late` now allows 1 s of timer jitter on top of the 20 s pause cap (a moment
+  shown at the cap was flagged as late).
+- Demo builds (`VITE_ALLOW_DEBUG=true` only): `#day2`, `#speed4`, `#debug`, joined with `+`, for
+  hosts that pass no query string. Participant builds ignore them.
 
 ## Lantern Festival F7 — Polish
 
