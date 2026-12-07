@@ -1,6 +1,5 @@
 import { useDroppable } from "@dnd-kit/core";
 import { REQUEST_STEPS, type ToolId } from "@little-worlds/schema";
-import { useRef } from "react";
 import { useStore } from "zustand";
 import { ItemArt } from "../../art/ItemArt.tsx";
 import { ToolArt } from "../../art/ToolArt.tsx";
@@ -69,7 +68,6 @@ function RequestItem({ request, slot, commitments }: { request: RequestDef; slot
   const { setNodeRef } = useDroppable({ id: itemZoneId(request), disabled: made });
   const tid = useTestId();
   const next = made ? null : request.steps[stage]!.tool;
-  const shown = useRef(stage);
   return (
     <div
       ref={setNodeRef}
@@ -80,10 +78,8 @@ function RequestItem({ request, slot, commitments }: { request: RequestDef; slot
       data-testid={tid(`item-${request.id}`)}
       data-stage={stage}
     >
-      {/* a step made here bounces like a toy step (building juice); not on arriving at a station */}
-      <span key={stage} className={`request-item-art ${stage !== shown.current ? "is-built" : ""}`}>
-        <ItemArt id={request.id} stage={stage} />
-      </span>
+      {/* plain (PRD §5.7): the item simply shows its new stage, no bounce, chime or particles */}
+      <ItemArt id={request.id} stage={stage} />
       {next && (
         <span className="item-badge" aria-hidden="true">
           <ToolArt tool={next} />

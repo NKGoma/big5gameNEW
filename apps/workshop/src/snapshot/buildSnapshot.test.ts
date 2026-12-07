@@ -28,6 +28,9 @@ describe("buildSnapshot", () => {
       scrapsSpawned: 0,
       scrapsRemaining: 0,
       clutterItems: 0,
+      sandingScrapsSpawned: 0,
+      sandingScrapsRemaining: 0,
+      sandingBlockOut: false,
       msSinceTestPressed: null,
     });
     expect(StationSnapshotSchema.safeParse(snap).success).toBe(true);
@@ -69,11 +72,13 @@ describe("buildSnapshot", () => {
     expect(snap.requiredToolsOnHomeHook).toBe(1);
   });
 
-  it("counts extra (non-required) tools out separately", () => {
+  it("counts extra (non-required) tools out separately; the sanding block apart from them", () => {
     const snap = buildSnapshot(withTools({ screwdriver: at("floor"), sanding_block: at("bench") }), sailboat, "leave", 0);
-    expect(snap.extraToolsOut).toBe(2);
+    expect(snap.extraToolsOut).toBe(1);
+    expect(snap.sandingBlockOut).toBe(true);
     expect(snap.requiredToolsStored).toBe(4);
-    expect(snap.clutterItems).toBe(2);
+    expect(snap.clutterItems).toBe(1);
+    expect(StationSnapshotSchema.safeParse(snap).success).toBe(true);
     // the same tool is required at station 2, so it is not "extra" there
     const loco = buildSnapshot({ ...withTools({ screwdriver: at("floor") }), stationId: 2 }, projectForStation(2), "leave", 0);
     expect(loco.extraToolsOut).toBe(0);
@@ -115,5 +120,23 @@ describe("buildSnapshot", () => {
 
   it("every project's snapshot has the constant denominator of 4", () => {
     for (const p of PROJECTS) expect(buildSnapshot(cleanStart(p.stationId), p, "leave", 0).toolsRequired).toBe(4);
+  });
+
+  it("keeps sanding out of the residue: saw scraps only in scraps*, sanding scraps and the block reported apart", () => {
+    const scraps = [
+      ...[0, 1, 2, 3, 4, 5].map((id) => ({ id, loc: { at: (id < 4 ? "bin" : "bench") as "bin" | "bench", x: 1, y: 1 } })),
+      ...[6, 7, 8].map((id) => ({ id, loc: { at: (id === 6 ? "bin" : "floor") as "bin" | "floor", x: 1, y: 1 }, source: "sanding" as const })),
+    ];
+    const snap = buildSnapshot(withTools({ sanding_block: at("bench") }, { scraps, scrapsSpawned: 9 }), sailboat, "leave", 0);
+    expect(snap).toMatchObject({
+      scrapsSpawned: 6,
+      scrapsRemaining: 2,
+      extraToolsOut: 0,
+      clutterItems: 2,
+      sandingScrapsSpawned: 3,
+      sandingScrapsRemaining: 2,
+      sandingBlockOut: true,
+    });
+    expect(StationSnapshotSchema.safeParse(snap).success).toBe(true);
   });
 });

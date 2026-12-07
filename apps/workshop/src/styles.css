@@ -280,13 +280,6 @@
 .sawdust[data-tool="brush"] span:nth-child(odd) {
   --puff: #8fb7de;
 }
-/* a requested item gets the same bounce when one of its steps is made */
-.request-item-art {
-  display: contents;
-}
-.request-item-art.is-built > svg {
-  animation: build-bounce 380ms var(--ease);
-}
 .sound-toggle {
   display: grid;
   place-items: center;
@@ -1194,7 +1187,6 @@
   .villager {
     animation: none;
   }
-  .request-item-art.is-built > svg,
   .sawdust span {
     animation: none;
   }

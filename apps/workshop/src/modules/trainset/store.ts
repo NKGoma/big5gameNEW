@@ -40,6 +40,8 @@ export interface TrainSetDeps {
   logger: Logger;
   /** Active (non-idle) ms between two session times (the shared ActivityTracker). */
   activeMsBetween: (t0: number, t1: number) => number;
+  /** A scripted passive phase for the activity tracker: the train running in view is watched. */
+  watch?: () => () => void;
 }
 
 /**
@@ -48,7 +50,16 @@ export interface TrainSetDeps {
  * included). It has no goal, no score and no end. The game never reacts to how long anyone
  * plays: the observation window (`disciplineWindowMs`) only bounds the analysis.
  */
-export function createTrainSetStore({ logger, activeMsBetween }: TrainSetDeps): TrainSetStore {
+export function createTrainSetStore({ logger, activeMsBetween, watch }: TrainSetDeps): TrainSetStore {
+  // while the train drives in view, watching it counts as active without input
+  let endWatch: (() => void) | null = null;
+  const watching = (on: boolean) => {
+    if (on && !endWatch) endWatch = watch?.() ?? null;
+    if (!on && endWatch) {
+      endWatch();
+      endWatch = null;
+    }
+  };
   return createStore<TrainSetState>()((set, get) => ({
     arrived: false,
     open: false,
@@ -68,6 +79,7 @@ export function createTrainSetStore({ logger, activeMsBetween }: TrainSetDeps): 
     enter(stationId) {
       if (!get().arrived || get().open) return;
       set({ open: true, openFrom: stationId, enteredAt: logger.now() });
+      watching(get().running);
       logger.log("trainset_enter", { stationId });
     },
 
@@ -76,6 +88,7 @@ export function createTrainSetStore({ logger, activeMsBetween }: TrainSetDeps): 
       if (!open || openFrom === null || enteredAt === null) return;
       const now = logger.now();
       set({ open: false, openFrom: null, enteredAt: null });
+      watching(false);
       logger.log("trainset_exit", {
         stationId: openFrom,
         activeMs: Math.round(activeMsBetween(enteredAt, now)),
@@ -92,6 +105,7 @@ export function createTrainSetStore({ logger, activeMsBetween }: TrainSetDeps): 
       if (action === "stop") set({ running: false });
       if (action === "switch") set({ route: s.route === "loop" ? "branch" : "loop" });
       if (action === "horn") set({ toots: s.toots + 1 });
+      watching(get().running);
       logger.log("trainset_action", { stationId: s.openFrom, action });
     },
   }));

@@ -108,7 +108,8 @@ browser's `session_end.activeMs` on the sample data.
 | `manifest_version_mismatch` | The logged manifest version differs from `--manifest`                                                                    |
 | `archive_not_all_seen`      | Mode B/C: the archive was opened, but fewer thumbnails were in view than artworks (e.g. a phone, or a very small window) |
 
-Flags describe; they do not exclude. Exclusion rules are the research team's decision.
+Flags are for **review**, not exclusion: they mark rows to look at, and every row keeps all its
+measures. Exclusion rules are the research team's decision.
 
 ## Little Workshop (`--module workshop`)
 
@@ -117,16 +118,19 @@ One row per participant from the `snapshot` events with `trigger: "leave"` (work
 snapshot. Each variable also has a `_mean` column: the plain mean over the stations that have one
 (empty if none):
 
-| Column                      | Definition                                                         |
-| --------------------------- | ------------------------------------------------------------------ |
-| `tool_return_rate_s<n>`     | Required tools on any hook ÷ tools required (4)                    |
-| `home_hook_rate_s<n>`       | Required tools on their own hook ÷ 4 (secondary)                   |
-| `extra_tools_out_s<n>`      | Tools the project does not need that are off their hook            |
-| `tins_closed_rate_s<n>`     | Closed tins ÷ 2                                                    |
-| `scrap_clearance_s<n>`      | 1 − scraps not in the bin ÷ scraps spawned (empty if none spawned) |
-| `clutter_items_s<n>`        | Tools off a hook + open tins + scraps not in the bin               |
-| `ms_after_test_s<n>`        | Time from pressing Test to leaving the station (session time)      |
-| `active_ms_after_test_s<n>` | The same, minus idle time                                          |
+| Column                      | Definition                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| `tool_return_rate_s<n>`     | Required tools on any hook ÷ tools required (4)                                  |
+| `home_hook_rate_s<n>`       | Required tools on their own hook ÷ 4 (secondary)                                 |
+| `extra_tools_out_s<n>`      | Tools the project does not need that are off their hook (not the sanding block)  |
+| `tins_closed_rate_s<n>`     | Closed tins ÷ 2                                                                  |
+| `scrap_clearance_s<n>`      | 1 − saw scraps not in the bin ÷ saw scraps spawned (6; empty if none spawned)    |
+| `clutter_items_s<n>`        | Tools off a hook (not the sanding block) + open tins + saw scraps not in the bin |
+| `ms_after_test_s<n>`        | Time from pressing Test to leaving the station (session time)                    |
+| `active_ms_after_test_s<n>` | The same, minus idle time                                                        |
+
+Sanding is kept out of these Orderliness measures: its scraps and the sanding block are reported
+apart, in the sanding columns below.
 
 Dutifulness (commitments module, PRD §7.1). Accepting (helpfulness, Agreeableness-related) and
 fulfilling are kept apart. With no `commitment_offer` at all (module off, or the session ended
@@ -150,22 +154,25 @@ first) every column is empty: an opportunity never encountered is missing, not "
 
 Orderliness process and covariates (PRD §12), per station `_s<n>` and `_mean`:
 
-| Column                  | Definition                                                                                                                                |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `tidy_before_test_s<n>` | Share of the station's tidying made before Test (a tool on a hook, a tin closed, each scrap into the bin); empty if no tidying or no Test |
-| `build_active_ms_s<n>`  | Active time from arriving at the station to pressing Test (includes any module time in between); `build_active_ms_total`                  |
-| `paint_variety`         | Distinct colors on the three toys as finally painted (Openness-related covariate)                                                         |
-| `paint_changes`         | Color choices beyond the first for a part                                                                                                 |
+| Column                               | Definition                                                                                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tidy_before_test_s<n>`              | Share of the station's tidying made before Test (a tool on a hook, a tin closed, each scrap into the bin; sanding left out); empty if no tidying or no Test |
+| `build_active_ms_s<n>`               | Active time from arriving at the station to pressing Test (includes any module time in between); `build_active_ms_total`                                    |
+| `build_active_ms_excl_trainset_s<n>` | The same minus the active time at the train set within it (equal where there was no visit); `_mean`, `_total`                                               |
+| `paint_variety`                      | Distinct colors on the three toys as finally painted (Openness-related covariate)                                                                           |
+| `paint_changes`                      | Color choices beyond the first for a part                                                                                                                   |
 
 Achievement-Striving (sanding module, PRD §7.2), per station and mean over the stations where the
 sanding cue was shown (empty elsewhere):
 
-| Column                   | Definition                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| `sanding_strokes_s<n>`   | Strokes on the finished toy                                                           |
-| `sanding_any_s<n>`       | 1 if any stroke                                                                       |
-| `sanding_active_ms_s<n>` | Active time holding the sanding block in bouts that sanded; `sanding_active_ms_total` |
-| `sanding_scraps_s<n>`    | Scraps that sanding added (they also count in `scrap_clearance`: control for them)    |
+| Column                          | Definition                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `sanding_strokes_s<n>`          | Strokes on the finished toy                                                           |
+| `sanding_any_s<n>`              | 1 if any stroke                                                                       |
+| `sanding_active_ms_s<n>`        | Active time holding the sanding block in bouts that sanded; `sanding_active_ms_total` |
+| `sanding_scraps_s<n>`           | Scraps that sanding added (not in `scrap_clearance`)                                  |
+| `sanding_scraps_remaining_s<n>` | Sanding scraps not in the bin when leaving (leave snapshot)                           |
+| `sanding_block_out_s<n>`        | 1 if the sanding block was off its hook when leaving (leave snapshot)                 |
 
 Self-Discipline (train set module, PRD §7.4). The window starts at `trainset_arrive` (station 2,
 right after the wheels step) and lasts `disciplineWindowMs` from the session's config. Empty when
@@ -194,8 +201,9 @@ station 3 was entered. The dull aid and the interesting one are kept apart:
 
 Plus `n_stations_left` (stations with a leave snapshot, so a `_mean` over fewer than 3 stations
 can be spotted), `festival_reached` (1 if `festival_start` was logged), `total_ms`, `active_ms`,
-`n_idle_periods`, `device_pointer_type`, and the flags `short_session` (here: under 3 minutes,
-PRD §12), `mostly_idle`, `missing_session_end`, `seq_gap`, `multiple_sessions` and
+`n_idle_periods` (watching the test, the walks, the festival and the running train set counts as
+active), `device_pointer_type`, and the review flags `short_session` (here: under 2 minutes, the
+research team's setting; PRD §12 still says 3), `mostly_idle`, `missing_session_end`, `seq_gap`, `multiple_sessions` and
 `missing_snapshots` (a station was entered but has no leave snapshot, or the festival started
 without station 3's `end` snapshot). The `_mean` columns are unweighted and nothing is combined
 across variables: any weighting or composite is left to the analysis plan.

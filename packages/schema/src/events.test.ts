@@ -57,6 +57,9 @@ const snapshot = {
   scrapsSpawned: 6,
   scrapsRemaining: 3,
   clutterItems: 6,
+  sandingScrapsSpawned: 0,
+  sandingScrapsRemaining: 0,
+  sandingBlockOut: false,
   msSinceTestPressed: null,
 };
 
@@ -112,6 +115,7 @@ describe("workshop payloads", () => {
     expect(W("tin_toggle", { tin: "paint", stationId: 1, open: true })).toBe(true);
     expect(W("scrap_spawn", { stationId: 1, count: 6 })).toBe(true);
     expect(W("scrap_clear", { stationId: 1, count: 2, method: "sweep" })).toBe(true);
+    expect(W("scrap_clear", { stationId: 1, count: 2, method: "sweep", sanding: 1 })).toBe(true);
     expect(W("paint_choice", { stationId: 1, part: "hull", color: "red" })).toBe(true);
     expect(W("snapshot", snapshot)).toBe(true);
   });

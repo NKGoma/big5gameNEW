@@ -95,6 +95,11 @@ export interface StationDeps {
    * placement, tidying included, gets the one plain "drop" cue (PRD §5.7).
    */
   feedback?: (cue: Cue) => void;
+  /**
+   * Starts a scripted passive phase for the activity tracker (the test animation: the player
+   * watches, so no input is needed to stay active). Returns the function that ends it.
+   */
+  watch?: () => () => void;
 }
 
 export function currentStep(s: Pick<StationView, "project" | "stepsDone">): StepDef | null {
@@ -135,6 +140,11 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
   return createStore<StationState>()((set, get) => {
     const locked = () => get().left || get().testing;
     const cue = (c: Cue) => deps.feedback?.(c);
+    let endWatch: (() => void) | null = null;
+    const stopWatching = () => {
+      endWatch?.();
+      endWatch = null;
+    };
     /** Sanding strokes not logged yet, when the last sanding_stroke was logged, strokes since the block was picked up. */
     let pendingStrokes = 0;
     let lastStrokeLog = -Infinity;
@@ -262,7 +272,8 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const loc = itemToolSpot(tool, settleScene());
         set({ tools: { ...get().tools, [tool]: loc } });
         logger.log("tool_drop", { toolId: tool, stationId, to: loc.at, homeHook: false });
-        cue({ kind: "build", tool }); // a step of a requested item (commitments)
+        // a step of a requested item: a voluntary, measured behavior, so plain like any drop (PRD §5.7)
+        cue({ kind: "drop" });
       },
 
       returnTool(tool) {
@@ -287,7 +298,8 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
             ? { at: "bin" as const, ...scrapRestPoint("bin", target) }
             : settleScrap(id, target.zone, target, settleScene());
         set({ scraps: get().scraps.map((s) => (s.id === id ? { ...s, loc } : s)) });
-        if (target.zone === "bin") logger.log("scrap_clear", { stationId, count: 1, method: "drag" });
+        if (target.zone === "bin")
+          logger.log("scrap_clear", { stationId, count: 1, method: "drag", sanding: scrap.source === "sanding" ? 1 : 0 });
         cue({ kind: "drop" });
       },
 
@@ -299,7 +311,8 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const binLoc = { at: "bin" as const, ...scrapRestPoint("bin", { x: 0, y: 0 }) };
         const hitIds = new Set(hit.map((s) => s.id));
         set({ scraps: get().scraps.map((s) => (hitIds.has(s.id) ? { ...s, loc: binLoc } : s)) });
-        logger.log("scrap_clear", { stationId, count: hit.length, method: "sweep" });
+        const sanding = hit.filter((s) => s.source === "sanding").length;
+        logger.log("scrap_clear", { stationId, count: hit.length, method: "sweep", sanding });
         cue({ kind: "drop" });
       },
 
@@ -337,7 +350,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           for (let i = 0; i < add; i++) {
             const wanted = SANDING_SCRAP_SPOTS[from + i]!;
             const loc = settleScrap(spawned, "bench", wanted, { ...settleScene(), scraps });
-            scraps = [...scraps, { id: spawned, loc }];
+            scraps = [...scraps, { id: spawned, loc, source: "sanding" as const }];
             spawned++;
           }
           set({ scraps, scrapsSpawned: spawned });
@@ -360,12 +373,14 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         flushStrokes();
         const now = logger.now();
         set({ testPressedAt: now, testing: true });
+        endWatch = deps.watch?.() ?? null; // the test animation is watched
         logger.log("test_pressed", { stationId });
         cue({ kind: "test" });
         deps.logSnapshot(buildSnapshot(get(), project, "test", now));
       },
 
       testFinished() {
+        stopWatching();
         if (get().testing) set({ testing: false });
       },
 

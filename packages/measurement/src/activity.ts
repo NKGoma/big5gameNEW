@@ -62,6 +62,10 @@ export function browserActivityPlatform(now: () => number, timers: TimerApi): Ac
  * - Regaining window focus counts as an input.
  * - idle_start / idle_end are emitted on every active <-> inactive transition, whatever the
  *   cause; visibility_change is emitted in addition when visibility flips.
+ * - While the game holds a scripted passive phase (`watch()`: an animation the player watches,
+ *   such as a test or a finale), no input is needed to stay active; a hidden page or an
+ *   unfocused window still counts as inactive. When the last hold ends, the grace period starts
+ *   again from that moment.
  */
 export class ActivityTracker {
   private readonly intervals: [number, number][] = [];
@@ -72,6 +76,7 @@ export class ActivityTracker {
   private idleTimer: unknown = null;
   private unsubs: (() => void)[] = [];
   private started = false;
+  private holds = 0;
 
   constructor(
     private readonly platform: ActivityPlatform,
@@ -135,10 +140,31 @@ export class ActivityTracker {
     return this.activeMsBetween(0, this.platform.now());
   }
 
+  /**
+   * Starts a scripted passive phase (the player watches; no input is expected). Returns the
+   * function that ends it; calling that more than once does nothing. Holds can overlap.
+   */
+  watch(): () => void {
+    let held = true;
+    this.settle(this.platform.now());
+    this.holds++;
+    this.clearIdleTimer();
+    if (this.started) this.reevaluate();
+    return () => {
+      if (!held) return;
+      held = false;
+      this.holds--;
+      if (this.holds === 0) {
+        this.lastInput = this.platform.now(); // the grace period starts again
+        if (this.started) this.reevaluate();
+      }
+    };
+  }
+
   // ----- internals -----
 
   private computeActive(now: number): boolean {
-    return this.visible && this.focused && now - this.lastInput < this.opts.idleThresholdMs;
+    return this.visible && this.focused && (this.holds > 0 || now - this.lastInput < this.opts.idleThresholdMs);
   }
 
   /**
@@ -147,7 +173,7 @@ export class ActivityTracker {
    * deadline rather than at the late timer tick.
    */
   private settle(now: number): void {
-    if (this.activeSince === null) return;
+    if (this.activeSince === null || this.holds > 0) return;
     const deadline = this.lastInput + this.opts.idleThresholdMs;
     if (now >= deadline) {
       this.endActive(Math.max(this.activeSince, deadline));
@@ -209,6 +235,7 @@ export class ActivityTracker {
 
   private armIdleTimer(): void {
     this.clearIdleTimer();
+    if (this.holds > 0) return; // no input deadline while the player watches
     const delay = Math.max(0, this.lastInput + this.opts.idleThresholdMs - this.platform.now());
     this.idleTimer = this.platform.timers.setTimeout(() => {
       this.idleTimer = null;

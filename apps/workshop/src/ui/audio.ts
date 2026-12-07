@@ -3,14 +3,15 @@ import { createStore } from "zustand/vanilla";
 
 /**
  * Soft workshop sounds, synthesized with the Web Audio API (no audio files to license). The same
- * sounds for everyone. Feedback asymmetry (PRD §5.7): building has sounds of its own (each tool,
- * then a small chime), while every placement, tidying included (a tool on a hook, a tin closed,
- * scraps binned or swept), plays the one plain "drop" sound that any other drop plays.
+ * sounds for everyone. Feedback asymmetry (PRD §5.7): only required building steps have sounds of
+ * their own (each tool, then a small chime). Every voluntary, measured behavior is plain: tidying
+ * (a tool on a hook, a tin closed, scraps binned or swept) and making request items play the one
+ * "drop" sound any placement plays; sanding plays none.
  */
 export type Cue =
   /** Any placement: a tool, a scrap or the ridge piece put down anywhere, a tin opened or closed. */
   | { kind: "drop" }
-  /** A building step done with this tool (the toy or a requested item). */
+  /** A required building step done with this tool (the toy only; request items are plain drops). */
   | { kind: "build"; tool: ToolId }
   /** A color chosen for a toy part. */
   | { kind: "paint" }

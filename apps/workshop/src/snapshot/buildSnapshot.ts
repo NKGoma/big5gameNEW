@@ -14,6 +14,11 @@ import { homeHook, type StationTraceState } from "../stations/types.ts";
  * The state a station is in, as logged in a `snapshot` event (PRD §8.2). A pure function of the
  * station state: no clock reads, no randomness. Computes counts only; the indices (return
  * rate, …) are computed offline (analysis), never in the game.
+ *
+ * Sanding (module, Achievement-Striving) stays out of the Orderliness residue: `scraps*` count
+ * only the saw's scraps (6 per station), and `extraToolsOut` and `clutterItems` leave out the
+ * sanding block and sanding scraps. Those are reported apart, in `sandingScraps*` and
+ * `sandingBlockOut`.
  */
 export function buildSnapshot(
   state: StationTraceState,
@@ -32,10 +37,14 @@ export function buildSnapshot(
   const toolLocations = Object.fromEntries(TOOL_IDS.map((t) => [t, state.tools[t].at])) as Record<ToolId, ToolPlace>;
 
   const requiredList = TOOL_IDS.filter((t) => required.has(t));
-  const extraList = TOOL_IDS.filter((t) => !required.has(t));
-  const toolsOut = TOOL_IDS.filter((t) => !onHook(t)).length;
+  const residueTools = TOOL_IDS.filter((t) => t !== "sanding_block");
+  const extraList = residueTools.filter((t) => !required.has(t));
+  const toolsOut = residueTools.filter((t) => !onHook(t)).length;
   const tinsOpen = TINS.filter((k) => state.tins[k]).length;
-  const scrapsRemaining = state.scraps.filter((s) => s.loc.at !== "bin").length;
+  const loose = (s: { loc: { at: string } }) => s.loc.at !== "bin";
+  const sanding = state.scraps.filter((s) => s.source === "sanding");
+  const saw = state.scraps.filter((s) => s.source !== "sanding");
+  const scrapsRemaining = saw.filter(loose).length;
 
   return {
     stationId: state.stationId,
@@ -46,9 +55,12 @@ export function buildSnapshot(
     extraToolsOut: extraList.filter((t) => !onHook(t)).length,
     toolLocations,
     tinsOpen,
-    scrapsSpawned: state.scrapsSpawned,
+    scrapsSpawned: state.scrapsSpawned - sanding.length,
     scrapsRemaining,
     clutterItems: toolsOut + tinsOpen + scrapsRemaining,
+    sandingScrapsSpawned: sanding.length,
+    sandingScrapsRemaining: sanding.filter(loose).length,
+    sandingBlockOut: !onHook("sanding_block"),
     msSinceTestPressed: state.testPressedAt === null ? null : Math.max(0, Math.round(now - state.testPressedAt)),
   };
 }

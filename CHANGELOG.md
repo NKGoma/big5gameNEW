@@ -1,5 +1,25 @@
 # Changelog
 
+## Little Workshop — Final fixes
+
+- Feedback rule (PRD §5.7, synced): only required building steps get satisfying feedback. Making a
+  requested item now plays the plain drop sound and the item simply shows its new stage (no tool
+  sound, chime, particles or bounce). `feedback-asymmetry.test.tsx` covers it (cues, no remount,
+  no animated request selector).
+- Sanding kept out of the Orderliness measures: the snapshot's `scrapsSpawned` / `scrapsRemaining`
+  count the saw's 6 scraps only, and `extraToolsOut` and `clutterItems` leave out the sanding
+  block. New snapshot fields `sandingScrapsSpawned`, `sandingScrapsRemaining`, `sandingBlockOut`;
+  `scrap_clear` gains an additive `sanding` count. Analysis: `sanding_scraps_remaining_s<n>` and
+  `sanding_block_out_s<n>`; `tidy_before_test` leaves sanding out.
+- Idle detection: `ActivityTracker.watch()` keeps the player active during scripted passive phases
+  (the test animation, the walk, the festival until Finish, the train set running in view). The
+  dry run had marked wdry07 idle 15 s into the festival. Tests at tracker, store and flow level.
+- Analysis: `build_active_ms_excl_trainset_s<n>` / `_mean` / `_total` (the existing columns are
+  kept). Workshop `short_session` lowered to under 2 minutes (PRD §12 still says 3: flagged);
+  quality flags are documented as review flags, not exclusions.
+- Sample data regenerated (`npm run dry-run -- --app workshop`): only the bot that looks away has
+  an idle period.
+
 ## Little Workshop M8 — Research deployment
 
 - Production settings in `apps/workshop/deploy/` (modules as the PRD, desktop only; study id,

@@ -125,7 +125,7 @@ describe("sanding at a station (PRD §7.2)", () => {
     expect(ofType(events(), "sanding_stroke").reduce((n, e) => n + e.payload.strokes, 0)).toBe(4);
   });
 
-  it("leaves 6 scraps by saturation (2 every 10 strokes), counted in the snapshot, settled off every tool's grab area", () => {
+  it("leaves 6 scraps by saturation (2 every 10 strokes), counted apart in the snapshot, settled off every tool's grab area", () => {
     const { store, events } = makeStation(1, { sanding: true });
     finish(store);
     const s = () => store.getState();
@@ -141,8 +141,10 @@ describe("sanding at a station (PRD §7.2)", () => {
     ]);
     expect(layoutProblems({ tools: s().tools, scraps: s().scraps, reserved: [] })).toEqual([]);
     const snap = buildSnapshot(s(), s().project, "test", 0);
-    expect(snap.scrapsSpawned).toBe(12);
-    expect(snap.scrapsRemaining).toBe(12);
+    // the Orderliness residue counts the saw's 6 only; sanding scraps are reported apart
+    expect(snap).toMatchObject({ scrapsSpawned: 6, scrapsRemaining: 6, sandingScrapsSpawned: 6, sandingScrapsRemaining: 6 });
+    s().sweep(s().scraps.filter((x) => x.source === "sanding").map((x) => x.id));
+    expect(buildSnapshot(s(), s().project, "test", 0)).toMatchObject({ scrapsRemaining: 6, sandingScrapsRemaining: 0 });
   });
 
   it("the sanding block let go on the toy after sanding rests on the bench beside it, never on it", () => {

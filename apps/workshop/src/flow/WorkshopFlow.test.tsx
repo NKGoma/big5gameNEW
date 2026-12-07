@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 function renderFlow(over: Partial<WorkshopConfig> = {}, participantId = "p1") {
-  const { session } = makeTestSession(over, participantId);
+  const { session, time } = makeTestSession(over, participantId);
   session.start();
   session.consent();
   session.enterPhase("intro");
@@ -27,7 +27,7 @@ function renderFlow(over: Partial<WorkshopConfig> = {}, participantId = "p1") {
       <WorkshopFlow initialStep="intro" />
     </WorkshopProvider>,
   );
-  return { session, user, events: () => session.logger.events() as readonly AnyGameEvent[] };
+  return { session, time, user, events: () => session.logger.events() as readonly AnyGameEvent[] };
 }
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -190,6 +190,30 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
       .filter((e) => /^(planning_aid|ridge)_/.test(e.type))
       .map((e) => e.type);
     expect(types).toEqual(["planning_aid_open", "planning_aid_close", "planning_aid_open", "planning_aid_close", "ridge_move"]);
+  });
+
+  it("watching is active (activity tracking): the walk and the festival need no input; afterwards the grace period runs as usual", async () => {
+    const { user, time, session, events } = renderFlow({
+      modules: { commitments: false, sanding: false, trainSet: false, planningAids: false },
+    });
+    await user.click(screen.getByRole("button", { name: "Begin" }));
+    await buildAndTest(user, 1);
+    await user.click(screen.getByTestId("next-project"));
+    // the walk: the player watches, longer than the idle threshold without input
+    time.advance(40_000);
+    expect(session.activity.isActive()).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(3000)); // the walk ends: station 2
+    time.advance(16_000);
+    expect(session.activity.isActive()).toBe(false); // standing still at a bench is idle again
+    await buildAndTest(user, 2);
+    await next(user);
+    await buildAndTest(user, 3);
+    await user.click(screen.getByTestId("next-project"));
+    expect(screen.getByTestId("festival")).toBeTruthy();
+    time.advance(60_000); // watching the finale, then reading it before Finish
+    expect(session.activity.isActive()).toBe(true);
+    const idles = events().filter((e) => e.type === "idle_start" && e.seq > events().find((x) => x.type === "festival_start")!.seq);
+    expect(idles).toEqual([]);
   });
 
   it("with the module off: Begin opens station 1, and no request ever opens", async () => {

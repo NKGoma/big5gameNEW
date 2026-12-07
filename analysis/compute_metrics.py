@@ -87,7 +87,9 @@ WORKSHOP_STATION_VARS = (
     "ms_after_test",
     "active_ms_after_test",
 )
-WORKSHOP_SHORT_SESSION_MS = 180_000  # workshop PRD section 12: session < 3 min
+# Workshop review flag (not an exclusion): session < 2 min, the research team's setting (PRD section
+# 12 says 3 min; see OPEN_QUESTIONS.md)
+WORKSHOP_SHORT_SESSION_MS = 120_000
 
 # Every event type the games can log (packages/schema/src/events.ts). A test keeps them in sync.
 KNOWN_TYPES = WORKSHOP_TYPES | frozenset(
@@ -609,7 +611,14 @@ def workshop_commitments(sessions: list["Session"]) -> dict[str, Any]:
     return out
 
 
-SANDING_STATION_VARS = ("sanding_strokes", "sanding_any", "sanding_active_ms", "sanding_scraps")
+SANDING_STATION_VARS = (
+    "sanding_strokes",
+    "sanding_any",
+    "sanding_active_ms",
+    "sanding_scraps",
+    "sanding_scraps_remaining",
+    "sanding_block_out",
+)
 
 
 def workshop_sanding(sessions: list["Session"]) -> dict[str, Any]:
@@ -619,12 +628,16 @@ def workshop_sanding(sessions: list["Session"]) -> dict[str, Any]:
     - sanding_any: 1 if any stroke was made
     - sanding_active_ms: active time holding the sanding block in bouts that sanded (from its
       pickup to its drop), idle periods removed
-    - sanding_scraps: scraps sanding added (they also count in the station's scrap clearance;
-      keep the two signals apart, e.g. by controlling for this)"""
+    - sanding_scraps: scraps sanding added
+    - sanding_scraps_remaining, sanding_block_out: from the leave snapshot, the sanding scraps not
+      in the bin and whether the sanding block is off its hook. Sanding is kept out of the
+      Orderliness residue (scrap_clearance, extra_tools_out, clutter_items); these report its
+      leftovers apart."""
     cue: set[int] = set()
     strokes: dict[int, int] = defaultdict(int)
     scraps: dict[int, int] = defaultdict(int)
     active: dict[int, float] = defaultdict(float)
+    leave: dict[int, dict[str, Any]] = {}
     for s in sessions:
         held: tuple[int, float] | None = None
         sanded = False
@@ -633,6 +646,8 @@ def workshop_sanding(sessions: list["Session"]) -> dict[str, Any]:
             t = e["type"]
             if t == "sanding_cue":
                 cue.add(p["stationId"])
+            elif t == "snapshot" and p["trigger"] == "leave":
+                leave[p["stationId"]] = p
             elif t == "sanding_stroke":
                 strokes[p["stationId"]] += int(p["strokes"])
                 sanded = True
@@ -652,6 +667,10 @@ def workshop_sanding(sessions: list["Session"]) -> dict[str, Any]:
         out["sanding_any" + k] = int(strokes[st] > 0) if seen else nan()
         out["sanding_active_ms" + k] = active[st] if seen else nan()
         out["sanding_scraps" + k] = scraps[st] if seen else nan()
+        snap = leave.get(st) if seen else None
+        has = snap is not None and "sandingScrapsRemaining" in snap  # logs from before these fields: missing
+        out["sanding_scraps_remaining" + k] = snap["sandingScrapsRemaining"] if has else nan()
+        out["sanding_block_out" + k] = int(snap["sandingBlockOut"]) if has else nan()
     for col in SANDING_STATION_VARS:
         out[col + "_mean"] = mean(out[f"{col}_s{st}"] for st in WORKSHOP_STATIONS)
     out["sanding_active_ms_total"] = sum(active[st] for st in cue) if cue else nan()
@@ -753,9 +772,13 @@ def workshop_process(sessions: list["Session"]) -> dict[str, Any]:
     """Orderliness process and covariates (PRD section 12), per station and mean.
     - tidy_before_test_s<n>: share of the station's tidying actions made before Test (tidying: a
       tool put on a hook, a tin closed, scraps put in the bin, counted per scrap), out of those
-      made before leaving the station; empty if the station had no tidying or no Test
+      made before leaving the station; empty if the station had no tidying or no Test. Sanding is
+      left out (the sanding block on a hook, sanding scraps binned)
     - build_active_ms_s<n>: active time from arriving at the station to pressing Test (building,
       including any module time in between); build_active_ms_total over the stations tested
+    - build_active_ms_excl_trainset_s<n>: the same minus the active time spent at the train set
+      within it (stations 2 and 3, train set module); equal to build_active_ms where there was no
+      visit; _mean and _total likewise
     - paint_variety: distinct colors on the three toys as finally painted (Openness-related
       covariate), and paint_changes: color choices beyond the first for a part"""
     before: dict[int, int] = defaultdict(int)
@@ -763,29 +786,43 @@ def workshop_process(sessions: list["Session"]) -> dict[str, Any]:
     tested: dict[int, bool] = {}
     left: set[int] = set()
     build: dict[int, float] = {}
+    build_excl: dict[int, float] = {}
     entered_at: dict[int, tuple["Session", float]] = {}
+    visits: dict[int, list[tuple[float, float]]] = defaultdict(list)  # train set [enter, exit) per station
     final: dict[tuple[int, str], str] = {}
     choices = 0
     for s in sessions:
+        visit_open: tuple[int, float] | None = None
         for e in s.events:
             t, p, typ = float(e["t"]), e["payload"], e["type"]
             st = p.get("stationId") if isinstance(p, dict) else None
             if typ == "station_enter":
                 entered_at[st] = (s, t)
                 tested[st] = False
+                visits[st] = []
+            elif typ == "trainset_enter":
+                visit_open = (st, t)
+            elif typ == "trainset_exit" and visit_open is not None:
+                visits[visit_open[0]].append((visit_open[1], t))
+                visit_open = None
             elif typ == "test_pressed":
                 tested[st] = True
                 if st in entered_at and entered_at[st][0] is s:
-                    build[st] = s.active_ms_between(entered_at[st][1], t)
+                    t0 = entered_at[st][1]
+                    build[st] = s.active_ms_between(t0, t)
+                    at_train = sum(s.active_ms_between(max(a, t0), min(b, t)) for a, b in visits[st] if min(b, t) > max(a, t0))
+                    build_excl[st] = build[st] - at_train
             elif typ == "station_leave":
                 left.add(st)
             elif typ == "paint_choice":
                 choices += 1
                 final[(st, p["part"])] = p["color"]
+            # sanding (the block, its scraps) is left out, as in the residue measures
             tidy = (
                 1
-                if (typ == "tool_drop" and p["to"] == "hook") or (typ == "tin_toggle" and not p["open"])
-                else int(p["count"]) if typ == "scrap_clear" else 0
+                if (typ == "tool_drop" and p["to"] == "hook" and p["toolId"] != "sanding_block")
+                or (typ == "tin_toggle" and not p["open"])
+                else int(p["count"]) - int(p.get("sanding", 0)) if typ == "scrap_clear" else 0
             )
             if tidy and st not in left:
                 (after if tested.get(st) else before)[st] += tidy
@@ -794,9 +831,11 @@ def workshop_process(sessions: list["Session"]) -> dict[str, Any]:
         n = before[st] + after[st]
         out[f"tidy_before_test_s{st}"] = before[st] / n if n and tested.get(st) else nan()
         out[f"build_active_ms_s{st}"] = build.get(st, nan())
-    for col in ("tidy_before_test", "build_active_ms"):
+        out[f"build_active_ms_excl_trainset_s{st}"] = build_excl.get(st, nan())
+    for col in ("tidy_before_test", "build_active_ms", "build_active_ms_excl_trainset"):
         out[col + "_mean"] = mean(out[f"{col}_s{st}"] for st in WORKSHOP_STATIONS)
     out["build_active_ms_total"] = sum(build.values()) if build else nan()
+    out["build_active_ms_excl_trainset_total"] = sum(build_excl.values()) if build_excl else nan()
     out["paint_variety"] = len(set(final.values())) if final else nan()
     out["paint_changes"] = choices - len(final) if final else nan()
     return out

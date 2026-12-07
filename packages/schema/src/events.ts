@@ -176,8 +176,14 @@ export const PayloadSchemas = {
   scrap_spawn: z
     .object({ stationId: StationIdSchema, count: z.number().int().min(1), source: z.enum(["saw", "sanding"]).optional() })
     .strict(),
+  /** `sanding` (additive): how many of `count` were sanding scraps, so tidying measures can leave sanding out. */
   scrap_clear: z
-    .object({ stationId: StationIdSchema, count: z.number().int().min(1), method: z.enum(["sweep", "drag"]) })
+    .object({
+      stationId: StationIdSchema,
+      count: z.number().int().min(1),
+      method: z.enum(["sweep", "drag"]),
+      sanding: z.number().int().min(0).optional(),
+    })
     .strict(),
   paint_choice: z.object({ stationId: StationIdSchema, part: WorkshopStepIdSchema, color: WorkshopStepIdSchema }).strict(),
   test_pressed: z.object({ stationId: StationIdSchema }).strict(),

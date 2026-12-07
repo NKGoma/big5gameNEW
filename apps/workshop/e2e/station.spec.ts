@@ -536,10 +536,17 @@ test("Sanding with the mouse (PRD §7.2): back and forth over the finished toy; 
   expect(ofType(events, "sanding_cue").map((e) => e.payload)).toEqual([{ stationId: 1 }]);
   expect(ofType(events, "sanding_stroke").reduce((n, e) => n + e.payload.strokes, 0)).toBe(12);
   const leave = ofType(events, "snapshot").find((e) => e.payload.trigger === "leave")!.payload;
-  expect(leave.scrapsSpawned).toBe(8);
-  // the sanding block is not a tool the sailboat needs: out, it counts as an extra tool
-  expect(leave.extraToolsOut).toBe(1);
-  expect(leave.requiredToolsStored).toBe(0);
+  // sanding stays out of the Orderliness residue: the saw's 6 scraps only, the block not an extra tool;
+  // the sanding scraps and the block are reported apart
+  expect(leave).toMatchObject({
+    scrapsSpawned: 6,
+    scrapsRemaining: 6,
+    extraToolsOut: 0,
+    requiredToolsStored: 0,
+    sandingScrapsSpawned: 2,
+    sandingScrapsRemaining: 2,
+    sandingBlockOut: true,
+  });
 });
 
 test("Train set (PRD §7.4): it arrives after the wheels step at station 2, can be played with, and is still there at station 3", async ({

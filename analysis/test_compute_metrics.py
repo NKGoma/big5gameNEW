@@ -406,6 +406,14 @@ class SampleDataTest(unittest.TestCase):
         self.assertEqual(df.loc["wdry08", "fetched_ridge_before_walls"], 0)
         self.assertTrue(math.isnan(df.loc["wdry01", "checklist_opened"]))
         self.assertGreaterEqual(df.loc["wdry05", "n_idle_periods"], 1)
+        # only the bot that looks away is ever idle: watching the test, the walks, the festival and
+        # the train set counts as active (wdry07 was marked idle 15 s into the festival before)
+        self.assertEqual(df.drop(index="wdry05")["n_idle_periods"].sum(), 0)
+        # sanding stays out of the residue: wdry09 sands 6 scraps a station and still clears all saw scraps
+        self.assertEqual(df.loc["wdry09", "sanding_scraps_mean"], 6)
+        self.assertEqual(df.loc["wdry09", "extra_tools_out_mean"], 0)
+        self.assertLessEqual(df["build_active_ms_excl_trainset_total"].max(), df["build_active_ms_total"].max())
+        self.assertTrue((df["build_active_ms_excl_trainset_total"] <= df["build_active_ms_total"]).all())
         # the client's active time is rebuilt from idle_start / idle_end
         by_session: dict[str, list[dict]] = {}
         for e in events:
@@ -437,7 +445,17 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def workshop_snapshot(station: int, trigger: str, stored: int, home: int, tins_open: int, remaining: int, after_test: float | None) -> dict:
+def workshop_snapshot(
+    station: int,
+    trigger: str,
+    stored: int,
+    home: int,
+    tins_open: int,
+    remaining: int,
+    after_test: float | None,
+    sanding: tuple[int, int, bool] = (0, 0, False),
+) -> dict:
+    """`sanding`: (sanding scraps spawned, of them not in the bin, the sanding block off its hook)."""
     return {
         "stationId": station,
         "trigger": trigger,
@@ -450,6 +468,9 @@ def workshop_snapshot(station: int, trigger: str, stored: int, home: int, tins_o
         "scrapsSpawned": 6,
         "scrapsRemaining": remaining,
         "clutterItems": (4 - stored) + 1 + tins_open + remaining,
+        "sandingScrapsSpawned": sanding[0],
+        "sandingScrapsRemaining": sanding[1],
+        "sandingBlockOut": sanding[2],
         "msSinceTestPressed": after_test,
     }
 
@@ -540,7 +561,11 @@ def workshop_full_log(
                 lg.at(t + 45_000).log("sanding_stroke", stationId=st, strokes=2)
                 lg.log("tool_drop", toolId="sanding_block", stationId=st, to="bench", homeHook=False)
         lg.at(t + 60_000).log("test_pressed", stationId=st).log("snapshot", **workshop_snapshot(st, "test", 0, 0, 2, 6, 0))
-        lg.at(t + 70_000).log("snapshot", **workshop_snapshot(st, "leave", st, 0, 2 - (st == 3) * 2, 6, 10_000)).log("station_leave", stationId=st)
+        # with sanding: station 1 leaves 1 of its 2 sanding scraps and the block on the bench; station 3 the block
+        left_sanding = {1: (2, 1, True), 3: (0, 0, True)}.get(st, (0, 0, False)) if sanding else (0, 0, False)
+        lg.at(t + 70_000).log(
+            "snapshot", **workshop_snapshot(st, "leave", st, 0, 2 - (st == 3) * 2, 6, 10_000, left_sanding)
+        ).log("station_leave", stationId=st)
         if st < 3:
             lg.phase("walk")
         t += 75_000
@@ -620,11 +645,16 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertEqual([r[f"sanding_active_ms_s{s}"] for s in (1, 2, 3)], [4000, 0, 4000])
         self.assertEqual(r["sanding_active_ms_total"], 8000)
         self.assertEqual([r[f"sanding_scraps_s{s}"] for s in (1, 2, 3)], [2, 0, 0])
+        # reported apart from the residue, which counts the saw's scraps and the extra tool only
+        self.assertEqual([r[f"sanding_scraps_remaining_s{s}"] for s in (1, 2, 3)], [1, 0, 0])
+        self.assertEqual([r[f"sanding_block_out_s{s}"] for s in (1, 2, 3)], [1, 0, 1])
+        self.assertEqual([r[f"scrap_clearance_s{s}"] for s in (1, 2, 3)], [0, 0, 0])
+        self.assertEqual([r[f"extra_tools_out_s{s}"] for s in (1, 2, 3)], [1, 1, 1])
         self.assertEqual(r["quality_flags"], "")
 
     def test_workshop_without_the_sanding_cue_sanding_is_missing_not_zero(self):
         r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
-        for col in ("sanding_strokes_s1", "sanding_any_mean", "sanding_active_ms_total", "sanding_scraps_s3"):
+        for col in ("sanding_strokes_s1", "sanding_any_mean", "sanding_active_ms_total", "sanding_scraps_s3", "sanding_scraps_remaining_s1", "sanding_block_out_mean"):
             self.assertTrue(math.isnan(r[col]), col)
 
     def test_workshop_trainset_window_and_totals(self):
@@ -693,6 +723,7 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertTrue(math.isnan(r["tidy_before_test_s2"]))
         self.assertEqual(r["build_active_ms_s1"], 30_000)
         self.assertEqual(r["build_active_ms_total"], 30_000)
+        self.assertEqual(r["build_active_ms_excl_trainset_s1"], 30_000)  # no train set: the same
         self.assertEqual((r["paint_variety"], r["paint_changes"]), (1, 1))
 
     def test_workshop_without_planning_aids_their_columns_are_missing(self):
@@ -716,9 +747,41 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertEqual(r["quality_flags"], cm.FLAG_MISSING_SNAPSHOTS)
 
     def test_workshop_flags_missing_snapshots_and_short_sessions(self):
-        r = row(cm.compute_module_metrics(workshop_log(leave=False, end=120_000).events, "workshop"), "w1")
+        r = row(cm.compute_module_metrics(workshop_log(leave=False, end=110_000).events, "workshop"), "w1")
         self.assertTrue(math.isnan(r["tool_return_rate_s1"]))
         self.assertEqual(r["quality_flags"].split(";"), [cm.FLAG_SHORT, cm.FLAG_MISSING_SNAPSHOTS])
+
+    def test_workshop_short_session_is_under_two_minutes(self):
+        self.assertEqual(cm.WORKSHOP_SHORT_SESSION_MS, 120_000)
+        for end, flagged in ((119_000, True), (120_000, False), (150_000, False)):
+            r = row(cm.compute_module_metrics(workshop_log(end=end).events, "workshop"), "w1")
+            self.assertEqual(cm.FLAG_SHORT in r["quality_flags"].split(";"), flagged, end)
+        # a flag is for review: the row and its measures are still computed
+        self.assertEqual(r["tool_return_rate_s1"], 0.75)
+
+    def test_workshop_build_time_without_the_train_set(self):
+        r = row(cm.compute_module_metrics(workshop_full_log(trainset=True).events, "workshop"), "w2")
+        # each station: 60 s from arriving to Test; 30 s at the train set at station 2, 10 s at station 3
+        self.assertEqual([r[f"build_active_ms_s{s}"] for s in (1, 2, 3)], [60_000, 60_000, 60_000])
+        self.assertEqual([r[f"build_active_ms_excl_trainset_s{s}"] for s in (1, 2, 3)], [60_000, 30_000, 50_000])
+        self.assertEqual(r["build_active_ms_excl_trainset_total"], 140_000)
+        self.assertAlmostEqual(r["build_active_ms_excl_trainset_mean"], 140_000 / 3)
+        self.assertEqual(r["build_active_ms_total"], 180_000)
+
+    def test_workshop_tidying_before_test_leaves_sanding_out(self):
+        lg = Log("W", pid="w4", session="ws4")
+        lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
+        lg.log("consent_given", consentVersion="v")
+        lg.at(1000).phase("station").log("station_enter", stationId=1)
+        lg.at(5000).log("tool_drop", toolId="saw", stationId=1, to="hook", homeHook=True)
+        lg.at(6000).log("tool_drop", toolId="sanding_block", stationId=1, to="hook", homeHook=True)
+        lg.at(7000).log("scrap_clear", stationId=1, count=3, method="sweep", sanding=2)
+        lg.at(31_000).log("test_pressed", stationId=1)
+        lg.at(40_000).log("scrap_clear", stationId=1, count=2, method="sweep", sanding=0)
+        lg.at(45_000).log("station_leave", stationId=1)
+        lg.end(46_000)
+        r = row(cm.compute_module_metrics(lg.events, "workshop"), "w4")
+        self.assertAlmostEqual(r["tidy_before_test_s1"], 2 / 4)  # the saw and one saw scrap before; two after
 
     def test_cli_module_option(self):
         with tempfile.TemporaryDirectory() as d:

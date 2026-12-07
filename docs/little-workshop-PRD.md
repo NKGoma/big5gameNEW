@@ -121,6 +121,7 @@ Consent → Intro (1 screen) → [Module: Commitment offer 1]
 - **Building actions are juicy:** satisfying sounds, small particles, bounces.
 - **Tidying actions are plain:** returning a tool, closing a tin and sweeping scraps use the same neutral soft placement sound as any drop, with no particles, no sparkle, no bonus animation.
 - Reason: tidying in games is intrinsically fun (see *Unpacking*). If tidying feels rewarding, we measure enjoyment of the mechanic, not Orderliness.
+- **General rule:** only *required* building steps get satisfying feedback. Every *voluntary, measured* behavior gets plain feedback: tidying, sanding (visual smoothing only, no sound or particles) and making request items (plain sound, the finished item appears, no chime or particles).
 
 ---
 

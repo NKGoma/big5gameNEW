@@ -1,8 +1,8 @@
 /**
- * Feedback asymmetry (workshop PRD §5.7, guardrail 4; M7): building gets satisfying feedback
- * (its own sounds, particles, a bounce), while every tidying action (a tool back on a hook, a tin
- * closed, scraps binned or swept) gets only the plain "drop" sound that any other placement gets,
- * and no particles or animation.
+ * Feedback asymmetry (workshop PRD §5.7, guardrail 4; M7): only required building steps get
+ * satisfying feedback (their own sounds, particles, a bounce). Every voluntary, measured behavior
+ * is plain: tidying (a tool back on a hook, a tin closed, scraps binned or swept) and making a
+ * requested item get only the "drop" sound any other placement gets, and no particles or animation.
  */
 import { HOOK_COUNT, TOOL_IDS } from "@little-worlds/schema";
 import { act, render, screen } from "@testing-library/react";
@@ -11,6 +11,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { toolOnItem } from "../src/modules/commitments/RequestShelf.tsx";
+import { requestDef } from "../src/modules/commitments/requests.ts";
+import { CommitmentsContext, createCommitmentStore } from "../src/modules/commitments/store.ts";
 import { StationScreen } from "../src/stations/StationScreen.tsx";
 import type { StationStore } from "../src/stations/store.ts";
 import { homeHook } from "../src/stations/types.ts";
@@ -144,7 +147,7 @@ describe("feedback asymmetry (PRD §5.7, guardrail 4)", () => {
     expect(screen.getByTestId("build-burst")).toHaveAttribute("data-tool", "hammer");
   });
 
-  it("the stylesheet animates no storage place, tin, scrap or bin (only building, modules and the scenes)", () => {
+  it("the stylesheet animates no storage place, tin, scrap, bin or requested item (only building, modules and the scenes)", () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const css = readFileSync(join(here, "..", "src", "styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const animated: string[] = [];
@@ -153,13 +156,35 @@ describe("feedback asymmetry (PRD §5.7, guardrail 4)", () => {
       if (/animation\s*:\s*(?!none)/.test(body) || /transition\s*:/.test(body)) animated.push(m[1]!.trim());
     }
     expect(animated.length).toBeGreaterThan(5);
-    for (const sel of animated) expect(sel).not.toMatch(/hook|pegboard|bin|scrap|tin\b|tin-|sweep|shelf|cubby/);
+    for (const sel of animated) expect(sel).not.toMatch(/hook|pegboard|bin|scrap|tin\b|tin-|sweep|shelf|cubby|request-|item-art|item-badge/);
   });
 
-  it("a step of a requested item is building too: its tool's sound", () => {
-    const { store, take } = station(1);
-    store.getState().restItemTool("saw");
-    expect(take()).toEqual([{ kind: "build", tool: "saw" }]);
+  it("making a requested item is voluntary and measured: the plain drop sound, no build, no animation (PRD §5.7)", () => {
+    const { session, store, take } = station(1);
+    const commitments = createCommitmentStore(session.logger, "accept_first");
+    commitments.getState().offer("top");
+    commitments.getState().respond(true);
+    render(
+      <CommitmentsContext.Provider value={commitments}>
+        <StationScreen store={store} onNext={() => undefined} />
+      </CommitmentsContext.Provider>,
+    );
+    const item = screen.getByTestId("item-top");
+    const art = item.firstElementChild;
+    for (const tool of ["saw", "hammer"] as const) {
+      act(() => {
+        store.getState().pickUp(tool);
+        toolOnItem(store.getState(), commitments, tool, requestDef("top"), { zone: "bench", x: 30, y: 58 });
+      });
+    }
+    expect(commitments.getState().stepsDone.top).toBe(2);
+    expect(take()).toEqual([DROP, DROP]);
+    expect(store.getState().buildTick).toBe(0);
+    expect(screen.queryByTestId("build-burst")).toBeNull();
+    // the same element, simply showing the finished item: nothing remounted, nothing animated
+    expect(screen.getByTestId("item-top")).toBe(item);
+    expect(item.querySelector(".is-built")).toBeNull();
+    expect(art).not.toBeNull();
   });
 });
 

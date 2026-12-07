@@ -44,17 +44,23 @@ export const StationSnapshotSchema = z
     requiredToolsStored: UpTo(TOOLS_REQUIRED),
     /** Required tools on their own (home) hook. */
     requiredToolsOnHomeHook: UpTo(TOOLS_REQUIRED),
-    /** Non-required tools taken out and not returned to a hook. */
-    extraToolsOut: UpTo(HOOK_COUNT - TOOLS_REQUIRED),
+    /** Non-required tools taken out and not returned to a hook; the sanding block is not counted (see sandingBlockOut). */
+    extraToolsOut: UpTo(HOOK_COUNT - 1 - TOOLS_REQUIRED),
     toolLocations: z
       .object(Object.fromEntries(TOOL_IDS.map((t) => [t, ToolPlaceSchema])) as Record<ToolId, typeof ToolPlaceSchema>)
       .strict(),
     tinsOpen: UpTo(TINS.length),
+    /** The saw's scraps that appeared at this station (6 once sawn); sanding scraps are not counted. */
     scrapsSpawned: Count,
-    /** Scraps on the bench or the floor (not in the bin). */
+    /** The saw's scraps on the bench or the floor (not in the bin). */
     scrapsRemaining: Count,
-    /** Tools off their hooks + open tins + scraps remaining. */
+    /** Tools off their hooks (not the sanding block) + open tins + saw scraps remaining. */
     clutterItems: Count,
+    /** Sanding module, reported apart from the residue above: scraps sanding left, and those not in the bin. */
+    sandingScrapsSpawned: Count,
+    sandingScrapsRemaining: Count,
+    /** The sanding block is off its hook. */
+    sandingBlockOut: z.boolean(),
     /** Wall-clock ms since Test was pressed at this station; null before Test. */
     msSinceTestPressed: z.number().min(0).nullable(),
   })

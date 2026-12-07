@@ -88,7 +88,8 @@ requests per minute per IP is ample (the client batches events about every 5 s).
 2. Check that `DATA_DIR/<studyId>/<today>.ndjson` has the session, three `snapshot` events with
    `trigger: "leave"`, one with `"end"`, and `session_end`.
 3. Run the analysis (below): one row, `n_stations_left` 3, `festival_reached` 1, no
-   `quality_flags` other than `short_session` if you were quick.
+   `quality_flags` other than `short_session` (under 2 minutes) if you were quick. Flags are for
+   review, not exclusion.
 4. Remove smoke-test pids before the real analysis.
 
 ## 5. Analysis

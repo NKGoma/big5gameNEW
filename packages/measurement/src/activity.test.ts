@@ -128,4 +128,61 @@ describe("ActivityTracker", () => {
     time.advance(2_000);
     expect(tracker.activeMsTotal()).toBe(5_000);
   });
+
+  describe("watching (scripted passive phases)", () => {
+    it("no input is needed while the player watches; the grace period restarts when it ends", () => {
+      const { time, tracker, signals } = setup(15000);
+      time.advance(5_000);
+      const done = tracker.watch();
+      time.advance(40_000); // a long animation, no input
+      expect(tracker.isActive()).toBe(true);
+      done();
+      done(); // twice: nothing more
+      time.advance(14_999);
+      expect(tracker.isActive()).toBe(true);
+      time.advance(1);
+      expect(tracker.isActive()).toBe(false);
+      expect(tracker.activeMsTotal()).toBe(5_000 + 40_000 + 15_000);
+      expect(signals).toEqual([{ type: "idle_start" }]);
+    });
+
+    it("overlapping holds: active until the last one ends", () => {
+      const { time, tracker } = setup(15000);
+      const a = tracker.watch();
+      const b = tracker.watch();
+      time.advance(20_000);
+      a();
+      time.advance(20_000);
+      expect(tracker.isActive()).toBe(true);
+      b();
+      time.advance(15_000);
+      expect(tracker.isActive()).toBe(false);
+      expect(tracker.activeMsTotal()).toBe(55_000);
+    });
+
+    it("a watch that starts while idle makes the player active again", () => {
+      const { time, tracker, signals } = setup(15000);
+      time.advance(20_000);
+      expect(tracker.isActive()).toBe(false);
+      const done = tracker.watch();
+      expect(tracker.isActive()).toBe(true);
+      time.advance(10_000);
+      done();
+      expect(signals.map((s) => s.type)).toEqual(["idle_start", "idle_end"]);
+      expect(tracker.activeMsTotal()).toBe(15_000 + 10_000);
+    });
+
+    it("a hidden page or an unfocused window is still inactive while watching", () => {
+      const { time, platform, tracker } = setup(15000);
+      const done = tracker.watch();
+      time.advance(3_000);
+      platform.setVisible(false);
+      time.advance(30_000);
+      expect(tracker.isActive()).toBe(false);
+      platform.setVisible(true);
+      expect(tracker.isActive()).toBe(true); // still watching: no input needed
+      done();
+      expect(tracker.activeMsTotal()).toBe(3_000);
+    });
+  });
 });

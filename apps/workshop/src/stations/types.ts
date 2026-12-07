@@ -15,6 +15,8 @@ export type ScrapLoc = { at: ScrapPlace } & Point;
 export interface Scrap {
   id: number;
   loc: ScrapLoc;
+  /** What made it: the saw (a building step; the default) or sanding (a module, kept out of the residue measures). */
+  source?: "saw" | "sanding";
 }
 
 /** Everything the snapshot is computed from (PRD §8). */
@@ -23,7 +25,7 @@ export interface StationTraceState {
   tools: Record<ToolId, ToolLoc>;
   tins: Record<Tin, boolean>;
   scraps: readonly Scrap[];
-  /** All scraps that appeared at this station so far. */
+  /** All scraps that appeared at this station so far (saw and sanding; also the next scrap id). */
   scrapsSpawned: number;
   /** Session time (ms) when Test was pressed; null before. */
   testPressedAt: number | null;

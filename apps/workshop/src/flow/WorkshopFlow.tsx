@@ -1,6 +1,6 @@
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import type { RequestId, StationId } from "@little-worlds/schema";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useStore } from "zustand";
 import { OfferDialog } from "../modules/commitments/OfferDialog.tsx";
 import { requestDef, requestOnArrival } from "../modules/commitments/requests.ts";
@@ -55,8 +55,14 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
   const openRequest = useStore(commitments, (s) => s.open);
   const trainSetOn = config.modules.trainSet;
   const [trainset] = useState(() =>
-    createTrainSetStore({ logger: session.logger, activeMsBetween: (a, b) => session.activity.activeMsBetween(a, b) }),
+    createTrainSetStore({
+      logger: session.logger,
+      activeMsBetween: (a, b) => session.activity.activeMsBetween(a, b),
+      watch: () => session.activity.watch(),
+    }),
   );
+  /** Ends the festival's passive phase (activity tracking) when Finish is pressed. */
+  const endFestivalWatch = useRef<(() => void) | null>(null);
   const atTrainSet = useStore(trainset, (s) => s.open);
   const planningOn = config.modules.planningAids;
   const [planning] = useState(() =>
@@ -84,6 +90,8 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       // the ridge piece the roof needs (planning aids, PRD §7.3)
       ridge: planningOn && id === PLANNING_STATION,
       feedback: playCue,
+      // the test animation is watched: no input needed to stay active
+      watch: () => session.activity.watch(),
     });
 
   /** Arrival at a station: station_enter, then (module on) that station's request, before any building. */
@@ -112,6 +120,7 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       const handedOver = commitmentsOn ? commitments.getState().fulfilled() : [];
       session.logger.log("festival_start", { fulfilledRequests: handedOver });
       setStep({ kind: "festival", stores, canFinish: false, handedOver });
+      endFestivalWatch.current = session.activity.watch(); // the finale is watched until Finish
       playCue({ kind: "festival" }); // the same for everyone
       window.setTimeout(
         () => setStep((s) => (s.kind === "festival" ? { ...s, canFinish: true } : s)),
@@ -123,8 +132,10 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
     const next = newStation((id + 1) as StationId);
     const walking = [...stores, next];
     setStep({ kind: "walk", stores: walking });
+    const endWalkWatch = session.activity.watch(); // the walk is watched
     window.setTimeout(
       () => {
+        endWalkWatch();
         arrive(next);
         setStep({ kind: "station", stores: walking });
       },
@@ -217,6 +228,8 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
             handedOver={step.handedOver}
             canFinish={step.canFinish}
             onFinish={() => {
+              endFestivalWatch.current?.();
+              endFestivalWatch.current = null;
               setStep({ kind: "end" });
               void finishSession(session, finish.setState);
             }}
