@@ -3,6 +3,7 @@
  * participants; warns about things to double-check.
  *
  *   npm run check-deploy [-- --app museum|workshop] [--public apps/<app>/public]
+ *   npm run check-deploy -- --app workshop --public apps/workshop/deploy   (the research build's files)
  *
  * Checks research.config.json and consent.json in the public folder that will be built (and the
  * artwork manifest for the museum), plus the build environment (VITE_ALLOW_DEBUG). Without
@@ -120,6 +121,7 @@ function commonConfigChecks(
   warnings: string[],
 ): void {
   if (c.studyId === "dev") errors.push('studyId is "dev": set the study id (or pass ?study= in every link)');
+  if (TODO.test(c.studyId)) errors.push(`studyId is "${c.studyId}": set the study id`);
   if (TODO.test(c.consentVersion)) errors.push(`consentVersion is "${c.consentVersion}": set the approved version`);
   if (!c.showConsent)
     warnings.push("showConsent is false: only if consent is collected before the game (e.g. on the recruitment platform)");
@@ -145,8 +147,17 @@ function commonConfigChecks(
       errors.push(`allowedOrigins entry "${o}" is not a URL`);
     }
   }
-  if (c.completionRedirectUrl.trim() === "")
+  if (TODO.test(c.completionRedirectUrl)) {
+    errors.push(`completionRedirectUrl is "${c.completionRedirectUrl}": set the platform's completion link (or "" for none)`);
+  } else if (c.completionRedirectUrl.trim() === "") {
     warnings.push("completionRedirectUrl is empty: participants are not sent back to the platform");
+  } else {
+    try {
+      if (new URL(c.completionRedirectUrl).protocol !== "https:") errors.push("completionRedirectUrl must use https");
+    } catch {
+      errors.push(`completionRedirectUrl is not a URL: ${c.completionRedirectUrl}`);
+    }
+  }
   if (c.allowedDevices.includes("mobile")) {
     warnings.push(
       "allowedDevices includes mobile: the research default is desktop only (on a phone the museum archive scrolls and the workshop is not designed for touch); confirm",

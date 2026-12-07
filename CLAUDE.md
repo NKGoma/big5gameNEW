@@ -6,8 +6,8 @@ shared architecture and study design. Then read the PRD of the location you are 
 
 | Location                     | Trait                       | Spec                                                         | Code            | Status       |
 | ---------------------------- | --------------------------- | ------------------------------------------------------------ | --------------- | ------------ |
-| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum`   | M0–M7 done   |
-| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` | M0–M7 done   |
+| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum`   | M0–M8 done   |
+| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` | M0–M8 done   |
 | Lantern Festival (days 1–2)  | Extraversion, Agreeableness | `docs/lantern-festival-PRD.md`                               | —               | PRD to write |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                 | —               | PRD to write |
 
@@ -39,7 +39,7 @@ When the GDD and a location PRD disagree, flag it rather than choosing silently.
 ## Layout
 
 ```
-docs/                    master GDD + location PRDs (verbatim; not formatted by Prettier)
+docs/                    master GDD + location PRDs (verbatim; not formatted by Prettier), deployment guides
 packages/schema          zod schemas + types shared by apps, server and scripts (events, config, manifest)
 packages/measurement     shared measurement layer: Logger, ActivityTracker, seeded rng, Transport,
                          device info, MeasurementSession (base class); ./testing has FakeTime / FakePlatform
@@ -68,10 +68,12 @@ apps/workshop/           Little Workshop (Vite + React 18, dnd-kit, zustand)
   src/flow               consent -> intro [-> request] -> 3 stations with walks (WalkScreen) -> festival
                          (FestivalScreen) -> end
   e2e/                   Playwright tests (desktop)
+  deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas) + sample data
 scripts/                 shared tooling with --app museum|workshop: e2e runner + helpers (scripts/e2e),
-                         check-deploy; museum only: validate-manifest, make-placeholders, dry-run
+                         check-deploy, dry-run (dry-run-lib, dry-run-workshop); museum only: validate-manifest,
+                         make-placeholders; workshop only: build-research
 ```
 
 ## Commands
@@ -86,8 +88,10 @@ npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for o
 npm run validate-manifest
 npm run test:analysis     # python3 -m unittest discover -s analysis
 npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
+                          # -- --app workshop: 10 workshop bots -> workshop_{dryrun.ndjson,metrics.csv}
 npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop)
-npm run build             # both apps -> apps/*/dist
+npm run build             # both apps -> apps/*/dist (development settings)
+npm run build:research -- --app workshop   # check-deploy on apps/workshop/deploy, then the participant build
 python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop
 ```
 

@@ -365,7 +365,7 @@ class SchemaSyncTest(unittest.TestCase):
 
 class SampleDataTest(unittest.TestCase):
     def test_sample_data_gives_a_clean_metrics_table(self):
-        sample = sorted((ROOT / "analysis" / "sample_data").glob("*.ndjson"))
+        sample = sorted((ROOT / "analysis" / "sample_data").glob("dryrun.ndjson"))
         if not sample:
             self.skipTest("no sample data (run npm run dry-run)")
         events = cm.load_events(sample)
@@ -374,8 +374,49 @@ class SampleDataTest(unittest.TestCase):
         self.assertEqual(df["participant_id"].is_unique, True)
         self.assertEqual(list(df["quality_flags"].fillna("")), [""] * len(df))
 
+    def test_workshop_sample_data_gives_a_clean_table_matching_the_bots(self):
+        sample = ROOT / "analysis" / "sample_data" / "workshop_dryrun.ndjson"
+        if not sample.exists():
+            self.skipTest("no workshop sample data (run npm run dry-run -- --app workshop)")
+        events = cm.load_events([sample])
+        df = cm.compute_module_metrics(events, "workshop").set_index("participant_id")
+        self.assertEqual(len(df), 10)
+        self.assertTrue((df["n_stations_left"] == 3).all())
+        self.assertTrue((df["festival_reached"] == 1).all())
+        for pid, flags in df["quality_flags"].fillna("").items():
+            # only the speedrun-like bots may be short; nothing else is expected
+            self.assertTrue(set(filter(None, flags.split(";"))) <= {cm.FLAG_SHORT}, f"{pid}: {flags}")
+        # never tidied vs tidied everything after the test
+        # (wdry02 makes its items after tidying, so the saw and hammer stay out where it made one)
+        self.assertEqual(df.loc["wdry01", "tool_return_rate_mean"], 0)
+        self.assertEqual(df.loc["wdry09", "tool_return_rate_mean"], 1)
+        self.assertEqual(df.loc["wdry09", "scrap_clearance_mean"], 1)
+        self.assertEqual(df.loc["wdry09", "tidy_before_test_mean"], 0)
+        self.assertTrue(math.isnan(df.loc["wdry01", "tidy_before_test_mean"]))
+        self.assertGreater(df.loc["wdry03", "tidy_before_test_mean"], 0.9)
+        # requests: declined all, accepted all and made them
+        self.assertEqual((df.loc["wdry01", "n_accepted"], df.loc["wdry02", "n_fulfilled"]), (0, 3))
+        self.assertEqual(df.loc["wdry06", "fulfil_rate_accepted"], 0)
+        # sanding, the train set, the planning aids
+        self.assertEqual(df.loc["wdry09", "sanding_any_mean"], 1)
+        self.assertEqual(df.loc["wdry01", "sanding_strokes_mean"], 0)
+        self.assertGreater(df.loc["wdry06", "trainset_active_ms_window"], 60_000)
+        self.assertEqual(df.loc["wdry01", "trainset_entered_in_window"], 0)
+        self.assertEqual(df.loc["wdry07", "fetched_ridge_before_walls"], 1)
+        self.assertEqual(df.loc["wdry08", "fetched_ridge_before_walls"], 0)
+        self.assertTrue(math.isnan(df.loc["wdry01", "checklist_opened"]))
+        self.assertGreaterEqual(df.loc["wdry05", "n_idle_periods"], 1)
+        # the client's active time is rebuilt from idle_start / idle_end
+        by_session: dict[str, list[dict]] = {}
+        for e in events:
+            by_session.setdefault(e["sessionId"], []).append(e)
+        for sid, evs in by_session.items():
+            s = cm.Session.build(sid, evs)
+            assert s.last_end is not None
+            self.assertAlmostEqual(s.active_ms_between(0, s.end_t), s.last_end["payload"]["activeMs"], delta=250)
+
     def test_reconstructed_active_time_matches_the_client(self):
-        sample = sorted((ROOT / "analysis" / "sample_data").glob("*.ndjson"))
+        sample = sorted((ROOT / "analysis" / "sample_data").glob("dryrun.ndjson"))
         if not sample:
             self.skipTest("no sample data (run npm run dry-run)")
         by_session: dict[str, list[dict]] = {}
@@ -621,12 +662,38 @@ class ModuleSplitTest(unittest.TestCase):
         self.assertEqual((early["checklist_opened"], early["checklist_opens"], early["checklist_ms"]), (1, 1, 3_000))
         self.assertEqual((early["blueprint_opened"], early["blueprint_ms"], early["blueprint_active_ms"]), (1, 2_000, 2_000))
         self.assertEqual(early["aid_opened_before_building"], 1)
-        self.assertEqual(early["ridge_fetched_before_walls"], 1)
+        self.assertEqual(early["fetched_ridge_before_walls"], 1)
         self.assertEqual(early["ms_to_ridge_fetch"], 8_000)
         late = row(cm.compute_module_metrics(workshop_full_log(planning="late").events, "workshop"), "w2")
-        self.assertEqual(late["ridge_fetched_before_walls"], 0)
+        self.assertEqual(late["fetched_ridge_before_walls"], 0)
         self.assertEqual(late["ms_to_ridge_fetch"], 18_000)
         self.assertEqual(late["quality_flags"], "")
+
+    def test_workshop_tidy_before_test_build_time_and_paint(self):
+        lg = Log("W", pid="w3", session="ws3")
+        lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
+        lg.log("consent_given", consentVersion="v")
+        lg.at(1000).phase("station").log("station_enter", stationId=1)
+        # before Test: a tool on a hook and a tin closed (2); after: 3 scraps swept and a tin closed (4)
+        lg.at(5000).log("tool_drop", toolId="saw", stationId=1, to="hook", homeHook=True)
+        lg.at(6000).log("tool_drop", toolId="hammer", stationId=1, to="bench", homeHook=False)
+        lg.at(7000).log("tin_toggle", tin="fasteners", stationId=1, open=False)
+        lg.at(8000).log("tin_toggle", tin="paint", stationId=1, open=True)
+        lg.log("paint_choice", stationId=1, part="hull", color="red")
+        lg.log("paint_choice", stationId=1, part="hull", color="blue")
+        lg.log("paint_choice", stationId=1, part="sail", color="blue")
+        lg.at(31_000).log("test_pressed", stationId=1)
+        lg.at(40_000).log("scrap_clear", stationId=1, count=3, method="sweep")
+        lg.log("tin_toggle", tin="paint", stationId=1, open=False)
+        lg.at(45_000).log("station_leave", stationId=1)
+        lg.end(46_000)
+        r = row(cm.compute_module_metrics(lg.events, "workshop"), "w3")
+        self.assertAlmostEqual(r["tidy_before_test_s1"], 2 / 6)
+        self.assertEqual(r["tidy_before_test_mean"], r["tidy_before_test_s1"])
+        self.assertTrue(math.isnan(r["tidy_before_test_s2"]))
+        self.assertEqual(r["build_active_ms_s1"], 30_000)
+        self.assertEqual(r["build_active_ms_total"], 30_000)
+        self.assertEqual((r["paint_variety"], r["paint_changes"]), (1, 1))
 
     def test_workshop_without_planning_aids_their_columns_are_missing(self):
         r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")

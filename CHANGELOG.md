@@ -1,5 +1,19 @@
 # Changelog
 
+## Little Workshop M8 — Research deployment
+
+- Production settings in `apps/workshop/deploy/` (modules as the PRD, desktop only; study id,
+  consent, endpoint, origins and completion link `TO_VERIFY`). `npm run build:research -- --app
+workshop` checks them and refuses to build until they are filled in; check-deploy also refuses a
+  `TO_VERIFY` study id or completion link and a non-https completion link.
+- Guide: `docs/DEPLOYMENT-workshop.md`.
+- Analysis: `tidy_before_test` and `build_active_ms` per station and mean, `build_active_ms_total`,
+  `paint_variety`, `paint_changes`; the ridge column renamed `fetched_ridge_before_walls` (PRD
+  §12); `analysis/README.md` documents every workshop column.
+- Dry run: `npm run dry-run -- --app workshop` plays 10 seeded bot sessions and writes
+  `analysis/sample_data/workshop_dryrun.ndjson` and `workshop_metrics.csv`; an analysis test checks
+  the table against what each bot did. The dry-run server helpers moved to `scripts/dry-run-lib.ts`.
+
 ## Little Workshop M7 — Polish
 
 - Sound (synthesized, on by default, a speaker toggle in the bar): each building step plays its

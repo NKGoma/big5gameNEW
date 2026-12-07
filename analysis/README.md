@@ -145,6 +145,53 @@ first) every column is empty: an opportunity never encountered is missing, not "
 | `accepted_<id>`        | 1 / 0 per request (`top`, `whistle`, `yoyo`); empty if not offered |
 | `fulfilled_<id>`       | 1 / 0 per request; empty unless it was accepted                    |
 
+`answer_order_accept_first` (covariate): 1 if "Sure" was shown first for this participant, 0 if
+"Sorry, not this time" was (counterbalanced per participant, logged in `commitment_offer`).
+
+Orderliness process and covariates (PRD §12), per station `_s<n>` and `_mean`:
+
+| Column                  | Definition                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `tidy_before_test_s<n>` | Share of the station's tidying made before Test (a tool on a hook, a tin closed, each scrap into the bin); empty if no tidying or no Test |
+| `build_active_ms_s<n>`  | Active time from arriving at the station to pressing Test (includes any module time in between); `build_active_ms_total`                  |
+| `paint_variety`         | Distinct colors on the three toys as finally painted (Openness-related covariate)                                                         |
+| `paint_changes`         | Color choices beyond the first for a part                                                                                                 |
+
+Achievement-Striving (sanding module, PRD §7.2), per station and mean over the stations where the
+sanding cue was shown (empty elsewhere):
+
+| Column                   | Definition                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| `sanding_strokes_s<n>`   | Strokes on the finished toy                                                           |
+| `sanding_any_s<n>`       | 1 if any stroke                                                                       |
+| `sanding_active_ms_s<n>` | Active time holding the sanding block in bouts that sanded; `sanding_active_ms_total` |
+| `sanding_scraps_s<n>`    | Scraps that sanding added (they also count in `scrap_clearance`: control for them)    |
+
+Self-Discipline (train set module, PRD §7.4). The window starts at `trainset_arrive` (station 2,
+right after the wheels step) and lasts `disciplineWindowMs` from the session's config. Empty when
+the train set never arrived:
+
+| Column                        | Definition                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `trainset_active_ms_window`   | Active time at the train set within the window (`trainset_ms_window`: wall-clock)                          |
+| `trainset_entered_in_window`  | 1 if the player went to it within the window                                                               |
+| `ms_to_first_trainset`        | From the arrival to the first visit                                                                        |
+| `ms_to_return_to_build`       | From the arrival to the first building action at station 2 away from the train set                         |
+| `project_completed_in_window` | 1 if the locomotive's last step was done within the window                                                 |
+| `trainset_window_truncated`   | 1 if the session ended before the window did                                                               |
+| `trainset_active_ms_total` …  | Whole session: `trainset_ms_total`, `trainset_visits`, `trainset_actions`, `trainset_active_ms_s2` / `_s3` |
+
+Cautiousness (planning aids module, PRD §7.3, exploratory). Empty unless the module was on and
+station 3 was entered. The dull aid and the interesting one are kept apart:
+
+| Column                       | Definition                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| `checklist_opened`, `_opens` | 1 if opened; number of opens (same for `blueprint_*`)                                |
+| `checklist_active_ms`, `_ms` | Time open, active / wall-clock (same for `blueprint_*`)                              |
+| `aid_opened_before_building` | 1 if an aid was opened before the first step at station 3                            |
+| `fetched_ridge_before_walls` | 1 if the ridge piece was taken before the walls step was done, 0 if after (or never) |
+| `ms_to_ridge_fetch`          | From arriving at station 3 to taking the ridge piece                                 |
+
 Plus `n_stations_left` (stations with a leave snapshot, so a `_mean` over fewer than 3 stations
 can be spotted), `festival_reached` (1 if `festival_start` was logged), `total_ms`, `active_ms`,
 `n_idle_periods`, `device_pointer_type`, and the flags `short_session` (here: under 3 minutes,

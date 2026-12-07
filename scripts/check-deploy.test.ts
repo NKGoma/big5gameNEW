@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -107,6 +108,30 @@ describe("check-deploy --app workshop", () => {
     expect(text).toMatch(/allowedOrigins is empty/);
     expect(text).toMatch(/consent.json is still the placeholder/);
     expect(text).not.toMatch(/manifest/);
+  });
+
+  it("the workshop's production template (apps/workshop/deploy) is refused until the research settings are filled in", async () => {
+    const { errors, warnings } = await checkDeployDir(join(appsDir, "workshop", "deploy"), {}, "workshop");
+    const text = errors.join("\n");
+    expect(text).toMatch(/studyId is "TO_VERIFY"/);
+    expect(text).toMatch(/consentVersion is "TO_VERIFY"/);
+    expect(text).toMatch(/logEndpoint is not a URL/);
+    expect(text).toMatch(/allowedOrigins entry "TO_VERIFY" is not a URL/);
+    expect(text).toMatch(/completionRedirectUrl is "TO_VERIFY"/);
+    expect(text).toMatch(/consent.json is still the placeholder/);
+    // the PRD defaults it ships with are listed for confirmation
+    expect(warnings.join("\n")).toMatch(/disciplineWindowMs/);
+    // the research modules: commitments, sanding and the train set on, the planning aids off
+    const config = JSON.parse(readFileSync(join(appsDir, "workshop", "deploy", "research.config.json"), "utf8"));
+    expect(config.modules).toEqual({ commitments: true, sanding: true, trainSet: true, planningAids: false });
+    expect(config.allowedDevices).toEqual(["desktop"]);
+  });
+
+  it("refuses a completion link that is not an https URL", () => {
+    const bad = (url: string) =>
+      checkDeploy({ ...readyWorkshop, config: { ...readyWorkshop.config, completionRedirectUrl: url } }).errors.join("\n");
+    expect(bad("http://platform.example/done")).toMatch(/completionRedirectUrl must use https/);
+    expect(bad("done")).toMatch(/completionRedirectUrl is not a URL/);
   });
 
   it("a complete workshop setup passes, with the TO VERIFY defaults as warnings", () => {

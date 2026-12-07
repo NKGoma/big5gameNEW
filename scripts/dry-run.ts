@@ -15,8 +15,8 @@
  * actions, never 15 s without input) so sessions last over a minute and are not flagged as idle.
  * The data is synthetic: it tests the pipeline, not the game's psychometrics.
  */
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,7 @@ import { chromium, devices, type Browser, type Page } from "@playwright/test";
 import baseConfig from "../apps/museum/public/research.config.json" with { type: "json" };
 import { mulberry32 } from "@little-worlds/measurement";
 import { APPS, appArg } from "./app-arg.ts";
+import { serverLines as serverLinesOf, start, stop, waitFor } from "./dry-run-lib.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const APP_PORT = 5177;
@@ -58,38 +59,6 @@ const BOTS: BotSpec[] = [
 
 // ---------------------------------------------------------------------------------------------
 // Servers
-
-function start(cmd: string, args: string[], env: Record<string, string>, cwd = ROOT): ChildProcess {
-  // own process group, so stop() also ends the processes these tools spawn
-  const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "pipe"], detached: true });
-  child.stderr?.on("data", (d: Buffer) => {
-    const s = d.toString();
-    if (/error/i.test(s)) process.stderr.write(`[${cmd}] ${s}`);
-  });
-  return child;
-}
-
-function stop(child: ChildProcess): void {
-  try {
-    if (child.pid) process.kill(-child.pid, "SIGTERM");
-  } catch {
-    // already gone
-  }
-}
-
-async function waitFor(url: string, timeoutMs = 60_000): Promise<void> {
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-    } catch {
-      // not up yet
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`timed out waiting for ${url}`);
-}
 
 // ---------------------------------------------------------------------------------------------
 // Bot
@@ -371,22 +340,10 @@ async function runBot(browser: Browser, spec: BotSpec, endpoint: string): Promis
 
 // ---------------------------------------------------------------------------------------------
 
-async function serverLines(dataDir: string): Promise<string[]> {
-  const dir = join(dataDir, STUDY);
-  let files: string[];
-  try {
-    files = (await readdir(dir)).filter((f) => f.endsWith(".ndjson")).sort();
-  } catch {
-    return [];
-  }
-  const lines: string[] = [];
-  for (const f of files) lines.push(...(await readFile(join(dir, f), "utf8")).split("\n").filter((l) => l.trim()));
-  return lines;
-}
-
 async function main(): Promise<void> {
   if (appArg(process.argv.slice(2), { allowed: APPS }).includes("workshop")) {
-    throw new Error("the workshop dry run comes in workshop M8; use --app museum");
+    const { workshopDryRun } = await import("./dry-run-workshop.ts");
+    return workshopDryRun();
   }
   const dataDir = await mkdtemp(join(tmpdir(), "tiny-museum-dryrun-"));
   const endpoint = `http://127.0.0.1:${SERVER_PORT}/events`;
@@ -417,7 +374,7 @@ async function main(): Promise<void> {
     const until = Date.now() + 20_000;
     let lines: string[] = [];
     for (;;) {
-      lines = await serverLines(dataDir);
+      lines = await serverLinesOf(dataDir, STUDY);
       const ended = new Set(
         lines
           .map((l) => JSON.parse(l) as { type: string; participantId: string })

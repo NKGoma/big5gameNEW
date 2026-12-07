@@ -749,6 +749,59 @@ def workshop_trainset(sessions: list["Session"]) -> dict[str, Any]:
     return out
 
 
+def workshop_process(sessions: list["Session"]) -> dict[str, Any]:
+    """Orderliness process and covariates (PRD section 12), per station and mean.
+    - tidy_before_test_s<n>: share of the station's tidying actions made before Test (tidying: a
+      tool put on a hook, a tin closed, scraps put in the bin, counted per scrap), out of those
+      made before leaving the station; empty if the station had no tidying or no Test
+    - build_active_ms_s<n>: active time from arriving at the station to pressing Test (building,
+      including any module time in between); build_active_ms_total over the stations tested
+    - paint_variety: distinct colors on the three toys as finally painted (Openness-related
+      covariate), and paint_changes: color choices beyond the first for a part"""
+    before: dict[int, int] = defaultdict(int)
+    after: dict[int, int] = defaultdict(int)
+    tested: dict[int, bool] = {}
+    left: set[int] = set()
+    build: dict[int, float] = {}
+    entered_at: dict[int, tuple["Session", float]] = {}
+    final: dict[tuple[int, str], str] = {}
+    choices = 0
+    for s in sessions:
+        for e in s.events:
+            t, p, typ = float(e["t"]), e["payload"], e["type"]
+            st = p.get("stationId") if isinstance(p, dict) else None
+            if typ == "station_enter":
+                entered_at[st] = (s, t)
+                tested[st] = False
+            elif typ == "test_pressed":
+                tested[st] = True
+                if st in entered_at and entered_at[st][0] is s:
+                    build[st] = s.active_ms_between(entered_at[st][1], t)
+            elif typ == "station_leave":
+                left.add(st)
+            elif typ == "paint_choice":
+                choices += 1
+                final[(st, p["part"])] = p["color"]
+            tidy = (
+                1
+                if (typ == "tool_drop" and p["to"] == "hook") or (typ == "tin_toggle" and not p["open"])
+                else int(p["count"]) if typ == "scrap_clear" else 0
+            )
+            if tidy and st not in left:
+                (after if tested.get(st) else before)[st] += tidy
+    out: dict[str, Any] = {}
+    for st in WORKSHOP_STATIONS:
+        n = before[st] + after[st]
+        out[f"tidy_before_test_s{st}"] = before[st] / n if n and tested.get(st) else nan()
+        out[f"build_active_ms_s{st}"] = build.get(st, nan())
+    for col in ("tidy_before_test", "build_active_ms"):
+        out[col + "_mean"] = mean(out[f"{col}_s{st}"] for st in WORKSHOP_STATIONS)
+    out["build_active_ms_total"] = sum(build.values()) if build else nan()
+    out["paint_variety"] = len(set(final.values())) if final else nan()
+    out["paint_changes"] = choices - len(final) if final else nan()
+    return out
+
+
 PLANNING_COLS = (
     "checklist_opened",
     "checklist_opens",
@@ -759,7 +812,7 @@ PLANNING_COLS = (
     "blueprint_active_ms",
     "blueprint_ms",
     "aid_opened_before_building",
-    "ridge_fetched_before_walls",
+    "fetched_ridge_before_walls",
     "ms_to_ridge_fetch",
 )
 
@@ -772,7 +825,7 @@ def workshop_planning(sessions: list["Session"]) -> dict[str, Any]:
     - checklist_* / blueprint_*: opened (0/1), number of opens, time open (active, idle removed /
       wall-clock), an aid left open when the session ended counts until its end
     - aid_opened_before_building: 1 if an aid was opened before the first step at station 3
-    - ridge_fetched_before_walls: 1 if the ridge piece was taken from its sill before the walls
+    - fetched_ridge_before_walls: 1 if the ridge piece was taken from its sill before the walls
       step was done (0 if after it, or never while the walls were done)
     - ms_to_ridge_fetch: from arriving at station 3 to taking the ridge piece (missing if never)"""
     out: dict[str, Any] = {c: nan() for c in PLANNING_COLS}
@@ -818,10 +871,10 @@ def workshop_planning(sessions: list["Session"]) -> dict[str, Any]:
             out[f"{aid}_ms"] = wall[aid]
         out["aid_opened_before_building"] = int(first_aid is not None and (first_step is None or first_aid < first_step))
         if fetch is not None:
-            out["ridge_fetched_before_walls"] = int(walls is None or fetch["seq"] < walls)
+            out["fetched_ridge_before_walls"] = int(walls is None or fetch["seq"] < walls)
             out["ms_to_ridge_fetch"] = float(fetch["t"]) - float(enter3["t"])
         elif walls is not None:
-            out["ridge_fetched_before_walls"] = 0
+            out["fetched_ridge_before_walls"] = 0
         break  # station 3 is played once; a reload starts a new session
     return out
 
@@ -897,6 +950,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row.update(workshop_sanding(sessions))
     row.update(workshop_trainset(sessions))
     row.update(workshop_planning(sessions))
+    row.update(workshop_process(sessions))
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)
