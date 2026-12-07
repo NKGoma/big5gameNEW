@@ -1,0 +1,21 @@
+import { expect, test } from "@playwright/test";
+import { acceptConsent, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
+
+for (const day of [1, 2] as const) {
+  test(`F0: the app boots for day ${day}: consent, the day's intro line, the day, a saved session`, async ({
+    page,
+  }, testInfo) => {
+    const { study } = await openFestival(page, testInfo, { day });
+    await acceptConsent(page);
+    await expect(page.getByTestId("intro")).toHaveAttribute("data-day", String(day));
+    await page.getByRole("button", { name: "Begin" }).click();
+    await page.getByTestId("finish").click();
+    await expect(page.getByText(/saved|thank/i).first()).toBeVisible();
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    expectCleanLog(events);
+    const start = ofType(events, "session_start")[0]!;
+    expect(start.mode).toBe("F");
+    expect(start.payload).toMatchObject({ module: "festival", day });
+    expect(ofType(events, "day_start").map((e) => e.payload.day)).toEqual([day]);
+  });
+}

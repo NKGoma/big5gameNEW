@@ -28,6 +28,17 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        define: { __APP_VERSION__: JSON.stringify("test") },
+        test: {
+          name: "festival",
+          root: "./apps/festival",
+          environment: "jsdom",
+          include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
+          setupFiles: ["./test/setup.ts"],
+        },
+      },
+      {
+        plugins: [react()],
         test: {
           name: "ui-kit",
           root: "./packages/ui-kit",

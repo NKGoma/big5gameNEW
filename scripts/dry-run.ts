@@ -341,7 +341,8 @@ async function runBot(browser: Browser, spec: BotSpec, endpoint: string): Promis
 // ---------------------------------------------------------------------------------------------
 
 async function main(): Promise<void> {
-  if (appArg(process.argv.slice(2), { allowed: APPS }).includes("workshop")) {
+  // the festival dry run comes with its research deployment (milestone F8)
+  if (appArg(process.argv.slice(2), { allowed: APPS.filter((a) => a !== "festival") }).includes("workshop")) {
     const { workshopDryRun } = await import("./dry-run-workshop.ts");
     return workshopDryRun();
   }

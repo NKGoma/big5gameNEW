@@ -125,7 +125,11 @@ describe("buildSnapshot", () => {
   it("keeps sanding out of the residue: saw scraps only in scraps*, sanding scraps and the block reported apart", () => {
     const scraps = [
       ...[0, 1, 2, 3, 4, 5].map((id) => ({ id, loc: { at: (id < 4 ? "bin" : "bench") as "bin" | "bench", x: 1, y: 1 } })),
-      ...[6, 7, 8].map((id) => ({ id, loc: { at: (id === 6 ? "bin" : "floor") as "bin" | "floor", x: 1, y: 1 }, source: "sanding" as const })),
+      ...[6, 7, 8].map((id) => ({
+        id,
+        loc: { at: (id === 6 ? "bin" : "floor") as "bin" | "floor", x: 1, y: 1 },
+        source: "sanding" as const,
+      })),
     ];
     const snap = buildSnapshot(withTools({ sanding_block: at("bench") }, { scraps, scrapsSpawned: 9 }), sailboat, "leave", 0);
     expect(snap).toMatchObject({

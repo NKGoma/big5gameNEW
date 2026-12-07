@@ -1,0 +1,49 @@
+/* Lantern Festival — warm evening, water, paper lanterns. Tokens, buttons and the shared screens
+   come from @little-worlds/ui-kit/ui-kit.css (imported first in main.tsx).
+   Social and solo spots are equally inviting (PRD §11): same lighting, framing and distance. */
+
+:root {
+  --water: #2f6f86;
+  --water-2: #3f8aa0;
+  --dusk: #f4c98f;
+  --lantern: #ffcf70;
+}
+
+.screen--festival-intro {
+  background: radial-gradient(ellipse at 50% 15%, rgb(255 222 160 / 0.9), transparent 60%), linear-gradient(#fbe7c6, #f2c99a);
+}
+.intro {
+  max-width: 560px;
+  text-align: center;
+}
+.intro-line {
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.45;
+  margin: 0 0 32px;
+}
+
+.festival {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: linear-gradient(var(--water-2), var(--water));
+}
+.festival-stage {
+  position: absolute;
+  inset: 0;
+}
+.festival-overlay {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.festival-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.85);
+}

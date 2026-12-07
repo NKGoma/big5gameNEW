@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   EnvelopeModeSchema,
+  FestivalConfigSchema,
   ResearchConfigSchema,
   SafeIdSchema,
   WorkshopConfigSchema,
@@ -22,17 +23,51 @@ import {
   ToolPlaceSchema,
   WorkshopStepIdSchema,
 } from "./workshop.ts";
+import {
+  ActivityIdSchema,
+  BoatDesignSchema,
+  ButtonOrderSchema,
+  ConfigurationSchema,
+  DockIdSchema,
+  FestivalDaySchema,
+  OccupantIdSchema,
+  OpportunityKindSchema,
+  VillagerIdSchema,
+} from "./festival.ts";
 
 export const EVENT_SCHEMA_VERSION = 1 as const;
 
 export const MUSEUM_PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "end"] as const;
 export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] as const;
-export const PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "station", "walk", "festival", "end"] as const;
+/** Lantern Festival phases (both days; F0–F2 use intro, customize, afternoon, end). */
+export const FESTIVAL_PHASES = ["intro", "customize", "afternoon", "end"] as const;
+export const PHASES = [
+  "intro",
+  "rating",
+  "museum",
+  "opening",
+  "walkthrough",
+  "station",
+  "walk",
+  "festival",
+  "customize",
+  "afternoon",
+  "end",
+] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
 export type MuseumPhase = (typeof MUSEUM_PHASES)[number];
 export type WorkshopPhase = (typeof WORKSHOP_PHASES)[number];
-export const PHASES_BY_MODULE: Record<Module, readonly Phase[]> = { museum: MUSEUM_PHASES, workshop: WORKSHOP_PHASES };
+export type FestivalPhase = (typeof FESTIVAL_PHASES)[number];
+export const PHASES_BY_MODULE: Record<Module, readonly Phase[]> = {
+  museum: MUSEUM_PHASES,
+  workshop: WORKSHOP_PHASES,
+  festival: FESTIVAL_PHASES,
+};
+
+/** Map coordinates: x from 0 to 1 (the map width), y from 0 to MAP_HEIGHT, in map-width units. */
+const MapUnit = z.number().min(0).max(1);
+const Count = z.number().int().min(0);
 
 export const SLOT_COUNT = 6;
 
@@ -88,6 +123,15 @@ export const PayloadSchemas = {
         seed: z.number().int().min(0),
         appVersion: z.string(),
         config: WorkshopConfigSchema,
+      })
+      .strict(),
+    z
+      .object({
+        module: z.literal("festival"),
+        day: FestivalDaySchema,
+        seed: z.number().int().min(0),
+        appVersion: z.string(),
+        config: FestivalConfigSchema,
       })
       .strict(),
   ]),
@@ -223,6 +267,94 @@ export const PayloadSchemas = {
   /** The ridge piece moved (additive): the first move takes it from its sill shelf ("fetched"). */
   ridge_move: z.object({ stationId: z.literal(3), from: RidgePlaceSchema, to: RidgePlaceSchema.exclude(["sill"]) }).strict(),
 
+  // ---- Lantern Festival (festival PRD §8)
+  /**
+   * The day begins (after the intro). Additive: `spotOrder`, the left-to-right order of the three
+   * spots in every activity scene for this participant (seeded); `profile`, where the boat design
+   * came from ("customized" on day 1; "loaded" or "default" on day 2).
+   */
+  day_start: z
+    .object({
+      day: FestivalDaySchema,
+      spotOrder: z.array(ConfigurationSchema).length(3),
+      profile: z.enum(["customized", "loaded", "default"]),
+    })
+    .strict(),
+  /** The design the player sailed off with. Additive: time on the screen and the number of changes. */
+  boat_customize: BoatDesignSchema.extend({ ms: Ms, changes: Count }).strict(),
+  /**
+   * A destination chosen on the canal map. `destinationId` is a dock id or `canal:<x>,<y>` (a canal
+   * point, in thousandths of the map width). Additive: `travelMs`, fixed by the path length.
+   */
+  sail_to: z
+    .object({
+      destinationId: z.string().min(1).max(64),
+      source: z.enum(["tap", "keyboard"]),
+      pathLength: z.number().min(0),
+      travelMs: Ms,
+    })
+    .strict(),
+  dock_arrive: z.object({ dockId: DockIdSchema }).strict(),
+  dock_leave: z.object({ dockId: DockIdSchema }).strict(),
+  /**
+   * A spot chosen in an activity scene: an activity start, or (additive `midActivity`) a move to
+   * the solo spot during the activity. `occupantsIds`: who shares the spot with the player.
+   */
+  activity_spot_choose: z
+    .object({
+      activityId: ActivityIdSchema,
+      configuration: ConfigurationSchema,
+      occupantsIds: z.array(OccupantIdSchema).max(8),
+      midActivity: z.boolean(),
+    })
+    .strict(),
+  /** `configuration` is the spot the activity started at; additive: `switched`, active time. */
+  activity_complete: z
+    .object({
+      activityId: ActivityIdSchema,
+      configuration: ConfigurationSchema,
+      durationMs: Ms,
+      activeMs: Ms,
+      switched: z.boolean(),
+    })
+    .strict(),
+  contact_initiate: z.object({ villagerId: VillagerIdSchema, activityId: ActivityIdSchema }).strict(),
+  companion_join: z.object({ villagerId: VillagerIdSchema, by: z.enum(["player", "villager"]) }).strict(),
+  companion_leave: z.object({ villagerId: VillagerIdSchema, by: z.enum(["player", "villager"]) }).strict(),
+  /**
+   * A villager asks "Want some company?" (logged when shown: the opportunity is encountered).
+   * `deferredMs`: afternoon time the moment waited for a natural pause (≤ 20 s). Additive: who
+   * asks, and where the player was.
+   */
+  invitation_offer: z
+    .object({
+      inviteId: z.number().int().min(1).max(9),
+      villagerId: VillagerIdSchema,
+      buttonOrder: ButtonOrderSchema,
+      deferredMs: Ms,
+      where: z.enum(["map", "activity"]),
+    })
+    .strict(),
+  invitation_response: z.object({ inviteId: z.number().int().min(1).max(9), accepted: z.boolean(), latencyMs: Ms }).strict(),
+  // shared measurement primitives (packages/measurement), introduced by the festival (PRD §7)
+  /** An opportunity is available and on screen (≥ 50% visible); rates use these as denominators. */
+  opportunity_encountered: z
+    .object({
+      opportunityId: z.string().min(1).max(96),
+      kind: OpportunityKindSchema,
+      context: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])),
+    })
+    .strict(),
+  /** Every 1 s of active time on the canal map. Distances in map-width units. */
+  position_sample: z
+    .object({
+      x: MapUnit,
+      y: MapUnit,
+      nearestVillagerDist: z.number().min(0).nullable(),
+      villagersWithinR: Count,
+    })
+    .strict(),
+
   // ---- shared
   idle_start: Empty,
   idle_end: Empty,
@@ -245,6 +377,9 @@ export const SHARED_EVENT_TYPES = [
   "idle_end",
   "visibility_change",
   "session_end",
+  // measurement primitives any location may use (introduced by the festival, reused by the kite)
+  "opportunity_encountered",
+  "position_sample",
 ] as const satisfies readonly EventType[];
 
 export const WORKSHOP_EVENT_TYPES = [
@@ -275,10 +410,26 @@ export const WORKSHOP_EVENT_TYPES = [
   "ridge_move",
 ] as const satisfies readonly EventType[];
 
+export const FESTIVAL_EVENT_TYPES = [
+  "day_start",
+  "boat_customize",
+  "sail_to",
+  "dock_arrive",
+  "dock_leave",
+  "activity_spot_choose",
+  "activity_complete",
+  "contact_initiate",
+  "companion_join",
+  "companion_leave",
+  "invitation_offer",
+  "invitation_response",
+] as const satisfies readonly EventType[];
+
 /** Which location may log each event type ("shared": any). */
 export function moduleOfEventType(type: EventType): Module | "shared" {
   if ((SHARED_EVENT_TYPES as readonly string[]).includes(type)) return "shared";
   if ((WORKSHOP_EVENT_TYPES as readonly string[]).includes(type)) return "workshop";
+  if ((FESTIVAL_EVENT_TYPES as readonly string[]).includes(type)) return "festival";
   return "museum";
 }
 

@@ -10,17 +10,20 @@ export type Mode = z.infer<typeof ModeSchema>;
 /** Little Workshop has one mode (workshop PRD §9). */
 export const WorkshopModeSchema = z.literal("W");
 
+/** Lantern Festival has one mode for both days; the day is in the config (festival PRD §9). */
+export const FestivalModeSchema = z.literal("F");
+
 /** The `mode` of the event envelope: any location's mode. */
-export const EnvelopeModeSchema = z.enum(["A", "B", "C", "W"]);
+export const EnvelopeModeSchema = z.enum(["A", "B", "C", "W", "F"]);
 export type EnvelopeMode = z.infer<typeof EnvelopeModeSchema>;
 
 /** The location (app) a session belongs to; logged in `session_start.module`. */
-export const MODULES = ["museum", "workshop"] as const;
+export const MODULES = ["museum", "workshop", "festival"] as const;
 export const ModuleSchema = z.enum(MODULES);
 export type Module = z.infer<typeof ModuleSchema>;
 
 export function moduleOfMode(mode: EnvelopeMode): Module {
-  return mode === "W" ? "workshop" : "museum";
+  return mode === "W" ? "workshop" : mode === "F" ? "festival" : "museum";
 }
 
 export const DeviceClassSchema = z.enum(["desktop", "mobile"]);
@@ -84,6 +87,50 @@ export const WorkshopConfigSchema = z.object({
   completionRedirectUrl: z.string(),
 });
 export type WorkshopConfig = z.infer<typeof WorkshopConfigSchema>;
+
+/** Optional festival modules (festival PRD §5.4, §6.5): all P2, default off. */
+export const FestivalModulesSchema = z
+  .object({
+    echoes: z.boolean(),
+    compensation: z.boolean(),
+    conflicts: z.boolean(),
+  })
+  .strict();
+export type FestivalModules = z.infer<typeof FestivalModulesSchema>;
+
+/** Lantern Festival `research.config.json` (festival PRD §9). One file per day. */
+export const FestivalConfigSchema = z.object({
+  mode: FestivalModeSchema,
+  studyId: SafeIdSchema,
+  /** Day 1 (Extraversion) or day 2 (Agreeableness); `?day=` overrides it. */
+  day: z.union([z.literal(1), z.literal(2)]),
+  consentVersion: z.string().min(1),
+  showConsent: z.boolean(),
+  idleThresholdMs: z.number().int().positive(),
+  seedPolicy: z.enum(["participant", "session"]),
+  /** Day 1 afternoon length in active ms (TO VERIFY after the feasibility pilot; default 600000). */
+  afternoonMs: z.number().int().positive(),
+  /** Group decisions: wait before the group picks (default 6000). */
+  groupDecisionWaitMs: z.number().int().positive(),
+  /** Radius for "near others" in position samples, as a share of the map width (default 0.15). */
+  proximityRadius: z.number().positive().max(1),
+  /** Tokens to money (day 2; TO VERIFY). */
+  tokenRate: z.union([z.literal("TO_VERIFY"), z.number().positive()]),
+  modules: FestivalModulesSchema,
+  /**
+   * Development only (additive): the afternoon clock runs this many times faster, so a playtest or
+   * an e2e test can reach late moments quickly. Set by `?speed=` in debug-capable builds only;
+   * 1 in research (check-deploy refuses anything else). Logged with the config.
+   */
+  timeScale: z.number().positive().max(100).default(1),
+  allowedDevices: z.array(DeviceClassSchema).min(1),
+  logEndpoint: z.string(),
+  /** Base URL of `GET/PUT /profile/:studyId/:pid` (cosmetic boat design). Empty: no persistence. */
+  profileEndpoint: z.string(),
+  allowedOrigins: z.array(z.string()),
+  completionRedirectUrl: z.string(),
+});
+export type FestivalConfig = z.infer<typeof FestivalConfigSchema>;
 
 /**
  * Consent and debrief wording (`/public/consent.json`), supplied by the ethics board (TO VERIFY).

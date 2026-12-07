@@ -14,9 +14,10 @@
   "scripts": {
     "dev": "npm run dev -w @little-worlds/museum",
     "dev:workshop": "npm run dev -w @little-worlds/workshop",
+    "dev:festival": "npm run dev -w @little-worlds/festival",
     "dev:server": "npm run dev -w server",
-    "build": "npm run build -w @little-worlds/museum && npm run build -w @little-worlds/workshop",
-    "typecheck": "tsc -p packages/schema && tsc -p packages/measurement && tsc -p packages/ui-kit && tsc -p apps/museum && tsc -p apps/workshop && tsc -p server && tsc -p scripts && tsc -p apps/museum/e2e && tsc -p apps/workshop/e2e",
+    "build": "npm run build -w @little-worlds/museum && npm run build -w @little-worlds/workshop && npm run build -w @little-worlds/festival",
+    "typecheck": "tsc -p packages/schema && tsc -p packages/measurement && tsc -p packages/ui-kit && tsc -p apps/museum && tsc -p apps/workshop && tsc -p apps/festival && tsc -p server && tsc -p scripts && tsc -p apps/museum/e2e && tsc -p apps/workshop/e2e && tsc -p apps/festival/e2e",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

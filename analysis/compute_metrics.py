@@ -92,7 +92,29 @@ WORKSHOP_STATION_VARS = (
 WORKSHOP_SHORT_SESSION_MS = 120_000
 
 # Every event type the games can log (packages/schema/src/events.ts). A test keeps them in sync.
-KNOWN_TYPES = WORKSHOP_TYPES | frozenset(
+# Lantern Festival events (packages/schema FESTIVAL_EVENT_TYPES and the shared opportunity and
+# position events). The festival table comes with milestone F4 (day 1) and F6 (day 2); until then
+# festival sessions are recognized and kept apart from the other tables.
+FESTIVAL_TYPES = frozenset(
+    {
+        "day_start",
+        "boat_customize",
+        "sail_to",
+        "dock_arrive",
+        "dock_leave",
+        "activity_spot_choose",
+        "activity_complete",
+        "contact_initiate",
+        "companion_join",
+        "companion_leave",
+        "invitation_offer",
+        "invitation_response",
+        "opportunity_encountered",
+        "position_sample",
+    }
+)
+
+KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | frozenset(
     {
         "session_start",
         "device_info",
@@ -513,14 +535,15 @@ def compute_metrics(
 
 
 def session_modules(events: Iterable[dict[str, Any]]) -> dict[str, str]:
-    """Module of every session: session_start.module, else the envelope mode ("W" = workshop), else museum."""
+    """Module of every session: session_start.module, else the envelope mode ("W" = workshop,
+    "F" = festival), else museum."""
     out: dict[str, str] = {}
     for e in events:
         sid = e["sessionId"]
         if e["type"] == "session_start":
             out[sid] = e["payload"].get("module", "museum")
         elif sid not in out:
-            out[sid] = "workshop" if e.get("mode") == "W" else "museum"
+            out[sid] = {"W": "workshop", "F": "festival"}.get(e.get("mode"), "museum")
     return out
 
 

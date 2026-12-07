@@ -1,5 +1,17 @@
 # Changelog
 
+## Lantern Festival F0 — Scaffold
+
+- `apps/festival` (Vite, React 18, PixiJS 8): consent and debrief from the UI kit, the day's intro
+  line, an empty canal stage, Finish. `?day=1|2` picks the day; `?speed=` (development) speeds up
+  the afternoon clock.
+- Schema: mode `"F"`, module `festival`, `FestivalConfigSchema` (PRD §9), festival vocabulary
+  (docks, attractions, villagers, spot configurations, boat design), the day 1 event types, and
+  the shared `opportunity_encountered` and `position_sample`.
+- Tests: config and profile helpers, copy scan (praise, remarks on company, trait words),
+  no-`Math.random` scan; e2e boot for both days (`npm run test:e2e -- --app festival`).
+- `GUARDRAILS.md` and `OPEN_QUESTIONS.md`: a Lantern Festival section.
+
 ## Little Workshop — Final fixes
 
 - Feedback rule (PRD §5.7, synced): only required building steps get satisfying feedback. Making a

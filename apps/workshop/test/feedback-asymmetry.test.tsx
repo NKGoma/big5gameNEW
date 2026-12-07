@@ -156,7 +156,8 @@ describe("feedback asymmetry (PRD §5.7, guardrail 4)", () => {
       if (/animation\s*:\s*(?!none)/.test(body) || /transition\s*:/.test(body)) animated.push(m[1]!.trim());
     }
     expect(animated.length).toBeGreaterThan(5);
-    for (const sel of animated) expect(sel).not.toMatch(/hook|pegboard|bin|scrap|tin\b|tin-|sweep|shelf|cubby|request-|item-art|item-badge/);
+    for (const sel of animated)
+      expect(sel).not.toMatch(/hook|pegboard|bin|scrap|tin\b|tin-|sweep|shelf|cubby|request-|item-art|item-badge/);
   });
 
   it("making a requested item is voluntary and measured: the plain drop sound, no build, no animation (PRD §5.7)", () => {

@@ -289,3 +289,32 @@ Choices inside PRD §5.7 and §13, each the option that changes the player's beh
 | 5   | Careful-responding indicators in the questionnaire | Outside the game.                                                                                                                            |
 | 6   | Retest interval                                    | Study design; `seedPolicy: "participant"` keeps the station identical on retest.                                                             |
 | 7   | Consent and debrief text                           | `apps/workshop/public/consent.json` (placeholder; `check-deploy` refuses it).                                                                |
+
+## Lantern Festival
+
+Research decisions (`TO VERIFY` in `docs/lantern-festival-PRD.md` §16) and implementation choices
+made where the PRD is silent (PRD §0.4: the option that changes player behavior least).
+
+### Festival PRD §16 open questions
+
+| #   | Question                                                     | Where it lives now                                                                               |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| 1   | SVO payoffs, angle formula and cut-offs                      | Day 2 (F5): `apps/festival/data/svo-primary.json`.                                               |
+| 2   | Token exchange rate, bonus caps, budget                      | `tokenRate`: `"TO_VERIFY"` in `research.config.json`.                                            |
+| 3   | Delivery menu schedule and token values                      | Day 2 (F6): `apps/festival/data/delivery-menus.json`.                                            |
+| 4   | Intro lines (both days), villager lines at scheduled moments | `apps/festival/src/copy.ts` (`introDay1`, `introDay2`, and the moment lines from F2). TO VERIFY. |
+| 5   | Echoes in the main study or later; recording consent         | `modules.echoes` (off).                                                                          |
+| 6   | Ethics approval for real-money allocations and recordings    | Outside the game.                                                                                |
+| 7   | Afternoon length and number of moments after the pilot       | `afternoonMs` (600000, active time).                                                             |
+
+### Festival F0 (scaffold)
+
+| Point                         | Choice and reason                                                                                                                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mode and module               | One mode `"F"` for both days; `session_start` carries `module: "festival"` and `day`. Day from `research.config.json` `day`, overridden by `?day=1                                                                                                   | 2`. |
+| Phases                        | `intro`, `customize`, `afternoon`, `end` so far (day 2 phases come with F5).                                                                                                                                                                         |
+| Day 2 before F5               | Day 2 boots to its intro line and an empty canal stage with Finish, so the app runs for both days (F0 exit check). Development only.                                                                                                                 |
+| `timeScale` (additive config) | `?speed=n` (debug-capable builds only) runs the afternoon clock n times faster for playtests and e2e; logged in the config; 1 by default. The research build check (F8) must refuse anything but 1. Sailing and activity durations are never scaled. |
+| Renderer                      | PixiJS (WebGL) for water, boats and lights, mounted by `PixiStage`; it only reads game state and never logs. jsdom tests render the React overlay without the canvas.                                                                                |
+| Shared events                 | `opportunity_encountered` and `position_sample` are shared event types (any location may log them; the kite will).                                                                                                                                   |
+| Scripts                       | `--app festival` for e2e; check-deploy, dry run and the research build stay museum/workshop until F8.                                                                                                                                                |

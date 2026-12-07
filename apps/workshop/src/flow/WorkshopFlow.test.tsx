@@ -212,7 +212,9 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
     expect(screen.getByTestId("festival")).toBeTruthy();
     time.advance(60_000); // watching the finale, then reading it before Finish
     expect(session.activity.isActive()).toBe(true);
-    const idles = events().filter((e) => e.type === "idle_start" && e.seq > events().find((x) => x.type === "festival_start")!.seq);
+    const idles = events().filter(
+      (e) => e.type === "idle_start" && e.seq > events().find((x) => x.type === "festival_start")!.seq,
+    );
     expect(idles).toEqual([]);
   });
 

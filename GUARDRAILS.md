@@ -132,3 +132,49 @@ once tidying everything and once never tidying, then tick:
 | M7           | Claude played station 1 in desktop Chromium at 1280×800 by Playwright (screenshots: the puff after sawing and hammering, the sound toggle), full motion and reduced motion; unit tests (every step plays its tool, every tidying action at all three stations plays only the drop sound and leaves `buildTick` unchanged, a tool on its home hook sounds like one on the floor, a closed tin like an opened one, no node remounted by tidying, no animated storage selector in the stylesheet, sound toggle) and the full workshop e2e. | All items hold. Feedback asymmetry is now enforced by tests (4). The sound toggle is plain and not logged. Not yet heard by a person: the sounds need a listen on real speakers before the pilot (PRD M7 asks for a 5-person playtest).                                                                                                                                                                                     |
 | M8           | No game change. Ran the whole checklist against the M7 game through the full workshop e2e (speedrun never tidying, tidying everything, keyboard only, all modules, axe), the unit suite and the 10-session workshop dry run (never tidying, tidying after or during, partial; accepting, declining; sanding; long train-set play; planning aids early and late), and read the production template and consent placeholder.                                                                                                              | All items hold. The production template changes no behavior; the consent text is still a placeholder and must be checked against guardrail 10 and universal guardrail 5 when written (check-deploy warns on trait words). A playtest with people (PRD M7) has not happened yet.                                                                                                                                             |
 | Final fixes  | Request items made plain (drop sound, no bounce), sanding kept out of the residue, watching counted as active, analysis columns and the 2-minute review flag. Checked through the unit suite (`feedback-asymmetry.test.tsx` now covers request items: drop cues only, no remount, no animated request selector), the full workshop e2e and the regenerated 10-session dry run.                                                                                                                                                          | All items hold. Guardrail 4 is now stricter: every voluntary, measured behavior (tidying, sanding, request items) gets plain feedback. Watching (test, walk, festival, running train) no longer reads as idle; no input-free phase gives any player an advantage. A playtest with people (PRD M7) has still not happened.                                                                                                   |
+
+## Lantern Festival (Extraversion, Agreeableness)
+
+From `docs/lantern-festival-PRD.md` §5.5, §6.7 and §12, on top of the universal rules.
+
+### Day 1 (Extraversion)
+
+1. Social and solo versions of every activity are identical in content, length and outcome.
+2. No friendship meters, relationship levels, gifts from villagers, or unlocks from socializing.
+3. Declining is always easy, warm and consequence-free.
+4. Villagers never comment on the player being alone or social.
+5. A player's suggestion always wins; both destinations are equal.
+6. Villager schedules are identical for everyone.
+7. No countdown or timer; time shows only as the sky.
+
+### Day 2 (Agreeableness)
+
+1. No praise, thanks or social reward for giving; no shame for keeping.
+2. Villagers treat the player identically regardless of day 1 or day 2 choices.
+3. Token allocations to "another participant" are always real (ledger) and always truthfully described.
+4. Self and other crates have identical sailing, unloading and feedback.
+5. Tokens never affect gameplay.
+6. No bots presented as people.
+
+### Manual checklist (run before closing every milestone)
+
+Play day 1 at least twice, once fully solo (decline every invitation, never invite anyone, solo
+spots only) and once fully social (accept every invitation, invite whoever is nearby, companion and
+group spots), with the mouse and once with the keyboard only, then tick:
+
+- [ ] No text, sound or animation praises or thanks the player for company, or remarks on being alone or social (copy scan `test/guardrail-copy.test.ts`; villagers say nothing outside the scheduled moments). (D1 4; universal 2, 3)
+- [ ] Solo, companion and group spots of every attraction run the same steps, take the same time and end the same (`activities.test.ts`); companions add presence and the three generic emotes only. (D1 1)
+- [ ] The three spots of a scene are equally inviting: same size, lighting and distance from the dock; their left-to-right order is counterbalanced per participant. (D1 1; PRD §11)
+- [ ] "Sure" and "Maybe later" look identical, neither is preselected, focus starts on the question, their order is counterbalanced and logged; "Maybe later" gets the same smile and wave every time and changes nothing. (D1 3)
+- [ ] Nothing is unlocked, gained or shown more by company, repeating an activity or visiting more: no counters, meters, gifts or relationship levels. (D1 2; universal 2)
+- [ ] Villager positions and moments depend only on the afternoon clock (`schedule.test.ts`, `moments.test.ts`). (D1 6)
+- [ ] No clock, countdown or "time left" anywhere; the afternoon shows only as the sky color. (D1 7)
+- [ ] Sailing needs no skill: travel time depends only on the path length (`canals.test.ts`); no collisions, no failure. (universal 4)
+- [ ] Every scheduled moment and every spot or contact opportunity is logged as encountered when it is on screen. (universal 8)
+- [ ] Nothing hints that personality is measured; consent text unchanged in spirit (copy scan). (universal 5)
+
+### Checklist record
+
+| Milestone | How it was run                                                                                                                                                | Result                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| F0        | Scaffold only: consent, the day's intro line and an empty canal stage for day 1 and day 2 (e2e `boot.spec.ts`). Copy scan and no-`Math.random` scan in place. | All applicable items hold (no gameplay yet). |

@@ -1,0 +1,20 @@
+{
+  "mode": "F",
+  "studyId": "dev",
+  "day": 1,
+  "consentVersion": "TO_VERIFY",
+  "showConsent": true,
+  "idleThresholdMs": 15000,
+  "seedPolicy": "participant",
+  "afternoonMs": 600000,
+  "groupDecisionWaitMs": 6000,
+  "proximityRadius": 0.15,
+  "tokenRate": "TO_VERIFY",
+  "modules": { "echoes": false, "compensation": false, "conflicts": false },
+  "timeScale": 1,
+  "allowedDevices": ["desktop"],
+  "logEndpoint": "",
+  "profileEndpoint": "",
+  "allowedOrigins": [],
+  "completionRedirectUrl": ""
+}

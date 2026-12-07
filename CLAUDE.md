@@ -4,12 +4,12 @@ Read [`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) firs
 reference above all location PRDs: research question, design principles, universal guardrails,
 shared architecture and study design. Then read the PRD of the location you are working on.
 
-| Location                     | Trait                       | Spec                                                         | Code            | Status       |
-| ---------------------------- | --------------------------- | ------------------------------------------------------------ | --------------- | ------------ |
-| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum`   | M0–M8 done   |
-| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | `docs/lantern-festival-PRD.md`                               | —               | PRD to write |
-| Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                 | —               | PRD to write |
+| Location                     | Trait                       | Spec                                                           | Code            | Status       |
+| ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
+| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
+| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0 done      |
+| Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -82,6 +82,7 @@ scripts/                 shared tooling with --app museum|workshop: e2e runner +
 npm install
 npm run dev               # museum at http://localhost:5173/?mode=C&debug=1
 npm run dev:workshop      # workshop at http://localhost:5175/?debug=1
+npm run dev:festival      # festival at http://localhost:5177/?day=1&debug=1 (&speed=10 for a fast afternoon)
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
 npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for one

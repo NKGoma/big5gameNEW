@@ -46,7 +46,7 @@ export async function validateManifestFile(path: string): Promise<{ problems: st
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
-  if (appArg(argv).includes("workshop")) throw new Error("only the museum has an artwork manifest (--app museum)");
+  if (appArg(argv).some((a) => a !== "museum")) throw new Error("only the museum has an artwork manifest (--app museum)");
   const path = resolve(withoutAppArg(argv)[0] ?? join(root, "apps", "museum", "public", "artworks", "manifest.json"));
   const { problems, warnings } = await validateManifestFile(path);
   if (warnings.length > 0) {

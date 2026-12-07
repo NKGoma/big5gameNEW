@@ -212,7 +212,8 @@ export async function checkDeployDir(
 }
 
 async function main(): Promise<void> {
-  const [app] = appArg(process.argv.slice(2)) as [AppName];
+  // the festival's production checks come with its research deployment (milestone F8)
+  const [app] = appArg(process.argv.slice(2), { allowed: ["museum", "workshop"] }) as [AppName];
   const i = process.argv.indexOf("--public");
   const publicDir = resolve(i > 0 && process.argv[i + 1] ? process.argv[i + 1]! : join(root, "apps", app, "public"));
   const { errors, warnings } = await checkDeployDir(publicDir, process.env, app);
