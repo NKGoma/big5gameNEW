@@ -83,7 +83,9 @@ describe("the ridge piece (PRD §7.3)", () => {
       store.getState().moveRidge({ zone: "bench", x, y: 58 });
       const s = store.getState();
       const r = s.ridge as { x: number; y: number };
-      expect(layoutProblems({ tools: s.tools, scraps: [...s.scraps, { id: -1, loc: { at: "bench", ...r } }], reserved: [] })).toEqual([]);
+      expect(
+        layoutProblems({ tools: s.tools, scraps: [...s.scraps, { id: -1, loc: { at: "bench", ...r } }], reserved: [] }),
+      ).toEqual([]);
     }
     expect(ofType(makeStation(3, { ridge: true }).events(), "ridge_move")).toEqual([]);
   });
@@ -183,7 +185,9 @@ describe("the aids", () => {
     render(<AidView aid="checklist" store={planning} openItems={[REQUESTS[0]!]} onClose={() => undefined} />);
     const dialog = screen.getByRole("dialog", { name: "Checklist" });
     expect(document.activeElement).toBe(dialog);
-    const items = within(dialog).getAllByRole("listitem").map((li) => li.textContent);
+    const items = within(dialog)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
     expect(items.slice(0, PLAN_STEPS.length)).toEqual([...PLAN_STEPS]);
     expect(items[PLAN_STEPS.length]).toMatch(new RegExp(`^${REQUESTS[0]!.item}:`));
     expect(dialog.querySelector("svg")).toBeNull();
@@ -195,9 +199,11 @@ describe("the aids", () => {
     const onClose = vi.fn();
     render(<AidView aid="blueprint" store={planning} openItems={[]} onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Blueprint" });
-    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual(
-      PLAN_STEPS.map((s, i) => `${i + 1}${s}`),
-    );
+    expect(
+      within(dialog)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(PLAN_STEPS.map((s, i) => `${i + 1}${s}`));
     expect(dialog.querySelectorAll("svg").length).toBeGreaterThan(PLAN_STEPS.length);
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();

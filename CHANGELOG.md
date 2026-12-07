@@ -1,5 +1,17 @@
 # Changelog
 
+## Little Workshop M7 — Polish
+
+- Sound (synthesized, on by default, a speaker toggle in the bar): each building step plays its
+  tool's sound and a chime; a color choice, Test, the festival and the train set have their own.
+  Every placement, tidying included, plays the same plain drop sound; picking up is silent.
+- Building juice: the puff takes the look of the step's tool (sawdust, sparks, glints, paint),
+  400 ms; a requested item bounces when one of its steps is made. With reduced motion a step gives
+  the toy a still glow instead.
+- Tests: `test/feedback-asymmetry.test.tsx` (building versus tidying cues at all three stations,
+  identical drop sound everywhere, no remount on tidying, no animated storage in the stylesheet,
+  sound toggle).
+
 ## Little Workshop M6 — Planning aids (experimental, default off)
 
 - Planning aids (PRD §7.3, module `planningAids`, off in `research.config.json`): at station 3, two
@@ -9,7 +21,7 @@
   (one drag or the keyboard menu). No text, no failure.
 - Schema: `planning_aid_open`, `planning_aid_close` (`activeMs`, `ms`), `ridge_move`.
 - Analysis: `checklist_*` and `blueprint_*` kept apart, `aid_opened_before_building`,
-  `ridge_fetched_before_walls`, `ms_to_ridge_fetch`; missing unless the module was on.
+  `fetched_ridge_before_walls`, `ms_to_ridge_fetch`; missing unless the module was on.
 - Tests: ridge piece (early, late, settle, used up), aids store, screen, aid content, flow; e2e
   late fetch with both aids and axe.
 

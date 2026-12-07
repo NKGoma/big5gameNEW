@@ -613,7 +613,12 @@ test("Planning aids (PRD §7.3): at station 3 only; the roof waits for the ridge
   for (const aid of ["blueprint", "checklist"] as const) {
     await page.getByTestId(`aid-open-${aid}`).click();
     await expect(page.getByTestId(`aid-${aid}`)).toBeVisible();
-    expect(await new AxeBuilder({ page }).withTags(WCAG).analyze().then((r) => r.violations)).toEqual([]);
+    expect(
+      await new AxeBuilder({ page })
+        .withTags(WCAG)
+        .analyze()
+        .then((r) => r.violations),
+    ).toEqual([]);
     await page.getByTestId("aid-close").click();
     await expect(page.getByTestId(`aid-open-${aid}`)).toBeFocused();
   }

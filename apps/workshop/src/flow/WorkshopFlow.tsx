@@ -15,6 +15,7 @@ import { useWorkshop } from "../config/AppContext.tsx";
 import { projectForStation } from "../projects/projects.ts";
 import { NEXT_PROJECT_LABEL, StationScreen } from "../stations/StationScreen.tsx";
 import { createStationStore, type StationStore } from "../stations/store.ts";
+import { playCue } from "../ui/audio.ts";
 import { FESTIVAL_MS, FESTIVAL_REDUCED_MS, FestivalScreen } from "./FestivalScreen.tsx";
 import { WALK_MS, WALK_REDUCED_MS, WalkScreen } from "./WalkScreen.tsx";
 
@@ -82,6 +83,7 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       onStepComplete: arriveAfterWheels(trainSetOn ? trainset : null, id),
       // the ridge piece the roof needs (planning aids, PRD §7.3)
       ridge: planningOn && id === PLANNING_STATION,
+      feedback: playCue,
     });
 
   /** Arrival at a station: station_enter, then (module on) that station's request, before any building. */
@@ -110,6 +112,7 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       const handedOver = commitmentsOn ? commitments.getState().fulfilled() : [];
       session.logger.log("festival_start", { fulfilledRequests: handedOver });
       setStep({ kind: "festival", stores, canFinish: false, handedOver });
+      playCue({ kind: "festival" }); // the same for everyone
       window.setTimeout(
         () => setStep((s) => (s.kind === "festival" ? { ...s, canFinish: true } : s)),
         reduced ? FESTIVAL_REDUCED_MS : FESTIVAL_MS,

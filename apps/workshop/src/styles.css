@@ -261,10 +261,37 @@
   width: 0.7cqw;
   height: 0.7cqw;
   border-radius: 50%;
-  background: #e9c999;
+  background: var(--puff, #e9c999);
   opacity: 0;
-  animation: sawdust 520ms ease-out both;
+  animation: sawdust 400ms ease-out both;
   --a: calc(var(--i) * 45deg);
+}
+/* the puff takes the look of the step's tool: sawdust, warm sparks, metal glints, paint */
+.sawdust[data-tool="hammer"] {
+  --puff: #f3c35a;
+}
+.sawdust[data-tool="screwdriver"],
+.sawdust[data-tool="clamp"] {
+  --puff: #c9d2da;
+}
+.sawdust[data-tool="brush"] {
+  --puff: #f0a59a;
+}
+.sawdust[data-tool="brush"] span:nth-child(odd) {
+  --puff: #8fb7de;
+}
+/* a requested item gets the same bounce when one of its steps is made */
+.request-item-art {
+  display: contents;
+}
+.request-item-art.is-built > svg {
+  animation: build-bounce 380ms var(--ease);
+}
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 8px 10px;
 }
 @keyframes sawdust {
   0% {
@@ -538,6 +565,15 @@
   100% {
     opacity: 0;
     transform: translate(10px, -14px) scale(1.4);
+  }
+}
+
+@keyframes build-glow-still {
+  0% {
+    filter: brightness(1.1) drop-shadow(0 0 1cqw rgb(255 214 140 / 0.9));
+  }
+  100% {
+    filter: none;
   }
 }
 
@@ -1158,9 +1194,13 @@
   .villager {
     animation: none;
   }
-  .toy-body.is-built,
+  .request-item-art.is-built > svg,
   .sawdust span {
     animation: none;
+  }
+  /* building still answers, without movement: a brief warm glow on the toy (sound unchanged) */
+  .toy-body.is-built {
+    animation: build-glow-still 360ms steps(1) both;
   }
   .is-pulsing {
     animation: none;

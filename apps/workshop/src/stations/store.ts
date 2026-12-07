@@ -6,6 +6,7 @@ import type { ProjectDef, StepDef } from "../projects/projects.ts";
 import { SANDING_SCRAP_SPOTS, HOOKS, SCRAP_SPOTS, scrapRestPoint } from "./layout.ts";
 import { itemToolSpot, settleScrap, settleTool, usedToolSpot, type SettleScene } from "./settle.ts";
 import { STROKE_LOG_MS, sandingScrapsAfter } from "../modules/sanding/strokes.ts";
+import type { Cue } from "../ui/audio.ts";
 import { cleanStart, homeHook, type Point, type ScrapPlace, type StationTraceState, type ToolLoc } from "./types.ts";
 
 /** Where a dragged or keyboard-moved tool is put down. */
@@ -35,6 +36,8 @@ export interface StationView extends StationTraceState {
   anyPickup: boolean;
   /** Increments on every completed step (drives the building animation). */
   buildTick: number;
+  /** The tool of the last building step (its particles' look). */
+  lastBuildTool: ToolId | null;
   /** Sanding module (PRD §7.2): the one-time cue has been shown (the toy is finished). */
   sandingCue: boolean;
   /** Sanding strokes made on this station's toy. */
@@ -87,6 +90,11 @@ export interface StationDeps {
   ridge?: boolean;
   /** Called right after a building step completes, from the same handler (module events, M5). */
   onStepComplete?: (step: StepDef) => void;
+  /**
+   * Sound feedback (M7), from the handler of each action. Building gets its own cues; every
+   * placement, tidying included, gets the one plain "drop" cue (PRD §5.7).
+   */
+  feedback?: (cue: Cue) => void;
 }
 
 export function currentStep(s: Pick<StationView, "project" | "stepsDone">): StepDef | null {
@@ -126,6 +134,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
 
   return createStore<StationState>()((set, get) => {
     const locked = () => get().left || get().testing;
+    const cue = (c: Cue) => deps.feedback?.(c);
     /** Sanding strokes not logged yet, when the last sanding_stroke was logged, strokes since the block was picked up. */
     let pendingStrokes = 0;
     let lastStrokeLog = -Infinity;
@@ -139,8 +148,13 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
     };
 
     const completeStep = (step: StepDef) => {
+      cue({ kind: "build", tool: step.tool });
       logger.log("step_complete", { stationId, step: step.id, toolId: step.tool });
-      const patch: Partial<StationView> = { stepsDone: get().stepsDone + 1, buildTick: get().buildTick + 1 };
+      const patch: Partial<StationView> = {
+        stepsDone: get().stepsDone + 1,
+        buildTick: get().buildTick + 1,
+        lastBuildTool: step.tool,
+      };
       if (step.scraps) {
         const first = get().scrapsSpawned;
         const spots = SCRAP_SPOTS.slice(0, step.scraps);
@@ -183,6 +197,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       left: false,
       anyPickup: false,
       buildTick: 0,
+      lastBuildTool: null,
       sandingCue: false,
       sandStrokes: 0,
       sandingGlow: deps.sandingGlow ?? "faint",
@@ -214,6 +229,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           const loc = usedToolSpot(tool, target as Point, settleScene());
           set({ tools: { ...get().tools, [tool]: loc } });
           logger.log("tool_drop", { toolId: tool, stationId, to: loc.at, homeHook: false });
+          cue({ kind: "drop" });
           return;
         }
         const used =
@@ -231,9 +247,14 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           to: loc.at,
           homeHook: loc.at === "hook" && loc.hook === homeHook(tool),
         });
-        if (!used) return;
-        if (step.paint) set({ painting: true });
-        else completeStep(step);
+        if (!used) {
+          cue({ kind: "drop" });
+          return;
+        }
+        if (step.paint) {
+          set({ painting: true });
+          cue({ kind: "paint" });
+        } else completeStep(step);
       },
 
       restItemTool(tool) {
@@ -241,6 +262,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const loc = itemToolSpot(tool, settleScene());
         set({ tools: { ...get().tools, [tool]: loc } });
         logger.log("tool_drop", { toolId: tool, stationId, to: loc.at, homeHook: false });
+        cue({ kind: "build", tool }); // a step of a requested item (commitments)
       },
 
       returnTool(tool) {
@@ -253,6 +275,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const open = !get().tins[tin];
         set({ tins: { ...get().tins, [tin]: open } });
         logger.log("tin_toggle", { tin, stationId, open });
+        cue({ kind: "drop" }); // opening and closing sound the same
       },
 
       moveScrap(id, target) {
@@ -265,6 +288,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
             : settleScrap(id, target.zone, target, settleScene());
         set({ scraps: get().scraps.map((s) => (s.id === id ? { ...s, loc } : s)) });
         if (target.zone === "bin") logger.log("scrap_clear", { stationId, count: 1, method: "drag" });
+        cue({ kind: "drop" });
       },
 
       sweep(ids) {
@@ -276,6 +300,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const hitIds = new Set(hit.map((s) => s.id));
         set({ scraps: get().scraps.map((s) => (hitIds.has(s.id) ? { ...s, loc: binLoc } : s)) });
         logger.log("scrap_clear", { stationId, count: hit.length, method: "sweep" });
+        cue({ kind: "drop" });
       },
 
       choosePaint(part, color) {
@@ -288,7 +313,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           const step = currentStep(get());
           set({ painting: false });
           if (step?.paint) completeStep(step);
-        }
+        } else cue({ kind: "paint" });
       },
 
       canSand() {
@@ -326,6 +351,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const loc = settleScrap(RIDGE_ID, target.zone, target, settleScene());
         set({ ridge: { at: loc.at as "bench" | "floor", x: loc.x, y: loc.y } });
         logger.log("ridge_move", { stationId, from: r.at, to: loc.at as "bench" | "floor" });
+        cue({ kind: "drop" });
       },
 
       pressTest() {
@@ -335,6 +361,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
         const now = logger.now();
         set({ testPressedAt: now, testing: true });
         logger.log("test_pressed", { stationId });
+        cue({ kind: "test" });
         deps.logSnapshot(buildSnapshot(get(), project, "test", now));
       },
 

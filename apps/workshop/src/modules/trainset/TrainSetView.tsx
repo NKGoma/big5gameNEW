@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { useStore } from "zustand";
+import { playCue } from "../../ui/audio.ts";
 import type { Route, TrainSetStore } from "./store.ts";
 
 /**
@@ -194,7 +195,10 @@ export function TrainSetView({ store, onExit }: { store: TrainSetStore; onExit: 
             className="btn btn--large trainset-control"
             aria-pressed={running}
             data-testid="trainset-drive"
-            onClick={() => store.getState().act(running ? "stop" : "go")}
+            onClick={() => {
+              if (!running) playCue({ kind: "chuff" });
+              store.getState().act(running ? "stop" : "go");
+            }}
           >
             {running ? "Stop" : "Go"}
           </button>
@@ -211,7 +215,10 @@ export function TrainSetView({ store, onExit }: { store: TrainSetStore; onExit: 
             type="button"
             className="btn btn--large trainset-control"
             data-testid="trainset-horn"
-            onClick={() => store.getState().act("horn")}
+            onClick={() => {
+              playCue({ kind: "horn" });
+              store.getState().act("horn");
+            }}
           >
             Horn
           </button>

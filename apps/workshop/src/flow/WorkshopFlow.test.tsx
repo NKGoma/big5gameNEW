@@ -189,13 +189,7 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
     const types = events()
       .filter((e) => /^(planning_aid|ridge)_/.test(e.type))
       .map((e) => e.type);
-    expect(types).toEqual([
-      "planning_aid_open",
-      "planning_aid_close",
-      "planning_aid_open",
-      "planning_aid_close",
-      "ridge_move",
-    ]);
+    expect(types).toEqual(["planning_aid_open", "planning_aid_close", "planning_aid_open", "planning_aid_close", "ridge_move"]);
   });
 
   it("with the module off: Begin opens station 1, and no request ever opens", async () => {

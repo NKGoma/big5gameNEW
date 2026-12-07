@@ -7,7 +7,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Location                     | Trait                       | Spec                                                         | Code            | Status       |
 | ---------------------------- | --------------------------- | ------------------------------------------------------------ | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum`   | M0–M7 done   |
-| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` | M0–M6 done   |
+| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` | M0–M7 done   |
 | Lantern Festival (days 1–2)  | Extraversion, Agreeableness | `docs/lantern-festival-PRD.md`                               | —               | PRD to write |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                 | —               | PRD to write |
 
@@ -64,6 +64,7 @@ apps/workshop/           Little Workshop (Vite + React 18, dnd-kit, zustand)
                          railway view), planning (aids store, checklist and blueprint view)
   src/snapshot           pure snapshot builder (PRD §8)
   src/art                SVG tools, props and toys
+  src/ui                 synthesized sounds (cues: building vs one plain drop) and the sound toggle
   src/flow               consent -> intro [-> request] -> 3 stations with walks (WalkScreen) -> festival
                          (FestivalScreen) -> end
   e2e/                   Playwright tests (desktop)

@@ -25,6 +25,7 @@ import {
 import { useStore } from "zustand";
 import { PropsBin, ScrapPiece, TinOnShelf } from "./props.tsx";
 import { BinArt, RidgeArt, ScrapArt } from "../art/PropArt.tsx";
+import { SoundToggle } from "../ui/SoundToggle.tsx";
 import { ToolArt } from "../art/ToolArt.tsx";
 import { ToyArt } from "../art/ToyArt.tsx";
 import { TOOL_LABELS, tinLabel } from "../projects/projects.ts";
@@ -156,6 +157,7 @@ export function StationScreen({
           </p>
         )}
         <span className="workshop-bar-spacer" />
+        <SoundToggle />
         {done && s.testPressedAt === null && (
           <button type="button" className="btn btn--primary" onClick={startTest} data-testid="test">
             {s.project.testLabel}
@@ -241,7 +243,14 @@ function LiveScene({ store }: { store: StationStore }) {
     }
     if (item.kind === "ridge") {
       if (zone === null) return;
-      const to = zone === "bench" || zone === "toy" ? "bench" : zone === "floor" || zone === "bin" ? "floor" : fallZone(p) === "bench" ? "bench" : "floor";
+      const to =
+        zone === "bench" || zone === "toy"
+          ? "bench"
+          : zone === "floor" || zone === "bin"
+            ? "floor"
+            : fallZone(p) === "bench"
+              ? "bench"
+              : "floor";
       st.moveRidge({ zone: to, ...p });
       return;
     }
@@ -325,7 +334,7 @@ function LiveScene({ store }: { store: StationStore }) {
               data-smooth={smoothness(s.sandStrokes).toFixed(2)}
             >
               <ToyArt project={s.project} stage={s.stepsDone} paint={s.paint} />
-              {s.buildTick > 0 && <Sawdust />}
+              {s.buildTick > 0 && <BuildBurst tool={s.lastBuildTool} testId={tid("build-burst")} />}
             </div>
             {step && !s.painting && (
               <span className="step-badge" data-testid={tid("step-badge")} data-step={step.id} aria-hidden="true">
@@ -599,10 +608,13 @@ function DragGhost({ item, store }: { item: DragItem; store: StationStore }) {
   );
 }
 
-/** Building juice (PRD §5.7): a puff of sawdust when a step completes. Tidying never gets this. */
-function Sawdust() {
+/**
+ * Building juice (PRD §5.7): a puff when a step completes, in the look of the step's tool
+ * (sawdust, sparks, paint). Tidying never gets this: only `buildTick` mounts it.
+ */
+function BuildBurst({ tool, testId }: { tool: ToolId | null; testId: string | undefined }) {
   return (
-    <span className="sawdust" aria-hidden="true">
+    <span className="sawdust" data-tool={tool ?? undefined} data-testid={testId} aria-hidden="true">
       {Array.from({ length: 8 }, (_, i) => (
         <span key={i} style={{ "--i": i } as CSSProperties} />
       ))}
@@ -720,10 +732,10 @@ function MoveMenu({
         ? ridge
         : RIDGE_SILL
       : item.kind === "tool"
-      ? tools[item.tool].at === "hook"
-        ? HOOKS[(tools[item.tool] as { hook: number }).hook]!
-        : (tools[item.tool] as Point)
-      : (scraps.find((x) => x.id === item.id)?.loc ?? { x: 50, y: 50 });
+        ? tools[item.tool].at === "hook"
+          ? HOOKS[(tools[item.tool] as { hook: number }).hook]!
+          : (tools[item.tool] as Point)
+        : (scraps.find((x) => x.id === item.id)?.loc ?? { x: 50, y: 50 });
   const name = item.kind === "tool" ? TOOL_LABELS[item.tool] : item.kind === "ridge" ? "Ridge piece" : "Wood scrap";
   return (
     <div
