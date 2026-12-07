@@ -10,16 +10,23 @@ export async function startDay2(page: Page) {
   await page.getByTestId("disclosure-continue").click();
 }
 
-/** Fills the six manifests, picking the option with the most for "self" or for "other". */
-export async function fillManifests(page: Page, policy: "keep" | "give") {
+/**
+ * Fills the six manifests: the option with the most for "self" (keep) or for "other" (give), the
+ * most for both together (joint), or the middle option (middle).
+ */
+export async function fillManifests(page: Page, policy: "keep" | "give" | "joint" | "middle") {
   for (let k = 1; k <= 6; k++) {
     const dock = page.getByTestId("dock");
     await expect(dock).toHaveAttribute("data-order", String(k));
-    await expect(page.locator("#manifest-title")).toBeFocused();
+    // focus starts on the title (read from the document: side-by-side windows may not have the focus)
+    const title = page.locator("#manifest-title");
+    await expect.poll(() => title.evaluate((el) => el.ownerDocument.activeElement === el)).toBe(true);
     await expect(page.getByTestId("dispatch")).toBeDisabled(); // nothing preselected
-    const values = await page.locator(policy === "keep" ? ".value--self" : ".value--other").allTextContents();
-    const nums = values.map(Number);
-    const best = nums.indexOf(Math.max(...nums));
+    const self = (await page.locator(".value--self").allTextContents()).map(Number);
+    const other = (await page.locator(".value--other").allTextContents()).map(Number);
+    const score = (i: number) =>
+      policy === "keep" ? self[i]! : policy === "give" ? other[i]! : policy === "joint" ? self[i]! + other[i]! : -Math.abs(i - 4);
+    const best = self.map((_, i) => i).reduce((a, i) => (score(i) > score(a) ? i : a), 0);
     await page.getByTestId(`option-${best}`).check({ force: true });
     await page.getByTestId("dispatch").click();
   }
@@ -34,15 +41,18 @@ const attr = (page: Page, testId: string, name: string) =>
     .getAttribute(name, { timeout: 500 })
     .catch(() => null);
 
+export type DeliveryPolicy = "keep" | "give" | "alternate" | "near" | "most" | "rest-first";
+
 /**
  * Plays the deliveries until the parade ends, by a fixed policy: every crate for "you" (keep) or
- * for "another participant" (give), the nearest such crate on each menu. Returns the parade's
- * signature (the same for everyone).
+ * for "another participant" (give), the nearest such crate on each menu; "alternate" between the
+ * two; the "near" crate whoever it is for; the "most" tokens; or "rest-first" (rest by the water on
+ * the first menu, then near). Returns the parade's signature (the same for everyone).
  */
-export async function playDeliveries(page: Page, policy: "keep" | "give"): Promise<string> {
-  const want = policy === "keep" ? "self" : "other";
+export async function playDeliveries(page: Page, policy: DeliveryPolicy): Promise<string> {
   const rank = { near: 0, canal: 1, far: 2 } as Record<string, number>;
-  for (let guard = 0; guard < 2_000; guard++) {
+  let choices = 0;
+  for (let guard = 0; guard < 20_000; guard++) {
     await page.mouse.move(5 + (guard % 7), 5); // stay active
     const parade = page.getByTestId("parade");
     if (await parade.isVisible()) {
@@ -55,20 +65,50 @@ export async function playDeliveries(page: Page, policy: "keep" | "give"): Promi
       continue;
     }
     if (await page.getByTestId("menu").isVisible()) {
+      if (policy === "rest-first" && choices === 0) {
+        if (
+          await page
+            .getByTestId("rest")
+            .click({ timeout: 1_000 })
+            .then(
+              () => true,
+              () => false,
+            )
+        )
+          choices++;
+        continue;
+      }
+      const want =
+        policy === "keep"
+          ? "self"
+          : policy === "give"
+            ? "other"
+            : policy === "alternate"
+              ? choices % 2
+                ? "other"
+                : "self"
+              : null;
       const crates = page.locator('[data-testid^="crate-"]');
       const n = await crates.count();
       let best = -1;
-      let bestRank = 9;
+      let bestScore = -Infinity;
       for (let k = 0; k < n; k++) {
         const c = crates.nth(k);
-        if ((await c.getAttribute("data-beneficiary")) !== want) continue;
+        if (want && (await c.getAttribute("data-beneficiary")) !== want) continue;
         const r = rank[(await c.getAttribute("data-distance")) ?? "far"]!;
-        if (r < bestRank) [best, bestRank] = [k, r];
+        const score = policy === "most" ? Number(await c.getAttribute("data-tokens")) * 10 - r : -r;
+        if (score > bestScore) [best, bestScore] = [k, score];
       }
-      await page
-        .getByTestId(`crate-${best}`)
-        .click({ timeout: 1_000 })
-        .catch(() => {});
+      if (
+        await page
+          .getByTestId(`crate-${best}`)
+          .click({ timeout: 1_000 })
+          .then(
+            () => true,
+            () => false,
+          )
+      )
+        choices++;
       continue;
     }
     const sailing = await attr(page, "map", "data-sailing");

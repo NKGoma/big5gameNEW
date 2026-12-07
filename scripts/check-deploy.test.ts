@@ -6,7 +6,10 @@ import baseConfig from "../apps/museum/public/research.config.json" with { type:
 import baseConsent from "../apps/museum/public/consent.json" with { type: "json" };
 import workshopConfig from "../apps/workshop/public/research.config.json" with { type: "json" };
 import workshopConsent from "../apps/workshop/public/consent.json" with { type: "json" };
-import { checkDeploy, checkDeployDir } from "./check-deploy.ts";
+import festivalDay1 from "../apps/festival/deploy/day1/research.config.json" with { type: "json" };
+import festivalDay2 from "../apps/festival/deploy/day2/research.config.json" with { type: "json" };
+import festivalConsent from "../apps/festival/deploy/day1/consent.json" with { type: "json" };
+import { checkDeploy, checkDeployDir, checkFestival } from "./check-deploy.ts";
 
 const appsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps");
 const publicDir = join(appsDir, "museum", "public");
@@ -168,5 +171,73 @@ describe("check-deploy --app workshop", () => {
       config: { ...readyWorkshop.config, modules: { ...readyWorkshop.config.modules, planningAids: true } },
     });
     expect(aids.warnings.join("\n")).toMatch(/planningAids is on/);
+  });
+});
+
+describe("check-deploy: Lantern Festival (both days)", () => {
+  const shared = {
+    studyId: "fest1",
+    consentVersion: "ethics-2027-02",
+    logEndpoint: "https://log.example.org/events",
+    profileEndpoint: "https://log.example.org/profile",
+    allowedOrigins: ["https://game.example.org"],
+  };
+  const consent = { ...festivalConsent, version: "ethics-2027-02", placeholder: false };
+  const ready = () => ({
+    days: {
+      1: { config: { ...festivalDay1, ...shared, completionRedirectUrl: "https://platform.example/day1" }, consent },
+      2: {
+        config: {
+          ...festivalDay2,
+          ...shared,
+          completionRedirectUrl: "https://platform.example/day2",
+          tokenRate: 0.01,
+          tokenRateLabel: "1 penny per token",
+        },
+        consent,
+      },
+    } as Record<1 | 2, { config: Record<string, unknown>; consent: unknown }>,
+    env: {},
+  });
+
+  it("the shipped deploy folder is not ready, for the right reasons", async () => {
+    const { errors, warnings } = await checkDeployDir(join(appsDir, "festival", "deploy"), {}, "festival");
+    const text = errors.join("\n");
+    for (const day of [1, 2]) {
+      expect(text).toMatch(new RegExp(`day ${day}: studyId is "TO_VERIFY"`));
+      expect(text).toMatch(new RegExp(`day ${day}: profileEndpoint is "TO_VERIFY"`));
+      expect(text).toMatch(new RegExp(`day ${day}: consent.json is still the placeholder`));
+    }
+    expect(text).toMatch(/day 2: tokenRate is TO_VERIFY/);
+    expect(text).not.toMatch(/day 1: tokenRate/);
+    expect(warnings.join("\n")).toMatch(/data file still marked TO VERIFY/);
+  });
+
+  it("filled in, both days pass (with warnings for the defaults to confirm)", () => {
+    const { errors, warnings } = checkFestival(ready());
+    expect(errors).toEqual([]);
+    expect(warnings.join("\n")).toMatch(/afternoonMs is the PRD default/);
+    expect(warnings.join("\n")).toMatch(/cargoSpeedFactor is the default/);
+  });
+
+  it("refuses a sped-up clock, modules that are not built, a wrong day, and days that are not one study", () => {
+    const r = ready();
+    r.days[1].config = { ...r.days[1].config, timeScale: 4, modules: { echoes: true, compensation: false, conflicts: false } };
+    r.days[2].config = { ...r.days[2].config, day: 1, studyId: "other" };
+    const text = checkFestival(r).errors.join("\n");
+    expect(text).toMatch(/day 1: timeScale is 4/);
+    expect(text).toMatch(/day 1: modules echoes are on/);
+    expect(text).toMatch(/day 2: day is 1 in the day 2 folder/);
+    expect(text).toMatch(/studyId differs between day 1 and day 2/);
+  });
+
+  it("warns when both days share one completion link or keep no profile", () => {
+    const r = ready();
+    r.days[2].config = { ...r.days[2].config, completionRedirectUrl: "https://platform.example/day1" };
+    r.days[1].config = { ...r.days[1].config, profileEndpoint: "" };
+    r.days[2].config = { ...r.days[2].config, profileEndpoint: "" };
+    const { warnings } = checkFestival(r);
+    expect(warnings.join("\n")).toMatch(/same for both days/);
+    expect(warnings.join("\n")).toMatch(/profileEndpoint is empty/);
   });
 });

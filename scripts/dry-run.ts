@@ -3,7 +3,8 @@
  *
  *   npm run dry-run [-- --app museum]
  *
- * Museum only for now: the workshop bots come with the workshop's own dry run (workshop M8).
+ * `--app workshop` and `--app festival` run those locations' own dry runs (dry-run-workshop.ts,
+ * dry-run-festival.ts).
  *
  * Starts the Vite dev server and the log server on spare ports, plays 10 sessions in headless
  * Chromium (3 in Mode A, 3 in Mode B, 4 in Mode C; desktop and phone emulation), waits until every
@@ -341,8 +342,12 @@ async function runBot(browser: Browser, spec: BotSpec, endpoint: string): Promis
 // ---------------------------------------------------------------------------------------------
 
 async function main(): Promise<void> {
-  // the festival dry run comes with its research deployment (milestone F8)
-  if (appArg(process.argv.slice(2), { allowed: APPS.filter((a) => a !== "festival") }).includes("workshop")) {
+  const apps = appArg(process.argv.slice(2), { allowed: APPS });
+  if (apps.includes("festival")) {
+    const { festivalDryRun } = await import("./dry-run-festival.ts");
+    return festivalDryRun();
+  }
+  if (apps.includes("workshop")) {
     const { workshopDryRun } = await import("./dry-run-workshop.ts");
     return workshopDryRun();
   }

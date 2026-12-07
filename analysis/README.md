@@ -10,14 +10,16 @@ python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
 python3 -m unittest discover -s analysis                # tests (npm run test:analysis)
 ```
 
-Options: `--module museum|workshop` (default `museum`: which location's table to write; each
+Options: `--module museum|workshop|festival` (default `museum`: which location's table to write; each
 session's `session_start.module` says where it belongs, and sessions logged before the field
 existed are museum sessions; the number of sessions of the other location is reported on stderr),
 `--manifest` (default `apps/museum/public/artworks/manifest.json`: styles and complexity
 come from it, so use the manifest the study ran with) and `--complexity-split` (see below).
 
 `sample_data/` holds the output of `npm run dry-run`: 10 scripted bot sessions and their
-metrics table. It is synthetic and only shows that the pipeline works end to end.
+metrics table (`workshop_*` for `-- --app workshop`; `festival_*` for `-- --app festival`: 10 bots
+× 2 days, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`).
+It is synthetic and only shows that the pipeline works end to end.
 
 ## Input handling
 

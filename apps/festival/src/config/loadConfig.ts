@@ -23,3 +23,21 @@ export function resolveConfig(base: unknown, search: URLSearchParams, debugAllow
   }
   return out;
 }
+
+/**
+ * Debug-capable builds only: development switches written as words in the URL hash (`#day2`,
+ * `#debug`, `#speed4`, combined with "+"), for hosts that cannot pass a query string (a playtest
+ * page). They become the same parameters as `?day=2&debug=1&speed=4`; the query string wins.
+ * Participant builds ignore the hash.
+ */
+export function withHashSwitches(search: URLSearchParams, hash: string, debugAllowed: boolean): URLSearchParams {
+  const out = new URLSearchParams(search);
+  if (!debugAllowed) return out;
+  for (const word of hash.replace(/^#/, "").split("+")) {
+    const m = /^(day)([12])$|^(speed)(\d+(?:\.\d+)?)$|^(debug)$/.exec(word);
+    if (!m) continue;
+    const [key, value] = m[1] ? ["day", m[2]!] : m[3] ? ["speed", m[4]!] : ["debug", "1"];
+    if (!out.has(key)) out.set(key, value);
+  }
+  return out;
+}

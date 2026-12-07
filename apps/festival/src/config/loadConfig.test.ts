@@ -1,7 +1,7 @@
 import { DEFAULT_BOAT } from "@little-worlds/schema";
 import { describe, expect, it, vi } from "vitest";
 import baseConfig from "../../public/research.config.json";
-import { resolveConfig } from "./loadConfig.ts";
+import { resolveConfig, withHashSwitches } from "./loadConfig.ts";
 import { loadProfile, saveProfile } from "./profile.ts";
 
 const q = (s: string) => new URLSearchParams(s);
@@ -29,6 +29,19 @@ describe("festival config", () => {
     expect(resolveConfig(baseConfig, q("speed=10"), false).config.timeScale).toBe(1);
     expect(resolveConfig(baseConfig, q("speed=10"), true).config.timeScale).toBe(10);
     expect(() => resolveConfig(baseConfig, q("speed=0"), true)).toThrow(/speed/);
+  });
+});
+
+describe("hash switches (debug-capable builds only)", () => {
+  const q = (search: string, hash: string, allowed = true) =>
+    withHashSwitches(new URLSearchParams(search), hash, allowed).toString();
+  it("words in the hash become the development parameters; the query string wins", () => {
+    expect(q("", "#day2+debug+speed4")).toBe("day=2&debug=1&speed=4");
+    expect(q("day=1", "#day2")).toBe("day=1");
+    expect(q("pid=x", "#nothing+day3")).toBe("pid=x");
+  });
+  it("participant builds ignore the hash", () => {
+    expect(q("", "#day2+debug+speed4", false)).toBe("");
   });
 });
 

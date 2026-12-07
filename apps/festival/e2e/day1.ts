@@ -52,7 +52,7 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
   const goals = [...policy.goals];
   let invited = false;
   const followed = new Set<string>();
-  for (let guard = 0; guard < 2_000; guard++) {
+  for (let guard = 0; guard < 20_000; guard++) {
     await page.mouse.move(5 + (guard % 7), 5); // stay active
 
     // a finished goal counts at once, even if a moment covers it now

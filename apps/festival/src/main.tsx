@@ -2,7 +2,7 @@ import { ConfigError, ErrorScreen, fetchJson, parseConsent } from "@little-world
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { bootSession } from "./bootstrap.ts";
-import { resolveConfig } from "./config/loadConfig.ts";
+import { resolveConfig, withHashSwitches } from "./config/loadConfig.ts";
 import { loadProfile } from "./config/profile.ts";
 import "@little-worlds/ui-kit/ui-kit.css";
 import "./styles.css";
@@ -18,7 +18,10 @@ async function main(): Promise<void> {
       fetchJson(`${base}consent.json`),
     ]);
     const debugAllowed = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG === "true";
-    const { config, participantId, debug } = resolveConfig(rawConfig, new URLSearchParams(window.location.search), debugAllowed);
+    const search = withHashSwitches(new URLSearchParams(window.location.search), window.location.hash, debugAllowed);
+    // a new hash is a new playtest: start again with its switches (debug-capable builds only)
+    if (debugAllowed) window.addEventListener("hashchange", () => window.location.reload());
+    const { config, participantId, debug } = resolveConfig(rawConfig, search, debugAllowed);
     const consent = parseConsent(rawConsent, config.consentVersion);
     // day 2 sails the boat designed on day 1 (cosmetic only; PRD §4.1); anything else: the default
     const savedBoat = config.day === 2 && participantId ? await loadProfile(config, participantId) : null;

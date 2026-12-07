@@ -1,5 +1,16 @@
 # Changelog
 
+## Lantern Festival F8 — Research deployment
+
+- Production settings per day in `apps/festival/deploy/day1` and `day2` (TO VERIFY until filled
+  in); `check-deploy -- --app festival` checks both days together (one study, one log and profile
+  server, day 2's token rate, research clock, P2 modules off).
+- `build:research -- --app festival`: one participant build per day (`dist/day1`, `dist/day2`).
+- `dry-run -- --app festival`: 10 participants × 2 days against local servers, then the metrics
+  table, the delivery choices and the payout CSV in `analysis/sample_data/`.
+- `docs/DEPLOYMENT-festival.md`: settings, build, links, log and profile server, smoke test,
+  analysis, payouts, dry run.
+
 ## Lantern Festival F7 — Polish
 
 - Music: one soft synthesized loop, the same everywhere on both days, from "Begin" to the end; two

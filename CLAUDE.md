@@ -8,7 +8,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
 | Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F7 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F8 done   |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
@@ -85,11 +85,13 @@ apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
   src/flow               day 1: consent -> intro -> customize -> afternoon (finale and release at the end) -> end;
                          day 2: consent -> intro -> disclosure -> dock -> deliveries -> parade -> summary -> end
   e2e/                   Playwright tests (desktop)
+  deploy/                production settings per day (day1/, day2/: research.config.json + consent.json; TO_VERIFY)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas), festival_payouts.py (day 2 ledger -> payout CSV) + sample data
-scripts/                 shared tooling with --app museum|workshop: e2e runner + helpers (scripts/e2e),
-                         check-deploy, dry-run (dry-run-lib, dry-run-workshop); museum only: validate-manifest,
-                         make-placeholders; workshop only: build-research
+scripts/                 shared tooling with --app museum|workshop|festival: e2e runner + helpers (scripts/e2e),
+                         check-deploy, dry-run (dry-run-lib, dry-run-workshop, dry-run-festival), build-research
+                         (workshop, festival); museum only: validate-manifest, make-placeholders; festival only:
+                         festival-data
 ```
 
 ## Commands
@@ -106,10 +108,13 @@ npm run validate-manifest
 npm run test:analysis     # python3 -m unittest discover -s analysis
 npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
                           # -- --app workshop: 10 workshop bots -> workshop_{dryrun.ndjson,metrics.csv}
+                          # -- --app festival [--speed 4] [--parallel 3]: 10 bots x 2 days ->
+                          #    festival_{dryrun.ndjson,metrics.csv,choices.csv,payouts.csv}
 npm run festival-data     # regenerate apps/festival/data (SVO items, delivery menus); -- --check to verify
-npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop)
+npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop; -- --app festival: deploy/day1+day2)
 npm run build             # both apps -> apps/*/dist (development settings)
 npm run build:research -- --app workshop   # check-deploy on apps/workshop/deploy, then the participant build
+npm run build:research -- --app festival   # both days checked, then apps/festival/dist/day1 and dist/day2
 python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival [--choices c.csv]
 python3 analysis/festival_payouts.py server/data/<study>/*.ndjson --seed N [--rate R] -o payouts.csv
 ```

@@ -1,0 +1,28 @@
+{
+  "mode": "F",
+  "studyId": "TO_VERIFY",
+  "day": 1,
+  "consentVersion": "TO_VERIFY",
+  "showConsent": true,
+  "idleThresholdMs": 15000,
+  "seedPolicy": "participant",
+  "afternoonMs": 600000,
+  "activityWatchMs": 30000,
+  "deliveriesMs": 480000,
+  "groupDecisionWaitMs": 6000,
+  "cargoSpeedFactor": 0.208,
+  "proximityRadius": 0.15,
+  "tokenRate": "TO_VERIFY",
+  "tokenRateLabel": "TO_VERIFY",
+  "modules": {
+    "echoes": false,
+    "compensation": false,
+    "conflicts": false
+  },
+  "timeScale": 1,
+  "allowedDevices": ["desktop"],
+  "logEndpoint": "TO_VERIFY",
+  "profileEndpoint": "TO_VERIFY",
+  "allowedOrigins": ["TO_VERIFY"],
+  "completionRedirectUrl": "TO_VERIFY"
+}
