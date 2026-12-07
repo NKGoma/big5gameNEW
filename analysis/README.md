@@ -207,3 +207,34 @@ research team's setting; PRD §12 still says 3), `mostly_idle`, `missing_session
 `missing_snapshots` (a station was entered but has no leave snapshot, or the festival started
 without station 3's `end` snapshot). The `_mean` columns are unweighted and nothing is combined
 across variables: any weighting or composite is left to the analysis plan.
+
+## Lantern Festival (`--module festival`)
+
+One row per participant (day 1 and day 2 sessions together; festival PRD §13). Candidate variables
+only, never combined into one score. A rate whose opportunity never came is empty, not 0.
+
+Day 1 (Extraversion):
+
+| Column                                                  | Definition                                                                                                                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `d1_activity_starts`                                    | Spot choices at an attraction (not moves to the free spot)                                                                                                                     |
+| `company_seeking`                                       | Starts at the companion or group spot ÷ starts                                                                                                                                 |
+| `group_preference`                                      | Starts at the group spot ÷ starts (a group spot is always available)                                                                                                           |
+| `starts_with_companions`                                | Starts with a villager companion at any spot                                                                                                                                   |
+| `n_moves_to_free_spot`                                  | Moves to the free spot mid-activity                                                                                                                                            |
+| `contact_initiation`                                    | Villagers invited ÷ `contact_initiation` opportunities encountered (`n_contact_opportunities`)                                                                                 |
+| `invitation_acceptance`                                 | "Sure" ÷ invitations answered (`n_invitations`); `invitation_latency_ms` is the mean answer time                                                                               |
+| `speaking_up`                                           | Suggestions ÷ group decisions (`n_group_decisions`; experimental)                                                                                                              |
+| `group_follow_rate`                                     | `group_follow` true ÷ group decisions (exploratory)                                                                                                                            |
+| `gathering_choice`                                      | `group`, `alone` or `continued`                                                                                                                                                |
+| `finale_crowd`, `finale_distance_to_crowd`              | 1 if the lantern was released at the square; the straight distance to the square (map widths)                                                                                  |
+| `time_near_others`                                      | Share of position samples (map only, every second of active time) with ≥ 1 villager within `proximityRadius`                                                                   |
+| `active_ms_social`, `active_ms_solo`, `active_ms_quiet` | Active time in attraction runs at the companion or group spot, at the free spot (split where the player moved), and in quiet scenes; finished or left early (`activity_leave`) |
+| `time_share_*`                                          | The same as shares of their sum                                                                                                                                                |
+| `alr_social_solo`, `alr_quiet_solo`                     | ln((social + 1 s) / (solo + 1 s)) and ln((quiet + 1 s) / (solo + 1 s)); the 1 s zero replacement is TO VERIFY                                                                  |
+| Covariates                                              | `button_order`, `spot_order`, `moment_deferred_ms_mean`/`_max`, `activities_visited`, `customize_ms`, `quiet_completed`, `activities_completed`                                |
+
+Festival quality flags (for review): `short_session` (a session < 60 s), `mostly_idle`,
+`missing_session_end`, `seq_gap`, `multiple_sessions` (more than one session for the same day),
+`day1_incomplete` (a day 1 session without a lantern release), `time_scaled` (the afternoon was
+sped up, development only), `moment_late` (a scheduled moment waited more than 20 s).

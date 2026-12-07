@@ -20,8 +20,20 @@ export const COPY = {
   spotLabel: { solo: "Sit at the free spot", companion: "Sit beside one person", group: "Sit with three people" },
   moveToFreeSpot: "Move to the free spot",
   invite: (name: string) => `Invite ${name}`,
-  /** F2 placeholder for the sunset finale (F3). */
-  sunset: "The sun sets over the canals.",
+  /** TO VERIFY (PRD §5.3): two villagers can't decide; the pair comes from data/group-decisions.json. */
+  decisionLine: (a: string, b: string) => `${a} or ${b} next? We can't decide.`,
+  /** TO VERIFY (PRD §5.3 says "Let's try the garden!"; there is no garden, so the destination is named). */
+  decided: (x: string) => `Let's try the ${x}!`,
+  /** TO VERIFY (PRD §5.3). */
+  gatheringLine: "The lantern bell rings. Practice lanterns are going up at the square.",
+  gathering: { group: "Go to the square", alone: "Float one here", continued: "Carry on" },
+  /** The same line whether the player floats it with the group or alone. */
+  floating: "Your practice lantern drifts up into the sky.",
+  /** TO VERIFY (PRD §5.3). */
+  finaleLine: "The sun is setting. Where will you release your lantern?",
+  finale: { crowd: "At the square", quiet: "At a quiet dock" },
+  /** The release (identical for everyone). */
+  release: "Lanterns rise over the canals.",
   endAfternoonDebug: "End the afternoon (debug)",
   /** Day 2 is built from milestone F5; until then the day ends after the intro (development only). */
   day2NotYet: "The parade preparations open in a later version of this build.",

@@ -17,15 +17,20 @@ function playThrough(run: RunStore, advance: (ms: number) => void) {
 
 describe("matched configurations (PRD §5.2, guardrail D1 1)", () => {
   for (const { id } of ACTIVITY_DEFS) {
-    it(`${id}: the same steps, duration and outcome at the solo, companion and group spots`, () => {
-      const [solo, ...others] = CONFIGURATIONS.map((c) => activityPlan(id, c));
-      for (const p of others) {
-        expect(p.steps).toEqual(solo!.steps);
-        expect(Math.abs(p.nominalMs - solo!.nominalMs)).toBeLessThanOrEqual(solo!.nominalMs * 0.05);
-        expect(p.outcome).toBe(solo!.outcome);
+    it(`${id}: the same steps, duration and outcome at the solo, companion and group spots, at any watch length`, () => {
+      for (const watchMs of [5_000, 10_000, 30_000, 60_000, 120_000]) {
+        const [solo, ...others] = CONFIGURATIONS.map((c) => activityPlan(id, c, watchMs));
+        for (const p of others) {
+          expect(p.steps).toEqual(solo!.steps);
+          expect(Math.abs(p.nominalMs - solo!.nominalMs)).toBeLessThanOrEqual(solo!.nominalMs * 0.05);
+          expect(p.outcome).toBe(solo!.outcome);
+        }
+        expect(solo!.steps.filter((s) => s.kind === "watch" && s.linger).map((s) => (s as { ms: number }).ms)).toEqual([watchMs]);
       }
-      expect(solo!.nominalMs).toBeGreaterThanOrEqual(60_000);
-      expect(solo!.nominalMs).toBeLessThanOrEqual(90_000);
+      // at the default (30 s) every activity lasts about 60-90 s (PRD §5.2)
+      const nominal = activityPlan(id, "solo").nominalMs;
+      expect(nominal).toBeGreaterThanOrEqual(60_000);
+      expect(nominal).toBeLessThanOrEqual(90_000);
     });
 
     it(`${id}: played the same way, every spot logs the same completion and takes the same time`, () => {

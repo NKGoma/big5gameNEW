@@ -1,5 +1,5 @@
 import type { OpportunityTracker } from "@little-worlds/measurement";
-import type { Configuration, VillagerId } from "@little-worlds/schema";
+import type { ActivityId, Configuration, VillagerId } from "@little-worlds/schema";
 import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import type { Afternoon } from "../afternoon/store.ts";
@@ -15,7 +15,8 @@ import type { RunStore } from "./run.ts";
 const PLAYER_COLOR = "#3c6e8f";
 
 /**
- * An attraction (PRD §5.2): three equivalent spots side by side, in the participant's
+ * A scene at a dock. Quiet docks (PRD §5.2) show only their calm activity: no spots, nobody to
+ * invite. An attraction (PRD §5.2): three equivalent spots side by side, in the participant's
  * counterbalanced order (the same order for the keyboard), each the same size, lighting and
  * distance from the dock. The activity panel is the same whichever spot the player sits at.
  */
@@ -38,7 +39,7 @@ export function AttractionScene({
   const companions = useStore(s, (st) => st.companions);
   const nearby = s.getState().nearby();
   const heading = useRef<HTMLHeadingElement>(null);
-  const choosing = scene.run === null;
+  const choosing = scene.kind === "attraction" && scene.run === null;
 
   // focus starts on the scene's name: no spot is preselected, Enter chooses nothing
   useEffect(() => {
@@ -77,11 +78,13 @@ export function AttractionScene({
           <div className="activity-controls" />
         </div>
       )}
-      <div className="spots" ref={spotsRef} data-testid="spots" data-order={spotOrder.join(",")}>
-        {spotOrder.map((c) => (
-          <Spot key={c} configuration={c} afternoon={afternoon} run={scene.run} now={now} />
-        ))}
-      </div>
+      {scene.kind === "attraction" && (
+        <div className="spots" ref={spotsRef} data-testid="spots" data-order={spotOrder.join(",")}>
+          {spotOrder.map((c) => (
+            <Spot key={c} configuration={c} afternoon={afternoon} run={scene.run} now={now} />
+          ))}
+        </div>
+      )}
       <div className="scene-path">
         {nearby.map((id) => (
           <NearbyVillager
@@ -119,7 +122,7 @@ function Spot({
   const companions = s.getState().companions;
   const r = run ? run.getState() : null;
   const here = r?.configuration === configuration;
-  const regulars = SPOT_OCCUPANTS[scene.dock][configuration];
+  const regulars = SPOT_OCCUPANTS[scene.dock as ActivityId][configuration];
   const runMs = r ? now() - r.startedAt : 0;
   const ambient = r && !r.done;
   const canMoveHere = configuration === "solo" && r && !r.done && r.configuration !== "solo";

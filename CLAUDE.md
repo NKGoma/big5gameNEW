@@ -8,7 +8,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
 | Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F2 done   |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F3 done   |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
@@ -77,8 +77,9 @@ apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
   src/map                PixiJS stage and canal map (MapView: docks as buttons over the canvas)
   src/villagers          the 8 villagers and their fixed schedules
   src/activities         attraction steps (same at every spot), activity runs, scenes and art
-  src/afternoon          day 1 afternoon store (clock, moments, companions, samples), invitation dialog
-  src/flow               consent -> intro -> customize -> afternoon -> sunset (F2 placeholder) -> end
+  src/afternoon          day 1 afternoon store (clock, moments, companions, samples), dialogs for invitations,
+                         group decisions (data/group-decisions.json), the lantern bell and the sunset finale
+  src/flow               consent -> intro -> customize -> afternoon (finale and release at the end) -> end
   e2e/                   Playwright tests (desktop)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas) + sample data
@@ -104,7 +105,7 @@ npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryr
 npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop)
 npm run build             # both apps -> apps/*/dist (development settings)
 npm run build:research -- --app workshop   # check-deploy on apps/workshop/deploy, then the participant build
-python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival
 ```
 
 ## Definition of done (per milestone)

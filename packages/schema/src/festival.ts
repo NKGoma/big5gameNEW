@@ -15,6 +15,8 @@ export type ActivityId = z.infer<typeof ActivityIdSchema>;
 
 /** The two quiet docks (PRD §4.3): as pretty and as long-lasting as the attractions. */
 export const QUIET_DOCK_IDS = ["lily_pond", "willow_bend"] as const;
+export const QuietDockIdSchema = z.enum(QUIET_DOCK_IDS);
+export type QuietDockId = z.infer<typeof QuietDockIdSchema>;
 
 /** Every dock: the central square, the six attractions and the two quiet docks. */
 export const DOCK_IDS = ["square", ...ACTIVITY_IDS, ...QUIET_DOCK_IDS] as const;
@@ -57,6 +59,36 @@ export const ButtonOrderSchema = z.enum(["accept_first", "decline_first"]);
 export type ButtonOrder = z.infer<typeof ButtonOrderSchema>;
 
 /** Kinds of opportunity logged as encountered (GDD §6.8, PRD §7). */
-export const OPPORTUNITY_KINDS = ["spot_choice", "contact_initiation", "invitation"] as const;
+export const OPPORTUNITY_KINDS = [
+  "spot_choice",
+  "contact_initiation",
+  "invitation",
+  "group_decision",
+  "gathering",
+  "finale",
+] as const;
 export const OpportunityKindSchema = z.enum(OPPORTUNITY_KINDS);
 export type OpportunityKind = z.infer<typeof OpportunityKindSchema>;
+
+const AttractionPair = z.tuple([ActivityIdSchema, ActivityIdSchema]).refine(([a, b]) => a !== b, "two different attractions");
+
+/** `apps/festival/data/group-decisions.json` (PRD §5.3; TO VERIFY with the research team). */
+export const GroupDecisionsFileSchema = z
+  .object({
+    note: z.string(),
+    decisions: z
+      .array(
+        z
+          .object({
+            decisionId: z.number().int().min(1).max(9),
+            atMs: z.number().int().positive(),
+            villagers: z.tuple([VillagerIdSchema, VillagerIdSchema]),
+            pair: AttractionPair,
+            fallbacks: z.array(AttractionPair).min(1),
+          })
+          .strict(),
+      )
+      .length(3),
+  })
+  .strict();
+export type GroupDecisionDef = z.infer<typeof GroupDecisionsFileSchema>["decisions"][number];

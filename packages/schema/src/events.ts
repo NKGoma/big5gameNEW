@@ -24,6 +24,7 @@ import {
   WorkshopStepIdSchema,
 } from "./workshop.ts";
 import {
+  QuietDockIdSchema,
   ActivityIdSchema,
   BoatDesignSchema,
   ButtonOrderSchema,
@@ -39,8 +40,22 @@ export const EVENT_SCHEMA_VERSION = 1 as const;
 
 export const MUSEUM_PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "end"] as const;
 export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] as const;
-/** Lantern Festival phases (both days; F0–F2 use intro, customize, afternoon, end). */
-export const FESTIVAL_PHASES = ["intro", "customize", "afternoon", "end"] as const;
+/**
+ * Lantern Festival phases. Day 1: intro, customize, afternoon, finale, end. Day 2: intro,
+ * disclosure, dock, deliveries, parade, summary, end.
+ */
+export const FESTIVAL_PHASES = [
+  "intro",
+  "customize",
+  "afternoon",
+  "finale",
+  "disclosure",
+  "dock",
+  "deliveries",
+  "parade",
+  "summary",
+  "end",
+] as const;
 export const PHASES = [
   "intro",
   "rating",
@@ -52,6 +67,12 @@ export const PHASES = [
   "festival",
   "customize",
   "afternoon",
+  "finale",
+  "disclosure",
+  "dock",
+  "deliveries",
+  "parade",
+  "summary",
   "end",
 ] as const;
 export const PhaseSchema = z.enum(PHASES);
@@ -289,7 +310,8 @@ export const PayloadSchemas = {
   sail_to: z
     .object({
       destinationId: z.string().min(1).max(64),
-      source: z.enum(["tap", "keyboard"]),
+      /** Additive: `auto` when the game sails after a choice (gathering, sunset), not the player. */
+      source: z.enum(["tap", "keyboard", "auto"]),
       pathLength: z.number().min(0),
       travelMs: Ms,
     })
@@ -336,6 +358,76 @@ export const PayloadSchemas = {
     })
     .strict(),
   invitation_response: z.object({ inviteId: z.number().int().min(1).max(9), accepted: z.boolean(), latencyMs: Ms }).strict(),
+  /**
+   * Two villagers can't decide where to go next (PRD §5.3). `options`: the two attractions as shown,
+   * left to right; `pair` is the data file's order (suggestA = pair[0]). `fallback`: the player was
+   * at one of the usual pair, so the decision's fallback pair is used.
+   */
+  group_decision_offer: z
+    .object({
+      decisionId: z.number().int().min(1).max(9),
+      villagerIds: z.array(VillagerIdSchema).length(2),
+      pair: z.array(ActivityIdSchema).length(2),
+      options: z.array(ActivityIdSchema).length(2),
+      fallback: z.boolean(),
+      deferredMs: Ms,
+      where: z.enum(["map", "activity"]),
+    })
+    .strict(),
+  /** `none`: no suggestion within `groupDecisionWaitMs`; the group picked `destination` (seeded). */
+  group_decision_response: z
+    .object({
+      decisionId: z.number().int().min(1).max(9),
+      choice: z.enum(["suggestA", "suggestB", "none"]),
+      destination: ActivityIdSchema,
+      latencyMs: Ms,
+    })
+    .strict(),
+  /** Whether the player docked at the group's destination within the follow window (OPEN_QUESTIONS). */
+  group_follow: z.object({ decisionId: z.number().int().min(1).max(9), followed: z.boolean() }).strict(),
+  /** The lantern bell rings (PRD §5.3, 4:30). `order`: the three answers as shown, left to right. */
+  gathering_offer: z
+    .object({
+      deferredMs: Ms,
+      where: z.enum(["map", "activity"]),
+      order: z.array(z.enum(["group", "alone", "continued"])).length(3),
+    })
+    .strict(),
+  gathering_response: z.object({ joined: z.enum(["group", "alone", "continued"]), latencyMs: Ms }).strict(),
+  /** Sunset (PRD §5.3, 10:00): where will the player release their lantern? `order` as shown. */
+  finale_offer: z
+    .object({
+      deferredMs: Ms,
+      where: z.enum(["map", "activity"]),
+      order: z.array(z.enum(["crowd", "quiet"])).length(2),
+    })
+    .strict(),
+  /** Where the lantern was released. `distanceToCrowd`: straight distance to the square, in map widths. */
+  finale_position: z
+    .object({
+      position: z.enum(["crowd", "quiet"]),
+      dockId: DockIdSchema,
+      distanceToCrowd: z.number().min(0),
+      latencyMs: Ms,
+    })
+    .strict(),
+  /** A quiet dock's calm scene played to its end (PRD §4.2, §4.3). */
+  quiet_complete: z.object({ dockId: QuietDockIdSchema, durationMs: Ms, activeMs: Ms }).strict(),
+  /**
+   * An activity or quiet scene left before its end (analysis: time per configuration). `reason`:
+   * the player went back to the boat, floated a lantern at the bell, or the sun set.
+   */
+  activity_leave: z
+    .object({
+      sceneId: z.union([ActivityIdSchema, QuietDockIdSchema]),
+      configuration: ConfigurationSchema,
+      durationMs: Ms,
+      activeMs: Ms,
+      switched: z.boolean(),
+      stepIndex: z.number().int().min(0),
+      reason: z.enum(["back", "gathering", "sunset"]),
+    })
+    .strict(),
   // shared measurement primitives (packages/measurement), introduced by the festival (PRD §7)
   /** An opportunity is available and on screen (≥ 50% visible); rates use these as denominators. */
   opportunity_encountered: z
@@ -423,6 +515,15 @@ export const FESTIVAL_EVENT_TYPES = [
   "companion_leave",
   "invitation_offer",
   "invitation_response",
+  "group_decision_offer",
+  "group_decision_response",
+  "group_follow",
+  "gathering_offer",
+  "gathering_response",
+  "finale_offer",
+  "finale_position",
+  "quiet_complete",
+  "activity_leave",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

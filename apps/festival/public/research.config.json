@@ -7,10 +7,17 @@
   "idleThresholdMs": 15000,
   "seedPolicy": "participant",
   "afternoonMs": 600000,
+  "activityWatchMs": 30000,
+  "deliveriesMs": 480000,
   "groupDecisionWaitMs": 6000,
+  "cargoSpeedFactor": 0.208,
   "proximityRadius": 0.15,
   "tokenRate": "TO_VERIFY",
-  "modules": { "echoes": false, "compensation": false, "conflicts": false },
+  "modules": {
+    "echoes": false,
+    "compensation": false,
+    "conflicts": false
+  },
   "timeScale": 1,
   "allowedDevices": ["desktop"],
   "logEndpoint": "",

@@ -110,6 +110,19 @@ export const FestivalConfigSchema = z.object({
   seedPolicy: z.enum(["participant", "session"]),
   /** Day 1 afternoon length in active ms (TO VERIFY after the feasibility pilot; default 600000). */
   afternoonMs: z.number().int().positive(),
+  /**
+   * Day 1: length of the passive watching part of each activity (its closing scene: the lantern
+   * glowing, the boat bobbing, the ducks), in ms. TO VERIFY after the feel playtest; default 30000.
+   * Steps stay identical across spots at any value.
+   */
+  activityWatchMs: z.number().int().min(5_000).max(120_000).default(30_000),
+  /**
+   * Day 2: speed of the loaded cargo boat as a share of the day 1 sailing speed (TO VERIFY), set so
+   * that near, canal and far docks take about 20, 35 and 50 s on the day 1 map. Default 0.208.
+   */
+  cargoSpeedFactor: z.number().positive().max(1).default(0.208),
+  /** Day 2: active time for deliveries between the trading dock and sunset (default 480000). */
+  deliveriesMs: z.number().int().positive().default(480_000),
   /** Group decisions: wait before the group picks (default 6000). */
   groupDecisionWaitMs: z.number().int().positive(),
   /** Radius for "near others" in position samples, as a share of the map width (default 0.15). */

@@ -50,7 +50,8 @@ test("F1: customize the boat, then sail by click, by keyboard and by tapping the
   expect(sails[0]).toEqual(["lanterns", "tap"]);
   expect(sails[1]).toEqual(["picnic", "keyboard"]);
   expect(sails[2]![0]).toMatch(/^canal:/);
-  expect(ofType(events, "dock_arrive").map((e) => e.payload.dockId)).toEqual(["square", "lanterns", "picnic"]);
+  // the last arrival: the boat sails itself to the square for the sunset release
+  expect(ofType(events, "dock_arrive").map((e) => e.payload.dockId)).toEqual(["square", "lanterns", "picnic", "square"]);
   expect(ofType(events, "dock_leave").map((e) => e.payload.dockId)).toEqual(["square", "lanterns", "picnic"]);
 });
 

@@ -1,9 +1,9 @@
-import type { ActivityId } from "@little-worlds/schema";
+import type { SceneId } from "./activities.ts";
 import type { CSSProperties } from "react";
 import type { StepDef } from "./activities.ts";
 
 export interface ArtProgress {
-  activityId: ActivityId;
+  activityId: SceneId;
   steps: readonly StepDef[];
   stepIndex: number;
   tapsDone: number;
@@ -42,6 +42,8 @@ export function ActivityArt(p: ArtProgress) {
       {p.activityId === "lanterns" && <LanternArt {...p} />}
       {p.activityId === "boat_pond" && <PondArt {...p} />}
       {p.activityId === "picnic" && <PicnicArt {...p} />}
+      {p.activityId === "lily_pond" && <LilyArt {...p} />}
+      {p.activityId === "willow_bend" && <WillowArt {...p} />}
     </svg>
   );
 }
@@ -140,6 +142,69 @@ function PicnicArt(p: ArtProgress) {
           </g>
         ))}
       {crumbs && [0, 1, 2, 3, 4].map((k) => <circle key={k} cx={90 + k * 35} cy={52 + (k % 2) * 4} r="2" fill="#d9b47a" />)}
+    </g>
+  );
+}
+
+const WATCH_FILL: Record<string, string> = {
+  frogs: "#6aa84f",
+  dragonflies: "#5b8fd6",
+  fish: "#e8904c",
+  lilies: "#f3a6c8",
+  heron: "#9aa7b0",
+  reeds: "#a7a35a",
+  clouds: "#ffffff",
+  reflections: "#bfe3ef",
+};
+
+/** Lily pond (quiet dock): petals drift, something to watch, rings on the water. */
+function LilyArt(p: ArtProgress) {
+  const { passed, at } = where(p);
+  const petals = passed("petals") ? 3 : at === "petals" ? p.tapsDone : 0;
+  const what = p.choices["watch_what"];
+  const rings = (at === "ripple" && p.tapsDone > 0) || passed("ripple");
+  const evening = at === "evening" || p.done;
+  return (
+    <g>
+      <rect x="0" y="0" width="320" height="170" fill={evening ? "#c9b6d8" : "#cfe8d8"} />
+      <ellipse cx="160" cy="110" rx="150" ry="55" fill="#7fb8a8" />
+      {[60, 130, 230, 270].map((x, k) => (
+        <ellipse key={x} cx={x} cy={100 + (k % 2) * 25} rx="18" ry="7" fill="#5c9a5a" />
+      ))}
+      {[0, 1, 2].slice(0, petals).map((k) => (
+        <circle key={k} cx={110 + k * 45} cy={95 + (k % 2) * 12} r="5" fill="#f7c6d9" />
+      ))}
+      {what && (passed("watch_what") || at === "look") && <circle cx="200" cy="85" r="9" fill={WATCH_FILL[what]} />}
+      {rings && [14, 26, 38].map((r) => <circle key={r} cx="160" cy="115" r={r} fill="none" stroke="#e6f4f0" strokeWidth="2" />)}
+    </g>
+  );
+}
+
+/** Willow bend (quiet dock): branches part, something to watch, a still evening. */
+function WillowArt(p: ArtProgress) {
+  const { passed, at } = where(p);
+  const parted = passed("branches") ? 3 : at === "branches" ? p.tapsDone : 0;
+  const what = p.choices["watch_what"];
+  const rings = (at === "leaf" && p.tapsDone > 0) || passed("leaf");
+  const evening = at === "evening" || p.done;
+  return (
+    <g>
+      <rect x="0" y="0" width="320" height="170" fill={evening ? "#d8bfa8" : "#dbeadf"} />
+      <rect x="0" y="110" width="320" height="60" fill="#86b6c4" />
+      {[0, 1, 2, 3, 4, 5].map((k) => (
+        <path
+          key={k}
+          d={`M${40 + k * 48 - (k < 3 ? parted * 6 : -parted * 6)} 0 q -8 60 4 120`}
+          stroke="#7fa66a"
+          strokeWidth="6"
+          fill="none"
+        />
+      ))}
+      {what && (passed("watch_what") || at === "look") && <circle cx="160" cy="70" r="10" fill={WATCH_FILL[what]} />}
+      {rings &&
+        [14, 26].map((r) => (
+          <ellipse key={r} cx="160" cy="135" rx={r * 1.6} ry={r / 2} fill="none" stroke="#e6f4f0" strokeWidth="2" />
+        ))}
     </g>
   );
 }

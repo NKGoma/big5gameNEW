@@ -1,13 +1,16 @@
-import type { ActivityId, Configuration } from "@little-worlds/schema";
+import { QUIET_DOCK_IDS, type ActivityId, type Configuration, type QuietDockId } from "@little-worlds/schema";
+
+/** An attraction, or a quiet dock's calm scene. */
+export type SceneId = ActivityId | QuietDockId;
 
 /** One step of an activity: taps on one button, a choice among options, or a short scene to watch. */
 export type StepDef =
   | { kind: "tap"; id: string; label: string; taps: number }
   | { kind: "choose"; id: string; label: string; options: readonly { id: string; label: string }[] }
-  | { kind: "watch"; id: string; ms: number };
+  | { kind: "watch"; id: string; ms: number; linger?: true };
 
 export interface ActivityDef {
-  id: ActivityId;
+  id: SceneId;
   steps: readonly StepDef[];
   /** What the player ends with, the same in every configuration. */
   outcome: string;
@@ -18,7 +21,7 @@ export interface ActivityDef {
  * identical at the solo, companion and group spots (guardrail D1 1). Watch steps are the natural
  * pauses where a scheduled moment may appear.
  */
-export const ACTIVITY_DEFS: readonly ActivityDef[] = [
+export const ACTIVITY_DEFS: readonly (ActivityDef & { id: ActivityId })[] = [
   {
     id: "lanterns",
     steps: [
@@ -40,7 +43,7 @@ export const ACTIVITY_DEFS: readonly ActivityDef[] = [
         ],
       },
       { kind: "watch", id: "decorate", ms: 12_000 },
-      { kind: "watch", id: "glow", ms: 28_000 },
+      { kind: "watch", id: "glow", ms: 30_000, linger: true },
     ],
     outcome: "a paper lantern",
   },
@@ -48,12 +51,12 @@ export const ACTIVITY_DEFS: readonly ActivityDef[] = [
     id: "boat_pond",
     steps: [
       { kind: "tap", id: "paddle_out", label: "Paddle", taps: 4 },
-      { kind: "watch", id: "glide_out", ms: 9_000 },
+      { kind: "watch", id: "glide_out", ms: 10_000 },
       { kind: "tap", id: "turn", label: "Turn at the marker", taps: 1 },
-      { kind: "watch", id: "turning", ms: 3_000 },
+      { kind: "watch", id: "turning", ms: 4_000 },
       { kind: "tap", id: "paddle_back", label: "Paddle", taps: 4 },
-      { kind: "watch", id: "glide_back", ms: 9_000 },
-      { kind: "watch", id: "bob", ms: 34_000 },
+      { kind: "watch", id: "glide_back", ms: 10_000 },
+      { kind: "watch", id: "bob", ms: 30_000, linger: true },
     ],
     outcome: "the toy boat back at the jetty",
   },
@@ -74,7 +77,7 @@ export const ACTIVITY_DEFS: readonly ActivityDef[] = [
         ],
       },
       { kind: "watch", id: "eat", ms: 10_000 },
-      { kind: "watch", id: "ducks", ms: 28_000 },
+      { kind: "watch", id: "ducks", ms: 30_000, linger: true },
       { kind: "tap", id: "crumbs", label: "Toss crumbs", taps: 2 },
       { kind: "watch", id: "ducks_eat", ms: 12_000 },
     ],
@@ -82,11 +85,68 @@ export const ACTIVITY_DEFS: readonly ActivityDef[] = [
   },
 ];
 
+/**
+ * The quiet docks' calm scenes (PRD §4.2–4.3): as pretty and as long-lasting as the attractions,
+ * built the same way (a few taps, a choice, short scenes, the closing watch scene), no spots.
+ */
+export const QUIET_DEFS: readonly (ActivityDef & { id: QuietDockId })[] = [
+  {
+    id: "lily_pond",
+    steps: [
+      { kind: "tap", id: "petals", label: "Float a petal", taps: 3 },
+      { kind: "watch", id: "drift", ms: 8_000 },
+      {
+        kind: "choose",
+        id: "watch_what",
+        label: "Watch",
+        options: [
+          { id: "frogs", label: "Frogs" },
+          { id: "dragonflies", label: "Dragonflies" },
+          { id: "fish", label: "Fish" },
+          { id: "lilies", label: "Lilies" },
+        ],
+      },
+      { kind: "watch", id: "look", ms: 15_000 },
+      { kind: "tap", id: "ripple", label: "Touch the water", taps: 2 },
+      { kind: "watch", id: "rings", ms: 4_000 },
+      { kind: "watch", id: "evening", ms: 30_000, linger: true },
+    ],
+    outcome: "a quiet while by the lily pond",
+  },
+  {
+    id: "willow_bend",
+    steps: [
+      { kind: "tap", id: "branches", label: "Part the branches", taps: 3 },
+      { kind: "watch", id: "sway", ms: 8_000 },
+      {
+        kind: "choose",
+        id: "watch_what",
+        label: "Watch",
+        options: [
+          { id: "heron", label: "The heron" },
+          { id: "reeds", label: "The reeds" },
+          { id: "clouds", label: "The clouds" },
+          { id: "reflections", label: "Reflections" },
+        ],
+      },
+      { kind: "watch", id: "look", ms: 15_000 },
+      { kind: "tap", id: "leaf", label: "Drop a leaf", taps: 2 },
+      { kind: "watch", id: "float", ms: 4_000 },
+      { kind: "watch", id: "evening", ms: 30_000, linger: true },
+    ],
+    outcome: "a quiet while under the willow",
+  },
+];
+
+export function isQuietDock(id: string): id is QuietDockId {
+  return (QUIET_DOCK_IDS as readonly string[]).includes(id);
+}
+
 /** The attractions open on day 1 in this build (F4 adds Music, Painting, Railway). */
 export const OPEN_ACTIVITIES: readonly ActivityId[] = ACTIVITY_DEFS.map((a) => a.id);
 
-export function activityDef(id: ActivityId): ActivityDef {
-  const d = ACTIVITY_DEFS.find((a) => a.id === id);
+export function activityDef(id: SceneId): ActivityDef {
+  const d = ACTIVITY_DEFS.find((a) => a.id === id) ?? QUIET_DEFS.find((a) => a.id === id);
   if (!d) throw new Error(`activity ${id} is not built yet`);
   return d;
 }
@@ -115,22 +175,31 @@ export function emoteAt(ms: number, seat: number): Emote | null {
 }
 
 export interface ActivityPlan {
-  activityId: ActivityId;
+  activityId: SceneId;
   steps: readonly StepDef[];
   /** Scripted watch time plus the nominal time for taps and choices. */
   nominalMs: number;
   outcome: string;
 }
 
+/** The default length of each activity's closing watch scene (`config.activityWatchMs`). */
+export const DEFAULT_ACTIVITY_WATCH_MS = 30_000;
+
 /**
  * What the player does at a spot. The configuration changes who sits nearby, never the plan: the
- * function ignores it on purpose, and activities.test.ts checks the result is identical.
+ * function ignores it on purpose, and activities.test.ts checks the result is identical. The
+ * closing watch scene (`linger`) lasts `watchMs` (`config.activityWatchMs`), the same everywhere.
  */
-export function activityPlan(id: ActivityId, _configuration: Configuration): ActivityPlan {
+export function activityPlan(
+  id: SceneId,
+  _configuration: Configuration,
+  watchMs: number = DEFAULT_ACTIVITY_WATCH_MS,
+): ActivityPlan {
   const def = activityDef(id);
+  const steps = def.steps.map((s) => (s.kind === "watch" && s.linger ? { ...s, ms: watchMs } : s));
   let nominalMs = 0;
-  for (const s of def.steps) nominalMs += s.kind === "watch" ? s.ms : s.kind === "tap" ? s.taps * TAP_MS : CHOOSE_MS;
-  return { activityId: id, steps: def.steps, nominalMs, outcome: def.outcome };
+  for (const s of steps) nominalMs += s.kind === "watch" ? s.ms : s.kind === "tap" ? s.taps * TAP_MS : CHOOSE_MS;
+  return { activityId: id, steps, nominalMs, outcome: def.outcome };
 }
 
 /**

@@ -73,7 +73,7 @@ WORKSHOP_TYPES = frozenset(
         "snapshot",
     }
 )
-MODULES = ("museum", "workshop")
+MODULES = ("museum", "workshop", "festival")
 WORKSHOP_STATIONS = (1, 2, 3)
 # Residue variables computed per station (suffix _s1.._s3) and as the mean over the stations
 # that were left (suffix _mean; workshop PRD section 12: "per station and mean").
@@ -93,10 +93,18 @@ WORKSHOP_SHORT_SESSION_MS = 120_000
 
 # Every event type the games can log (packages/schema/src/events.ts). A test keeps them in sync.
 # Lantern Festival events (packages/schema FESTIVAL_EVENT_TYPES and the shared opportunity and
-# position events). The festival table comes with milestone F4 (day 1) and F6 (day 2); until then
-# festival sessions are recognized and kept apart from the other tables.
+# position events). Day 1 variables from F3; day 2 variables come with F5 and F6.
 FESTIVAL_TYPES = frozenset(
     {
+        "group_decision_offer",
+        "group_decision_response",
+        "group_follow",
+        "gathering_offer",
+        "gathering_response",
+        "finale_offer",
+        "finale_position",
+        "quiet_complete",
+        "activity_leave",
         "day_start",
         "boat_customize",
         "sail_to",
@@ -158,6 +166,9 @@ FLAG_NO_MUSEUM = "no_museum_open"  # Mode B/C without museum_open (left before o
 FLAG_INCOMPLETE = "incomplete_ratings"  # Mode A/B with fewer ratings than artworks
 FLAG_MANIFEST = "manifest_version_mismatch"  # logged manifestVersion differs from --manifest
 FLAG_THUMBS = "archive_not_all_seen"  # Mode B/C: archive opened, but not every thumbnail was in view
+FLAG_DAY1_INCOMPLETE = "day1_incomplete"  # festival: a day 1 session without a lantern release (finale_position)
+FLAG_TIME_SCALED = "time_scaled"  # festival: the afternoon clock was sped up (?speed=, development only)
+FLAG_MOMENT_LATE = "moment_late"  # festival: a scheduled moment waited more than 20 s (another dialog was open)
 FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station entered without a leave snapshot, or the festival without station 3's end snapshot
 
 
@@ -569,6 +580,8 @@ def compute_module_metrics(
         rows = [participant_row(evs, manifest, complexity_split) for _, evs in sorted(by_participant.items())]
     elif module == "workshop":
         rows = [workshop_row(evs) for _, evs in sorted(by_participant.items())]
+    elif module == "festival":
+        rows = [festival_row(evs) for _, evs in sorted(by_participant.items())]
     else:
         raise ValueError(f"unknown module {module!r}")
     return pd.DataFrame(rows)
@@ -1035,6 +1048,179 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         flags.append(FLAG_MULTI)
     if any(st not in leave for st in entered) or (festival and not end_snapshot):
         flags.append(FLAG_MISSING_SNAPSHOTS)
+    row["quality_flags"] = ";".join(flags)
+    return row
+
+
+# --------------------------------------------------------------------------------------------
+# Lantern Festival (festival PRD section 13). Candidate variables only: never combined into one
+# score. Day 1 (Extraversion) from F3; day 2 (Agreeableness) from F5/F6.
+
+VILLAGER_IDS = frozenset({"aki", "bea", "cal", "dina", "emil", "fen", "gio", "hal"})
+QUIET_DOCK_IDS = frozenset({"lily_pond", "willow_bend"})
+# Zero replacement for the log-ratios of time per configuration (TO VERIFY, OPEN_QUESTIONS F3)
+FESTIVAL_LOGRATIO_ZERO_MS = 1_000.0
+FESTIVAL_MAX_DEFER_MS = 20_000
+FESTIVAL_SHORT_SESSION_MS = 60_000
+
+
+def festival_day(s: Session) -> int | None:
+    for e in s.events:
+        if e["type"] == "session_start":
+            return e["payload"].get("day")
+        if e["type"] == "day_start":
+            return e["payload"]["day"]
+    return None
+
+
+def festival_config_times(s: Session) -> dict[str, float]:
+    """(start t, start configuration) segments of each attraction run, split where the player moved
+    to the free spot. Returns active ms per configuration (solo / companion / group) and quiet."""
+    out = {"solo": 0.0, "companion": 0.0, "group": 0.0, "quiet": 0.0}
+    switches = [float(e["t"]) for e in s.events if e["type"] == "activity_spot_choose" and e["payload"]["midActivity"]]
+    for e in s.events:
+        p = e["payload"]
+        if e["type"] == "quiet_complete" or (e["type"] == "activity_leave" and p["sceneId"] in QUIET_DOCK_IDS):
+            out["quiet"] += float(p["activeMs"])
+            continue
+        if e["type"] not in ("activity_complete", "activity_leave"):
+            continue
+        t1 = float(e["t"])
+        t0 = t1 - float(p["durationMs"])
+        cut = next((t for t in switches if t0 < t <= t1), None) if p["switched"] else None
+        if cut is None:
+            out[p["configuration"]] += s.active_ms_between(t0, t1)
+        else:
+            out[p["configuration"]] += s.active_ms_between(t0, cut)
+            out["solo"] += s.active_ms_between(cut, t1)
+    return out
+
+
+def festival_day1(sessions: list[Session]) -> dict[str, Any]:
+    """Day 1 candidate variables (PRD section 13). Rates whose opportunity never came are empty."""
+    evs = [e for s in sessions for e in s.events]
+
+    def of(t: str) -> list[dict[str, Any]]:
+        return [e["payload"] for e in evs if e["type"] == t]
+
+    row: dict[str, Any] = {}
+    starts = [p for p in of("activity_spot_choose") if not p["midActivity"]]
+    n = len(starts)
+    row["d1_activity_starts"] = n
+    row["company_seeking"] = sum(p["configuration"] != "solo" for p in starts) / n if n else nan()
+    row["group_preference"] = sum(p["configuration"] == "group" for p in starts) / n if n else nan()
+    row["starts_with_companions"] = sum(any(o in VILLAGER_IDS for o in p["occupantsIds"]) for p in starts)
+    row["n_moves_to_free_spot"] = sum(1 for p in of("activity_spot_choose") if p["midActivity"])
+    row["activities_completed"] = len(of("activity_complete"))
+    row["activities_visited"] = len({p["activityId"] for p in starts})
+    row["quiet_completed"] = len(of("quiet_complete"))
+
+    opps = {p["opportunityId"] for p in of("opportunity_encountered") if p["kind"] == "contact_initiation"}
+    row["n_contact_opportunities"] = len(opps)
+    row["n_contacts_initiated"] = len(of("contact_initiate"))
+    row["contact_initiation"] = row["n_contacts_initiated"] / len(opps) if opps else nan()
+
+    inv = of("invitation_response")
+    row["n_invitations"] = len(inv)
+    row["invitation_acceptance"] = sum(p["accepted"] for p in inv) / len(inv) if inv else nan()
+    row["invitation_latency_ms"] = mean(float(p["latencyMs"]) for p in inv)
+
+    dec = of("group_decision_response")
+    row["n_group_decisions"] = len(dec)
+    row["speaking_up"] = sum(p["choice"] != "none" for p in dec) / len(dec) if dec else nan()
+    fol = of("group_follow")
+    row["group_follow_rate"] = sum(p["followed"] for p in fol) / len(fol) if fol else nan()
+
+    gat = of("gathering_response")
+    row["gathering_choice"] = gat[0]["joined"] if gat else None
+    fin = of("finale_position")
+    row["finale_crowd"] = int(fin[0]["position"] == "crowd") if fin else nan()
+    row["finale_distance_to_crowd"] = float(fin[0]["distanceToCrowd"]) if fin else nan()
+
+    samples = of("position_sample")
+    row["time_near_others"] = sum(p["villagersWithinR"] >= 1 for p in samples) / len(samples) if samples else nan()
+
+    t = {"solo": 0.0, "companion": 0.0, "group": 0.0, "quiet": 0.0}
+    for s in sessions:
+        for k, v in festival_config_times(s).items():
+            t[k] += v
+    social = t["companion"] + t["group"]
+    total = social + t["solo"] + t["quiet"]
+    row["active_ms_social"] = social
+    row["active_ms_solo"] = t["solo"]
+    row["active_ms_quiet"] = t["quiet"]
+    for k, v in (("social", social), ("solo", t["solo"]), ("quiet", t["quiet"])):
+        row[f"time_share_{k}"] = v / total if total > 0 else nan()
+    z = FESTIVAL_LOGRATIO_ZERO_MS
+    row["alr_social_solo"] = math.log((social + z) / (t["solo"] + z)) if total > 0 else nan()
+    row["alr_quiet_solo"] = math.log((t["quiet"] + z) / (t["solo"] + z)) if total > 0 else nan()
+
+    # covariates
+    offers = of("invitation_offer")
+    row["button_order"] = offers[0]["buttonOrder"] if offers else None
+    deferred = [float(p["deferredMs"]) for t_ in ("invitation_offer", "group_decision_offer", "gathering_offer", "finale_offer") for p in of(t_)]
+    row["moment_deferred_ms_mean"] = mean(deferred)
+    row["moment_deferred_ms_max"] = max(deferred) if deferred else nan()
+    cust = of("boat_customize")
+    row["customize_ms"] = float(cust[0]["ms"]) if cust else nan()
+    day_starts = of("day_start")
+    row["spot_order"] = ",".join(day_starts[0]["spotOrder"]) if day_starts else None
+    return row
+
+
+def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
+    by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_session[e["sessionId"]].append(e)
+    sessions = sorted(
+        (Session.build(sid, evs) for sid, evs in by_session.items()),
+        key=lambda s: (s.events[0]["wall"], s.session_id),
+    )
+    by_day: dict[int | None, list[Session]] = defaultdict(list)
+    for s in sessions:
+        by_day[festival_day(s)].append(s)
+    first = sessions[0].events[0]
+    starts = [e for s in sessions for e in s.events if e["type"] == "session_start"]
+    row: dict[str, Any] = {
+        "study_id": first["studyId"],
+        "participant_id": first["participantId"],
+        "days": "|".join(str(d) for d in sorted(d for d in by_day if d is not None)),
+        "n_sessions": len(sessions),
+        "first_wall": first["wall"],
+        "app_version": starts[0]["payload"]["appVersion"] if starts else None,
+        "seed": starts[0]["payload"]["seed"] if starts else None,
+    }
+    row.update(festival_day1(by_day.get(1, [])))
+    for d in (1, 2):
+        ss = by_day.get(d, [])
+        row[f"d{d}_total_ms"] = sum(s.total_ms() for s in ss) if ss else nan()
+        row[f"d{d}_active_ms"] = sum(s.active_ms() for s in ss) if ss else nan()
+    all_events = [e for s in sessions for e in s.events]
+    row["n_idle_periods"] = sum(1 for e in all_events if e["type"] == "idle_start")
+    pointers = sorted({e["payload"]["pointerType"] for e in all_events if e["type"] == "device_info"})
+    row["device_pointer_type"] = "|".join(pointers) if pointers else None
+
+    flags: list[str] = []
+    total_ms = sum(s.total_ms() for s in sessions)
+    active_ms = sum(s.active_ms() for s in sessions)
+    if any(s.total_ms() < FESTIVAL_SHORT_SESSION_MS for s in sessions):
+        flags.append(FLAG_SHORT)
+    if total_ms > 0 and (total_ms - active_ms) / total_ms > MAX_IDLE_SHARE:
+        flags.append(FLAG_IDLE)
+    if any(s.last_end is None for s in sessions):
+        flags.append(FLAG_NO_END)
+    if not all(s.seq_ok() for s in sessions):
+        flags.append(FLAG_SEQ_GAP)
+    if any(len(ss) > 1 for ss in by_day.values()):
+        flags.append(FLAG_MULTI)
+    if by_day.get(1) and not any(e["type"] == "finale_position" for s in by_day[1] for e in s.events):
+        flags.append(FLAG_DAY1_INCOMPLETE)
+    if any(float(e["payload"]["config"].get("timeScale", 1)) != 1 for e in starts):
+        flags.append(FLAG_TIME_SCALED)
+    if any(
+        e["type"].endswith("_offer") and float(e["payload"].get("deferredMs", 0)) > FESTIVAL_MAX_DEFER_MS for e in all_events
+    ):
+        flags.append(FLAG_MOMENT_LATE)
     row["quality_flags"] = ";".join(flags)
     return row
 

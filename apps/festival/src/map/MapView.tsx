@@ -25,6 +25,8 @@ export function MapView({
   onDock,
   others,
   daylight,
+  lanterns,
+  dusk,
   reducedMotion,
   hideDocks = false,
   children,
@@ -36,6 +38,8 @@ export function MapView({
   onDock: (dock: DockId, source: "tap" | "keyboard") => void;
   others?: MapSceneDeps["others"];
   daylight?: MapSceneDeps["daylight"];
+  lanterns?: MapSceneDeps["lanterns"];
+  dusk?: MapSceneDeps["dusk"];
   reducedMotion: boolean;
   /** While a scene covers the map, its dock buttons leave the Tab order. */
   hideDocks?: boolean;
@@ -57,6 +61,8 @@ export function MapView({
         boat: () => boat.getState().position(),
         others,
         daylight,
+        lanterns,
+        dusk,
         reducedMotion,
         onWaterTap: (p) => {
           if (covered.current) return; // a scene is open over the map

@@ -9,9 +9,13 @@ export interface MapSceneDeps {
   /** The player's boat, read every frame. */
   boat: () => Point;
   /** Other boats on the water (villagers), read every frame. */
-  others?: () => { id: string; at: Point; color: string }[];
+  others?: () => readonly { id: string; at: Point; color: string }[];
   /** 0 at the start of the afternoon, 1 at sunset: the only sign of time (PRD §5.1, no countdown). */
   daylight?: () => number;
+  /** Lanterns of the sunset release (empty before it), read every frame. */
+  lanterns?: () => readonly { id: string; at: Point; rise: number; player: boolean }[];
+  /** 0 by day, 1 at dusk (the sunset finale). */
+  dusk?: () => number;
   reducedMotion: boolean;
   /** A tap on the water, in map units. */
   onWaterTap: (p: Point) => void;
@@ -147,9 +151,15 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
   const shimmer = new Graphics();
   world.addChild(shimmer);
 
-  // the sky: a warm veil that deepens towards sunset
+  // the sky: a warm veil that deepens towards sunset, then dusk
   const sky = new Graphics();
   app.stage.addChild(sky);
+  // the release: every lantern rises the same way (above the sky veil, so they glow at dusk)
+  const lanternLayer = new Graphics();
+  const lanternWorld = new Container();
+  lanternWorld.addChild(lanternLayer);
+  app.stage.addChild(lanternWorld);
+  const playerLantern = hexNumber(LANTERN_HEX[deps.design.lanternColor]);
 
   let last = deps.boat();
   const lastOther = new Map<string, Point>();
@@ -200,8 +210,27 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
       .clear()
       .rect(0, 0, app.screen.width, app.screen.height)
       .fill({ color: 0xff9a4d, alpha: 0.05 + d * 0.28 });
+    const dusk = Math.min(1, Math.max(0, deps.dusk?.() ?? 0));
+    if (dusk > 0) sky.rect(0, 0, app.screen.width, app.screen.height).fill({ color: 0x2b2f5c, alpha: dusk * 0.45 });
+
+    lanternLayer.clear();
+    for (const l of deps.lanterns?.() ?? []) {
+      // with reduced motion the lanterns hang still, halfway up
+      const rise = deps.reducedMotion ? 0.5 : l.rise;
+      const x = l.at.x * K + (deps.reducedMotion ? 0 : Math.sin(t / 900 + l.at.x * 40) * 6 * rise);
+      const y = (l.at.y - rise * 0.22) * K;
+      const color = l.player ? playerLantern : 0xffcf70;
+      lanternLayer
+        .circle(x, y, 16)
+        .fill({ color, alpha: 0.3 })
+        .roundRect(x - 6, y - 8, 12, 16, 4)
+        .fill(color);
+    }
   };
-  const resize = () => world.scale.set(app.screen.width / K);
+  const resize = () => {
+    world.scale.set(app.screen.width / K);
+    lanternWorld.scale.set(app.screen.width / K);
+  };
   resize();
   app.renderer.on("resize", resize);
   app.ticker.add(tick);

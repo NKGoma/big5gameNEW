@@ -1,7 +1,7 @@
 import { DEFAULT_BOAT, type BoatDesign } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { OpportunityTracker } from "@little-worlds/measurement";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { BoatArt } from "../boat/BoatArt.tsx";
 import { Customize } from "../boat/Customize.tsx";
 import { AfternoonView } from "../afternoon/AfternoonView.tsx";
@@ -17,7 +17,6 @@ type Step =
   | { kind: "intro" }
   | { kind: "customize" }
   | { kind: "afternoon"; design: BoatDesign; afternoon: Afternoon }
-  | { kind: "sunset"; design: BoatDesign }
   | { kind: "day2"; design: BoatDesign }
   | { kind: "end" };
 
@@ -26,7 +25,8 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Day 1: Consent → Intro (one line) → Boat customization → the afternoon on the canals → Thank you
+ * Day 1: Consent → Intro (one line) → Boat customization → the afternoon on the canals → the
+ * sunset lantern release → Thank you
  * (festival PRD §5.1). Day 2 (from F5): Consent → Intro → … Everything is logged in handlers (and
  * timers they start), never in effects.
  */
@@ -38,7 +38,6 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
   const [opportunities] = useState(() => new OpportunityTracker(session.logger));
   const spotOrder = spotOrderFor(session.seed);
   const buttonOrder = buttonOrderFor(session.seed);
-  const endSunsetWatch = useRef<(() => void) | null>(null);
 
   const begin = () => {
     session.logger.log("day_start", {
@@ -65,13 +64,10 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       activeMsBetween: (t0, t1) => session.activity.activeMsBetween(t0, t1),
       opportunities,
       config,
+      seed: session.seed,
       spotOrder,
       buttonOrder,
-      onSunset: () => {
-        // F2 placeholder for the sunset finale (F3): watched until Finish
-        endSunsetWatch.current = session.activity.watch();
-        setStep({ kind: "sunset", design });
-      },
+      enterPhase: (phase) => session.enterPhase(phase),
     });
     session.logger.log("dock_arrive", { dockId: "square" });
     afternoon.start();
@@ -79,8 +75,6 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
   };
 
   const end = () => {
-    endSunsetWatch.current?.();
-    endSunsetWatch.current = null;
     setStep({ kind: "end" });
     void finishSession(session, finish.setState);
   };
@@ -137,19 +131,8 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           now={() => session.now()}
           reducedMotion={prefersReducedMotion()}
           debug={debug}
+          onFinish={end}
         />
-      );
-    case "sunset":
-      return (
-        <main className="screen screen--sunset" data-testid="sunset">
-          <div className="intro">
-            <BoatArt design={step.design} className="day2-boat" />
-            <p className="intro-line">{COPY.sunset}</p>
-            <button type="button" className="btn btn--primary" onClick={end} data-testid="finish" autoFocus>
-              {COPY.finish}
-            </button>
-          </div>
-        </main>
       );
     case "day2":
       return (

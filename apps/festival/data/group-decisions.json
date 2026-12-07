@@ -1,0 +1,35 @@
+{
+  "note": "TO VERIFY with the research team (festival PRD §5.3). Each decision: two villagers ask at `atMs` of the afternoon clock; `pair` is offered unless the player is at one of its attractions, then the first `fallbacks` pair without the player's attraction. MVP pairs from the three MVP attractions until F4.",
+  "decisions": [
+    {
+      "decisionId": 1,
+      "atMs": 210000,
+      "villagers": ["cal", "dina"],
+      "pair": ["boat_pond", "picnic"],
+      "fallbacks": [
+        ["lanterns", "boat_pond"],
+        ["lanterns", "picnic"]
+      ]
+    },
+    {
+      "decisionId": 2,
+      "atMs": 390000,
+      "villagers": ["fen", "hal"],
+      "pair": ["lanterns", "picnic"],
+      "fallbacks": [
+        ["boat_pond", "picnic"],
+        ["boat_pond", "lanterns"]
+      ]
+    },
+    {
+      "decisionId": 3,
+      "atMs": 540000,
+      "villagers": ["aki", "emil"],
+      "pair": ["lanterns", "boat_pond"],
+      "fallbacks": [
+        ["picnic", "boat_pond"],
+        ["picnic", "lanterns"]
+      ]
+    }
+  ]
+}

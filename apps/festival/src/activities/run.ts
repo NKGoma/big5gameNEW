@@ -1,7 +1,7 @@
-import type { ActivityId, Configuration } from "@little-worlds/schema";
+import type { Configuration } from "@little-worlds/schema";
 import type { Logger } from "@little-worlds/measurement";
 import { createStore } from "zustand/vanilla";
-import { activityPlan, type ActivityPlan, type StepDef } from "./activities.ts";
+import { activityPlan, isQuietDock, type ActivityPlan, type SceneId, type StepDef } from "./activities.ts";
 
 export interface RunDeps {
   logger: Logger;
@@ -11,11 +11,15 @@ export interface RunDeps {
   /** Holds the activity tracker active during watch steps. */
   watch: () => () => void;
   activeMsBetween: (t0: number, t1: number) => number;
+  /** Length of the closing watch scene (`config.activityWatchMs`); default 30 s. */
+  activityWatchMs?: number;
   /** A step just ended: a natural pause where a scheduled moment may appear. */
   onBoundary?: () => void;
   /** The last step ended (after activity_complete is logged). */
   onComplete?: () => void;
 }
+
+export type LeaveReason = "back" | "gathering" | "sunset";
 
 export interface RunState {
   plan: ActivityPlan;
@@ -38,18 +42,19 @@ export interface RunState {
   choose(optionId: string): void;
   /** The player moved to another spot (logging is the caller's: it knows who sits there). */
   moveTo(configuration: Configuration): void;
-  /** The player left before the end: stops timers and holds, logs nothing. */
-  abandon(): void;
+  /** The player left before the end: stops timers and holds; logs activity_leave (once, if not done). */
+  abandon(reason: LeaveReason): void;
 }
 
 /**
- * One go at an activity: the same steps whatever the spot. Watch steps run on a timer and hold the
+ * One go at an activity (or a quiet dock's calm scene): the same steps whatever the spot. Watch steps run on a timer and hold the
  * activity tracker (the player watches). Logs activity_complete at the end of the last step.
  */
-export function createRun(deps: RunDeps, activityId: ActivityId, configuration: Configuration) {
-  const plan = activityPlan(activityId, configuration);
+export function createRun(deps: RunDeps, activityId: SceneId, configuration: Configuration) {
+  const plan = activityPlan(activityId, configuration, deps.activityWatchMs);
   let timer: unknown = null;
   let endWatch: (() => void) | null = null;
+  let left = false;
 
   const store = createStore<RunState>()((set, get) => ({
     plan,
@@ -90,8 +95,21 @@ export function createRun(deps: RunDeps, activityId: ActivityId, configuration: 
       set({ configuration: c, switched: true });
     },
 
-    abandon() {
+    abandon(reason) {
       stopWatchStep();
+      const st = get();
+      if (st.done || left) return;
+      left = true;
+      const end = deps.now();
+      deps.logger.log("activity_leave", {
+        sceneId: activityId,
+        configuration: st.startConfiguration,
+        durationMs: Math.round(end - st.startedAt),
+        activeMs: Math.round(deps.activeMsBetween(st.startedAt, end)),
+        switched: st.switched,
+        stepIndex: st.stepIndex,
+        reason,
+      });
     },
   }));
 
@@ -108,13 +126,11 @@ export function createRun(deps: RunDeps, activityId: ActivityId, configuration: 
       const { startedAt, startConfiguration, switched } = store.getState();
       const end = deps.now();
       store.setState({ done: true, stepIndex: index, tapsDone: 0 });
-      deps.logger.log("activity_complete", {
-        activityId,
-        configuration: startConfiguration,
-        durationMs: Math.round(end - startedAt),
-        activeMs: Math.round(deps.activeMsBetween(startedAt, end)),
-        switched,
-      });
+      const durationMs = Math.round(end - startedAt);
+      const activeMs = Math.round(deps.activeMsBetween(startedAt, end));
+      if (isQuietDock(activityId)) deps.logger.log("quiet_complete", { dockId: activityId, durationMs, activeMs });
+      else
+        deps.logger.log("activity_complete", { activityId, configuration: startConfiguration, durationMs, activeMs, switched });
       deps.onComplete?.();
       return;
     }

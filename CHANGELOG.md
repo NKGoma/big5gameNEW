@@ -1,5 +1,25 @@
 # Changelog
 
+## Lantern Festival F3 — Day 1 moments
+
+- Playtest decisions synced into the PRD: `activityWatchMs` (the closing watch scene of every
+  activity, default 30 s, identical at every spot), `cargoSpeedFactor` (day 2), group decision
+  destinations from `apps/festival/data/group-decisions.json`.
+- Group decisions at 3:30, 6:30 and 9:00: two villagers can't decide, the player suggests either
+  destination (a suggestion always wins) or waits 6 s for the group's seeded pick; never the
+  attraction the player is at (fallback pair). The group sails off; following is logged apart.
+- The lantern bell at 4:30: go to the square (the boat sails itself), float one here, or carry on;
+  the same 20 s float either way.
+- The sunset finale replaces the placeholder: release the lantern at the square or at the nearest
+  quiet dock, then a minute of lanterns rising at dusk over the map, the same crowd for everyone.
+- Quiet docks (Lily pond, Willow bend) on the map with a calm scene.
+- New events: `group_decision_offer`/`_response`, `group_follow`, `gathering_offer`/`_response`,
+  `finale_offer`, `finale_position`, `quiet_complete`, `activity_leave`; phase `finale`.
+- Analysis: `compute_metrics.py --module festival` with the day 1 variables (PRD §13) and quality
+  flags (`day1_incomplete`, `time_scaled`, `moment_late`, plus the shared ones).
+- Tests: moments (decisions, bell, finale, quiet docks), e2e of a solo and a social afternoon side
+  by side with identical sunset scenes, keyboard and axe on every moment.
+
 ## Lantern Festival F2 — Day 1 core (MVP)
 
 - Shared measurement: `ActiveClock` (a clock on active time, with `at` and `every`) and

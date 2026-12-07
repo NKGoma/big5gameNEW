@@ -7,6 +7,8 @@ export interface Voyage {
   route: Route;
   /** Session time when it started. */
   startedAt: number;
+  /** Speed as a share of the day 1 speed (1 on day 1; the loaded cargo boat on day 2). */
+  speed: number;
   travelMs: number;
   /** A dock, or null for a canal point. */
   dock: DockId | null;
@@ -19,10 +21,15 @@ export interface BoatState {
   docked: DockId | null;
   voyage: Voyage | null;
   /** Sets sail for a dock or a canal point. Logs dock_leave (when moored) and sail_to. */
-  sailTo(target: { dock: DockId } | { point: CanalLoc }, source: "tap" | "keyboard"): void;
+  sailTo(target: { dock: DockId } | { point: CanalLoc }, source: SailSource): void;
   /** Where the boat is now (interpolated while sailing). */
   position(): Point;
+  /** Where the boat is now on the canals (interpolated while sailing). */
+  here(): CanalLoc;
 }
+
+/** A tap or click, a keyboard choice, or the game sailing for the player after a choice (gathering, sunset). */
+export type SailSource = "tap" | "keyboard" | "auto";
 
 export interface BoatDeps {
   logger: Logger;
@@ -34,6 +41,8 @@ export interface BoatDeps {
   /** Called on arrival at a dock (after dock_arrive is logged). */
   onArrive?: (dock: DockId) => void;
   start?: DockId;
+  /** Speed as a share of the day 1 speed, read when a voyage starts (default 1). */
+  speed?: () => number;
 }
 
 /**
@@ -54,19 +63,25 @@ export function createBoatStore(deps: BoatDeps) {
 
     position() {
       const v = get().voyage;
-      return v ? pointAlong(v.route, deps.now() - v.startedAt) : locPoint(get().at);
+      return v ? pointAlong(v.route, (deps.now() - v.startedAt) * v.speed) : locPoint(get().at);
+    },
+
+    here() {
+      const v = get().voyage;
+      return v ? locAlong(v.route, (deps.now() - v.startedAt) * v.speed) : get().at;
     },
 
     sailTo(target, source) {
       const s = get();
+      const from: CanalLoc = s.here();
       const now = deps.now();
-      const from: CanalLoc = s.voyage ? locAlong(s.voyage.route, now - s.voyage.startedAt) : s.at;
       const to: CanalLoc = "dock" in target ? { node: target.dock } : target.point;
       const dock = "dock" in target ? target.dock : null;
       if (s.docked !== null && dock === s.docked) return; // already there
       const r = route(from, to);
       if (s.docked !== null) logger.log("dock_leave", { dockId: s.docked });
-      const ms = travelMs(r.length);
+      const speed = deps.speed?.() ?? 1;
+      const ms = Math.round(travelMs(r.length) / speed);
       logger.log("sail_to", {
         destinationId: dock ?? canalPointId(locPoint(to)),
         source,
@@ -75,7 +90,7 @@ export function createBoatStore(deps: BoatDeps) {
       });
       if (arrival !== null) deps.timers.clearTimeout(arrival);
       if (!endWatch) endWatch = deps.watch?.() ?? null;
-      set({ voyage: { route: r, startedAt: now, travelMs: ms, dock }, docked: null });
+      set({ voyage: { route: r, startedAt: now, travelMs: ms, dock, speed }, docked: null });
       arrival = deps.timers.setTimeout(() => {
         arrival = null;
         endWatch?.();

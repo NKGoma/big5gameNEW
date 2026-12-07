@@ -441,8 +441,6 @@ class SampleDataTest(unittest.TestCase):
         self.assertGreater(n_idle, 0, "the sample should contain idle periods")
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 def workshop_snapshot(
@@ -796,3 +794,106 @@ class ModuleSplitTest(unittest.TestCase):
             with redirect_stderr(err):
                 cm.main([str(f), "-o", str(out)])
             self.assertIn("1 workshop session(s) not in this table", err.getvalue())
+
+
+def festival_day1_log(pid: str = "f1", session: str = "fs1", social: bool = True, time_scale: float = 1, finale: bool = True) -> Log:
+    """A day 1 afternoon: one attraction run (switched to the free spot when social), a quiet
+    scene left at the bell, three invitations, three decisions, the bell and the sunset."""
+    lg = Log("F", pid=pid, session=session)
+    lg.log("session_start", module="festival", day=1, seed=1, appVersion="0.0.0", config={"timeScale": time_scale})
+    lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
+    lg.log("consent_given", consentVersion="v")
+    lg.at(100).phase("intro").log("day_start", day=1, spotOrder=["solo", "group", "companion"], profile="customized")
+    lg.at(200).phase("customize").at(5_000).log("boat_customize", boatColor="teal", lanternColor="amber", sail="classic", ms=4_800, changes=2)
+    lg.phase("afternoon").log("dock_arrive", dockId="square")
+    for k in range(5):
+        lg.at(6_000 + k * 1_000).log("position_sample", x=0.5, y=0.3, nearestVillagerDist=0.1, villagersWithinR=1 if k < 2 else 0)
+    cfg = "group" if social else "solo"
+    lg.at(20_000).log("activity_spot_choose", activityId="picnic", configuration=cfg, occupantsIds=["picnic_2"] if social else [], midActivity=False)
+    lg.log("opportunity_encountered", opportunityId="contact:aki:picnic:1", kind="contact_initiation", context={})
+    if social:
+        lg.at(30_000).log("activity_spot_choose", activityId="picnic", configuration="solo", occupantsIds=[], midActivity=True)
+        lg.log("contact_initiate", villagerId="aki", activityId="picnic").log("companion_join", villagerId="aki", by="player")
+    lg.at(80_000).log("activity_complete", activityId="picnic", configuration=cfg, durationMs=60_000, activeMs=60_000, switched=social)
+    for k, at in enumerate((90_000, 330_000, 480_000)):
+        lg.at(at).log("invitation_offer", inviteId=k + 1, villagerId="bea", buttonOrder="accept_first", deferredMs=0, where="map")
+        lg.at(at + 1_500).log("invitation_response", inviteId=k + 1, accepted=social, latencyMs=1_500)
+    for k, at in enumerate((210_000, 390_000, 540_000)):
+        lg.at(at).log(
+            "group_decision_offer",
+            decisionId=k + 1,
+            villagerIds=["cal", "dina"],
+            pair=["boat_pond", "picnic"],
+            options=["boat_pond", "picnic"],
+            fallback=False,
+            deferredMs=25_000 if k == 2 else 0,
+            where="map",
+        )
+        lg.at(at + 2_000).log("group_decision_response", decisionId=k + 1, choice="suggestA" if social and k < 2 else "none", destination="boat_pond", latencyMs=2_000)
+        lg.at(at + 60_000).log("group_follow", decisionId=k + 1, followed=social and k == 0)
+    lg.at(250_000).log("dock_arrive", dockId="lily_pond")
+    lg.at(270_000).log("gathering_offer", deferredMs=0, where="activity", order=["group", "alone", "continued"])
+    lg.at(271_000).log("gathering_response", joined="group" if social else "alone", latencyMs=1_000)
+    lg.log("activity_leave", sceneId="lily_pond", configuration="solo", durationMs=21_000, activeMs=21_000, switched=False, stepIndex=3, reason="gathering")
+    lg.at(600_000).phase("finale").log("finale_offer", deferredMs=0, where="map", order=["crowd", "quiet"])
+    if finale:
+        lg.at(610_000).log("finale_position", position="crowd" if social else "quiet", dockId="square" if social else "lily_pond", distanceToCrowd=0 if social else 0.26, latencyMs=2_000)
+    lg.at(670_000).phase("end")
+    return lg.end(670_000, total=670_000, active=670_000)
+
+
+class FestivalTest(unittest.TestCase):
+    def test_day1_social_variables(self):
+        r = row(cm.compute_module_metrics(festival_day1_log().events, "festival"), "f1")
+        self.assertEqual(r["d1_activity_starts"], 1)
+        self.assertEqual(r["company_seeking"], 1.0)
+        self.assertEqual(r["group_preference"], 1.0)
+        self.assertEqual(r["n_moves_to_free_spot"], 1)
+        self.assertEqual(r["contact_initiation"], 1.0)
+        self.assertEqual(r["invitation_acceptance"], 1.0)
+        self.assertAlmostEqual(r["speaking_up"], 2 / 3)
+        self.assertAlmostEqual(r["group_follow_rate"], 1 / 3)
+        self.assertEqual(r["gathering_choice"], "group")
+        self.assertEqual(r["finale_crowd"], 1)
+        self.assertAlmostEqual(r["time_near_others"], 0.4)
+        # 10 s at the group spot, then 50 s at the free spot; 21 s at the lily pond
+        self.assertEqual(r["active_ms_social"], 10_000)
+        self.assertEqual(r["active_ms_solo"], 50_000)
+        self.assertEqual(r["active_ms_quiet"], 21_000)
+        self.assertAlmostEqual(r["time_share_social"], 10 / 81)
+        self.assertAlmostEqual(r["alr_social_solo"], math.log(11_000 / 51_000))
+        self.assertEqual(r["button_order"], "accept_first")
+        self.assertEqual(r["customize_ms"], 4_800)
+        self.assertEqual(r["quality_flags"], "moment_late")  # decision 3 waited 25 s
+
+    def test_day1_solo_variables(self):
+        r = row(cm.compute_module_metrics(festival_day1_log(social=False).events, "festival"), "f1")
+        self.assertEqual(r["company_seeking"], 0.0)
+        self.assertEqual(r["contact_initiation"], 0.0)  # one opportunity, not taken
+        self.assertEqual(r["invitation_acceptance"], 0.0)
+        self.assertEqual(r["speaking_up"], 0.0)
+        self.assertEqual(r["gathering_choice"], "alone")
+        self.assertEqual(r["finale_crowd"], 0)
+        self.assertEqual(r["finale_distance_to_crowd"], 0.26)
+        self.assertEqual(r["active_ms_solo"], 60_000)
+        self.assertEqual(r["active_ms_social"], 0)
+
+    def test_flags(self):
+        r = row(cm.compute_module_metrics(festival_day1_log(time_scale=6, finale=False).events, "festival"), "f1")
+        self.assertEqual(set(r["quality_flags"].split(";")), {"day1_incomplete", "time_scaled", "moment_late"})
+        two = festival_day1_log().events + festival_day1_log(session="fs2").events
+        r = row(cm.compute_module_metrics(two, "festival"), "f1")
+        self.assertIn("multiple_sessions", r["quality_flags"].split(";"))
+
+    def test_missing_opportunities_are_empty_not_zero(self):
+        lg = Log("F", pid="f9", session="fs9")
+        lg.log("session_start", module="festival", day=1, seed=1, appVersion="0.0.0", config={})
+        lg.at(1_000).phase("end")
+        r = row(cm.compute_module_metrics(lg.end(70_000, total=70_000, active=70_000).events, "festival"), "f9")
+        for col in ("company_seeking", "contact_initiation", "invitation_acceptance", "speaking_up", "group_follow_rate", "finale_crowd"):
+            self.assertTrue(math.isnan(r[col]), col)
+        self.assertIn("day1_incomplete", r["quality_flags"])
+
+
+if __name__ == "__main__":
+    unittest.main()

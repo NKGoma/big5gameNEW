@@ -98,6 +98,10 @@ The afternoon lasts a fixed 10 minutes of active time (the clock pauses when the
 
 Each attraction scene has **three equivalent spots**: one alone, one beside a single villager, one with a small group (2–3 villagers). The player chooses where to begin by tapping a spot.
 
+**Spot occupants are fixed regulars** of each attraction (one at the companion spot, three at the group spot), present all afternoon and identical for every player. The 8 named villagers roam on their schedules, pass by to be invited, and deliver the scheduled moments. Spot availability therefore never changes, so `group_preference` has the same denominator for everyone.
+
+**Activity length is configurable** (`config.activityWatchMs`, the passive watching part of each activity; default 30,000 ms, TO VERIFY in the feel playtest). Steps stay identical across configurations at any setting.
+
 | Attraction | Activity (identical in every configuration) |
 | --- | --- |
 | Lanterns | Fold and decorate a paper lantern (3 taps per fold, choose a pattern) |
@@ -124,7 +128,7 @@ Triggered by the active-time clock **wherever the player is**. If the player is 
 | Time | Moment | Choices | Logged as |
 | --- | --- | --- | --- |
 | 1:30 | Villager approaches: "Want some company?" | "Sure" / "Maybe later" | Invitation 1 |
-| 3:30 | Two villagers: "Pond or garden next? We can't decide." | Suggest pond / Suggest garden / (wait) | Group decision 1 |
+| 3:30 | Two villagers: "Boat pond or picnic next? We can't decide." (pair from the data file) | Suggest either / (wait) | Group decision 1 |
 | 4:30 | The lantern bell rings: villagers gather at the square to float practice lanterns | Join the group / float one alone from any dock / continue | Gathering |
 | 5:30 | Villager approaches: "Want some company?" | "Sure" / "Maybe later" | Invitation 2 |
 | 6:30 | Group decision 2 (different villagers, same structure) | as above | Group decision 2 |
@@ -138,6 +142,8 @@ That's 8 standardized moments for everyone, plus free choices at every attractio
 - "Sure" and "Maybe later" look identical. Focus starts on the question. Left/right order counterbalanced per participant (seeded) and logged.
 - "Maybe later" gets a warm, identical response (a smile and a wave) and has no consequence.
 - "Sure": the villager accompanies the player to their next activity or joins the current one, and leaves after one activity or when the player taps "Go on alone" (same plain button for everyone).
+
+**Group decision destinations** come from a data file (`data/group-decisions.json`), always two existing attractions of equal appeal, never the attraction the player is currently at (a fixed fallback pair is used if needed). Defaults: decision 1 Boat pond / Picnic; decision 2 Lanterns / Painting; decision 3 Music / Miniature railway. Until F4 adds the last three attractions, use pairs from the three MVP attractions.
 
 **Group decision rules:**
 - The player can suggest either destination, or do nothing. After **6 s** without a suggestion, the group picks one at random (seeded) and says "Let's try the garden!".
@@ -205,6 +211,7 @@ Intro text (TO VERIFY): "Tonight is the lantern parade. There's cargo to move be
   - **Tokens:** 5, 8 or 12
 - The player can also choose **"Rest by the water"** (30 s, no tokens) or simply sail around.
 - Menus are designed so that, across the schedule, every combination of beneficiary × distance × tokens appears in balanced proportions (TO VERIFY with the research team; generate with a script and store the file).
+- **Cargo boat speed:** a loaded boat sails more slowly than on day 1 (`config.cargoSpeedFactor`), set so that near, canal and far destinations on the day 1 map take about 20, 35 and 50 s. Destinations are existing docks chosen by path length; no new map is needed. Travel time stays a pure function of path length and speed.
 - Delivery itself: sail to the destination (point-and-click), the crate is unloaded automatically, a plain "Delivered" appears. Same feedback for self and other crates.
 - Running out of time is not a failure. Sunset simply arrives; any crate on board is delivered automatically and counted, so the last choice doesn't cost anything extra.
 
