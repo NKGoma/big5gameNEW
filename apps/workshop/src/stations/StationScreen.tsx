@@ -24,7 +24,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { PropsBin, ScrapPiece, TinOnShelf } from "./props.tsx";
-import { BinArt, ScrapArt } from "../art/PropArt.tsx";
+import { BinArt, RidgeArt, ScrapArt } from "../art/PropArt.tsx";
 import { ToolArt } from "../art/ToolArt.tsx";
 import { ToyArt } from "../art/ToyArt.tsx";
 import { TOOL_LABELS, tinLabel } from "../projects/projects.ts";
@@ -36,6 +36,8 @@ import { KeyboardSanding } from "../modules/sanding/KeyboardSanding.tsx";
 import { StrokeCounter, smoothness } from "../modules/sanding/strokes.ts";
 import { TrainIcon } from "../modules/trainset/TrainSetView.tsx";
 import { TRAINSET_ARRIVAL_TEXT, noTrainSet, useTrainSet } from "../modules/trainset/store.ts";
+import { PLANNING_STATION, usePlanning } from "../modules/planning/store.ts";
+import { PLANNING_AIDS } from "@little-worlds/schema";
 import { DRAG_PROFILE } from "./interaction.ts";
 import {
   BENCH,
@@ -47,19 +49,20 @@ import {
   WINDOW,
   SHELF,
   CUBBY,
+  RIDGE_SILL,
   fallZone,
   keyboardSpot,
   toolIndex,
   type Rect,
 } from "./layout.ts";
-import { allStepsDone, currentStep, type StationStore, type ToolTarget } from "./store.ts";
+import { allStepsDone, currentStep, ridgeNeeded, type RidgeLoc, type StationStore, type ToolTarget } from "./store.ts";
 import type { Point, ScrapPlace, ToolLoc } from "./types.ts";
 
 /** Length of the Test animation (PRD §5.6: about 6–8 s); shorter with reduced motion. */
 export const TEST_ANIMATION_MS = 6500;
 export const TEST_ANIMATION_REDUCED_MS = 2500;
 
-type DragItem = { kind: "tool"; tool: ToolId } | { kind: "scrap"; id: number };
+type DragItem = { kind: "tool"; tool: ToolId } | { kind: "scrap"; id: number } | { kind: "ridge" };
 type Zone = "toy" | "pegboard" | "bin" | "bench" | "floor" | "scene";
 /** When zones overlap, the smaller, more specific one wins. */
 const ZONE_PRIORITY: readonly Zone[] = ["toy", "pegboard", "bin", "bench", "floor", "scene"];
@@ -100,6 +103,7 @@ export function StationScreen({
   const done = allStepsDone(s);
   const trainset = useTrainSet();
   const trainArrived = useStore(trainset ?? noTrainSet(), (t) => t.arrived);
+  const planning = usePlanning();
 
   const startTest = () => {
     if (!done || s.testPressedAt !== null) return;
@@ -118,6 +122,22 @@ export function StationScreen({
       {...(blocked ? { inert: "", "aria-hidden": true } : {})}
     >
       <header className="workshop-bar">
+        {planning &&
+          s.stationId === PLANNING_STATION &&
+          !s.testing &&
+          !s.left &&
+          // the planning aids (PRD §7.3): two plain, identical buttons, in alphabetical order
+          PLANNING_AIDS.map((aid) => (
+            <button
+              key={aid}
+              type="button"
+              className="btn aid-open"
+              data-testid={`aid-open-${aid}`}
+              onClick={() => planning.getState().openAid(aid, s.stationId)}
+            >
+              {aid === "blueprint" ? "Blueprint" : "Checklist"}
+            </button>
+          ))}
         {trainset && trainArrived && !s.testing && !s.left && (
           <button
             type="button"
@@ -219,6 +239,12 @@ function LiveScene({ store }: { store: StationStore }) {
       if (item.kind === "tool") toolOnItem(st, commitments, item.tool, request, { zone: fallZone(p), ...p });
       return;
     }
+    if (item.kind === "ridge") {
+      if (zone === null) return;
+      const to = zone === "bench" || zone === "toy" ? "bench" : zone === "floor" || zone === "bin" ? "floor" : fallZone(p) === "bench" ? "bench" : "floor";
+      st.moveRidge({ zone: to, ...p });
+      return;
+    }
     if (item.kind === "tool") {
       if (zone === null) return st.returnTool(item.tool);
       const target: ToolTarget =
@@ -250,7 +276,8 @@ function LiveScene({ store }: { store: StationStore }) {
 
   const pulseFirstTool = s.stationId === 1 && !s.anyPickup;
   const needsTin = step?.tin && !s.tins[step.tin] ? step.tin : null;
-  const toyLabel = `${s.project.name}${step ? `. Next: ${needsTin ? `${tinLabel(needsTin, s.project.fasteners)} and ` : ""}${TOOL_LABELS[step.tool].toLowerCase()}` : ""}`;
+  const needsRidge = ridgeNeeded(s);
+  const toyLabel = `${s.project.name}${step ? `. Next: ${needsRidge ? "ridge piece and " : ""}${needsTin ? `${tinLabel(needsTin, s.project.fasteners)} and ` : ""}${TOOL_LABELS[step.tool].toLowerCase()}` : ""}`;
 
   return (
     <DndContext
@@ -302,6 +329,11 @@ function LiveScene({ store }: { store: StationStore }) {
             </div>
             {step && !s.painting && (
               <span className="step-badge" data-testid={tid("step-badge")} data-step={step.id} aria-hidden="true">
+                {needsRidge && (
+                  <span className="badge-ridge">
+                    <RidgeArt />
+                  </span>
+                )}
                 {needsTin && <span className={`badge-tin badge-tin--${needsTin}`} />}
                 <span className="badge-tool">
                   <ToolArt tool={step.tool} />
@@ -326,6 +358,14 @@ function LiveScene({ store }: { store: StationStore }) {
                 onMenu={() => setMenu({ kind: "scrap", id: x.id })}
               />
             ))}
+          {s.ridge && s.ridge.at !== "used" && (
+            <RidgePiece
+              loc={s.ridge}
+              hidden={dragging?.kind === "ridge"}
+              pulse={needsRidge}
+              onMenu={() => setMenu({ kind: "ridge" })}
+            />
+          )}
           {TOOL_IDS.map((t) => (
             <ToolPiece
               key={t}
@@ -511,8 +551,40 @@ function ToolPiece({
   );
 }
 
+/** The ridge piece (planning aids, station 3): on its sill until it is taken; it pulses only when the roof needs it. */
+function RidgePiece({ loc, hidden, pulse, onMenu }: { loc: RidgeLoc; hidden: boolean; pulse: boolean; onMenu: () => void }) {
+  const { setNodeRef, listeners, attributes } = useDraggable({ id: "ridge", data: { kind: "ridge" } satisfies DragItem });
+  const tid = useTestId();
+  const at = loc.at === "bench" || loc.at === "floor" ? loc : RIDGE_SILL;
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={`item ridge ${hidden ? "is-lifted" : ""} ${pulse ? "is-pulsing" : ""}`}
+      style={{ left: `${at.x}%`, top: `${at.y}%` }}
+      aria-label="Ridge piece"
+      aria-roledescription={attributes["aria-roledescription"]}
+      aria-describedby={attributes["aria-describedby"]}
+      aria-haspopup="menu"
+      data-testid={tid("ridge")}
+      data-at={loc.at}
+      onClick={onMenu}
+      {...listeners}
+    >
+      <RidgeArt />
+    </button>
+  );
+}
+
 function DragGhost({ item, store }: { item: DragItem; store: StationStore }) {
   const loc = useStore(store, (s) => (item.kind === "tool" ? s.tools[item.tool] : null));
+  if (item.kind === "ridge") {
+    return (
+      <div className="ghost ghost--ridge">
+        <RidgeArt />
+      </div>
+    );
+  }
   if (item.kind === "scrap") {
     return (
       <div className="ghost ghost--scrap">
@@ -572,6 +644,12 @@ function destinations(
   items: readonly RequestDef[],
   commitments: CommitmentStore | null,
 ): { label: string; go: (st: ReturnType<StationStore["getState"]>) => void }[] {
+  if (item.kind === "ridge") {
+    return [
+      { label: "Bench", go: (st) => st.moveRidge({ zone: "bench", ...keyboardSpot("bench", TOOL_IDS.length + 5) }) },
+      { label: "Floor", go: (st) => st.moveRidge({ zone: "floor", ...keyboardSpot("floor", TOOL_IDS.length + 5) }) },
+    ];
+  }
   if (item.kind === "scrap") {
     const spot = (z: "bench" | "floor") => keyboardSpot(z, TOOL_IDS.length + (item.id % 6));
     return [
@@ -635,13 +713,18 @@ function MoveMenu({
     onClose();
     opener.current?.focus?.();
   };
+  const ridge = useStore(store, (s) => s.ridge);
   const anchor: Point =
-    item.kind === "tool"
+    item.kind === "ridge"
+      ? ridge && (ridge.at === "bench" || ridge.at === "floor")
+        ? ridge
+        : RIDGE_SILL
+      : item.kind === "tool"
       ? tools[item.tool].at === "hook"
         ? HOOKS[(tools[item.tool] as { hook: number }).hook]!
         : (tools[item.tool] as Point)
       : (scraps.find((x) => x.id === item.id)?.loc ?? { x: 50, y: 50 });
-  const name = item.kind === "tool" ? TOOL_LABELS[item.tool] : "Wood scrap";
+  const name = item.kind === "tool" ? TOOL_LABELS[item.tool] : item.kind === "ridge" ? "Ridge piece" : "Wood scrap";
   return (
     <div
       ref={ref}

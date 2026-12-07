@@ -59,6 +59,9 @@ WORKSHOP_TYPES = frozenset(
         "trainset_enter",
         "trainset_exit",
         "trainset_action",
+        "planning_aid_open",
+        "planning_aid_close",
+        "ridge_move",
         "step_complete",
         "tool_pickup",
         "tool_drop",
@@ -746,6 +749,83 @@ def workshop_trainset(sessions: list["Session"]) -> dict[str, Any]:
     return out
 
 
+PLANNING_COLS = (
+    "checklist_opened",
+    "checklist_opens",
+    "checklist_active_ms",
+    "checklist_ms",
+    "blueprint_opened",
+    "blueprint_opens",
+    "blueprint_active_ms",
+    "blueprint_ms",
+    "aid_opened_before_building",
+    "ridge_fetched_before_walls",
+    "ms_to_ridge_fetch",
+)
+
+
+def workshop_planning(sessions: list["Session"]) -> dict[str, Any]:
+    """Cautiousness (PRD section 7.3, experimental). Missing unless the planning aids module was on
+    and station 3 was entered (the opportunity encountered, GDD 6.8). The dull aid (checklist) and
+    the interesting one (blueprint) are kept apart: browsing the blueprint may reflect curiosity
+    (Openness), not cautiousness.
+    - checklist_* / blueprint_*: opened (0/1), number of opens, time open (active, idle removed /
+      wall-clock), an aid left open when the session ended counts until its end
+    - aid_opened_before_building: 1 if an aid was opened before the first step at station 3
+    - ridge_fetched_before_walls: 1 if the ridge piece was taken from its sill before the walls
+      step was done (0 if after it, or never while the walls were done)
+    - ms_to_ridge_fetch: from arriving at station 3 to taking the ridge piece (missing if never)"""
+    out: dict[str, Any] = {c: nan() for c in PLANNING_COLS}
+    for s in sessions:
+        start = next((e for e in s.events if e["type"] == "session_start"), None)
+        modules = start["payload"].get("config", {}).get("modules", {}) if start is not None else {}
+        enter3 = next(
+            (e for e in s.events if e["type"] == "station_enter" and e["payload"]["stationId"] == 3), None
+        )
+        if not modules.get("planningAids") or enter3 is None:
+            continue
+        opens: dict[str, int] = defaultdict(int)
+        active: dict[str, float] = defaultdict(float)
+        wall: dict[str, float] = defaultdict(float)
+        open_at: tuple[str, float] | None = None
+        first_aid: float | None = None
+        first_step: float | None = None
+        walls: int | None = None
+        fetch: dict[str, Any] | None = None
+        for e in s.events:
+            t, p, typ = float(e["t"]), e["payload"], e["type"]
+            if typ == "planning_aid_open":
+                opens[p["aid"]] += 1
+                open_at = (p["aid"], t)
+                first_aid = t if first_aid is None else first_aid
+            elif typ == "planning_aid_close" and open_at is not None:
+                active[open_at[0]] += s.active_ms_between(open_at[1], t)
+                wall[open_at[0]] += t - open_at[1]
+                open_at = None
+            elif typ == "step_complete" and p["stationId"] == 3:
+                first_step = t if first_step is None else first_step
+                if p["step"] == "assemble_walls" and walls is None:
+                    walls = e["seq"]
+            elif typ == "ridge_move" and fetch is None:
+                fetch = e
+        if open_at is not None:
+            active[open_at[0]] += s.active_ms_between(open_at[1], s.end_t)
+            wall[open_at[0]] += s.end_t - open_at[1]
+        for aid in ("checklist", "blueprint"):
+            out[f"{aid}_opened"] = int(opens[aid] > 0)
+            out[f"{aid}_opens"] = opens[aid]
+            out[f"{aid}_active_ms"] = active[aid]
+            out[f"{aid}_ms"] = wall[aid]
+        out["aid_opened_before_building"] = int(first_aid is not None and (first_step is None or first_aid < first_step))
+        if fetch is not None:
+            out["ridge_fetched_before_walls"] = int(walls is None or fetch["seq"] < walls)
+            out["ms_to_ridge_fetch"] = float(fetch["t"]) - float(enter3["t"])
+        elif walls is not None:
+            out["ridge_fetched_before_walls"] = 0
+        break  # station 3 is played once; a reload starts a new session
+    return out
+
+
 def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in events:
@@ -816,6 +896,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row.update(workshop_commitments(sessions))
     row.update(workshop_sanding(sessions))
     row.update(workshop_trainset(sessions))
+    row.update(workshop_planning(sessions))
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)

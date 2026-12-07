@@ -17,6 +17,8 @@ import {
   TinSchema,
   ToolIdSchema,
   TrainSetActionSchema,
+  PlanningAidSchema,
+  RidgePlaceSchema,
   ToolPlaceSchema,
   WorkshopStepIdSchema,
 } from "./workshop.ts";
@@ -209,6 +211,11 @@ export const PayloadSchemas = {
   trainset_exit: z.object({ stationId: StationIdSchema, activeMs: Ms, ms: Ms }).strict(),
   /** Playing with the train set (additive): drive, stop, switch tracks, toot the horn. */
   trainset_action: z.object({ stationId: StationIdSchema, action: TrainSetActionSchema }).strict(),
+  // planning aids module (PRD §7.3, experimental). `stationId` and wall-clock `ms` are additive.
+  planning_aid_open: z.object({ aid: PlanningAidSchema, stationId: StationIdSchema }).strict(),
+  planning_aid_close: z.object({ aid: PlanningAidSchema, stationId: StationIdSchema, activeMs: Ms, ms: Ms }).strict(),
+  /** The ridge piece moved (additive): the first move takes it from its sill shelf ("fetched"). */
+  ridge_move: z.object({ stationId: z.literal(3), from: RidgePlaceSchema, to: RidgePlaceSchema.exclude(["sill"]) }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -257,6 +264,9 @@ export const WORKSHOP_EVENT_TYPES = [
   "trainset_enter",
   "trainset_exit",
   "trainset_action",
+  "planning_aid_open",
+  "planning_aid_close",
+  "ridge_move",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

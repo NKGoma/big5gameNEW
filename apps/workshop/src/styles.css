@@ -347,6 +347,21 @@
   aspect-ratio: 34 / 20;
   padding: 0.3cqw;
 }
+/* the ridge piece (planning aids, station 3): the size of a scrap, lying on top like one */
+.ridge {
+  z-index: 12;
+  width: 4%;
+  aspect-ratio: 44 / 22;
+  padding: 0.2cqw;
+}
+.badge-ridge {
+  display: block;
+  width: 2.4cqw;
+  line-height: 0;
+}
+.badge-ridge svg {
+  width: 100%;
+}
 .tin {
   z-index: 5;
   width: 7.5%;
@@ -524,6 +539,97 @@
     opacity: 0;
     transform: translate(10px, -14px) scale(1.4);
   }
+}
+
+/* ---------- planning aids (PRD §7.3, experimental) ---------- */
+
+.aid {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(42 36 29 / 0.35);
+  outline: none;
+  animation: ui-fade-in 200ms var(--ease) both;
+}
+.aid-sheet {
+  max-width: min(960px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: #fffdf8;
+  box-shadow: 0 12px 30px rgb(42 36 29 / 0.3);
+}
+/* the checklist is deliberately plain: text only */
+.aid--checklist .aid-sheet {
+  width: min(520px, 94vw);
+}
+.aid-title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+.aid-list {
+  margin: 0 0 18px;
+  padding-left: 1.4em;
+  line-height: 1.7;
+}
+/* the blueprint draws the same plan on blue paper */
+.aid--blueprint .aid-sheet {
+  background: #2f5d8a;
+  color: #f4efe4;
+}
+.blueprint {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.blueprint-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px dashed rgb(244 239 228 / 0.6);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.blueprint-num {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-weight: 700;
+}
+.blueprint-art {
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 96px;
+}
+.blueprint-art svg {
+  width: 100%;
+  max-height: 96px;
+}
+.blueprint-art--ridge svg {
+  width: 55%;
+}
+.blueprint-tool {
+  width: 56px;
+  height: 22px;
+}
+.blueprint-tool svg {
+  width: 100%;
+  height: 100%;
+}
+.aid-close {
+  display: block;
+  margin-left: auto;
 }
 
 /* ---------- paint picker ---------- */

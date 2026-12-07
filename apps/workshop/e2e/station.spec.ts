@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { StationId } from "@little-worlds/schema";
 import { expect, test, type Page } from "@playwright/test";
+import { projectForStation } from "../src/projects/projects.ts";
 import {
   acceptConsent,
   answerOffer,
@@ -592,4 +593,70 @@ test("Train set (PRD §7.4): it arrives after the wheels step at station 2, can 
   const exits = ofType(events, "trainset_exit");
   expect(exits[0]!.payload.ms).toBeGreaterThanOrEqual(1500);
   expect(exits[0]!.payload.activeMs).toBeLessThanOrEqual(exits[0]!.payload.ms);
+});
+
+test("Planning aids (PRD §7.3): at station 3 only; the roof waits for the ridge piece without a word, and goes on once it is fetched", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { study } = await openWorkshop(page, testInfo, { config: { modules: { ...MODULES_OFF.modules, planningAids: true } } });
+  await enterStation(page);
+  for (const id of [1, 2] as const) {
+    await expect(page.getByTestId("aid-open-blueprint")).toHaveCount(0);
+    await expect(page.getByTestId("ridge")).toHaveCount(0);
+    await buildStation(page, id);
+    await runTest(page, id);
+    await leaveStation(page, id);
+  }
+  // station 3: both aids, plain buttons; the ridge piece on its sill
+  await expect(page.getByTestId("ridge")).toHaveAttribute("data-at", "sill");
+  for (const aid of ["blueprint", "checklist"] as const) {
+    await page.getByTestId(`aid-open-${aid}`).click();
+    await expect(page.getByTestId(`aid-${aid}`)).toBeVisible();
+    expect(await new AxeBuilder({ page }).withTags(WCAG).analyze().then((r) => r.violations)).toEqual([]);
+    await page.getByTestId("aid-close").click();
+    await expect(page.getByTestId(`aid-open-${aid}`)).toBeFocused();
+  }
+  // saw and walls without the ridge piece; the roof then waits for it
+  await drag(page, '[data-testid="tool-saw"]', '[data-testid="toy"]', { y: 60 });
+  await drag(page, '[data-testid="tool-clamp"]', '[data-testid="toy"]', { x: -40, y: 60 });
+  await page.getByTestId("tin-fasteners").click();
+  // the visible words (dnd-kit's screen-reader announcements aside)
+  const words = async () =>
+    (await page.getByTestId("station").innerText())
+      .split("\n")
+      .filter((l) => !l.startsWith("Draggable item"))
+      .join("\n");
+  const text = await words();
+  await drag(page, '[data-testid="tool-hammer"]', '[data-testid="toy"]', { x: 40, y: 60 });
+  await expect(page.getByTestId("step-badge")).toHaveAttribute("data-step", "fit_roof");
+  await expect(page.locator(".badge-ridge")).toHaveCount(1);
+  await expect(page.getByTestId("ridge")).toHaveClass(/is-pulsing/);
+  expect(await words()).toBe(text); // no words
+  await dragToScene(page, '[data-testid="ridge"]', { x: 20, y: 58 });
+  await expect(page.getByTestId("ridge")).toHaveAttribute("data-at", "bench");
+  await drag(page, '[data-testid="tool-hammer"]', '[data-testid="toy"]', { x: 40, y: 60 });
+  await expect(page.getByTestId("step-badge")).toHaveAttribute("data-step", "paint");
+  await expect(page.getByTestId("ridge")).toHaveCount(0);
+  await page.getByTestId("tin-paint").click();
+  await drag(page, '[data-testid="tool-brush"]', '[data-testid="toy"]', { y: 70 });
+  const birdhouse = projectForStation(3);
+  for (const [i, part] of birdhouse.paintParts.entries()) {
+    await page.getByTestId(`paint-${part.id}-${birdhouse.colors[i]!.id}`).click();
+  }
+  await runTest(page, 3);
+  await leaveStation(page, 3);
+  await finishFestival(page);
+
+  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  expectCleanLog(events);
+  expect(ofType(events, "planning_aid_open").map((e) => e.payload)).toEqual([
+    { aid: "blueprint", stationId: 3 },
+    { aid: "checklist", stationId: 3 },
+  ]);
+  expect(ofType(events, "planning_aid_close")).toHaveLength(2);
+  const walls = ofType(events, "step_complete").find((e) => e.payload.step === "assemble_walls")!;
+  const moves = ofType(events, "ridge_move");
+  expect(moves.map((e) => e.payload)).toEqual([{ stationId: 3, from: "sill", to: "bench" }]);
+  expect(moves[0]!.seq).toBeGreaterThan(walls.seq);
 });

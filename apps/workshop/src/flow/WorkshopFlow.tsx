@@ -6,6 +6,10 @@ import { OfferDialog } from "../modules/commitments/OfferDialog.tsx";
 import { requestDef, requestOnArrival } from "../modules/commitments/requests.ts";
 import { CommitmentsContext, answerOrderFor, createCommitmentStore } from "../modules/commitments/store.ts";
 import { TrainSetView } from "../modules/trainset/TrainSetView.tsx";
+import { AidView } from "../modules/planning/AidView.tsx";
+import { PLANNING_STATION, PlanningContext, createPlanningStore } from "../modules/planning/store.ts";
+import { REQUESTS } from "../modules/commitments/requests.ts";
+import { REQUEST_STEPS } from "@little-worlds/schema";
 import { TrainSetContext, arriveAfterWheels, createTrainSetStore } from "../modules/trainset/store.ts";
 import { useWorkshop } from "../config/AppContext.tsx";
 import { projectForStation } from "../projects/projects.ts";
@@ -53,6 +57,11 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
     createTrainSetStore({ logger: session.logger, activeMsBetween: (a, b) => session.activity.activeMsBetween(a, b) }),
   );
   const atTrainSet = useStore(trainset, (s) => s.open);
+  const planningOn = config.modules.planningAids;
+  const [planning] = useState(() =>
+    createPlanningStore({ logger: session.logger, activeMsBetween: (a, b) => session.activity.activeMsBetween(a, b) }),
+  );
+  const openAid = useStore(planning, (s) => s.open);
 
   const offerDialog = openRequest && (
     <OfferDialog
@@ -71,6 +80,8 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
       sandingGlow: config.sandingGlow,
       // the train set arrives at station 2 right after the wheels step, for everyone (PRD §7.4)
       onStepComplete: arriveAfterWheels(trainSetOn ? trainset : null, id),
+      // the ridge piece the roof needs (planning aids, PRD §7.3)
+      ridge: planningOn && id === PLANNING_STATION,
     });
 
   /** Arrival at a station: station_enter, then (module on) that station's request, before any building. */
@@ -120,7 +131,9 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
 
   return (
     <CommitmentsContext.Provider value={commitmentsOn ? commitments : null}>
-      <TrainSetContext.Provider value={trainSetOn ? trainset : null}>{screen()}</TrainSetContext.Provider>
+      <TrainSetContext.Provider value={trainSetOn ? trainset : null}>
+        <PlanningContext.Provider value={planningOn ? planning : null}>{screen()}</PlanningContext.Provider>
+      </TrainSetContext.Provider>
     </CommitmentsContext.Provider>
   );
 
@@ -164,9 +177,25 @@ export function WorkshopFlow({ initialStep }: { initialStep: "consent" | "intro"
               store={current}
               nextLabel={id === LAST_STATION ? TO_FESTIVAL_LABEL : NEXT_PROJECT_LABEL}
               onNext={() => leaveStation(step.stores)}
-              blocked={openRequest !== null || atTrainSet}
+              blocked={openRequest !== null || atTrainSet || openAid !== null}
             />
             {offerDialog}
+            {planningOn && openAid && (
+              <AidView
+                aid={openAid}
+                store={planning}
+                openItems={
+                  commitmentsOn
+                    ? REQUESTS.filter(
+                        (r) =>
+                          commitments.getState().status[r.id] === "accepted" &&
+                          commitments.getState().stepsDone[r.id] < REQUEST_STEPS,
+                      )
+                    : []
+                }
+                onClose={() => document.querySelector<HTMLElement>(`[data-testid="aid-open-${openAid}"]`)?.focus()}
+              />
+            )}
             {trainSetOn && atTrainSet && (
               <TrainSetView
                 store={trainset}

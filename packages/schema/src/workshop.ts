@@ -85,3 +85,12 @@ export const WorkshopStepIdSchema = SafeIdSchema;
 export const TRAINSET_ACTIONS = ["go", "stop", "switch", "horn"] as const;
 export const TrainSetActionSchema = z.enum(TRAINSET_ACTIONS);
 export type TrainSetAction = z.infer<typeof TrainSetActionSchema>;
+
+/** Planning aids (Cautiousness module, PRD §7.3, experimental): a plain checklist and an illustrated blueprint. */
+export const PLANNING_AIDS = ["blueprint", "checklist"] as const;
+export const PlanningAidSchema = z.enum(PLANNING_AIDS);
+export type PlanningAid = z.infer<typeof PlanningAidSchema>;
+/** Where the ridge piece (station 3, planning aids on) can be: on its sill shelf, or put down. */
+export const RIDGE_PLACES = ["sill", "bench", "floor"] as const;
+export const RidgePlaceSchema = z.enum(RIDGE_PLACES);
+export type RidgePlace = z.infer<typeof RidgePlaceSchema>;

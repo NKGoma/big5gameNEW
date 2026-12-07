@@ -63,3 +63,14 @@ export function BinArt() {
     </svg>
   );
 }
+
+/** The pre-cut ridge piece for the birdhouse roof (planning aids, PRD §7.3): a small wooden prism. */
+export function RidgeArt() {
+  return (
+    <svg viewBox="0 0 44 22" aria-hidden="true" focusable="false">
+      <path d="M2 19 L22 3 L42 19 Z" fill="#c99a68" />
+      <path d="M22 3 L42 19 L36 19 L19 6 Z" fill="#b07f50" />
+      <path d="M2 19 H42" stroke="#8c6239" strokeWidth="2" />
+    </svg>
+  );
+}

@@ -12,6 +12,13 @@ import { cleanStart, homeHook, type Point, type ScrapPlace, type StationTraceSta
 export type ToolTarget = { zone: "hook"; hook: number } | ({ zone: "bench" | "floor" | "toy" | "other" } & Point);
 export type ScrapTarget = { zone: ScrapPlace } & Point;
 
+/** The ridge piece (planning aids, station 3): on its sill shelf, put down somewhere, or fitted in the roof. */
+export type RidgeLoc = { at: "sill" } | ({ at: "bench" | "floor" } & Point) | { at: "used" };
+/** The step that needs the ridge piece (PRD §7.3: the roof). */
+export const RIDGE_STEP = "fit_roof";
+/** The scrap id the ridge piece uses in the settle rules (it lies on top like a scrap). */
+const RIDGE_ID = -1;
+
 export interface StationView extends StationTraceState {
   project: ProjectDef;
   /** Number of building steps done (the current step is steps[stepsDone]). */
@@ -34,6 +41,8 @@ export interface StationView extends StationTraceState {
   sandStrokes: number;
   /** Strength of the sanding cue (config `sandingGlow`, open question 3). */
   sandingGlow: "faint" | "strong";
+  /** The ridge piece: only at station 3 with the planning aids module on (else null). */
+  ridge: RidgeLoc | null;
 }
 
 export interface StationActions {
@@ -54,6 +63,8 @@ export interface StationActions {
   canSand(): boolean;
   /** One sanding stroke over the finished toy (sanding block in hand). */
   sandStroke(): void;
+  /** Puts the ridge piece down on the bench or the floor (taking it from the sill the first time). */
+  moveRidge(target: { zone: "bench" | "floor" } & Point): void;
   pressTest(): void;
   testFinished(): void;
   /** Next project: the leave snapshot and station_leave, exactly once. Returns true the first time. */
@@ -72,6 +83,8 @@ export interface StationDeps {
   sanding?: boolean;
   /** Strength of its one-time cue (default "faint"). */
   sandingGlow?: "faint" | "strong";
+  /** The ridge piece is on the sill and the roof needs it (planning aids, station 3; PRD §7.3). */
+  ridge?: boolean;
   /** Called right after a building step completes, from the same handler (module events, M5). */
   onStepComplete?: (step: StepDef) => void;
 }
@@ -82,6 +95,11 @@ export function currentStep(s: Pick<StationView, "project" | "stepsDone">): Step
 
 export function allStepsDone(s: Pick<StationView, "project" | "stepsDone">): boolean {
   return s.stepsDone >= s.project.steps.length;
+}
+
+/** The current step needs the ridge piece and it is still on its sill (the step badge and the piece say so). */
+export function ridgeNeeded(s: Pick<StationView, "project" | "stepsDone" | "ridge">): boolean {
+  return currentStep(s)?.id === RIDGE_STEP && s.ridge?.at === "sill";
 }
 
 /** The free hook nearest to `wanted` (by position on the wall), ignoring `moving` itself. */
@@ -131,6 +149,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       }
       set(patch);
       if (step.scraps) logger.log("scrap_spawn", { stationId, count: step.scraps, source: "saw" });
+      if (step.id === RIDGE_STEP && get().ridge) set({ ridge: { at: "used" } }); // fitted into the roof
       deps.onStepComplete?.(step);
       // the toy is finished: the sanding block's one-time cue, the same at every station (PRD §7.2)
       if (deps.sanding && allStepsDone(get()) && !get().sandingCue) {
@@ -143,7 +162,10 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
     const settleScene = (): SettleScene => {
       const s = get();
       const sawing = project.steps.slice(s.stepsDone).some((st) => st.scraps);
-      return { tools: s.tools, scraps: s.scraps, reserved: sawing ? SCRAP_SPOTS : [] };
+      // a ridge piece put down lies on top like a scrap: tools keep their grab areas off it
+      const r = s.ridge;
+      const ridge = r && (r.at === "bench" || r.at === "floor") ? [{ id: RIDGE_ID, loc: r }] : [];
+      return { tools: s.tools, scraps: [...s.scraps, ...ridge], reserved: sawing ? SCRAP_SPOTS : [] };
     };
 
     const place = (tool: ToolId, target: ToolTarget): ToolLoc =>
@@ -164,6 +186,7 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
       sandingCue: false,
       sandStrokes: 0,
       sandingGlow: deps.sandingGlow ?? "faint",
+      ridge: deps.ridge ? { at: "sill" } : null,
 
       enter() {
         logger.log("station_enter", { stationId });
@@ -194,7 +217,12 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           return;
         }
         const used =
-          target.zone === "toy" && !!step && step.tool === tool && !get().painting && !(step.tin && !get().tins[step.tin]);
+          target.zone === "toy" &&
+          !!step &&
+          step.tool === tool &&
+          !get().painting &&
+          !(step.tin && !get().tins[step.tin]) &&
+          !ridgeNeeded(get());
         const loc = used ? usedToolSpot(tool, target as Point, settleScene()) : place(tool, target);
         set({ tools: { ...get().tools, [tool]: loc } });
         logger.log("tool_drop", {
@@ -290,6 +318,14 @@ export function createStationStore(project: ProjectDef, deps: StationDeps): Stat
           set({ scraps, scrapsSpawned: spawned });
           logger.log("scrap_spawn", { stationId, count: add, source: "sanding" });
         }
+      },
+
+      moveRidge(target) {
+        const r = get().ridge;
+        if (locked() || !r || r.at === "used" || stationId !== 3) return;
+        const loc = settleScrap(RIDGE_ID, target.zone, target, settleScene());
+        set({ ridge: { at: loc.at as "bench" | "floor", x: loc.x, y: loc.y } });
+        logger.log("ridge_move", { stationId, from: r.at, to: loc.at as "bench" | "floor" });
       },
 
       pressTest() {

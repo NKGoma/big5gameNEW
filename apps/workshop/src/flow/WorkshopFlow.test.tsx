@@ -161,6 +161,43 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
     expect(types).toEqual(["trainset_arrive", "trainset_enter", "trainset_action", "trainset_exit"]);
   });
 
+  it("planning aids: only at station 3, they block the station while open, and focus returns; the ridge piece is fetched by menu", async () => {
+    const { user, events } = renderFlow({
+      modules: { commitments: false, sanding: false, trainSet: false, planningAids: true },
+    });
+    await user.click(screen.getByRole("button", { name: "Begin" }));
+    for (const id of [1, 2] as const) {
+      expect(screen.queryByTestId("aid-open-checklist")).toBeNull();
+      expect(screen.queryByTestId("ridge")).toBeNull();
+      await buildAndTest(user, id);
+      await next(user);
+    }
+    expect(screen.getByTestId("ridge")).toHaveAttribute("data-at", "sill");
+    for (const aid of ["checklist", "blueprint"] as const) {
+      await user.click(screen.getByTestId(`aid-open-${aid}`));
+      expect(screen.getByTestId(`aid-${aid}`)).toBeTruthy();
+      expect(screen.getByTestId("station")).toHaveAttribute("inert");
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.queryByTestId(`aid-${aid}`)).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId(`aid-open-${aid}`));
+    }
+    await user.click(screen.getByRole("button", { name: "Ridge piece" }));
+    await user.click(screen.getByRole("menuitem", { name: "Bench" }));
+    expect(screen.getByTestId("ridge")).toHaveAttribute("data-at", "bench");
+    await buildAndTest(user, 3);
+    expect(screen.queryByTestId("ridge")).toBeNull(); // fitted into the roof
+    const types = events()
+      .filter((e) => /^(planning_aid|ridge)_/.test(e.type))
+      .map((e) => e.type);
+    expect(types).toEqual([
+      "planning_aid_open",
+      "planning_aid_close",
+      "planning_aid_open",
+      "planning_aid_close",
+      "ridge_move",
+    ]);
+  });
+
   it("with the module off: Begin opens station 1, and no request ever opens", async () => {
     const { user, events } = renderFlow({
       modules: { commitments: false, sanding: false, trainSet: false, planningAids: false },
@@ -173,7 +210,7 @@ describe("request timing (PRD §7.1): on arrival, never after a test", { timeout
     }
     expect(events().filter((e) => e.type.startsWith("commitment_"))).toEqual([]);
     // every module off: no module event at all
-    expect(events().filter((e) => /^(commitment|sanding|trainset|planning)_/.test(e.type))).toEqual([]);
+    expect(events().filter((e) => /^(commitment|sanding|trainset|planning|ridge)_/.test(e.type))).toEqual([]);
     expect(screen.queryByTestId("trainset-open")).toBeNull();
   });
 });

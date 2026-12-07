@@ -1,5 +1,18 @@
 # Changelog
 
+## Little Workshop M6 — Planning aids (experimental, default off)
+
+- Planning aids (PRD §7.3, module `planningAids`, off in `research.config.json`): at station 3, two
+  plain buttons open a Checklist (steps and open requests, as text) and a Blueprint (the same steps,
+  drawn). A ridge piece lies on the window sill; the roof step needs it. Taken early, the roof goes
+  on as usual; if not, the step badge shows it and it glows, and the roof waits until it is fetched
+  (one drag or the keyboard menu). No text, no failure.
+- Schema: `planning_aid_open`, `planning_aid_close` (`activeMs`, `ms`), `ridge_move`.
+- Analysis: `checklist_*` and `blueprint_*` kept apart, `aid_opened_before_building`,
+  `ridge_fetched_before_walls`, `ms_to_ridge_fetch`; missing unless the module was on.
+- Tests: ridge piece (early, late, settle, used up), aids store, screen, aid content, flow; e2e
+  late fetch with both aids and axe.
+
 ## Little Workshop M5 — Train set
 
 - Train set (PRD §7.4, module `trainSet`): at station 2, right after the wheels step, "Your train

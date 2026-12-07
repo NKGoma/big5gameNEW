@@ -19,6 +19,11 @@ export const PEGBOARD: Rect = { x: 5, y: 6, w: 38, h: 36 };
 export const HOOKS: readonly Point[] = Array.from({ length: HOOK_COUNT }, (_, i) => ({ x: 9.5 + i * 6, y: 11 }));
 
 export const WINDOW: Rect = { x: 48, y: 7, w: 10, h: 26 };
+/**
+ * Where the ridge piece waits (planning aids, station 3, PRD §7.3): on the small shelf under the
+ * window (its sill), where nothing else can rest, so it never takes a tool's place.
+ */
+export const RIDGE_SILL: Point = { x: 53, y: 30.4 };
 /** The tool shelf: a free board right of the window where tools can be put down (about four fit). */
 export const SHELF: Rect = { x: 59, y: 31, w: 36, h: 2.2 };
 /**

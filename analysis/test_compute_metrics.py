@@ -434,10 +434,12 @@ def workshop_full_log(
     commitments: bool = False,
     sanding: bool = False,
     trainset: bool = False,
+    planning: str | None = None,
 ) -> Log:
     """Three stations with walks between them, then the festival (M2). Station s stores s tools."""
     lg = Log("W", pid=pid, session=session)
-    lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config={})
+    config = {"modules": {"planningAids": True}} if planning else {}
+    lg.log("session_start", module="workshop", seed=1, appVersion="0.0.0", config=config)
     lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
     lg.log("consent_given", consentVersion="v")
     lg.at(100).phase("intro")
@@ -471,6 +473,20 @@ def workshop_full_log(
         if trainset and st == 3:
             lg.at(t + 20_000).log("trainset_enter", stationId=3)
             lg.at(t + 30_000).log("trainset_exit", stationId=3, activeMs=10_000, ms=10_000)
+        if planning and st == 3:
+            # the checklist for 3 s, the blueprint for 2 s, before building; the ridge piece taken
+            # before the walls ("early") or only when the roof needs it ("late")
+            lg.at(t + 1_000).log("planning_aid_open", aid="checklist", stationId=3)
+            lg.at(t + 4_000).log("planning_aid_close", aid="checklist", stationId=3, activeMs=3_000, ms=3_000)
+            lg.at(t + 5_000).log("planning_aid_open", aid="blueprint", stationId=3)
+            lg.at(t + 7_000).log("planning_aid_close", aid="blueprint", stationId=3, activeMs=2_000, ms=2_000)
+            if planning == "early":
+                lg.at(t + 8_000).log("ridge_move", stationId=3, **{"from": "sill", "to": "bench"})
+            lg.at(t + 10_000).log("step_complete", stationId=3, step="saw_walls", toolId="saw")
+            lg.at(t + 15_000).log("step_complete", stationId=3, step="assemble_walls", toolId="clamp")
+            if planning == "late":
+                lg.at(t + 18_000).log("ridge_move", stationId=3, **{"from": "sill", "to": "floor"})
+            lg.at(t + 20_000).log("step_complete", stationId=3, step="fit_roof", toolId="hammer")
         if sanding:
             # the cue at every station; sanding at stations 1 (12 strokes, 2 scraps) and 3 (3 strokes)
             lg.at(t + 40_000).log("sanding_cue", stationId=st)
@@ -598,6 +614,23 @@ class ModuleSplitTest(unittest.TestCase):
     def test_workshop_without_the_train_set_its_columns_are_missing(self):
         r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
         for col in ("trainset_ms_window", "ms_to_return_to_build", "project_completed_in_window", "trainset_visits"):
+            self.assertTrue(math.isnan(r[col]), col)
+
+    def test_workshop_planning_aids_kept_apart_and_ridge_timing(self):
+        early = row(cm.compute_module_metrics(workshop_full_log(planning="early").events, "workshop"), "w2")
+        self.assertEqual((early["checklist_opened"], early["checklist_opens"], early["checklist_ms"]), (1, 1, 3_000))
+        self.assertEqual((early["blueprint_opened"], early["blueprint_ms"], early["blueprint_active_ms"]), (1, 2_000, 2_000))
+        self.assertEqual(early["aid_opened_before_building"], 1)
+        self.assertEqual(early["ridge_fetched_before_walls"], 1)
+        self.assertEqual(early["ms_to_ridge_fetch"], 8_000)
+        late = row(cm.compute_module_metrics(workshop_full_log(planning="late").events, "workshop"), "w2")
+        self.assertEqual(late["ridge_fetched_before_walls"], 0)
+        self.assertEqual(late["ms_to_ridge_fetch"], 18_000)
+        self.assertEqual(late["quality_flags"], "")
+
+    def test_workshop_without_planning_aids_their_columns_are_missing(self):
+        r = row(cm.compute_module_metrics(workshop_full_log().events, "workshop"), "w2")
+        for col in cm.PLANNING_COLS:
             self.assertTrue(math.isnan(r[col]), col)
 
     def test_workshop_without_offers_dutifulness_is_missing_not_zero(self):
