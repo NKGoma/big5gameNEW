@@ -2,7 +2,6 @@ import { DEFAULT_BOAT, type BoatDesign } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { OpportunityTracker } from "@little-worlds/measurement";
 import { useState } from "react";
-import { BoatArt } from "../boat/BoatArt.tsx";
 import { Customize } from "../boat/Customize.tsx";
 import { AfternoonView } from "../afternoon/AfternoonView.tsx";
 import { createAfternoon, type Afternoon } from "../afternoon/store.ts";
@@ -12,6 +11,8 @@ import { COPY } from "../copy.ts";
 import { buttonOrderFor, spotOrderFor } from "../measurement/counterbalance.ts";
 import { BonusSummary, Disclosure, DockView } from "../day2/Day2Screens.tsx";
 import { createDock, type DockStore } from "../day2/dock.ts";
+import { DeliveriesView } from "../day2/DeliveriesView.tsx";
+import { createDeliveries, type Deliveries } from "../day2/deliveries.ts";
 
 type PaidItem = { item: number; self: number; other: number };
 
@@ -23,7 +24,7 @@ type Step =
   | { kind: "afternoon"; design: BoatDesign; afternoon: Afternoon }
   | { kind: "disclosure"; design: BoatDesign }
   | { kind: "dock"; design: BoatDesign; dock: DockStore }
-  | { kind: "deliveries"; design: BoatDesign; paid: PaidItem }
+  | { kind: "deliveries"; design: BoatDesign; paid: PaidItem; deliveries: Deliveries }
   | { kind: "summary"; selfTokens: number; otherTokens: number }
   | { kind: "end" };
 
@@ -35,7 +36,7 @@ export function prefersReducedMotion(): boolean {
  * Day 1: Consent → Intro (one line) → Boat customization → the afternoon on the canals → the
  * sunset lantern release → Thank you
  * (festival PRD §5.1). Day 2 (§6.1): Consent → Intro → token disclosure → trading dock (6 SVO
- * manifests) → deliveries (F6) → bonus summary → Thank you. Everything is logged in handlers (and
+ * manifests) → deliveries until sunset → lantern parade → bonus summary → Thank you. Everything is logged in handlers (and
  * timers they start), never in effects.
  */
 export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
@@ -89,14 +90,26 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       logger: session.logger,
       now: () => session.now(),
       seed: session.seed,
-      onDone: (paid) => {
-        // F6 adds the deliveries between the dock and the summary
-        session.enterPhase("deliveries");
-        setStep({ kind: "deliveries", design, paid });
-      },
+      onDone: (paid) => startDeliveries(design, paid),
     });
     dock.getState().start();
     setStep({ kind: "dock", design, dock });
+  };
+
+  const startDeliveries = (design: BoatDesign, paid: PaidItem) => {
+    session.enterPhase("deliveries");
+    const deliveries = createDeliveries({
+      logger: session.logger,
+      now: () => session.now(),
+      timers: session.clockTimers,
+      watch: () => session.activity.watch(),
+      activeMsBetween: (t0, t1) => session.activity.activeMsBetween(t0, t1),
+      seed: session.seed,
+      config,
+      enterPhase: (phase) => session.enterPhase(phase),
+    });
+    deliveries.start();
+    setStep({ kind: "deliveries", design, paid, deliveries });
   };
 
   const summary = (selfTokens: number, otherTokens: number) => {
@@ -171,20 +184,14 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       return <DockView dock={step.dock} />;
     case "deliveries":
       return (
-        <main className="screen screen--festival-intro" data-testid="deliveries">
-          <div className="intro">
-            <BoatArt design={step.design} className="day2-boat" />
-            <p className="festival-note">{COPY.deliveriesNotYet}</p>
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => summary(step.paid.self, step.paid.other)}
-              data-testid="deliveries-done"
-            >
-              {COPY.continue}
-            </button>
-          </div>
-        </main>
+        <DeliveriesView
+          deliveries={step.deliveries}
+          design={step.design}
+          cargoSpeedFactor={config.cargoSpeedFactor}
+          reducedMotion={prefersReducedMotion()}
+          debug={debug}
+          onFinish={(tokens) => summary(step.paid.self + tokens.self, step.paid.other + tokens.other)}
+        />
       );
     case "summary":
       return (

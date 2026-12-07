@@ -93,7 +93,7 @@ WORKSHOP_SHORT_SESSION_MS = 120_000
 
 # Every event type the games can log (packages/schema/src/events.ts). A test keeps them in sync.
 # Lantern Festival events (packages/schema FESTIVAL_EVENT_TYPES and the shared opportunity and
-# position events). Day 1 variables from F3; day 2 variables come with F5 and F6.
+# position events).
 FESTIVAL_TYPES = frozenset(
     {
         "group_decision_offer",
@@ -108,6 +108,10 @@ FESTIVAL_TYPES = frozenset(
         "svo_item_shown",
         "svo_item_answer",
         "svo_paid_item",
+        "delivery_menu_shown",
+        "delivery_choice",
+        "delivery_complete",
+        "delivery_rest_end",
         "bonus_summary",
         "day_start",
         "boat_customize",
@@ -1189,7 +1193,8 @@ def svo_category(angle: float) -> str | None:
 
 def festival_day2(sessions: list[Session]) -> dict[str, Any]:
     """Day 2 candidate variables (PRD section 13): the SVO angle from the six primary items, the
-    paid item and the bonus summary. Deliveries come with F6."""
+    paid item, the deliveries and the bonus summary. The per-choice rows for a choice model are
+    in `festival_delivery_choices`."""
     evs = [e for s in sessions for e in s.events]
 
     def of(t: str) -> list[dict[str, Any]]:
@@ -1220,10 +1225,70 @@ def festival_day2(sessions: list[Session]) -> dict[str, Any]:
     row["svo_paid_item"] = paid[0]["item"] if paid else nan()
     row["svo_paid_self"] = paid[0]["self"] if paid else nan()
     row["svo_paid_other"] = paid[0]["other"] if paid else nan()
+    done = of("delivery_complete")
+    row["deliveries_n"] = len(done)
+    n_other = sum(1 for p in done if p["beneficiary"] == "other")
+    row["delivery_other_share"] = n_other / len(done) if done else nan()
+    row["delivery_self_tokens"] = sum(int(p["tokens"]) for p in done if p["beneficiary"] == "self")
+    row["delivery_other_tokens"] = sum(int(p["tokens"]) for p in done if p["beneficiary"] == "other")
+    row["deliveries_auto"] = sum(1 for p in done if p["auto"])
+    choices = of("delivery_choice")
+    row["delivery_choices_n"] = len(choices)
+    row["delivery_rests_n"] = sum(1 for p in choices if p["choice"] == "rest")
+    row["delivery_latency_ms_mean"] = mean(float(p["latencyMs"]) for p in choices)
+    trips = [float(p["tripMs"]) for p in done if not p["auto"]]
+    row["delivery_trip_ms_mean"] = mean(trips)
     bonus = of("bonus_summary")
     row["bonus_self_tokens"] = bonus[-1]["selfTokens"] if bonus else nan()
     row["bonus_other_tokens"] = bonus[-1]["otherTokens"] if bonus else nan()
     return row
+
+
+DELIVERY_CHOICE_COLUMNS = (
+    ["study_id", "participant_id", "session_id", "choice_index", "menu_id", "choice", "chosen_position", "latency_ms"]
+    + ["chosen_beneficiary", "chosen_distance", "chosen_tokens"]
+    + [f"{d}_{k}" for d in ("near", "canal", "far") for k in ("beneficiary", "tokens", "position")]
+)
+
+
+def festival_delivery_choices(events: list[dict[str, Any]]) -> pd.DataFrame:
+    """One row per delivery menu choice (PRD section 13, the inputs of a multilevel choice model):
+    the chosen option and every crate on the menu as shown (beneficiary, tokens, position by
+    distance). A rest has no chosen crate. Day 2 sessions of the festival only."""
+    rows: list[dict[str, Any]] = []
+    by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_session[e["sessionId"]].append(e)
+    for sid, evs in sorted(by_session.items(), key=lambda kv: (kv[1][0]["wall"], kv[0])):
+        shown: dict[int, list[dict[str, Any]]] = {}
+        k = 0
+        for e in sorted(evs, key=lambda e: e["seq"]):
+            if e["type"] == "delivery_menu_shown":
+                shown[e["payload"]["menuId"]] = e["payload"]["crates"]
+            elif e["type"] == "delivery_choice":
+                p = e["payload"]
+                crates = shown.get(p["menuId"], [])
+                k += 1
+                r: dict[str, Any] = {
+                    "study_id": e["studyId"],
+                    "participant_id": e["participantId"],
+                    "session_id": sid,
+                    "choice_index": k,
+                    "menu_id": p["menuId"],
+                    "choice": p["choice"],
+                    "chosen_position": p["position"],
+                    "latency_ms": p["latencyMs"],
+                }
+                chosen = next((c for c in crates if c["crateId"] == p["choice"]), None)
+                r["chosen_beneficiary"] = chosen["beneficiary"] if chosen else None
+                r["chosen_distance"] = chosen["distance"] if chosen else None
+                r["chosen_tokens"] = chosen["tokens"] if chosen else nan()
+                for pos, c in enumerate(crates):
+                    r[f"{c['distance']}_beneficiary"] = c["beneficiary"]
+                    r[f"{c['distance']}_tokens"] = c["tokens"]
+                    r[f"{c['distance']}_position"] = pos
+                rows.append(r)
+    return pd.DataFrame(rows, columns=DELIVERY_CHOICE_COLUMNS)
 
 
 def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1300,6 +1365,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="complexity threshold for high/low liking (default: median of the manifest; TO VERIFY)",
     )
+    ap.add_argument("--choices", help="festival: also write one row per day 2 delivery choice to this CSV")
     args = ap.parse_args(argv)
 
     report = LoadReport()
@@ -1313,6 +1379,11 @@ def main(argv: list[str] | None = None) -> int:
         + "".join(f"; {n} {m} session(s) not in this table (--module {m})" for m, n in sorted(other.items())),
         file=sys.stderr,
     )
+    if args.choices:
+        if args.module != "festival":
+            ap.error("--choices needs --module festival")
+        festival_events = split_by_module(events).get("festival", [])
+        festival_delivery_choices(festival_events).to_csv(args.choices, index=False)
     if args.output:
         df.to_csv(args.output, index=False)
     else:

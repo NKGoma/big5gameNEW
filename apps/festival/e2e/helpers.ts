@@ -6,6 +6,8 @@ import * as shared from "../../../scripts/e2e/shared.ts";
 export { acceptConsent, expectCleanLog, ofType } from "../../../scripts/e2e/shared.ts";
 
 const env = shared.e2eEnv("festival");
+/** Where the e2e log server writes `<study>/<date>.ndjson`. */
+export const DATA_DIR = env.dataDir;
 export const PROFILE_ENDPOINT = env.endpoint.replace(/\/events$/, "/profile");
 
 /** Opens the festival with research.config.json patched to log (and keep profiles) on the e2e server. */

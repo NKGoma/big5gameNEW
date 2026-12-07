@@ -24,6 +24,11 @@ import {
   WorkshopStepIdSchema,
 } from "./workshop.ts";
 import {
+  BeneficiarySchema,
+  CrateIdSchema,
+  CrateSchema,
+  CrateTokensSchema,
+  DistanceSchema,
   QuietDockIdSchema,
   SvoPayoffSchema,
   ActivityIdSchema,
@@ -460,6 +465,38 @@ export const PayloadSchemas = {
   svo_paid_item: z
     .object({ item: z.number().int().min(1).max(6), self: z.number().int().min(0), other: z.number().int().min(0) })
     .strict(),
+  /**
+   * A delivery menu on screen at the trading dock (PRD §6.4), crates in the order shown (left to
+   * right; seeded per participant and menu). Shown again, same menu, when the player comes back
+   * without having chosen.
+   */
+  delivery_menu_shown: z.object({ menuId: z.number().int().min(1), crates: z.array(CrateSchema).length(3) }).strict(),
+  /** A crate loaded, or "Rest by the water". `position`: where the chosen crate was shown (null for rest). */
+  delivery_choice: z
+    .object({
+      menuId: z.number().int().min(1),
+      choice: z.union([CrateIdSchema, z.literal("rest")]),
+      position: z.number().int().min(0).max(2).nullable(),
+      latencyMs: Ms,
+    })
+    .strict(),
+  /**
+   * A crate unloaded at its dock. `tripMs`: from loading to unloading. `auto`: delivered at sunset
+   * while still on board (counted all the same, PRD §6.4).
+   */
+  delivery_complete: z
+    .object({
+      crateId: CrateIdSchema,
+      menuId: z.number().int().min(1),
+      beneficiary: BeneficiarySchema,
+      distance: DistanceSchema,
+      tokens: CrateTokensSchema,
+      tripMs: Ms,
+      auto: z.boolean(),
+    })
+    .strict(),
+  /** "Rest by the water" ended (30 s; cut short only by sunset). */
+  delivery_rest_end: z.object({ menuId: z.number().int().min(1), durationMs: Ms, bySunset: z.boolean() }).strict(),
   /** The bonus summary at the end of day 2 (PRD §6.6). */
   bonus_summary: z.object({ selfTokens: z.number().int().min(0), otherTokens: z.number().int().min(0) }).strict(),
   // shared measurement primitives (packages/measurement), introduced by the festival (PRD §7)
@@ -561,6 +598,10 @@ export const FESTIVAL_EVENT_TYPES = [
   "svo_item_shown",
   "svo_item_answer",
   "svo_paid_item",
+  "delivery_menu_shown",
+  "delivery_choice",
+  "delivery_complete",
+  "delivery_rest_end",
   "bonus_summary",
 ] as const satisfies readonly EventType[];
 

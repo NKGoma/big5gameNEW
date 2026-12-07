@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
-import { fillManifests, startDay2 } from "./day2.ts";
+import { fillManifests, skipDeliveries, startDay2 } from "./day2.ts";
 import { acceptConsent, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -12,10 +12,10 @@ for (const policy of ["keep", "give"] as const) {
   test(`F5: the trading dock, "${policy} everything": six manifests, the paid item, the bonus summary`, async ({
     page,
   }, testInfo) => {
-    const { study } = await openFestival(page, testInfo, { day: 2 });
+    const { study } = await openFestival(page, testInfo, { day: 2, debug: true });
     await startDay2(page);
     await fillManifests(page, policy);
-    await page.getByTestId("deliveries-done").click(); // F6 builds the deliveries
+    await skipDeliveries(page); // deliveries: deliveries.spec.ts
     const summary = page.getByTestId("summary");
     await expect(summary).toBeVisible();
     const shownSelf = Number(await summary.getAttribute("data-self"));
@@ -40,12 +40,12 @@ for (const policy of ["keep", "give"] as const) {
     expect(payloads(events, "bonus_summary")).toEqual([{ selfTokens: paid.self, otherTokens: paid.other }]);
     expect(shownSelf).toBe(paid.self);
     const phases = payloads(events, "phase_enter").map((p) => p.phase);
-    expect(phases).toEqual(["intro", "disclosure", "dock", "deliveries", "summary", "end"]);
+    expect(phases).toEqual(["intro", "disclosure", "dock", "deliveries", "parade", "summary", "end"]);
   });
 }
 
 test("F5: keyboard only: disclosure, every manifest with arrows and Dispatch, the summary", async ({ page }, testInfo) => {
-  const { study } = await openFestival(page, testInfo, { day: 2 });
+  const { study } = await openFestival(page, testInfo, { day: 2, debug: true });
   await startDay2(page);
   for (let k = 1; k <= 6; k++) {
     await expect(page.getByTestId("dock")).toHaveAttribute("data-order", String(k));
@@ -59,8 +59,8 @@ test("F5: keyboard only: disclosure, every manifest with arrows and Dispatch, th
     await expect(page.getByTestId("dispatch")).toBeFocused();
     await page.keyboard.press("Enter");
   }
-  await page.getByTestId("deliveries-done").focus();
-  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("menu")).toBeVisible();
+  await skipDeliveries(page);
   await expect(page.getByTestId("finish")).toBeFocused();
   await page.keyboard.press("Enter");
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
@@ -68,7 +68,7 @@ test("F5: keyboard only: disclosure, every manifest with arrows and Dispatch, th
 });
 
 test("F5: disclosure, a manifest and the summary have no WCAG A/AA violations", async ({ page }, testInfo) => {
-  await openFestival(page, testInfo, { day: 2 });
+  await openFestival(page, testInfo, { day: 2, debug: true });
   await acceptConsent(page);
   await page.getByRole("button", { name: "Begin" }).click();
   await expect(page.getByTestId("disclosure")).toBeVisible();
@@ -83,7 +83,7 @@ test("F5: disclosure, a manifest and the summary have no WCAG A/AA violations", 
     if (k === 1) await axe();
     await page.getByTestId("dispatch").click();
   }
-  await page.getByTestId("deliveries-done").click();
+  await skipDeliveries(page);
   await expect(page.getByTestId("summary")).toBeVisible();
   await axe();
 });

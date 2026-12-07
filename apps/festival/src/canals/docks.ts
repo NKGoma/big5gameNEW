@@ -23,6 +23,6 @@ export const QUIET_DOCKS: readonly DockId[] = ["lily_pond", "willow_bend"];
 export const MAP_DOCKS: readonly DockId[] = [...OPEN_DOCKS, ...QUIET_DOCKS];
 
 /** The keyboard list of destinations: fixed alphabetical order of the names (PRD §4.2). */
-export function docksAlphabetical(docks: readonly DockId[] = OPEN_DOCKS): DockId[] {
-  return [...docks].sort((a, b) => DOCK_LABELS[a].localeCompare(DOCK_LABELS[b], "en"));
+export function docksAlphabetical(docks: readonly DockId[] = OPEN_DOCKS, labels: Record<DockId, string> = DOCK_LABELS): DockId[] {
+  return [...docks].sort((a, b) => labels[a].localeCompare(labels[b], "en"));
 }

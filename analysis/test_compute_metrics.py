@@ -909,10 +909,65 @@ SVO_PUBLISHED = {
 }
 
 
-def festival_day2_log(pid: str = "f1", session: str = "fd2", picks: dict[int, int] | None = None, items: int = 6, summary: bool = True) -> Log:
-    """Day 2 up to the summary: the six manifests answered with `picks` (data-file option index)."""
+DELIVERY_MENU_1 = [
+    {"crateId": "m01-far", "beneficiary": "other", "distance": "far", "tokens": 12, "dockId": "lily_pond"},
+    {"crateId": "m01-near", "beneficiary": "self", "distance": "near", "tokens": 5, "dockId": "lanterns"},
+    {"crateId": "m01-canal", "beneficiary": "self", "distance": "canal", "tokens": 8, "dockId": "painting"},
+]
+DELIVERY_MENU_2 = [
+    {"crateId": "m02-near", "beneficiary": "other", "distance": "near", "tokens": 8, "dockId": "music"},
+    {"crateId": "m02-canal", "beneficiary": "self", "distance": "canal", "tokens": 12, "dockId": "willow_bend"},
+    {"crateId": "m02-far", "beneficiary": "other", "distance": "far", "tokens": 5, "dockId": "boat_pond"},
+]
+
+
+def log_deliveries(lg: Log, picks: list[str], t0: float = 70_000) -> Log:
+    """Day 2 deliveries: menu k (1, 2, then 1 again as menu 3) answered with picks[k] (a crate's
+    distance, or "rest"); the last crate is delivered at sunset."""
+    lg.at(t0).phase("deliveries").log("dock_arrive", dockId="railway")
+    t = t0
+    for k, pick in enumerate(picks):
+        menu_id = k + 1
+        crates = [dict(c, crateId=f"m{menu_id:02d}-{c['distance']}") for c in (DELIVERY_MENU_1 if k % 2 == 0 else DELIVERY_MENU_2)]
+        lg.at(t).log("delivery_menu_shown", menuId=menu_id, crates=crates)
+        t += 3_000
+        pos = None if pick == "rest" else next(i for i, c in enumerate(crates) if c["distance"] == pick)
+        lg.at(t).log("delivery_choice", menuId=menu_id, choice="rest" if pos is None else crates[pos]["crateId"], position=pos, latencyMs=3_000)
+        if pos is None:
+            t += 30_000
+            lg.at(t).log("delivery_rest_end", menuId=menu_id, durationMs=30_000, bySunset=False)
+            continue
+        c = crates[pos]
+        last = k == len(picks) - 1
+        t += 10_000 if last else 20_000
+        lg.at(t).log(
+            "delivery_complete",
+            crateId=c["crateId"],
+            menuId=menu_id,
+            beneficiary=c["beneficiary"],
+            distance=c["distance"],
+            tokens=c["tokens"],
+            tripMs=10_000 if last else 20_000,
+            auto=last,
+        )
+        t += 20_000
+    lg.at(t).phase("parade")
+    return lg
+
+
+def festival_day2_log(
+    pid: str = "f1",
+    session: str = "fd2",
+    picks: dict[int, int] | None = None,
+    items: int = 6,
+    summary: bool = True,
+    deliveries: list[str] | None = None,
+    wall: str = "2026-01-01T10:00:00.000Z",
+) -> Log:
+    """Day 2 up to the summary: the six manifests answered with `picks` (data-file option index),
+    then the deliveries (see log_deliveries)."""
     picks = picks or {k: 0 for k in range(1, 7)}
-    lg = Log("F", pid=pid, session=session)
+    lg = Log("F", pid=pid, session=session, start_wall=wall)
     lg.log("session_start", module="festival", day=2, seed=1, appVersion="0.0.0", config={})
     lg.at(100).phase("intro").log("day_start", day=2, spotOrder=["solo", "group", "companion"], profile="loaded")
     lg.at(1_000).phase("disclosure").at(5_000).phase("dock")
@@ -941,10 +996,13 @@ def festival_day2_log(pid: str = "f1", session: str = "fd2", picks: dict[int, in
     if items == 6:
         paid = 6
         lg.logd("svo_paid_item", {"item": paid, "self": SVO_PUBLISHED[paid][0][picks[paid]], "other": SVO_PUBLISHED[paid][1][picks[paid]]})
+    if deliveries:
+        log_deliveries(lg, deliveries)
+    end = max(80_000.0, lg.t + 10_000)
     if summary:
-        lg.at(70_000).phase("summary").log("bonus_summary", selfTokens=100, otherTokens=50)
-    lg.at(80_000).phase("end")
-    return lg.end(80_000, total=80_000, active=80_000)
+        lg.at(end - 10_000).phase("summary").log("bonus_summary", selfTokens=100, otherTokens=50)
+    lg.at(end).phase("end")
+    return lg.end(end, total=end, active=end)
 
 
 class FestivalDay2Test(unittest.TestCase):
@@ -981,6 +1039,49 @@ class FestivalDay2Test(unittest.TestCase):
         r = row(cm.compute_module_metrics(festival_day2_log(items=4, summary=False).events, "festival"), "f1")
         self.assertTrue(math.isnan(r["svo_angle"]))
         self.assertEqual(set(r["quality_flags"].split(";")), {"day2_incomplete", "svo_incomplete"})
+
+    def test_deliveries(self):
+        # menu 1: the near self crate; menu 2: rest; menu 3 (menu 1's crates): the far other crate, delivered at sunset
+        r = row(cm.compute_module_metrics(festival_day2_log(deliveries=["near", "rest", "far"]).events, "festival"), "f1")
+        self.assertEqual(r["deliveries_n"], 2)
+        self.assertEqual(r["delivery_other_share"], 0.5)
+        self.assertEqual(r["delivery_self_tokens"], 5)
+        self.assertEqual(r["delivery_other_tokens"], 12)
+        self.assertEqual(r["deliveries_auto"], 1)
+        self.assertEqual(r["delivery_choices_n"], 3)
+        self.assertEqual(r["delivery_rests_n"], 1)
+        self.assertEqual(r["delivery_trip_ms_mean"], 20_000)
+        self.assertEqual(r["quality_flags"], "")
+        r0 = row(cm.compute_module_metrics(festival_day2_log().events, "festival"), "f1")
+        self.assertEqual(r0["deliveries_n"], 0)
+        self.assertTrue(math.isnan(r0["delivery_other_share"]))
+
+    def test_delivery_choice_rows(self):
+        events = festival_day2_log(deliveries=["near", "rest", "far"]).events
+        df = cm.festival_delivery_choices(cm.split_by_module(events)["festival"])
+        self.assertEqual(list(df.columns), list(cm.DELIVERY_CHOICE_COLUMNS))
+        self.assertEqual(len(df), 3)
+        first = df.iloc[0]
+        self.assertEqual(first["choice"], "m01-near")
+        self.assertEqual(first["chosen_beneficiary"], "self")
+        self.assertEqual(first["chosen_tokens"], 5)
+        self.assertEqual(first["chosen_position"], 1)
+        self.assertEqual(first["far_beneficiary"], "other")
+        self.assertEqual(first["far_tokens"], 12)
+        self.assertEqual(first["far_position"], 0)
+        rest = df.iloc[1]
+        self.assertEqual(rest["choice"], "rest")
+        self.assertTrue(pd.isna(rest["chosen_beneficiary"]))
+        self.assertEqual(rest["near_beneficiary"], "other")
+        self.assertEqual(list(df["choice_index"]), [1, 2, 3])
+
+    def test_choices_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.ndjson"
+            log.write_text("\n".join(json.dumps(e) for e in festival_day2_log(deliveries=["near", "far"]).events) + "\n")
+            out, choices = Path(d) / "m.csv", Path(d) / "c.csv"
+            self.assertEqual(cm.main([str(log), "--module", "festival", "-o", str(out), "--choices", str(choices)]), 0)
+            self.assertEqual(len(pd.read_csv(choices)), 2)
 
     def test_both_days_in_one_row(self):
         events = festival_day1_log().events + festival_day2_log().events

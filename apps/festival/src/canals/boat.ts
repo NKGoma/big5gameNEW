@@ -26,6 +26,8 @@ export interface BoatState {
   position(): Point;
   /** Where the boat is now on the canals (interpolated while sailing). */
   here(): CanalLoc;
+  /** Stops where it is, without logging (day 2 sunset: the parade takes over). */
+  stop(): void;
 }
 
 /** A tap or click, a keyboard choice, or the game sailing for the player after a choice (gathering, sunset). */
@@ -69,6 +71,15 @@ export function createBoatStore(deps: BoatDeps) {
     here() {
       const v = get().voyage;
       return v ? locAlong(v.route, (deps.now() - v.startedAt) * v.speed) : get().at;
+    },
+
+    stop() {
+      const at = get().here();
+      if (arrival !== null) deps.timers.clearTimeout(arrival);
+      arrival = null;
+      endWatch?.();
+      endWatch = null;
+      set({ voyage: null, at, docked: get().voyage ? null : get().docked });
     },
 
     sailTo(target, source) {

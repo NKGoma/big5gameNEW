@@ -29,6 +29,9 @@ export function MapView({
   dusk,
   reducedMotion,
   hideDocks = false,
+  labels = DOCK_LABELS,
+  marked = null,
+  boatAt,
   children,
 }: {
   boat: BoatStore;
@@ -43,11 +46,19 @@ export function MapView({
   reducedMotion: boolean;
   /** While a scene covers the map, its dock buttons leave the Tab order. */
   hideDocks?: boolean;
+  /** Dock names (day 2 relabels the railway dock as the trading dock). */
+  labels?: Record<DockId, string>;
+  /** A dock to show as the destination (day 2: where the crate aboard goes). */
+  marked?: DockId | null;
+  /** Overrides where the player's boat is drawn (day 2's parade), read every frame. */
+  boatAt?: () => Point | null;
   children?: ReactNode;
 }) {
   const docked = useStore(boat, (s) => s.docked);
   const covered = useRef(hideDocks);
   covered.current = hideDocks;
+  const boatOverride = useRef(boatAt);
+  boatOverride.current = boatAt;
   const sailing = useStore(boat, (s) => s.voyage?.dock ?? (s.voyage ? "canal" : null));
 
   const setup: Parameters<typeof PixiStage>[0]["setup"] = (app) => {
@@ -58,7 +69,7 @@ export function MapView({
       dispose = drawMap(app, {
         design,
         openDocks: docks,
-        boat: () => boat.getState().position(),
+        boat: () => boatOverride.current?.() ?? boat.getState().position(),
         others,
         daylight,
         lanterns,
@@ -82,16 +93,18 @@ export function MapView({
       <PixiStage className="map-stage" label="The canals of the village" setup={setup} />
       <nav className="map-docks" aria-label="Destinations" hidden={hideDocks}>
         <ul>
-          {docksAlphabetical(docks).map((d) => (
+          {docksAlphabetical(docks, labels).map((d) => (
             <li key={d} className="map-dock" style={pct(nodePoint(d))}>
               <button
                 type="button"
-                className={`dock-btn ${docked === d ? "is-here" : ""}`}
+                className={`dock-btn ${docked === d ? "is-here" : ""} ${marked === d ? "is-marked" : ""}`}
                 data-testid={`dock-${d}`}
+                data-marked={marked === d ? "true" : undefined}
                 aria-current={docked === d ? "location" : undefined}
                 onClick={(e) => onDock(d, e.detail === 0 ? "keyboard" : "tap")}
               >
-                {DOCK_LABELS[d]}
+                {labels[d]}
+                {marked === d && <span className="visually-hidden">{" (deliver here)"}</span>}
               </button>
             </li>
           ))}

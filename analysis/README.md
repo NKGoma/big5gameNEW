@@ -236,19 +236,43 @@ Day 1 (Extraversion):
 
 Day 2 (Agreeableness):
 
-| Column                                             | Definition                                                                                                                             |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `svo_angle`                                        | atan2(mean other − 50, mean self − 50) in degrees over the six primary items (Murphy et al., 2011); empty unless all six were answered |
-| `svo_category`                                     | > 57.15 altruistic, > 22.45 prosocial, > −12.04 individualistic, else competitive (TO VERIFY)                                          |
-| `svo_mean_self`, `svo_mean_other`                  | Mean tokens chosen for the player and for the other participant                                                                        |
-| `svo_item<k>_option`                               | The option chosen for item k, 0–8 in the published left-to-right order (whatever the direction shown)                                  |
-| `svo_order`, `svo_reversed`                        | Covariates: items in the order shown, and the items shown right to left                                                                |
-| `svo_latency_ms_mean`, `svo_changes`               | Mean time to dispatch; selection changes before dispatching                                                                            |
-| `svo_paid_item`, `svo_paid_self`, `svo_paid_other` | The seeded paid item and its chosen payoffs                                                                                            |
-| `bonus_self_tokens`, `bonus_other_tokens`          | From the bonus summary                                                                                                                 |
+| Column                                              | Definition                                                                                                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `svo_angle`                                         | atan2(mean other − 50, mean self − 50) in degrees over the six primary items (Murphy et al., 2011); empty unless all six were answered |
+| `svo_category`                                      | > 57.15 altruistic, > 22.45 prosocial, > −12.04 individualistic, else competitive (TO VERIFY)                                          |
+| `svo_mean_self`, `svo_mean_other`                   | Mean tokens chosen for the player and for the other participant                                                                        |
+| `svo_item<k>_option`                                | The option chosen for item k, 0–8 in the published left-to-right order (whatever the direction shown)                                  |
+| `svo_order`, `svo_reversed`                         | Covariates: items in the order shown, and the items shown right to left                                                                |
+| `svo_latency_ms_mean`, `svo_changes`                | Mean time to dispatch; selection changes before dispatching                                                                            |
+| `svo_paid_item`, `svo_paid_self`, `svo_paid_other`  | The seeded paid item and its chosen payoffs                                                                                            |
+| `bonus_self_tokens`, `bonus_other_tokens`           | From the bonus summary                                                                                                                 |
+| `deliveries_n`, `delivery_other_share`              | Crates delivered (sunset deliveries included); share for another participant (Altruism)                                                |
+| `delivery_self_tokens`, `delivery_other_tokens`     | Tokens delivered to each side                                                                                                          |
+| `delivery_choices_n`, `delivery_rests_n`            | Menu choices made; of which "Rest by the water"                                                                                        |
+| `deliveries_auto`                                   | Crates delivered at sunset while still aboard                                                                                          |
+| `delivery_latency_ms_mean`, `delivery_trip_ms_mean` | Mean time to choose; mean trip from loading to unloading (sunset deliveries excluded)                                                  |
 
 Festival quality flags (for review): `short_session` (a session < 60 s), `mostly_idle`,
 `missing_session_end`, `seq_gap`, `multiple_sessions` (more than one session for the same day),
 `day1_incomplete` (a day 1 session without a lantern release), `day2_incomplete` (a day 2
 session without the bonus summary), `svo_incomplete` (fewer than six SVO answers), `time_scaled` (the afternoon was
 sped up, development only), `moment_late` (a scheduled moment waited more than 20 s).
+
+Delivery choices (`--module festival --choices choices.csv`): one row per menu choice, for a
+multilevel choice model (PRD §13): `menu_id`, `choice` (a crate id or `rest`), `chosen_position`,
+`latency_ms`, the chosen crate's `beneficiary`, `distance` and `tokens`, and for every crate on the
+menu `<near|canal|far>_beneficiary`, `_tokens` and `_position` (0 = left).
+
+### Lantern Festival payouts
+
+```bash
+python3 analysis/festival_payouts.py server/data/<study>/*.ndjson --seed 2027 --rate 0.01 -o payouts.csv
+```
+
+The allocation ledger comes from the logs (festival PRD §10): each participant's paid manifest
+(`svo_paid_item`) and the crates delivered (`delivery_complete`). Recipients are drawn per study by
+a seeded derangement (one cycle: never self, everybody receives from exactly one allocator); record
+the seed with the payout. Columns: own tokens (paid manifest and crates for "you"), tokens given,
+`recipient_id`, `received_from`, `received_tokens`, `total_tokens`, `bonus` (tokens × rate, to the
+cent, only with `--rate`) and `flags` (`later_session_ignored:<id>`, `no_paid_item`,
+`day2_incomplete`, `no_other_participant`). Only a participant's first day 2 session counts.

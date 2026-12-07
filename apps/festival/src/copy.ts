@@ -53,6 +53,18 @@ export const COPY = {
   yourTokens: (x: number) => `Your tokens: ${x}.`,
   otherTokens: (y: number) => `Tokens your choices gave other participants: ${y}.`,
   rate: (r: string) => `Bonus is paid at ${r}.`,
-  /** Deliveries come with milestone F6; until then the day goes from the dock to the summary. */
-  deliveriesNotYet: "The deliveries open in a later version of this build.",
+  /** Deliveries (PRD §6.4): self and other crates read the same; nothing is highlighted. */
+  menuTitle: "Cargo for the next trip",
+  menuHint: "Load one crate, or rest by the water. You can also sail around.",
+  crateFor: { self: "For you", other: "For another participant" } as Record<"self" | "other", string>,
+  distance: { near: "Near", canal: "Along the canal", far: "Far island" } as Record<"near" | "canal" | "far", string>,
+  crateTokens: (n: number) => `${n} tokens`,
+  crateTrip: (dock: string, distance: string, seconds: number) => `${dock} · ${distance} · about ${seconds} s`,
+  rest: "Rest by the water",
+  restTime: "30 s, no cargo",
+  resting: "You rest by the water.",
+  cargoAboard: (dock: string) => `A crate for ${dock} is aboard. Sail there to unload it.`,
+  delivered: "Delivered.",
+  parade: "Sunset: the lantern parade sails around the canals.",
+  sunsetDebug: "Sunset now (debug)",
 };
