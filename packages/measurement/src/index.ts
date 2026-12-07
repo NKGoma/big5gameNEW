@@ -5,3 +5,5 @@ export * from "./logger.ts";
 export * from "./rng.ts";
 export * from "./session.ts";
 export * from "./transport.ts";
+export * from "./clock.ts";
+export * from "./opportunity.ts";

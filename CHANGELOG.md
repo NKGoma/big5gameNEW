@@ -1,5 +1,22 @@
 # Changelog
 
+## Lantern Festival F2 — Day 1 core (MVP)
+
+- Shared measurement: `ActiveClock` (a clock on active time, with `at` and `every`) and
+  `OpportunityTracker` (`opportunity_encountered` once per opportunity, when at least half on
+  screen).
+- Day 1 afternoon: 10 minutes of active time, the sky shows the time, no countdown. 8 villagers
+  sail fixed schedules on the canals. Lanterns, Boat pond and Picnic, each with a free spot, a spot
+  beside a regular and a spot with three regulars, the same steps everywhere; companions add
+  presence and three generic emotes.
+- Invitations at 1:30, 5:30 and 8:00 ("Sure" / "Maybe later", counterbalanced, focus on the
+  question), deferred to the next natural pause in an activity (≤ 20 s). Contact initiation with
+  villagers passing by, moving to the free spot, "Go on alone", "Again".
+- Position samples every second on the map. A placeholder sunset screen ends the afternoon (the
+  finale is F3).
+- Tests: activity matching, schedules, moments and deferral, clock and opportunities; e2e for a solo
+  and a social afternoon, keyboard only, accessibility.
+
 ## Lantern Festival F1 — Boat and canals
 
 - Boat customization (6 boat colors, 6 lantern colors, 3 sails; Ready), logged as `boat_customize`.

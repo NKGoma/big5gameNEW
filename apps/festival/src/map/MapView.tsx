@@ -1,5 +1,5 @@
 import type { BoatDesign, DockId } from "@little-worlds/schema";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import type { BoatStore } from "../canals/boat.ts";
 import { DOCK_LABELS, docksAlphabetical } from "../canals/docks.ts";
@@ -26,6 +26,7 @@ export function MapView({
   others,
   daylight,
   reducedMotion,
+  hideDocks = false,
   children,
 }: {
   boat: BoatStore;
@@ -36,9 +37,13 @@ export function MapView({
   others?: MapSceneDeps["others"];
   daylight?: MapSceneDeps["daylight"];
   reducedMotion: boolean;
+  /** While a scene covers the map, its dock buttons leave the Tab order. */
+  hideDocks?: boolean;
   children?: ReactNode;
 }) {
   const docked = useStore(boat, (s) => s.docked);
+  const covered = useRef(hideDocks);
+  covered.current = hideDocks;
   const sailing = useStore(boat, (s) => s.voyage?.dock ?? (s.voyage ? "canal" : null));
 
   const setup: Parameters<typeof PixiStage>[0]["setup"] = (app) => {
@@ -54,6 +59,7 @@ export function MapView({
         daylight,
         reducedMotion,
         onWaterTap: (p) => {
+          if (covered.current) return; // a scene is open over the map
           const hit = snapToCanal(p, TAP_TOLERANCE);
           if (hit) boat.getState().sailTo({ point: hit.loc }, "tap");
         },
@@ -68,7 +74,7 @@ export function MapView({
   return (
     <div className="map-frame" data-testid="map" data-docked={docked ?? ""} data-sailing={sailing ?? ""}>
       <PixiStage className="map-stage" label="The canals of the village" setup={setup} />
-      <nav className="map-docks" aria-label="Destinations">
+      <nav className="map-docks" aria-label="Destinations" hidden={hideDocks}>
         <ul>
           {docksAlphabetical(docks).map((d) => (
             <li key={d} className="map-dock" style={pct(nodePoint(d))}>

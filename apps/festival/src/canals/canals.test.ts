@@ -3,7 +3,19 @@ import { describe, expect, it } from "vitest";
 import { startedSession } from "../../test/fixtures.ts";
 import { createBoatStore } from "./boat.ts";
 import { docksAlphabetical } from "./docks.ts";
-import { EDGES, NODES, nodePoint, SAIL_SPEED, dist, locPoint, nodeDistance, pointAlong, route, snapToCanal, travelMs } from "./graph.ts";
+import {
+  EDGES,
+  NODES,
+  nodePoint,
+  SAIL_SPEED,
+  dist,
+  locPoint,
+  nodeDistance,
+  pointAlong,
+  route,
+  snapToCanal,
+  travelMs,
+} from "./graph.ts";
 
 const ofType = <T extends AnyGameEvent["type"]>(events: readonly AnyGameEvent[], t: T) =>
   events.filter((e) => e.type === t) as Extract<AnyGameEvent, { type: T }>[];
@@ -98,11 +110,11 @@ describe("the boat", () => {
     expect(boat.getState().docked).toBe("lanterns");
     expect(arrived).toEqual(["lanterns"]);
     expect(holds()).toBe(0);
-    expect(events().map((e) => e.type).filter((t) => t.startsWith("dock") || t === "sail_to")).toEqual([
-      "dock_leave",
-      "sail_to",
-      "dock_arrive",
-    ]);
+    expect(
+      events()
+        .map((e) => e.type)
+        .filter((t) => t.startsWith("dock") || t === "sail_to"),
+    ).toEqual(["dock_leave", "sail_to", "dock_arrive"]);
     for (const e of events()) expect(GameEventSchema.safeParse(e).success).toBe(true);
   });
 

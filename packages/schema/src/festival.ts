@@ -59,3 +59,4 @@ export type ButtonOrder = z.infer<typeof ButtonOrderSchema>;
 /** Kinds of opportunity logged as encountered (GDD §6.8, PRD §7). */
 export const OPPORTUNITY_KINDS = ["spot_choice", "contact_initiation", "invitation"] as const;
 export const OpportunityKindSchema = z.enum(OPPORTUNITY_KINDS);
+export type OpportunityKind = z.infer<typeof OpportunityKindSchema>;

@@ -28,3 +28,10 @@ export async function openFestival(
 
 export const waitForServerEvent = (study: string, predicate: (e: AnyGameEvent) => boolean, timeout?: number) =>
   shared.waitForServerEvent(env.dataDir, study, predicate, timeout);
+
+/** Ends day 1's afternoon from the debug control (needs `debug: true`), then Finish on the sunset screen. */
+export async function endAfternoon(page: Page) {
+  await page.getByTestId("end-afternoon").click();
+  await page.getByTestId("sunset").waitFor();
+  await page.getByTestId("finish").click();
+}

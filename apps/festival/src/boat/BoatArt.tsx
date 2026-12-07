@@ -25,7 +25,9 @@ export function BoatArt({ design, className }: { design: BoatDesign; className?:
       {/* mast */}
       <rect x="97" y="22" width="5" height="88" rx="2" fill="#7a5533" />
       {design.sail === "classic" && <path d="M104 26 L104 100 L160 100 Z" fill="#fbf4e6" stroke="#d9c9a8" strokeWidth="2" />}
-      {design.sail === "curved" && <path d="M104 24 Q166 64 150 102 L104 102 Z" fill="#fbf4e6" stroke="#d9c9a8" strokeWidth="2" />}
+      {design.sail === "curved" && (
+        <path d="M104 24 Q166 64 150 102 L104 102 Z" fill="#fbf4e6" stroke="#d9c9a8" strokeWidth="2" />
+      )}
       {design.sail === "twin" && (
         <>
           <path d="M104 30 L104 100 L148 100 Z" fill="#fbf4e6" stroke="#d9c9a8" strokeWidth="2" />
@@ -33,7 +35,13 @@ export function BoatArt({ design, className }: { design: BoatDesign; className?:
         </>
       )}
       {/* hull */}
-      <path d="M22 106 L178 106 Q166 134 136 136 L62 136 Q32 134 22 106 Z" fill={hull} stroke="#3c2d22" strokeOpacity="0.35" strokeWidth="2" />
+      <path
+        d="M22 106 L178 106 Q166 134 136 136 L62 136 Q32 134 22 106 Z"
+        fill={hull}
+        stroke="#3c2d22"
+        strokeOpacity="0.35"
+        strokeWidth="2"
+      />
       <path d="M30 114 L170 114" stroke="#fff" strokeOpacity="0.35" strokeWidth="3" />
       {/* lantern at the bow */}
       <circle cx="168" cy="86" r="26" fill={`url(#glow-${design.lanternColor})`} />

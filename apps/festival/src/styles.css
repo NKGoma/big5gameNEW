@@ -149,17 +149,253 @@
   outline: 3px solid #2f6f86;
   outline-offset: 2px;
 }
-.dock-scene {
-  position: absolute;
-  inset: 10% 15%;
-  display: grid;
-  place-content: center;
-  gap: 16px;
-  text-align: center;
-  border-radius: 16px;
-  background: #fbf2e2;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
-}
+
 .day2-boat {
   width: min(320px, 70vw);
+}
+
+/* ---------- attraction scenes ---------- */
+
+.scene {
+  position: absolute;
+  inset: 3% 8%;
+  display: grid;
+  grid-template-rows: auto auto auto auto auto;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 20px;
+  overflow: auto;
+  border-radius: 18px;
+  background:
+    linear-gradient(
+      rgb(255 154 77 / calc(0.04 + var(--daylight, 0) * 0.22)),
+      rgb(255 154 77 / calc(0.04 + var(--daylight, 0) * 0.22))
+    ),
+    linear-gradient(#fbf2e2, #f1e2c6);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+}
+.scene-title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.scene-title:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 4px;
+}
+.activity-panel {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 236px;
+}
+.activity-art {
+  width: min(380px, 60vw);
+  height: auto;
+}
+.activity-controls {
+  min-height: 46px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tap-dots {
+  margin-left: 8px;
+  letter-spacing: 2px;
+  opacity: 0.8;
+}
+.spots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  width: min(720px, 100%);
+}
+.spot {
+  position: relative;
+}
+.spot-mat {
+  position: absolute;
+  inset: auto 6% 6px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(183 142 96 / 0.35);
+}
+.spot-btn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 112px;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: rgb(255 250 240 / 0.55);
+  font: inherit;
+  cursor: pointer;
+}
+button.spot-btn:hover {
+  border-color: rgb(60 45 34 / 0.25);
+}
+.spot-btn:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.spot-btn--static {
+  cursor: default;
+}
+.spot.is-here .spot-btn {
+  border-color: rgb(60 45 34 / 0.35);
+}
+.spot-people {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+}
+.figure {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 60px;
+}
+.figure svg {
+  width: 100%;
+  height: 100%;
+}
+.emote {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #fffaf2;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.scene-path {
+  display: flex;
+  gap: 16px;
+  min-height: 70px;
+  align-items: flex-end;
+}
+.nearby {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgb(60 45 34 / 0.25);
+  border-radius: 12px;
+  background: rgb(255 250 242 / 0.9);
+  font: inherit;
+  cursor: pointer;
+}
+.nearby:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.nearby-label {
+  padding-bottom: 6px;
+}
+.scene-actions {
+  display: flex;
+  gap: 10px;
+}
+.duck {
+  animation: duck-swim 6s ease-in-out infinite alternate;
+}
+@keyframes duck-swim {
+  from {
+    transform: translateX(-12px);
+  }
+  to {
+    transform: translateX(12px);
+  }
+}
+.glow {
+  animation: glow 2.4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duck,
+  .glow {
+    animation: none;
+  }
+}
+
+/* ---------- companions, invitations ---------- */
+
+.companions {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgb(255 250 242 / 0.92);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+}
+.farewell {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgb(255 250 242 / 0.92);
+}
+.invite-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(40 30 20 / 0.25);
+}
+.invite {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 22px 28px;
+  border-radius: 18px;
+  background: #fffaf2;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
+}
+.invite-figure {
+  width: 64px;
+  height: 96px;
+}
+.invite-name {
+  margin: 0;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.invite-text {
+  margin: 4px 0 14px;
+  font-size: 1.25rem;
+}
+.invite-text:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 4px;
+}
+.invite-answers {
+  display: flex;
+  gap: 12px;
+}
+.invite-answer {
+  min-width: 130px;
+}
+
+/* ---------- sunset (F2 placeholder for the finale) ---------- */
+
+.screen--sunset {
+  background: linear-gradient(#f6a35c, #f7c98a 55%, #6fa3b8);
 }

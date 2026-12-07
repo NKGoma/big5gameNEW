@@ -8,7 +8,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
 | Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
 | Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0 done      |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F2 done   |
 | Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
@@ -41,7 +41,7 @@ When the GDD and a location PRD disagree, flag it rather than choosing silently.
 ```
 docs/                    master GDD + location PRDs (verbatim; not formatted by Prettier), deployment guides
 packages/schema          zod schemas + types shared by apps, server and scripts (events, config, manifest)
-packages/measurement     shared measurement layer: Logger, ActivityTracker, seeded rng, Transport,
+packages/measurement     shared measurement layer: Logger, ActivityTracker, ActiveClock, OpportunityTracker, seeded rng, Transport,
                          device info, MeasurementSession (base class); ./testing has FakeTime / FakePlatform
 packages/ui-kit          shared screens (consent, declined, end/debrief, device, error), debug console,
                          dialog, config helpers, startSession/finishSession; ./testing/jsdom-setup
@@ -69,6 +69,17 @@ apps/workshop/           Little Workshop (Vite + React 18, dnd-kit, zustand)
                          (FestivalScreen) -> end
   e2e/                   Playwright tests (desktop)
   deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
+apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
+  src/measurement        FestivalSession (module "festival", day), counterbalancing, useOpportunityRef
+  src/config             research.config.json loading (?day=, ?speed=), boat profile GET/PUT
+  src/boat               customization and boat art
+  src/canals             canal graph (equidistant docks, routes, fixed speed), boat store, docks
+  src/map                PixiJS stage and canal map (MapView: docks as buttons over the canvas)
+  src/villagers          the 8 villagers and their fixed schedules
+  src/activities         attraction steps (same at every spot), activity runs, scenes and art
+  src/afternoon          day 1 afternoon store (clock, moments, companions, samples), invitation dialog
+  src/flow               consent -> intro -> customize -> afternoon -> sunset (F2 placeholder) -> end
+  e2e/                   Playwright tests (desktop)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas) + sample data
 scripts/                 shared tooling with --app museum|workshop: e2e runner + helpers (scripts/e2e),

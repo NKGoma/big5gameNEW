@@ -148,7 +148,9 @@ describe("GET/PUT /profile/:studyId/:pid (festival boat design)", () => {
     const app = await buildServer({ storage: new MemoryStorage(), profiles: new MemoryProfileStore(), allowedOrigins: [] });
     const bad = await app.inject({ method: "PUT", url: "/profile/pilot/p1", payload: { ...design, tokens: 12 } });
     expect(bad.statusCode).toBe(400);
-    expect((await app.inject({ method: "PUT", url: "/profile/pilot/p1", payload: { ...design, sail: "jet" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/profile/pilot/p1", payload: { ...design, sail: "jet" } })).statusCode).toBe(
+      400,
+    );
     expect((await app.inject({ method: "GET", url: "/profile/..%2Fx/p1" })).statusCode).toBe(400);
   });
 });

@@ -22,25 +22,37 @@ const WATER = 0x3f8aa0;
 const WATER_LIGHT = 0x63aec2;
 const WOOD = 0x8a5f3a;
 
+/**
+ * Drawing units: 1/1000 of the map width (K units per map unit). Pixi picks the number of segments
+ * of a circle from its radius in local units, so drawing in map units (radii of 0.01) would turn
+ * every circle into a diamond.
+ */
+const K = 1000;
+
 function boatShape(design: { hull: number; lantern: number; sail: BoatDesign["sail"] | "plain" }): Container {
   const c = new Container();
   const g = new Graphics();
-  // in map units: about 3% of the map wide
-  g.ellipse(0, 0, 0.016, 0.007).fill(design.hull).stroke({ width: 0.0015, color: 0x3c2d22, alpha: 0.4 });
+  // about 4% of the map wide
+  g.moveTo(-22, -2)
+    .quadraticCurveTo(0, 16, 22, -2)
+    .closePath()
+    .fill(design.hull)
+    .stroke({ width: 1.5, color: 0x3c2d22, alpha: 0.45 });
   if (design.sail !== "plain") {
     const sail = new Graphics();
     if (design.sail === "twin") {
-      sail.poly([0.002, -0.004, 0.002, -0.026, 0.014, -0.006]).fill(0xfbf4e6);
-      sail.poly([-0.002, -0.004, -0.002, -0.022, -0.012, -0.006]).fill(0xf4ead6);
+      sail.poly([2, -4, 2, -34, 18, -6]).fill(0xfbf4e6);
+      sail.poly([-2, -4, -2, -28, -15, -6]).fill(0xf4ead6);
     } else if (design.sail === "curved") {
-      sail.moveTo(0.001, -0.004).quadraticCurveTo(0.02, -0.016, 0.001, -0.028).closePath().fill(0xfbf4e6);
+      sail.moveTo(1, -4).quadraticCurveTo(26, -20, 1, -36).closePath().fill(0xfbf4e6);
     } else {
-      sail.poly([0.001, -0.004, 0.001, -0.028, 0.015, -0.005]).fill(0xfbf4e6);
+      sail.poly([1, -4, 1, -36, 20, -5]).fill(0xfbf4e6);
     }
+    sail.rect(-1, -38, 2, 36).fill(0x7a5533);
     c.addChild(sail);
   }
-  const glow = new Graphics().circle(0.015, -0.004, 0.009).fill({ color: design.lantern, alpha: 0.35 });
-  const lamp = new Graphics().circle(0.015, -0.004, 0.0035).fill(design.lantern);
+  const glow = new Graphics().circle(19, -8, 12).fill({ color: design.lantern, alpha: 0.35 });
+  const lamp = new Graphics().circle(19, -8, 4.5).fill(design.lantern);
   c.addChild(glow, g, lamp);
   return c;
 }
@@ -53,7 +65,7 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
   const world = new Container();
   app.stage.addChild(world);
 
-  const land = new Graphics().rect(0, 0, 1, MAP_HEIGHT).fill(GRASS);
+  const land = new Graphics().rect(0, 0, K, MAP_HEIGHT * K).fill(GRASS);
   for (const [x, y, r] of [
     [0.12, 0.05, 0.06],
     [0.9, 0.56, 0.07],
@@ -61,15 +73,23 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
     [0.7, 0.04, 0.05],
     [0.04, 0.5, 0.05],
   ] as const)
-    land.circle(x, y, r).fill({ color: 0x8dba79, alpha: 0.7 });
+    land.circle(x * K, y * K, r * K).fill({ color: 0x8dba79, alpha: 0.7 });
   world.addChild(land);
 
   const canals = new Graphics();
-  for (const [a, b] of EDGES) canals.moveTo(nodePoint(a).x, nodePoint(a).y).lineTo(nodePoint(b).x, nodePoint(b).y);
-  canals.stroke({ width: 0.034, color: WATER, cap: "round", join: "round" });
-  for (const [a, b] of EDGES) canals.moveTo(nodePoint(a).x, nodePoint(a).y).lineTo(nodePoint(b).x, nodePoint(b).y);
-  canals.stroke({ width: 0.02, color: WATER_LIGHT, alpha: 0.5, cap: "round", join: "round" });
-  canals.circle(CENTER.x, CENTER.y, 0.05).fill(WATER).circle(CENTER.x, CENTER.y, 0.034).fill({ color: WATER_LIGHT, alpha: 0.5 });
+  const path = () => {
+    for (const [a, b] of EDGES)
+      canals.moveTo(nodePoint(a).x * K, nodePoint(a).y * K).lineTo(nodePoint(b).x * K, nodePoint(b).y * K);
+  };
+  path();
+  canals.stroke({ width: 26, color: WATER, cap: "round", join: "round" });
+  path();
+  canals.stroke({ width: 15, color: WATER_LIGHT, alpha: 0.5, cap: "round", join: "round" });
+  canals
+    .circle(CENTER.x * K, CENTER.y * K, 46)
+    .fill(WATER)
+    .circle(CENTER.x * K, CENTER.y * K, 32)
+    .fill({ color: WATER_LIGHT, alpha: 0.5 });
   world.addChild(canals);
 
   // trees along the banks (fixed positions)
@@ -81,25 +101,34 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
     [0.73, 0.5],
     [0.15, 0.31],
     [0.85, 0.31],
-    [0.5, 0.1],
-    [0.5, 0.52],
+    [0.56, 0.12],
+    [0.44, 0.5],
   ] as const)
-    trees.circle(x, y, 0.018).fill(0x6e9e5b).circle(x - 0.006, y - 0.006, 0.008).fill({ color: 0xa9d18f, alpha: 0.7 });
+    trees
+      .circle(x * K, y * K, 18)
+      .fill(0x6e9e5b)
+      .circle(x * K - 6, y * K - 6, 8)
+      .fill({ color: 0xa9d18f, alpha: 0.7 });
   world.addChild(trees);
 
   // docks: a wooden pier and a lantern post at every open dock; lantern strings around the square
   const docks = new Graphics();
   for (const id of deps.openDocks) {
-    const p = nodePoint(id);
+    const n = nodePoint(id);
+    const p = { x: n.x * K, y: n.y * K };
     if (id === "square") {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
-        docks.circle(p.x + Math.cos(a) * 0.062, p.y + Math.sin(a) * 0.062, 0.004).fill(0xffcf70);
+        docks.circle(p.x + Math.cos(a) * 60, p.y + Math.sin(a) * 60, 4).fill(0xffcf70);
       }
       continue;
     }
-    docks.roundRect(p.x - 0.022, p.y - 0.008, 0.044, 0.016, 0.003).fill(WOOD);
-    docks.circle(p.x + 0.026, p.y - 0.012, 0.01).fill({ color: 0xffcf70, alpha: 0.35 }).circle(p.x + 0.026, p.y - 0.012, 0.004).fill(0xffcf70);
+    docks.roundRect(p.x - 22, p.y - 8, 44, 16, 3).fill(WOOD);
+    docks
+      .circle(p.x + 26, p.y - 12, 10)
+      .fill({ color: 0xffcf70, alpha: 0.35 })
+      .circle(p.x + 26, p.y - 12, 4)
+      .fill(0xffcf70);
   }
   world.addChild(docks);
 
@@ -107,7 +136,11 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
   world.addChild(othersLayer);
   const otherShapes = new Map<string, Container>();
 
-  const player = boatShape({ hull: hexNumber(BOAT_HEX[deps.design.boatColor]), lantern: hexNumber(LANTERN_HEX[deps.design.lanternColor]), sail: deps.design.sail });
+  const player = boatShape({
+    hull: hexNumber(BOAT_HEX[deps.design.boatColor]),
+    lantern: hexNumber(LANTERN_HEX[deps.design.lanternColor]),
+    sail: deps.design.sail,
+  });
   world.addChild(player);
 
   // shimmer on the water (none with reduced motion)
@@ -124,7 +157,7 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
   const tick = () => {
     t += app.ticker.deltaMS;
     const p = deps.boat();
-    player.position.set(p.x, p.y);
+    player.position.set(p.x * K, p.y * K);
     if (Math.hypot(p.x - last.x, p.y - last.y) > 1e-5) player.scale.x = p.x < last.x ? -1 : 1;
     last = p;
 
@@ -142,7 +175,7 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
       const prev = lastOther.get(o.id);
       if (prev && Math.abs(o.at.x - prev.x) > 1e-5) s.scale.x = (o.at.x < prev.x ? -1 : 1) * 0.85;
       lastOther.set(o.id, o.at);
-      s.position.set(o.at.x, o.at.y);
+      s.position.set(o.at.x * K, o.at.y * K);
     }
     for (const [id, s] of otherShapes)
       if (!seen.has(id)) {
@@ -158,14 +191,17 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
         const f = (Math.sin(t / 1400 + i) + 1) / 2;
         const x = nodePoint(a).x + (nodePoint(b).x - nodePoint(a).x) * f;
         const y = nodePoint(a).y + (nodePoint(b).y - nodePoint(a).y) * f;
-        shimmer.circle(x, y, 0.003).fill({ color: 0xffffff, alpha: 0.35 });
+        shimmer.circle(x * K, y * K, 3).fill({ color: 0xffffff, alpha: 0.35 });
       }
     }
 
     const d = Math.min(1, Math.max(0, deps.daylight?.() ?? 0));
-    sky.clear().rect(0, 0, app.screen.width, app.screen.height).fill({ color: 0xff9a4d, alpha: 0.05 + d * 0.28 });
+    sky
+      .clear()
+      .rect(0, 0, app.screen.width, app.screen.height)
+      .fill({ color: 0xff9a4d, alpha: 0.05 + d * 0.28 });
   };
-  const resize = () => world.scale.set(app.screen.width);
+  const resize = () => world.scale.set(app.screen.width / K);
   resize();
   app.renderer.on("resize", resize);
   app.ticker.add(tick);

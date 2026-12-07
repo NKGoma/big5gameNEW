@@ -1,22 +1,23 @@
-import { DEFAULT_BOAT, type BoatDesign, type DockId } from "@little-worlds/schema";
+import { DEFAULT_BOAT, type BoatDesign } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
-import { useState } from "react";
+import { OpportunityTracker } from "@little-worlds/measurement";
+import { useRef, useState } from "react";
 import { BoatArt } from "../boat/BoatArt.tsx";
 import { Customize } from "../boat/Customize.tsx";
-import { createBoatStore, type BoatStore } from "../canals/boat.ts";
-import { DOCK_LABELS, OPEN_DOCKS } from "../canals/docks.ts";
+import { AfternoonView } from "../afternoon/AfternoonView.tsx";
+import { createAfternoon, type Afternoon } from "../afternoon/store.ts";
 import { useFestival } from "../config/AppContext.tsx";
 import { saveProfile } from "../config/profile.ts";
 import { COPY } from "../copy.ts";
-import { MapView } from "../map/MapView.tsx";
-import { spotOrderFor } from "../measurement/counterbalance.ts";
+import { buttonOrderFor, spotOrderFor } from "../measurement/counterbalance.ts";
 
 type Step =
   | { kind: "consent" }
   | { kind: "declined" }
   | { kind: "intro" }
   | { kind: "customize" }
-  | { kind: "afternoon"; design: BoatDesign; boat: BoatStore; scene: DockId | null }
+  | { kind: "afternoon"; design: BoatDesign; afternoon: Afternoon }
+  | { kind: "sunset"; design: BoatDesign }
   | { kind: "day2"; design: BoatDesign }
   | { kind: "end" };
 
@@ -30,15 +31,19 @@ export function prefersReducedMotion(): boolean {
  * timers they start), never in effects.
  */
 export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
-  const { session, consent, config, savedBoat } = useFestival();
+  const { session, consent, config, savedBoat, debug } = useFestival();
   const [step, setStep] = useState<Step>({ kind: initialStep });
   const finish = useFinish();
   const day = config.day;
+  const [opportunities] = useState(() => new OpportunityTracker(session.logger));
+  const spotOrder = spotOrderFor(session.seed);
+  const buttonOrder = buttonOrderFor(session.seed);
+  const endSunsetWatch = useRef<(() => void) | null>(null);
 
   const begin = () => {
     session.logger.log("day_start", {
       day,
-      spotOrder: spotOrderFor(session.seed),
+      spotOrder,
       profile: day === 1 ? "customized" : savedBoat ? "loaded" : "default",
     });
     if (day === 1) {
@@ -51,19 +56,31 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
 
   const startAfternoon = (design: BoatDesign) => {
     session.enterPhase("afternoon");
-    const boat = createBoatStore({
+    const afternoon = createAfternoon({
       logger: session.logger,
       now: () => session.now(),
       timers: session.clockTimers,
-      // sailing is watched: no input needed to stay active (ActivityTracker.watch)
+      // sailing and activity scenes are watched: no input needed to stay active
       watch: () => session.activity.watch(),
-      onArrive: (dock) => setStep((s) => (s.kind === "afternoon" && dock !== "square" ? { ...s, scene: dock } : s)),
+      activeMsBetween: (t0, t1) => session.activity.activeMsBetween(t0, t1),
+      opportunities,
+      config,
+      spotOrder,
+      buttonOrder,
+      onSunset: () => {
+        // F2 placeholder for the sunset finale (F3): watched until Finish
+        endSunsetWatch.current = session.activity.watch();
+        setStep({ kind: "sunset", design });
+      },
     });
     session.logger.log("dock_arrive", { dockId: "square" });
-    setStep({ kind: "afternoon", design, boat, scene: null });
+    afternoon.start();
+    setStep({ kind: "afternoon", design, afternoon });
   };
 
   const end = () => {
+    endSunsetWatch.current?.();
+    endSunsetWatch.current = null;
     setStep({ kind: "end" });
     void finishSession(session, finish.setState);
   };
@@ -109,39 +126,31 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           }}
         />
       );
-    case "afternoon": {
-      const { boat, scene } = step;
+    case "afternoon":
       return (
-        <main className="festival" data-testid="day-1">
-          <MapView
-            boat={boat}
-            design={step.design}
-            docks={OPEN_DOCKS}
-            reducedMotion={prefersReducedMotion()}
-            onDock={(dock, source) => {
-              if (boat.getState().docked === dock) {
-                if (dock !== "square") setStep({ ...step, scene: dock });
-                return;
-              }
-              boat.getState().sailTo({ dock }, source);
-            }}
-          />
-          {scene && (
-            <section className="dock-scene" data-testid={`scene-${scene}`} aria-label={DOCK_LABELS[scene]}>
-              <h2>{DOCK_LABELS[scene]}</h2>
-              <button type="button" className="btn" autoFocus onClick={() => setStep({ ...step, scene: null })}>
-                {COPY.backToBoat}
-              </button>
-            </section>
-          )}
-          <div className="festival-overlay">
-            <button type="button" className="btn btn--primary" onClick={end} data-testid="finish">
+        <AfternoonView
+          afternoon={step.afternoon}
+          design={step.design}
+          spotOrder={spotOrder}
+          buttonOrder={buttonOrder}
+          opportunities={opportunities}
+          now={() => session.now()}
+          reducedMotion={prefersReducedMotion()}
+          debug={debug}
+        />
+      );
+    case "sunset":
+      return (
+        <main className="screen screen--sunset" data-testid="sunset">
+          <div className="intro">
+            <BoatArt design={step.design} className="day2-boat" />
+            <p className="intro-line">{COPY.sunset}</p>
+            <button type="button" className="btn btn--primary" onClick={end} data-testid="finish" autoFocus>
               {COPY.finish}
             </button>
           </div>
         </main>
       );
-    }
     case "day2":
       return (
         <main className="screen screen--festival-intro" data-testid="day-2">
