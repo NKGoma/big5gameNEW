@@ -20,7 +20,20 @@ export async function fillManifests(page: Page, policy: "keep" | "give" | "joint
     await expect(dock).toHaveAttribute("data-order", String(k));
     // focus starts on the title (read from the document: side-by-side windows may not have the focus)
     const title = page.locator("#manifest-title");
-    await expect.poll(() => title.evaluate((el) => el.ownerDocument.activeElement === el)).toBe(true);
+    await expect
+      .poll(
+        () =>
+          title.evaluate((el) => {
+            // inline: the function runs in the page
+            const f = el.ownerDocument.activeElement;
+            if (f === el) return "manifest-title";
+            return f ? (f.getAttribute("data-testid") ?? (f.id ? `#${f.id}` : f.tagName.toLowerCase())) : "(none)";
+          }),
+        {
+          message: `focus on manifest ${k}'s title`,
+        },
+      )
+      .toBe("manifest-title");
     await expect(page.getByTestId("dispatch")).toBeDisabled(); // nothing preselected
     const self = (await page.locator(".value--self").allTextContents()).map(Number);
     const other = (await page.locator(".value--other").allTextContents()).map(Number);

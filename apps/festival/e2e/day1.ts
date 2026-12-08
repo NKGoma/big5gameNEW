@@ -65,7 +65,22 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
       // focus starts on the question (read from the document: with two contexts side by side the
       // window itself may not have the focus, which toBeFocused reports as "inactive")
       const line = page.locator("#invite-text");
-      await expect.poll(() => line.evaluate((el) => el.ownerDocument.activeElement === el).catch(() => true)).toBe(true);
+      await expect
+        .poll(
+          () =>
+            line
+              .evaluate((el) => {
+                // inline: the function runs in the page
+                const f = el.ownerDocument.activeElement;
+                if (f === el) return "invite-text";
+                return f ? (f.getAttribute("data-testid") ?? (f.id ? `#${f.id}` : f.tagName.toLowerCase())) : "(none)";
+              })
+              .catch(() => "invite-text"),
+          {
+            message: "focus on the invitation's question",
+          },
+        )
+        .toBe("invite-text");
       await click(page, policy.accept ? "invite-accept" : "invite-decline");
       continue;
     }
@@ -92,7 +107,8 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
     if (await release.isVisible()) {
       const crowd = (await attr(release, "data-crowd")) ?? "";
       if (policy.endWhenDone) await click(page, "end-afternoon");
-      await page.getByTestId("finish").click({ timeout: 30_000 });
+      // the lanterns rise for FINALE_MS (60 s at research speed) before Finish appears
+      await page.getByTestId("finish").click({ timeout: 90_000 });
       return crowd;
     }
     if ((await visible(page, "floating")) || (await attr(page.getByTestId("map"), "data-sailing"))) {

@@ -147,6 +147,10 @@ async function runDay(browser: Browser, spec: BotSpec, day: 1 | 2, endpoint: str
       .getByText(/saved|thank/i)
       .first()
       .waitFor({ timeout: 30_000 });
+  } catch (err) {
+    const shot = join(tmpdir(), `festival-dryrun-${spec.pid}-day${day}.png`);
+    await page.screenshot({ path: shot }).catch(() => {});
+    throw new Error(`day ${day}: ${String(err)} (screenshot ${shot})`, { cause: err });
   } finally {
     await page.waitForTimeout(1500); // let the final flush finish
     await ctx.close();
