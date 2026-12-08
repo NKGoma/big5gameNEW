@@ -33,8 +33,12 @@ describe("sound symmetry", () => {
       "activities/AttractionScene.tsx",
       "flow/FestivalFlow.tsx",
       "map/MapView.tsx",
+      "measurement/session.ts",
       "ui/SoundToggle.tsx",
     ]);
+    // the session only reads the sound state for session_start (a covariate)
+    const session = all.find((f) => f.path === "measurement/session.ts")!;
+    expect(session.text).toMatch(/import \{ soundState \} from "\.\.\/ui\/audio\.ts";/);
     for (const f of all) if (f.path !== "ui/audio.ts") expect(f.text, f.path).not.toMatch(/AudioContext|new Audio\(/);
   });
 

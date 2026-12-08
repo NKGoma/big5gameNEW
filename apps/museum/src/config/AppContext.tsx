@@ -63,3 +63,8 @@ export function makeAppData(
     assetUrl: (file: string) => `${base}artworks/${file}`,
   };
 }
+
+/** The session if there is one: covariates (the sound toggle) logged from components that tests also render alone. */
+export function useOptionalMeasurement(): MuseumSession | null {
+  return useContext(Ctx)?.session ?? null;
+}

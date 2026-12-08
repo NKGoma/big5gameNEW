@@ -1,6 +1,7 @@
 import type { ResearchConfig } from "@little-worlds/schema";
 import { MeasurementSession, computeArchiveOrder, type SessionInit } from "@little-worlds/measurement";
 import { ViewingTracker } from "./viewing.ts";
+import { soundState } from "../ui/audio.ts";
 
 export interface MuseumSessionInit extends Omit<SessionInit<ResearchConfig>, "sessionStart"> {
   manifestVersion: string;
@@ -22,7 +23,14 @@ export class MuseumSession extends MeasurementSession<ResearchConfig> {
     const { manifestVersion, artworkIds, appVersion, ...rest } = init;
     super({
       ...rest,
-      sessionStart: (seed) => ({ module: "museum", seed, appVersion, manifestVersion, config: init.config }),
+      sessionStart: (seed) => ({
+        module: "museum",
+        seed,
+        appVersion,
+        manifestVersion,
+        config: init.config,
+        sound: soundState(),
+      }),
     });
     this.archiveOrder = computeArchiveOrder(artworkIds, this.seed);
     this.viewing = new ViewingTracker(this.logger, this.activity, this.timers);

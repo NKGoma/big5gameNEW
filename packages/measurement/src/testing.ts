@@ -93,3 +93,33 @@ export class FakePlatform implements ActivityPlatform {
     for (const fn of this.focusFns) fn(f);
   }
 }
+
+/** Animation frames driven by the test: `frame(t)` runs the pending callback at time t. */
+export class FakeFrames {
+  private pending: ((t: number) => void) | null = null;
+  private nextId = 1;
+  request(fn: (t: number) => void): unknown {
+    this.pending = fn;
+    return this.nextId++;
+  }
+  cancel(): void {
+    this.pending = null;
+  }
+  get waiting(): boolean {
+    return this.pending !== null;
+  }
+  frame(t: number): void {
+    const fn = this.pending;
+    this.pending = null;
+    fn?.(t);
+  }
+  /** Frames every `dt` ms from `from` (exclusive) to `to` (inclusive); returns the last time. */
+  run(from: number, to: number, dt: number): number {
+    let t = from;
+    while (t + dt <= to + 1e-9) {
+      t += dt;
+      this.frame(t);
+    }
+    return t;
+  }
+}

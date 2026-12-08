@@ -26,3 +26,8 @@ export function useWorkshop(): WorkshopData {
 export function useMeasurement(): WorkshopSession {
   return useWorkshop().session;
 }
+
+/** The session if there is one: covariates (the sound toggle) logged from components that tests also render alone. */
+export function useOptionalMeasurement(): WorkshopSession | null {
+  return useContext(Ctx)?.session ?? null;
+}

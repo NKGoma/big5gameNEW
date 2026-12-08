@@ -128,6 +128,17 @@ export const MuseumSettingsSchema = z
   .strict();
 export type MuseumSettings = z.infer<typeof MuseumSettingsSchema>;
 
+/**
+ * Sound channels. "all": the festival's and the workshop's single toggle (music and cues);
+ * "effects" and "ambience": the museum's two toggles. A covariate (mood), not a measured behavior.
+ */
+export const SOUND_CHANNELS = ["all", "effects", "ambience"] as const;
+export type SoundChannel = (typeof SOUND_CHANNELS)[number];
+export const SoundStateSchema = z
+  .object({ all: z.boolean().optional(), effects: z.boolean().optional(), ambience: z.boolean().optional() })
+  .strict();
+export type SoundState = z.infer<typeof SoundStateSchema>;
+
 /** One zod schema per event type. Payloads are strict: unknown keys are errors. */
 export const PayloadSchemas = {
   /**
@@ -142,6 +153,8 @@ export const PayloadSchemas = {
         appVersion: z.string(),
         manifestVersion: z.string(),
         config: ResearchConfigSchema,
+        /** Sound at the start (optional: older logs have none). */
+        sound: SoundStateSchema.optional(),
       })
       .strict(),
     z
@@ -150,6 +163,8 @@ export const PayloadSchemas = {
         seed: z.number().int().min(0),
         appVersion: z.string(),
         config: WorkshopConfigSchema,
+        /** Sound at the start (optional: older logs have none). */
+        sound: SoundStateSchema.optional(),
       })
       .strict(),
     z
@@ -159,6 +174,8 @@ export const PayloadSchemas = {
         seed: z.number().int().min(0),
         appVersion: z.string(),
         config: FestivalConfigSchema,
+        /** Sound at the start (optional: older logs have none). */
+        sound: SoundStateSchema.optional(),
       })
       .strict(),
   ]),
@@ -522,6 +539,12 @@ export const PayloadSchemas = {
   idle_start: Empty,
   idle_end: Empty,
   visibility_change: z.object({ visible: z.boolean() }).strict(),
+  /** The player turned a sound channel on or off (covariate). */
+  sound_toggle: z.object({ channel: z.enum(SOUND_CHANNELS), on: z.boolean() }).strict(),
+  /** Median frame rate over a window of active play (covariate; packages/measurement/src/perf.ts). */
+  perf_sample: z
+    .object({ medianFps: z.number().min(0), frames: z.number().int().min(1), windowMs: z.number().int().min(1) })
+    .strict(),
   session_end: z.object({ reason: z.enum(["finish", "pagehide"]), totalMs: Ms, activeMs: Ms }).strict(),
 } as const;
 
@@ -543,6 +566,9 @@ export const SHARED_EVENT_TYPES = [
   // measurement primitives any location may use (introduced by the festival, reused by the kite)
   "opportunity_encountered",
   "position_sample",
+  // covariates every location logs: sound settings and rendering quality
+  "sound_toggle",
+  "perf_sample",
 ] as const satisfies readonly EventType[];
 
 export const WORKSHOP_EVENT_TYPES = [

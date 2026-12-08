@@ -28,3 +28,8 @@ export function useFestival(): FestivalData {
 export function useMeasurement(): FestivalSession {
   return useFestival().session;
 }
+
+/** The session if there is one: covariates (the sound toggle) logged from components that tests also render alone. */
+export function useOptionalMeasurement(): FestivalSession | null {
+  return useContext(Ctx)?.session ?? null;
+}

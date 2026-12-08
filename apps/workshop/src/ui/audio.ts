@@ -1,4 +1,4 @@
-import type { ToolId } from "@little-worlds/schema";
+import type { SoundState, ToolId } from "@little-worlds/schema";
 import { createStore } from "zustand/vanilla";
 
 /**
@@ -27,6 +27,11 @@ export const soundPrefs = createStore<{ on: boolean; setOn: (on: boolean) => voi
   on: true,
   setOn: (on) => set({ on }),
 }));
+
+/** The sound state for session_start (a covariate; changes are logged as `sound_toggle`). */
+export function soundState(): SoundState {
+  return { all: soundPrefs.getState().on };
+}
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;

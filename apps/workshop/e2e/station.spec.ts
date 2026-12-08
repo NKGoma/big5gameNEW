@@ -81,8 +81,13 @@ test("The speedrun path (never tidy, decline every request): three stations, two
   test.setTimeout(120_000);
   const { study } = await openWorkshop(page, testInfo); // all modules as configured: commitments on
   await enterStation(page);
+  let soundToggled = false;
   for (const id of STATIONS) {
     await answerOffer(page, ON_ARRIVAL[id], false);
+    if (!soundToggled) {
+      await page.getByTestId("sound-toggle").click(); // a covariate, logged; the game is unchanged
+      soundToggled = true;
+    }
     await expectCleanStation(page);
     // declined requests leave nothing on the request shelf
     await expect(page.locator(".request-shelf")).toHaveCount(1);
@@ -117,6 +122,9 @@ test("The speedrun path (never tidy, decline every request): three stations, two
 
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
+  expect(ofType(events, "session_start")[0]!.payload.sound).toEqual({ all: true });
+  expect(ofType(events, "sound_toggle").map((e) => e.payload)).toEqual([{ channel: "all", on: false }]);
+  expect(ofType(events, "perf_sample").length).toBeGreaterThan(0);
   expect(ofType(events, "phase_enter").map((e) => e.payload.phase)).toEqual([
     "intro",
     "station",

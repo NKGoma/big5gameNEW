@@ -1,3 +1,4 @@
+import type { SoundState } from "@little-worlds/schema";
 import { create } from "zustand";
 
 /**
@@ -24,6 +25,12 @@ export const useAudioPrefs = create<AudioPrefs>((set) => ({
     else stopAmbient();
   },
 }));
+
+/** The sound state for session_start (a covariate; changes are logged as `sound_toggle`). */
+export function soundState(): SoundState {
+  const p = useAudioPrefs.getState();
+  return { effects: p.sfxOn, ambience: p.musicOn };
+}
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;

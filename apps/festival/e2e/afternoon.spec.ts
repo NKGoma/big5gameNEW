@@ -93,6 +93,10 @@ test("F3: a fully solo and a fully social afternoon, side by side, end with iden
     const kinds = new Set(payloads(ev, "opportunity_encountered").map((p) => p.kind));
     for (const k of ["invitation", "group_decision", "gathering", "finale"]) expect(kinds.has(k), k).toBe(true);
     expect(payloads(ev, "phase_enter").map((p) => p.phase)).toContain("finale");
+    // the frame-rate covariate: one sample per 10 s of active play
+    const perf = payloads(ev, "perf_sample");
+    expect(perf.length).toBeGreaterThan(0);
+    for (const p of perf) expect(p.medianFps as number).toBeGreaterThan(0);
   }
 });
 

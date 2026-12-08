@@ -3,6 +3,7 @@ import { ActivityTracker, browserActivityPlatform, type ActivityPlatform } from 
 import { deviceInfo } from "./device.ts";
 import { browserTimers, createSessionClock, type SessionClock, type TimerApi } from "./env.ts";
 import { Logger, toNdjson, type ValidationPolicy } from "./logger.ts";
+import { PerfSampler, browserFrameSource, type FrameSource } from "./perf.ts";
 import { computeSeed, uuidV4 } from "./rng.ts";
 import { Transport, type TransportDeps } from "./transport.ts";
 
@@ -29,6 +30,8 @@ export interface SessionInit<C extends MeasurementConfig = MeasurementConfig> {
   activityPlatform?: (clock: SessionClock, timers: TimerApi) => ActivityPlatform;
   transportDeps?: Partial<TransportDeps>;
   device?: () => PayloadFor<"device_info">;
+  /** Animation frames for the frame-rate sampler (default: the browser's; null: no sampling). */
+  frames?: FrameSource | null;
 }
 
 /**
@@ -45,6 +48,8 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
   readonly logger: Logger;
   readonly activity: ActivityTracker;
   readonly transport: Transport;
+  /** Frame rate per 10 s of active play (perf_sample), a covariate; null without frames. */
+  readonly perf: PerfSampler | null;
   /** The timer API of this session (real in the browser, fake in tests), for app trackers. */
   protected readonly timers: TimerApi;
   private phase: Phase | null = null;
@@ -93,6 +98,14 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
       },
     );
     this.logger.subscribe((e) => this.transport.enqueue(e));
+    const frames = init.frames === undefined ? browserFrameSource() : init.frames;
+    this.perf = frames
+      ? new PerfSampler({
+          frames,
+          isActive: () => this.activity.isActive(),
+          onSample: (s) => this.logger.log("perf_sample", s),
+        })
+      : null;
   }
 
   /** Logs session_start and device_info, and starts activity tracking. */
@@ -102,6 +115,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
     this.logger.log("session_start", this.init.sessionStart(this.seed));
     this.logger.log("device_info", (this.init.device ?? deviceInfo)());
     this.activity.start();
+    this.perf?.start();
   }
 
   /** Begin transmitting (after consent, or when no consent screen is shown). */
@@ -118,6 +132,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
   declineConsent(): void {
     this.transport.discard();
     this.activity.stop();
+    this.perf?.stop();
     this.logger.close();
     this.endReason = "finish";
     this.ended = true;
@@ -147,6 +162,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
     if (this.ended) return;
     this.beforeEnd();
     this.activity.stop();
+    this.perf?.stop();
     const totalMs = Math.round(this.logger.now());
     const activeMs = Math.round(this.activity.activeMsBetween(0, totalMs));
     this.logger.log("session_end", { reason, totalMs, activeMs });
@@ -163,6 +179,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
     this.ended = false;
     this.endReason = null;
     this.activity.start();
+    this.perf?.start();
     this.transport.restart();
   }
 

@@ -130,6 +130,7 @@ rate, caps and rounding are open question 2 (`OPEN_QUESTIONS.md`).
 ```bash
 npm run dry-run -- --app festival                  # clocks at 4×, three bots at a time: about 30 minutes
 npm run dry-run -- --app festival --speed 1        # research timing: about 20 minutes per participant
+npm run dry-run -- --app festival --speed 1 --bots 2 --name festival_realtime   # the real-time check: ~25 minutes
 ```
 
 Ten scripted participants play day 1 and day 2 (declining or accepting, solo, companion or group
@@ -139,7 +140,11 @@ a rest, an idle period) against local servers and write `analysis/sample_data/fe
 the deliveries take a quarter of their active time (activities, trips and rests are never sped
 up), so every row carries the `time_scaled` flag. Each bot has its own browser; `--parallel n`
 changes how many play at once (the map is a canvas: a few software-rendered maps fill a small
-machine). It checks the whole pipeline end to end; the data is synthetic.
+machine). It checks the whole pipeline end to end; the data is synthetic. Run the real-time check (two bots,
+the solo "keep" player and the social "give" player, both days at research timing) before a
+pilot: watching times, the 20 s moment delays and sunset are only seen at their real length there.
+Do not edit the app while a dry run plays: the bots run on the development server, which reloads
+on every change.
 
 ## 8. Before the pilot
 
@@ -147,3 +152,9 @@ machine). It checks the whole pipeline end to end; the data is synthetic.
 - Run the festival guardrail checklist (`GUARDRAILS.md`) with people playing both days, mouse and
   keyboard (PRD F7: playtest with 5 people per day), and listen to the music on real speakers.
 - Decide the token rate, budget and caps, and get the ethics approval for real-money allocations.
+- Compare the six SVO items in `apps/festival/data/svo-primary.json` with Murphy, Ackermann &
+  Handgraaf (2011) by hand (open question 1): the repository's check only compares the file with
+  the PRD's values.
+- Run the real-time dry run (section 7) and look at the `low_fps` flag and `d1_fps_median` /
+  `d2_fps_median` in the pilot's table: a game that stutters on a participant's laptop changes how
+  they play.

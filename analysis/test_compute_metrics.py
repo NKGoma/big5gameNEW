@@ -1101,3 +1101,79 @@ class FestivalDay2Test(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def with_inserted(events: list[dict], extra: list[tuple[float, str, dict]]) -> list[dict]:
+    """Inserts (t, type, payload) events before session_end and renumbers seq."""
+    body, end = events[:-1], events[-1]
+    for t, type_, payload in extra:
+        e = dict(body[-1], t=t, type=type_, payload=payload)
+        body.append(e)
+    body.sort(key=lambda e: e["t"])
+    out = body + [end]
+    return [dict(e, seq=k) for k, e in enumerate(out)]
+
+
+class CovariateTest(unittest.TestCase):
+    """Sound setting and frame rate: covariates in every table (not measured behaviors)."""
+
+    def museum_log(self, sound: dict | None, toggles=(), fps=()) -> Log:
+        lg = Log("C")
+        payload = dict(seed=1, appVersion="0.0.0", manifestVersion="test-1", config={})
+        if sound is not None:
+            payload["sound"] = sound
+        lg.logd("session_start", payload)
+        lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
+        lg.log("archive_order", order=ALL_IDS).log("consent_given", consentVersion="v")
+        for t, channel, on in toggles:
+            lg.at(t).log("sound_toggle", channel=channel, on=on)
+        for k, f in enumerate(fps):
+            lg.at(10_000 * (k + 1)).log("perf_sample", medianFps=f, frames=300, windowMs=10_000)
+        return lg.end(100_000)
+
+    def test_sound_state_and_off_share(self):
+        lg = self.museum_log({"effects": True, "ambience": False}, toggles=[(20_000, "effects", False), (45_000, "effects", True), (50_000, "ambience", True)])
+        r = row(metrics(lg), "p1")
+        self.assertEqual(r["sound_on_start"], 1)
+        self.assertEqual(r["sound_toggles_n"], 3)
+        self.assertAlmostEqual(r["sound_off_share"], 0.25)  # 25 s of 100 s
+        self.assertAlmostEqual(r["ambience_on_share"], 0.5)  # on from 50 s
+
+    def test_sound_off_from_the_start_counts_until_turned_on(self):
+        lg = self.museum_log({"effects": False, "ambience": False}, toggles=[(40_000, "effects", True)])
+        r = row(metrics(lg), "p1")
+        self.assertEqual(r["sound_on_start"], 0)
+        self.assertAlmostEqual(r["sound_off_share"], 0.4)
+        self.assertAlmostEqual(r["ambience_on_share"], 0.0)
+
+    def test_older_logs_have_missing_covariates_not_zeros(self):
+        r = row(metrics(self.museum_log(None)), "p1")
+        self.assertTrue(pd.isna(r["sound_on_start"]))
+        self.assertTrue(pd.isna(r["sound_off_share"]))
+        self.assertTrue(pd.isna(r["ambience_on_share"]))
+        self.assertTrue(pd.isna(r["fps_median"]))
+        self.assertEqual(r["perf_samples_n"], 0)
+        self.assertNotIn("low_fps", r["quality_flags"])
+
+    def test_low_fps_flag_needs_more_than_a_fifth_of_samples_below_30(self):
+        ok = row(metrics(self.museum_log({"effects": True}, fps=[60, 59, 29, 60, 58])), "p1")  # 1 of 5 = 20%
+        self.assertAlmostEqual(ok["fps_median"], 59.0)
+        self.assertAlmostEqual(ok["low_fps_share"], 0.2)
+        self.assertNotIn("low_fps", ok["quality_flags"])
+        bad = row(metrics(self.museum_log({"effects": True}, fps=[60, 25, 29, 60, 58])), "p1")  # 40%
+        self.assertIn("low_fps", bad["quality_flags"].split(";"))
+
+    def test_festival_covariates_per_day(self):
+        events = with_inserted(
+            festival_day1_log(deferred_ms=0).events,
+            [(100_000 + 10_000 * k, "perf_sample", {"medianFps": 20.0, "frames": 200, "windowMs": 10_000}) for k in range(3)]
+            + [(200_000, "sound_toggle", {"channel": "all", "on": False})],
+        )
+        events[0]["payload"]["sound"] = {"all": True}
+        r = row(cm.compute_module_metrics(events, "festival"), "f1")
+        self.assertEqual(r["d1_sound_on_start"], 1)
+        self.assertEqual(r["d1_sound_toggles_n"], 1)
+        self.assertAlmostEqual(r["d1_sound_off_share"], 470 / 670)
+        self.assertEqual(r["d1_fps_median"], 20.0)
+        self.assertEqual(r["quality_flags"], "low_fps")
+        self.assertTrue(pd.isna(r["d2_fps_median"]))

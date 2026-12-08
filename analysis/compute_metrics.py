@@ -161,6 +161,8 @@ KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | frozenset(
         "idle_end",
         "visibility_change",
         "session_end",
+        "sound_toggle",
+        "perf_sample",
     }
 )
 ENVELOPE_KEYS = ("v", "studyId", "participantId", "sessionId", "mode", "seq", "t", "wall", "type", "payload")
@@ -179,6 +181,7 @@ FLAG_DAY2_INCOMPLETE = "day2_incomplete"  # festival: a day 2 session without th
 FLAG_SVO_INCOMPLETE = "svo_incomplete"  # festival: fewer than 6 SVO answers on day 2
 FLAG_TIME_SCALED = "time_scaled"  # festival: the afternoon clock was sped up (?speed=, development only)
 FLAG_MOMENT_LATE = "moment_late"  # festival: a scheduled moment waited more than 21 s (another dialog was open)
+FLAG_LOW_FPS = "low_fps"  # median frame rate < 30 in more than 20% of the 10 s samples (any app)
 FLAG_MISSING_SNAPSHOTS = "missing_snapshots"  # workshop: a station entered without a leave snapshot, or the festival without station 3's end snapshot
 
 
@@ -382,6 +385,69 @@ def collect_views(sessions: list[Session]) -> list[View]:
 # One participant
 
 
+# Covariates every app logs (not measured behaviors): the sound setting (mood) and how smoothly the
+# game ran (perf_sample: median frame rate per 10 s of active play). A session that stuttered can
+# look like a personality difference (fewer activities, slower choices), hence the low_fps flag.
+LOW_FPS = 30.0
+LOW_FPS_MAX_SHARE = 0.2
+# The sound channel each app's main toggle sets: the festival and the workshop have one toggle for
+# everything ("all"); the museum's effects toggle is "effects" (its ambience toggle is separate).
+MAIN_SOUND_CHANNELS = ("all", "effects")
+
+
+def sound_spans(s: "Session", channel: str) -> tuple[bool | None, list[tuple[float, float]]]:
+    """The channel's state at session_start and the spans during which it was off."""
+    start = next((e for e in s.events if e["type"] == "session_start"), None)
+    state = (start["payload"].get("sound") or {}).get(channel) if start else None
+    initial = state
+    off: list[tuple[float, float]] = []
+    off_since: float | None = 0.0 if state is False else None
+    for e in s.events:
+        if e["type"] != "sound_toggle" or e["payload"]["channel"] != channel:
+            continue
+        on = bool(e["payload"]["on"])
+        if not on and off_since is None:
+            off_since = float(e["t"])
+        elif on and off_since is not None:
+            off.append((off_since, float(e["t"])))
+            off_since = None
+        state = on
+    if off_since is not None and s.end_t > off_since:
+        off.append((off_since, s.end_t))
+    return initial, off
+
+
+def covariates(sessions: list["Session"], prefix: str = "") -> dict[str, Any]:
+    """Sound and frame-rate covariates over the given sessions (one participant, one app or day)."""
+    row: dict[str, Any] = {}
+    events = [e for s in sessions for e in s.events]
+    channel = next(
+        (c for c in MAIN_SOUND_CHANNELS for e in events if e["type"] == "session_start" and c in (e["payload"].get("sound") or {})),
+        None,
+    ) or next((e["payload"]["channel"] for e in events if e["type"] == "sound_toggle" and e["payload"]["channel"] in MAIN_SOUND_CHANNELS), None)
+    toggles = [e for e in events if e["type"] == "sound_toggle"]
+    row[f"{prefix}sound_toggles_n"] = len(toggles) if sessions else nan()
+    if channel is None or not sessions:
+        row[f"{prefix}sound_on_start"] = nan()
+        row[f"{prefix}sound_off_share"] = nan()
+    else:
+        initial, _ = sound_spans(sessions[0], channel)
+        row[f"{prefix}sound_on_start"] = nan() if initial is None else int(initial)
+        active = sum(s.active_ms_between(0.0, s.end_t) for s in sessions)
+        off = sum(s.active_ms_between(a, b) for s in sessions for a, b in sound_spans(s, channel)[1])
+        row[f"{prefix}sound_off_share"] = off / active if active > 0 else nan()
+    fps = [float(e["payload"]["medianFps"]) for e in events if e["type"] == "perf_sample"]
+    row[f"{prefix}perf_samples_n"] = len(fps) if sessions else nan()
+    row[f"{prefix}fps_median"] = float(pd.Series(fps).median()) if fps else nan()
+    row[f"{prefix}low_fps_share"] = sum(1 for f in fps if f < LOW_FPS) / len(fps) if fps else nan()
+    return row
+
+
+def low_fps(row: dict[str, Any], prefix: str = "") -> bool:
+    share = row.get(f"{prefix}low_fps_share")
+    return share is not None and not pd.isna(share) and share > LOW_FPS_MAX_SHARE
+
+
 def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], complexity_split: float | None) -> dict[str, Any]:
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in events:
@@ -520,6 +586,13 @@ def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], comp
     pointers = sorted({e["payload"]["pointerType"] for e in of_type("device_info")})
     row["device_pointer_type"] = "|".join(pointers) if pointers else None
 
+    # ---- Covariates (sound, frame rate)
+    row.update(covariates(sessions))
+    amb_active = sum(s.active_ms_between(0.0, s.end_t) for s in sessions)
+    amb_off = sum(s.active_ms_between(a, b) for s in sessions for a, b in sound_spans(s, "ambience")[1])
+    amb_known = any("ambience" in (e["payload"].get("sound") or {}) for e in of_type("session_start"))
+    row["ambience_on_share"] = 1 - amb_off / amb_active if amb_known and amb_active > 0 else nan()
+
     # ---- Quality flags
     flags: list[str] = []
     if total_ms < SHORT_SESSION_MS:
@@ -540,6 +613,8 @@ def participant_row(events: list[dict[str, Any]], manifest: dict[str, Any], comp
         flags.append(FLAG_THUMBS)
     if row["manifest_version"] is not None and row["manifest_version"] != manifest.get("version"):
         flags.append(FLAG_MANIFEST)
+    if low_fps(row):
+        flags.append(FLAG_LOW_FPS)
     row["quality_flags"] = ";".join(flags)
     return row
 
@@ -1044,6 +1119,7 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row["n_idle_periods"] = sum(1 for e in all_events if e["type"] == "idle_start")
     pointers = sorted({e["payload"]["pointerType"] for e in all_events if e["type"] == "device_info"})
     row["device_pointer_type"] = "|".join(pointers) if pointers else None
+    row.update(covariates(sessions))
 
     flags: list[str] = []
     if total_ms < WORKSHOP_SHORT_SESSION_MS:
@@ -1058,6 +1134,8 @@ def workshop_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         flags.append(FLAG_MULTI)
     if any(st not in leave for st in entered) or (festival and not end_snapshot):
         flags.append(FLAG_MISSING_SNAPSHOTS)
+    if low_fps(row):
+        flags.append(FLAG_LOW_FPS)
     row["quality_flags"] = ";".join(flags)
     return row
 
@@ -1323,6 +1401,7 @@ def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         ss = by_day.get(d, [])
         row[f"d{d}_total_ms"] = sum(s.total_ms() for s in ss) if ss else nan()
         row[f"d{d}_active_ms"] = sum(s.active_ms() for s in ss) if ss else nan()
+        row.update(covariates(ss, f"d{d}_"))
     all_events = [e for s in sessions for e in s.events]
     row["n_idle_periods"] = sum(1 for e in all_events if e["type"] == "idle_start")
     pointers = sorted({e["payload"]["pointerType"] for e in all_events if e["type"] == "device_info"})
@@ -1354,6 +1433,8 @@ def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         for e in all_events
     ):
         flags.append(FLAG_MOMENT_LATE)
+    if low_fps(row, "d1_") or low_fps(row, "d2_"):
+        flags.append(FLAG_LOW_FPS)
     row["quality_flags"] = ";".join(flags)
     return row
 

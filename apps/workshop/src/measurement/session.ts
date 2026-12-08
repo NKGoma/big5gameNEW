@@ -1,5 +1,6 @@
 import type { StationSnapshot, WorkshopConfig } from "@little-worlds/schema";
 import { MeasurementSession, type SessionInit } from "@little-worlds/measurement";
+import { soundState } from "../ui/audio.ts";
 
 export interface WorkshopSessionInit extends Omit<SessionInit<WorkshopConfig>, "sessionStart"> {
   appVersion: string;
@@ -15,7 +16,10 @@ export class WorkshopSession extends MeasurementSession<WorkshopConfig> {
 
   constructor(init: WorkshopSessionInit) {
     const { appVersion, ...rest } = init;
-    super({ ...rest, sessionStart: (seed) => ({ module: "workshop", seed, appVersion, config: init.config }) });
+    super({
+      ...rest,
+      sessionStart: (seed) => ({ module: "workshop", seed, appVersion, config: init.config, sound: soundState() }),
+    });
   }
 
   /** Logs the snapshot unless this station already has one for this trigger. Returns whether it was logged. */

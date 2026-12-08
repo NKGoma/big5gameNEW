@@ -1,3 +1,4 @@
+import { useOptionalMeasurement } from "../config/AppContext.tsx";
 import { useAudioPrefs } from "./audio.ts";
 
 function SpeakerIcon({ on }: { on: boolean }) {
@@ -45,9 +46,13 @@ function AmbienceIcon({ on }: { on: boolean }) {
   );
 }
 
-/** Mute toggle for sound effects (default on), plus an ambient room tone (default off). */
+/**
+ * Mute toggle for sound effects (default on), plus an ambient room tone (default off). Changes are
+ * logged as `sound_toggle` (a covariate, not a measured behavior).
+ */
 export function SoundToggle() {
   const { sfxOn, musicOn, setSfx, setMusic } = useAudioPrefs();
+  const session = useOptionalMeasurement();
   return (
     <div className="sound-toggle" role="group" aria-label="Sound">
       <button
@@ -55,7 +60,10 @@ export function SoundToggle() {
         className="icon-btn icon-btn--small"
         aria-pressed={sfxOn}
         aria-label="Sound effects"
-        onClick={() => setSfx(!sfxOn)}
+        onClick={() => {
+          setSfx(!sfxOn);
+          session?.logger.log("sound_toggle", { channel: "effects", on: !sfxOn });
+        }}
       >
         <SpeakerIcon on={sfxOn} />
       </button>
@@ -64,7 +72,10 @@ export function SoundToggle() {
         className="icon-btn icon-btn--small"
         aria-pressed={musicOn}
         aria-label="Room ambience"
-        onClick={() => setMusic(!musicOn)}
+        onClick={() => {
+          setMusic(!musicOn);
+          session?.logger.log("sound_toggle", { channel: "ambience", on: !musicOn });
+        }}
       >
         <AmbienceIcon on={musicOn} />
       </button>

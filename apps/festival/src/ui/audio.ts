@@ -1,3 +1,4 @@
+import type { SoundState } from "@little-worlds/schema";
 import { createStore } from "zustand/vanilla";
 
 /**
@@ -6,7 +7,8 @@ import { createStore } from "zustand/vanilla";
  * company or the choices. Two plain cues, the same wherever they happen: a water "plop" when the
  * boat moors at any dock, and a soft tap for every step of every activity at every spot. Nothing
  * else makes a sound: no sound marks a social moment, a choice or a delivery (self or other).
- * Sound is not part of the measurement and is not logged.
+ * Sound is not a measured behavior. Its state is a covariate (mood): logged in session_start and,
+ * when the player changes it, as `sound_toggle` (from the toggle's click handler).
  */
 export type Cue = "arrive" | "tap";
 
@@ -17,6 +19,11 @@ export const soundPrefs = createStore<{ on: boolean; setOn: (on: boolean) => voi
     if (master && ctx) master.gain.setTargetAtTime(on ? MASTER_GAIN : 0, ctx.currentTime, 0.1);
   },
 }));
+
+/** The sound state for session_start. */
+export function soundState(): SoundState {
+  return { all: soundPrefs.getState().on };
+}
 
 const MASTER_GAIN = 0.6;
 let ctx: AudioContext | null = null;

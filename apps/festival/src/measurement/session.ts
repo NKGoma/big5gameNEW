@@ -1,5 +1,6 @@
 import type { FestivalConfig } from "@little-worlds/schema";
 import { MeasurementSession, type SessionInit, type TimerApi } from "@little-worlds/measurement";
+import { soundState } from "../ui/audio.ts";
 
 export interface FestivalSessionInit extends Omit<SessionInit<FestivalConfig>, "sessionStart"> {
   appVersion: string;
@@ -14,7 +15,14 @@ export class FestivalSession extends MeasurementSession<FestivalConfig> {
     const { appVersion, ...rest } = init;
     super({
       ...rest,
-      sessionStart: (seed) => ({ module: "festival", day: init.config.day, seed, appVersion, config: init.config }),
+      sessionStart: (seed) => ({
+        module: "festival",
+        day: init.config.day,
+        seed,
+        appVersion,
+        config: init.config,
+        sound: soundState(),
+      }),
     });
   }
 

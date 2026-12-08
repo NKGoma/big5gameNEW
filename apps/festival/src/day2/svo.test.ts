@@ -4,8 +4,14 @@ import { startedSession } from "../../test/fixtures.ts";
 import { createDock } from "./dock.ts";
 import { SVO_ITEMS, itemOptionIndex, shownOptions, svoPlan } from "./svo.ts";
 
-/** The published primary items (Murphy, Ackermann & Handgraaf, 2011), self then other. */
-const PUBLISHED: [number[], number[]][] = [
+/**
+ * The six primary items as the PRD (§6.3) gives them, self then other. NOT VERIFIED: the PRD's
+ * values were written from memory, and this table was typed from the PRD, so this test only shows
+ * that the generated file matches the PRD, not that it matches Murphy, Ackermann & Handgraaf
+ * (2011). The research team compares the items with the paper by hand (OPEN_QUESTIONS, festival
+ * open question 1); until then the data stays TO VERIFY.
+ */
+const PRD_REFERENCE: [number[], number[]][] = [
   [
     [85, 85, 85, 85, 85, 85, 85, 85, 85],
     [85, 76, 68, 59, 50, 41, 33, 24, 15],
@@ -36,11 +42,11 @@ const PIDS = Array.from({ length: 60 }, (_, i) => `p${i}`);
 const seedOf = (pid: string) => startedSession({}, pid).session.seed;
 
 describe("SVO data (PRD §6.3)", () => {
-  it("the data file holds the six primary items exactly as published", () => {
+  it("the data file holds the six primary items as the PRD gives them (not yet checked against the paper)", () => {
     expect(SVO_ITEMS.map((i) => i.item)).toEqual([1, 2, 3, 4, 5, 6]);
     SVO_ITEMS.forEach((it, k) => {
-      expect(it.options.map((o) => o.self)).toEqual(PUBLISHED[k]![0]);
-      expect(it.options.map((o) => o.other)).toEqual(PUBLISHED[k]![1]);
+      expect(it.options.map((o) => o.self)).toEqual(PRD_REFERENCE[k]![0]);
+      expect(it.options.map((o) => o.other)).toEqual(PRD_REFERENCE[k]![1]);
     });
   });
 

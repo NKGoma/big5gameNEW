@@ -5,7 +5,7 @@ import { acceptConsent, endAfternoon, expectCleanLog, openFestival, waitForServe
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-test("F7: reduced motion stops every page animation; the map says where the boat is; sound toggles unlogged", async ({
+test("F7: reduced motion stops every page animation; the map says where the boat is; the sound toggle is logged as a covariate", async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -24,7 +24,7 @@ test("F7: reduced motion stops every page animation; the map says where the boat
     .evaluateAll((els) => els.filter((el) => el.ownerDocument.defaultView!.getComputedStyle(el).animationName !== "none").length);
   expect(moving).toBe(0);
 
-  // the sound toggle: on by default, off and on again; nothing about it is logged
+  // the sound toggle: on by default, off and on again; logged as a covariate (sound_toggle)
   const toggle = page.getByTestId("sound-toggle");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await toggle.click();
@@ -37,7 +37,12 @@ test("F7: reduced motion stops every page animation; the map says where the boat
   await endAfternoon(page);
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
-  expect(events.some((e) => /sound|music/i.test(e.type))).toBe(false);
+  expect(events.find((e) => e.type === "session_start")!.payload).toMatchObject({ sound: { all: true } });
+  expect(events.filter((e) => e.type === "sound_toggle").map((e) => e.payload)).toEqual([
+    { channel: "all", on: false },
+    { channel: "all", on: true },
+  ]);
+  expect(events.some((e) => /music/i.test(e.type))).toBe(false);
 });
 
 test("F7: day 2 has the sound toggle and names the trading dock for screen readers", async ({ page }, testInfo) => {

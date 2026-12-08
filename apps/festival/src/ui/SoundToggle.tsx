@@ -1,9 +1,12 @@
 import { useStore } from "zustand";
+import { useOptionalMeasurement } from "../config/AppContext.tsx";
 import { soundPrefs } from "./audio.ts";
 
-/** Music and sounds on or off (on by default). The same for everyone; not logged. */
+/** Music and sounds on or off (on by default). The same for everyone. Changes are
+ * logged as `sound_toggle` (a covariate, not a measured behavior). */
 export function SoundToggle() {
   const on = useStore(soundPrefs, (s) => s.on);
+  const session = useOptionalMeasurement();
   return (
     <button
       type="button"
@@ -11,7 +14,10 @@ export function SoundToggle() {
       aria-pressed={on}
       aria-label="Sound"
       data-testid="sound-toggle"
-      onClick={() => soundPrefs.getState().setOn(!on)}
+      onClick={() => {
+        soundPrefs.getState().setOn(!on);
+        session?.logger.log("sound_toggle", { channel: "all", on: !on });
+      }}
     >
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />

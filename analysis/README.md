@@ -109,9 +109,30 @@ browser's `session_end.activeMs` on the sample data.
 | `incomplete_ratings`        | Mode A/B participant with fewer ratings than artworks                                                                    |
 | `manifest_version_mismatch` | The logged manifest version differs from `--manifest`                                                                    |
 | `archive_not_all_seen`      | Mode B/C: the archive was opened, but fewer thumbnails were in view than artworks (e.g. a phone, or a very small window) |
+| `low_fps`                   | Any location: the median frame rate was below 30 in more than 20% of the 10 s samples (the game ran badly; see below)    |
 
 Flags are for **review**, not exclusion: they mark rows to look at, and every row keeps all its
 measures. Exclusion rules are the research team's decision.
+
+## Covariates (every location)
+
+Not measured behaviors: conditions of the session that can change how someone plays. Every table
+has them (the festival per day, prefixed `d1_` and `d2_`). Sessions logged before these events
+existed have them empty (missing, not zero).
+
+| Column              | Definition                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sound_on_start`    | 1 if the main sound channel was on at `session_start` (`sound.all` in the festival and the workshop, `sound.effects` in the museum), else 0 |
+| `sound_toggles_n`   | Number of `sound_toggle` events (any channel)                                                                                               |
+| `sound_off_share`   | Share of active time with the main channel off                                                                                              |
+| `ambience_on_share` | Museum only: share of active time with the ambient room tone on (off by default)                                                            |
+| `perf_samples_n`    | Number of `perf_sample` events (one per 10 s of active play; none where the browser gives no animation frames)                              |
+| `fps_median`        | Median of the samples' `medianFps`                                                                                                          |
+| `low_fps_share`     | Share of samples with `medianFps` < 30 (`LOW_FPS`); above 20% (`LOW_FPS_MAX_SHARE`) the row is flagged `low_fps`                            |
+
+A game that stutters changes behavior (fewer activities, slower choices), which can look like a
+personality difference: check `low_fps` rows before interpreting them, and consider the sound
+columns as a mood covariate.
 
 ## Little Workshop (`--module workshop`)
 

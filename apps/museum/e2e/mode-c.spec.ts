@@ -28,6 +28,9 @@ async function dragTo(page: Page, from: string, to: string) {
 test("Mode C: Fill for me then Open takes 3 interactions, and the session completes", async ({ page }, testInfo) => {
   const { study } = await openGame(page, testInfo, { mode: "C" });
   await enterMuseum(page);
+  // the sound toggles are not interactions with the museum: logged as covariates only
+  await page.getByRole("button", { name: "Sound effects" }).click();
+  await page.getByRole("button", { name: "Room ambience" }).click();
   await page.getByTestId("fill").click(); // 1
   await page.getByTestId("open-museum").click(); // 2
   await page.getByTestId("confirm-open").click(); // 3
@@ -50,6 +53,11 @@ test("Mode C: Fill for me then Open takes 3 interactions, and the session comple
   expect(ofType(events, "walkthrough_skip")).toHaveLength(1);
   expect(ofType(events, "phase_enter").map((e) => e.payload.phase)).toEqual(["intro", "museum", "opening", "walkthrough", "end"]);
   expect(ofType(events, "rating_shown")).toHaveLength(0);
+  expect(ofType(events, "session_start")[0]!.payload.sound).toEqual({ effects: true, ambience: false });
+  expect(ofType(events, "sound_toggle").map((e) => e.payload)).toEqual([
+    { channel: "effects", on: false },
+    { channel: "ambience", on: true },
+  ]);
 });
 
 test("Mode C: drag, tap and keyboard placement each log slot_place with the right source", async ({ page }, testInfo) => {

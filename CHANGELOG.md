@@ -1,5 +1,22 @@
 # Changelog
 
+## After Lantern Festival F8 — Covariates and a real-time check
+
+- Sound as a covariate, in all three games: `session_start.sound` holds the sound state and each
+  toggle logs `sound_toggle {channel, on}` (`all` in the festival and the workshop; `effects` and
+  `ambience` for the museum's two toggles). The toggles look and work as before.
+- Frame rate as a covariate: a shared `PerfSampler` (`packages/measurement`) logs `perf_sample`
+  (median frame rate per 10 s of active play) in every session.
+- Analysis, every table: `sound_on_start`, `sound_toggles_n`, `sound_off_share` (museum also
+  `ambience_on_share`), `perf_samples_n`, `fps_median`, `low_fps_share` and the flag `low_fps`
+  (median < 30 fps in more than 20% of samples); the festival per day.
+- `dry-run -- --app festival` takes `--bots n` and `--name prefix`; a real-time run (2 bots × 2
+  days at `--speed 1`) is in `analysis/sample_data/festival_realtime_*`.
+- SVO: the unit test's table is labeled for what it is (the PRD's values, not checked against the
+  paper); the data stays TO VERIFY until the research team compares it with Murphy et al. (2011).
+- Approved: canal trips about 38 s, the trading dock on the railway dock, music on by default; the
+  "garden" notes are resolved.
+
 ## Lantern Festival F8 — Research deployment
 
 - Production settings per day in `apps/festival/deploy/day1` and `day2` (TO VERIFY until filled

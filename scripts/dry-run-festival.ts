@@ -1,7 +1,8 @@
 /**
  * Lantern Festival F8 dry run: 10 scripted participants, each playing day 1 and then day 2 against
  * a local game, log server and profile server, then the analysis (`npm run dry-run -- --app
- * festival [--speed n] [--parallel n]`). Writes to analysis/sample_data/:
+ * festival [--speed n] [--parallel n] [--bots n] [--name prefix]`). Writes to analysis/sample_data/
+ * (file names start with `--name`, default "festival"):
  *   festival_dryrun.ndjson   the server's log (sorted by participant, session and seq)
  *   festival_metrics.csv     compute_metrics.py --module festival (one row per participant)
  *   festival_choices.csv     one row per day 2 delivery choice (--choices)
@@ -15,7 +16,9 @@
  * their active time; activities, trips and rests are never sped up), so the rows carry the
  * `time_scaled` flag; `--speed 1` plays the research timing (about 20 minutes per participant).
  * Each bot gets its own browser, three at a time (`--parallel`): the map is a canvas, and a few
- * software-rendered canvases fill a small machine. The data is synthetic: it tests the pipeline,
+ * software-rendered canvases fill a small machine. `--bots n` plays only the first n bots (fdry01 is
+ * the solo "keep" player, fdry02 the social "give" player): a real-time check before a pilot is
+ * `--speed 1 --bots 2 --name festival_realtime` (about 25 minutes). The data is synthetic: it tests the pipeline,
  * not the game's psychometrics.
  */
 import { spawnSync } from "node:child_process";
@@ -184,6 +187,14 @@ export async function festivalDryRun(argv: readonly string[] = process.argv.slic
   };
   const speed = arg("--speed", 4);
   const parallel = arg("--parallel", 3);
+  const botCount = arg("--bots", BOTS.length);
+  const nameAt = argv.indexOf("--name");
+  const name = nameAt >= 0 ? argv[nameAt + 1]! : "festival";
+  if (!/^[a-z0-9_]+$/.test(name)) throw new Error("--name must be lower case letters, digits and _");
+  if (!(Number.isInteger(botCount) && botCount >= 1 && botCount <= BOTS.length)) {
+    throw new Error(`--bots must be a whole number from 1 to ${BOTS.length}`);
+  }
+  const bots = BOTS.slice(0, botCount);
   if (!(speed >= 1 && speed <= 100)) throw new Error("--speed must be between 1 and 100");
   if (!(Number.isInteger(parallel) && parallel >= 1)) throw new Error("--parallel must be a whole number ≥ 1");
   const dataDir = await mkdtemp(join(tmpdir(), "lantern-festival-dryrun-"));
@@ -205,9 +216,9 @@ export async function festivalDryRun(argv: readonly string[] = process.argv.slic
   try {
     await waitFor(`http://127.0.0.1:${SERVER_PORT}/health`);
     await waitFor(`http://localhost:${APP_PORT}/`);
-    console.log(`festival dry run: ${BOTS.length} participants × 2 days at ${speed}×, ${parallel} at a time (study "${STUDY}")`);
-    const results = await pool(BOTS, parallel, (b) => runBot(b, endpoint, speed));
-    const failed = results.flatMap((r, k) => (r.status === "rejected" ? [`${BOTS[k]!.pid}: ${String(r.reason)}`] : []));
+    console.log(`festival dry run: ${bots.length} participants × 2 days at ${speed}×, ${parallel} at a time (study "${STUDY}")`);
+    const results = await pool(bots, parallel, (b) => runBot(b, endpoint, speed));
+    const failed = results.flatMap((r, k) => (r.status === "rejected" ? [`${bots[k]!.pid}: ${String(r.reason)}`] : []));
     if (failed.length) throw new Error(`bots failed:\n${failed.join("\n")}`);
 
     const until = Date.now() + 20_000;
@@ -218,7 +229,7 @@ export async function festivalDryRun(argv: readonly string[] = process.argv.slic
         .map((l) => JSON.parse(l) as { type: string; participantId: string })
         .filter((e) => e.type === "session_end")
         .map((e) => e.participantId);
-      if (BOTS.every((b) => ended.filter((x) => x === b.pid).length >= 2)) break;
+      if (bots.every((b) => ended.filter((x) => x === b.pid).length >= 2)) break;
       if (Date.now() > until) throw new Error("missing session_end events");
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -231,12 +242,12 @@ export async function festivalDryRun(argv: readonly string[] = process.argv.slic
           : a.seq - b.seq,
     );
     await mkdir(OUT_DIR, { recursive: true });
-    const ndjson = join(OUT_DIR, "festival_dryrun.ndjson");
+    const ndjson = join(OUT_DIR, `${name}_dryrun.ndjson`);
     await writeFile(ndjson, events.map((e) => JSON.stringify(e)).join("\n") + "\n");
     console.log(`wrote ${events.length} events to ${ndjson}`);
-    const metrics = join(OUT_DIR, "festival_metrics.csv");
-    const choices = join(OUT_DIR, "festival_choices.csv");
-    const payouts = join(OUT_DIR, "festival_payouts.csv");
+    const metrics = join(OUT_DIR, `${name}_metrics.csv`);
+    const choices = join(OUT_DIR, `${name}_choices.csv`);
+    const payouts = join(OUT_DIR, `${name}_payouts.csv`);
     python([join(ROOT, "analysis", "compute_metrics.py"), ndjson, "--module", "festival", "-o", metrics, "--choices", choices]);
     python([join(ROOT, "analysis", "festival_payouts.py"), ndjson, "--seed", "1", "-o", payouts]);
     console.log(`wrote ${metrics}, ${choices} and ${payouts}`);
