@@ -4,12 +4,12 @@ Read [`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) firs
 reference above all location PRDs: research question, design principles, universal guardrails,
 shared architecture and study design. Then read the PRD of the location you are working on.
 
-| Location                     | Trait                       | Spec                                                           | Code            | Status       |
-| ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ------------ |
-| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done   |
-| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done   |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F8 done   |
-| Wind Traveller (Kite Island) | Neuroticism                 | `docs/wind-traveller-PRD.md`                                   | —               | PRD to write |
+| Location                     | Trait                       | Spec                                                           | Code            | Status     |
+| ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ---------- |
+| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done |
+| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done |
+| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F8 done |
+| Wind Traveller (Kite Island) | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md)     | `apps/kite`     | K0–K6 done |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -41,7 +41,8 @@ When the GDD and a location PRD disagree, flag it rather than choosing silently.
 ```
 docs/                    master GDD + location PRDs (verbatim; not formatted by Prettier), deployment guides
 packages/schema          zod schemas + types shared by apps, server and scripts (events, config, manifest)
-packages/measurement     shared measurement layer: Logger, ActivityTracker, ActiveClock, OpportunityTracker, seeded rng, Transport,
+packages/measurement     shared measurement layer: Logger, ActivityTracker, ActiveClock, OpportunityTracker, PerfSampler,
+                         CursorSampler, seeded rng, Transport,
                          device info, MeasurementSession (base class); ./testing has FakeTime / FakePlatform
 packages/ui-kit          shared screens (consent, declined, end/debrief, device, error), debug console,
                          dialog, config helpers, startSession/finishSession; ./testing/jsdom-setup
@@ -86,6 +87,18 @@ apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
                          day 2: consent -> intro -> disclosure -> dock -> deliveries -> parade -> summary -> end
   e2e/                   Playwright tests (desktop)
   deploy/                production settings per day (day1/, day2/: research.config.json + consent.json; TO_VERIFY)
+apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
+  src/measurement        KiteSession (module "kite", version A/B, sequence S1/S2), seeded assignment
+  src/config             research.config.json loading (?speed=, ?version=, ?sequence=, hash words; debug only)
+  src/weather            event engine (windows, cues, interruptions, the weather card's line)
+  src/flight             point-and-click and keyboard flying, viewpoints, pictures
+  src/trip               the journey (one active-time clock per landscape), LandscapeView, weather vane
+  src/landscape          PixiJS scene (sky, landscapes, kite, clouds); never logs
+  src/design, journal, checkin   kite design, travel journal, version B check-in
+  src/flow               consent (+ cursor box) -> intro -> design -> [B check-in] -> meadow -> coast -> summit
+                         -> journal -> [B check-in] -> end; Pause/Stop on every screen
+  data/                  weather-events.json (captions, card lines), sequences/S1.json, S2.json (TO VERIFY)
+  e2e/                   Playwright tests (desktop)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas), festival_payouts.py (day 2 ledger -> payout CSV) + sample data
 scripts/                 shared tooling with --app museum|workshop|festival: e2e runner + helpers (scripts/e2e),
@@ -101,6 +114,7 @@ npm install
 npm run dev               # museum at http://localhost:5173/?mode=C&debug=1
 npm run dev:workshop      # workshop at http://localhost:5175/?debug=1
 npm run dev:festival      # festival at http://localhost:5177/?day=1&debug=1 (&speed=10 for a fast afternoon)
+npm run dev:kite          # wind traveller at http://localhost:5183/#debug+speed10 (+B for version B, +S2 for a sequence)
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
 npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for one

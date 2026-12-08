@@ -1,5 +1,50 @@
 # Changelog
 
+## Wind Traveller K0–K6 — Kite Island, playable (feel playtest next)
+
+- **K0 Scaffold.** `apps/kite` (Vite, React, PixiJS stage, port 5183, `npm run dev:kite`), config
+  from `public/research.config.json` with the PRD §11 defaults, debug-only `speed`, `version` and
+  `sequence` switches (also as hash words: `#debug+speed4+B+S2`). Schema: mode `K`, module `kite`,
+  phases intro → customize → [checkin] → meadow → coast → summit → journal → end, every PRD §10
+  event (plus `pause_open`/`pause_close`, `pointer_hint`, `session_end` reason `stopped`), opportunity
+  kind `weather_event`. ui-kit: an optional consent checkbox (`optionalConsentLabel`, unchecked by
+  default) and `finishSession(…, "stopped")`. Measurement: `ActiveClock.pause()/resume()` and
+  `late` callbacks, `ActivityTracker.setIdleThreshold()`, `MeasurementSession.finish(…, "stopped")`.
+- **K1 Flying core.** Kite design (shape, two colors, tail, pattern; Ready always available;
+  `kite_design` with `designActiveMs`), point-and-click flying with a fixed glide curve (time from
+  distance only), keyboard flying (arrow keys move a marker, Enter flies), three viewpoints,
+  Picture, the journal. Glides and pans are watching holds; 45 s idle in the landscapes.
+- **K2 Weather station and events.** The weather vane and card (same corner and look all session,
+  not modal, its line changes only at scripted moments). The event engine plays S1 or S2 from
+  `data/sequences/*.json` on each landscape's active-time clock: baseline, cue and resolution,
+  announced and unannounced 8 s interruptions (sky clicks counted per second, nothing happens),
+  recovery; `window_mark` at every edge. Windows never overlap and are timed from the schedule, not
+  from the timer tick (a late tick in a busy browser cannot stretch them). An event waits for a
+  viewpoint move to end (max 10 s, `delayMs`).
+- **K3 Cursor sampler.** `CursorSampler` in `packages/measurement` (30 Hz, inside the game picture,
+  only while visible, focused, not paused and not in a check-in; delta-encoded `cursor_batch` at most
+  every 5 s), only with the separate cursor consent; `pointer_hint` covariates.
+- **K4 Landscapes.** Meadow, coast and summit drawn in layers that shift with the viewpoint;
+  "Travel on" when the light turns, after `landscapeMs` and the landscape's last window; a calm
+  3 s travel; the journal ending with one page per landscape for everyone, plus the pictures.
+- **K5 Version B.** Check-ins at the start, after each event's recovery window and at the end; two
+  items, five points, nothing preselected, Skip; the clock pauses meanwhile.
+- **K6 Polish.** Soft synthesized wind (slow swells, a gentle dip while the wind rests) and a quiet
+  pad; drifting clouds, a warm glow for pleasant outcomes, the kite drooping and swaying gently
+  while the wind rests; reduced motion stops every drift and sway; Pause on every screen with Stop;
+  screen-reader status for the kite, captions in a live region; axe clean on every screen.
+- Tests: sequence rules per file (counts, window rules, no overlaps, matched captions), the whole
+  trip in both versions and sequences (`trip.test.ts`: window lengths, interruptions, card changes
+  only at scripted moments, same schedule for checking constantly and never, pause, idle, check-ins
+  never inside a window), flying, config, assignment; e2e full sessions (A/B × S1/S2, mouse and
+  keyboard), checks-constantly vs never-checks bots, Pause/Stop at every phase, axe, cursor consent.
+  Copy scan with the PRD §13 banned words, a mental-health list and trait words.
+- Flags in `OPEN_QUESTIONS.md` (Wind Traveller): "12 events" are 10 windows; 4 non-overlapping
+  windows do not fit in 5 minutes (one landscape per sequence lasts about 6), so a session is about
+  18 minutes, against ≈ 15 in the GDD's study plan and ≈ 17 in the PRD.
+- Festival bots: the real-time dry run waits out the 60 s lantern release (the bot gave up after
+  30 s at research speed); focus checks name the focused element when they fail.
+
 ## After Lantern Festival F8 — Covariates and a real-time check
 
 - Sound as a covariate, in all three games: `session_start.sound` holds the sound state and each

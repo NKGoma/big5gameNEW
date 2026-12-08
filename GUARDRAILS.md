@@ -198,3 +198,59 @@ group spots), with the mouse and once with the keyboard only, then tick:
 | F7        | Music and two plain cues (source scan `sound-symmetry.test.ts`), sound toggle unlogged (e2e: no sound or music events), reduced motion stops every page animation (e2e on a scene with animations), map status line for screen readers, axe clean on a scene and on the day 2 map. Lantern strings and the wake are the same for everyone. The 5-person playtest per day is for the research team.                                                                                                                                                                                                                                                                  | All day 1 and day 2 items hold.                                                           |
 | F8        | Research deployment: `check-deploy -- --app festival` refuses TO_VERIFY settings, placeholder consent, sped-up clocks, debug builds and the P2 modules on both day folders, and differing study, endpoints or seed policy between the days (unit tests); `build:research` builds day 1 and day 2 from one bundle with each day's settings. Dry run: 10 bots × 2 days through the server, analysis and payouts (`analysis/sample_data/festival_*`). No game behavior changed (hash switches only in debug-capable builds).                                                                                                                                           | All day 1 and day 2 items hold; the deployed settings are filled in by the research team. |
 | After F8  | Covariates only, no game change: the sound toggles now log `sound_toggle` (state in `session_start.sound`) from their click handlers, and every session logs `perf_sample` (frame rate per 10 s of active play). Neither is shown to the player or changes any feedback; the toggles look and work as before. e2e: the toggle's events (F7 test, which used to check that nothing was logged) and frame-rate samples on a full afternoon. Real-time dry run (2 bots × 2 days at `--speed 1`). The SVO data stays TO VERIFY.                                                                                                                                         | All day 1 and day 2 items hold.                                                           |
+
+## Wind Traveller (Neuroticism)
+
+From `docs/wind-traveller-PRD.md` §12 and §13, on top of the universal rules. **This location has
+the strictest ethics rules of the project: when in doubt, the milder option.**
+
+### Ethics and wellbeing (PRD §12, hard)
+
+1. Every setback is minor (≤ 8 s), temporary and automatically reversed.
+2. Nothing the player created (kite, journal) is ever damaged, altered or lost.
+3. No startling effects: no sudden loud sounds, flashes, shaking or jump scares. Wind sounds rise and fall gently.
+4. No escalation: events never become more frequent or stronger in response to the player's behavior. Sequences are fixed in advance.
+5. No social evaluation, no judgments about the player, no fabricated performance feedback.
+6. A Pause button is always visible; pausing stops the active-time clock and all events. Stop in the pause menu ends the session with full base payment. Pausing and stopping are logged but never treated as a personality signal on their own.
+7. The debrief explains that the weather events were scripted and identical for everyone, and that no individual personality feedback is given.
+8. No mental-health language anywhere in the game or the debrief.
+
+### Location guardrails (PRD §13)
+
+1. NU and SU events are matched in presentation; only the meaning of the caption differs.
+2. The weather card never offers advice ("You should…"), reassurance tied to the player's behavior, or praise for calm.
+3. No counters of events, no "storm warnings", no danger language ("danger", "risk", "lose", "broken", "crash", "hurry" are banned words, in the copy scan).
+4. Journal and ending identical in structure for every player.
+5. Version B check-ins never appear in version A, never during an event's cue, resolution or interruption.
+
+### Manual checklist (run before closing every milestone)
+
+Play the whole trip at least twice, once checking the weather card constantly and once never, with
+the mouse and once with the keyboard only, in version A and version B, then tick:
+
+- [ ] Every interruption lasts 8 s of active time or less, the kite hangs gently and recovers on its own; sky clicks during it do nothing and say nothing (`trip.test.ts`; `interruptionMs` ≤ 8000 in the schema). (§12.1)
+- [ ] The kite design is never changed by anything after "Ready"; the journal gets one page per landscape whatever the player did, and pictures are only ever added. (§12.2, §13.4)
+- [ ] Nothing sudden: clouds fade in over 3 s, the hanging kite droops over 0.7 s and lifts over 1.2 s, the light turns over 6 s; the wind sound dips and returns slowly; no flash, shake or loud sound. With reduced motion, nothing drifts or sways. (§12.3)
+- [ ] The schedule is the same for a player who checks constantly and one who never checks (`trip.test.ts`, e2e `trip.spec.ts`); nothing the player does changes when or how strongly the weather happens. (§12.4)
+- [ ] No text judges the player: no praise, advice or reassurance tied to behavior, no counts of events or checks (copy scan `test/guardrail-copy.test.ts`). (§12.5, §13.2, §13.3; universal 2, 3)
+- [ ] Pause is on every screen after consent; it stops the clock and every event (`trip.test.ts`, e2e `pause.spec.ts`); Stop ends with `session_end {reason: "stopped"}` and the normal thank-you and redirect from every phase. (§12.6)
+- [ ] The debrief says the weather was written in advance, the same for everyone, and that there is no individual feedback (`public/consent.json`, TO VERIFY by the ethics board). (§12.7)
+- [ ] No mental-health or trait words anywhere (copy scan). (§12.8; universal 5)
+- [ ] NU and SU cues share one presentation (size, fade, caption time, card update, 20 s resolution) and caption lengths within 2 words (`sequences.test.ts`). (§13.1)
+- [ ] The click targets (sky, viewpoints, Picture, Journal, vane, Pause) never move, hide or change size because of the weather. (PRD §9)
+- [ ] Version A shows no check-in; version B shows one at the start, one after each recovery window and one at the end, never inside a cue, resolution or interruption (`trip.test.ts`, both sequences); a check-in pauses the clock. (§13.5)
+- [ ] No skill or timing in flying: a glide's duration depends on the distance only; no steering, no crash (`flight.test.ts`). (universal 4)
+- [ ] Every weather event is logged as encountered when it begins (`opportunity_encountered`, kind `weather_event`). (universal 8)
+- [ ] Cursor positions are recorded only with the separate, unchecked-by-default consent box; declining changes nothing in the game (e2e). (PRD §9)
+
+### Checklist record
+
+| Milestone | How it was run                                                                                                                                                                                                                                                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K0        | Scaffold: `apps/kite` (Vite, React, PixiJS stage), config with URL and hash switches (debug builds only), consent with the optional cursor checkbox (ui-kit, unchecked by default), schema (mode `K`, module `kite`, phases, PRD §10 events). Copy scan with the §13 banned words, the trait words and a mental-health list; no-`Math.random` scan. |
+| K1        | Kite design (Ready always available, nothing required), point-and-click and keyboard flying (glide time from distance only), three viewpoints, Picture, journal; glides and viewpoint pans are watching holds, 45 s idle in the landscapes (`flight.test.ts`, `trip.test.ts`).                                                                      |
+| K2        | Weather card (same corner and look all session, not modal, its line changes only at scripted moments), event engine from the S1/S2 data files, windows that never overlap and are timed from the schedule (a late timer tick cannot make them overlap), 8 s interruptions with the same calm line every time (`sequences.test.ts`, `trip.test.ts`). |
+| K3        | Shared cursor sampler (`packages/measurement/src/cursor.ts`, 30 Hz, delta-encoded batches ≤ 1 per 5 s, only while visible, focused, unpaused and inside the picture), `pointer_hint` covariates, consent switch; e2e: consented mouse session has batches, declined has none.                                                                       |
+| K4        | Meadow, coast and summit in a fixed order, "Travel on" after the landscape time and its last window, calm 3 s travel, journal ending with three pages for everyone; full sessions in both versions and sequences, mouse and keyboard (e2e `trip.spec.ts`); "checks constantly" and "never checks" bots get the same session structure.              |
+| K5        | Version B check-ins at the start, after each recovery window and at the end, two items, nothing preselected, Skip always there; the clock pauses meanwhile (`trip.test.ts` over both sequences; e2e).                                                                                                                                               |
+| K6        | Soft wind (seeded noise, slow swells, a gentle dip while the wind rests), drifting clouds and warm light only, reduced motion stops drift and sway, Pause and Stop from every phase (e2e `pause.spec.ts`), axe clean on design, sky, weather card, pause menu and check-in. **Feel playtest with 5 people pending (research team).**                |
