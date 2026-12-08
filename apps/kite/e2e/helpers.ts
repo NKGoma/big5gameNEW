@@ -1,0 +1,113 @@
+import { expect, type Page, type TestInfo } from "@playwright/test";
+import type { AnyGameEvent, KiteConfig } from "@little-worlds/schema";
+import baseConfig from "../public/research.config.json" with { type: "json" };
+import * as shared from "../../../scripts/e2e/shared.ts";
+
+export { expectCleanLog, ofType } from "../../../scripts/e2e/shared.ts";
+
+const env = shared.e2eEnv("kite");
+export const DATA_DIR = env.dataDir;
+export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+/** The e2e clock: 20× (a whole trip in about a minute). Research builds always run at 1×. */
+export const SPEED = 20;
+
+/** Opens Wind Traveller with research.config.json patched to log on the e2e server. */
+export async function openKite(
+  page: Page,
+  testInfo: TestInfo,
+  opts: { config?: Partial<KiteConfig>; debug?: boolean; speed?: number; version?: "A" | "B"; sequence?: "S1" | "S2" } = {},
+): Promise<{ study: string; pid: string }> {
+  const study = shared.uniqueStudy(testInfo);
+  const pid = `pid_${testInfo.workerIndex}_${Date.now().toString(36)}`;
+  await page.route("**/research.config.json", (route) =>
+    route.fulfill({ json: { ...baseConfig, logEndpoint: env.endpoint, ...opts.config } }),
+  );
+  const q = new URLSearchParams({ pid, study });
+  if (opts.debug) q.set("debug", "1");
+  q.set("speed", String(opts.speed ?? SPEED));
+  if (opts.version) q.set("version", opts.version);
+  if (opts.sequence) q.set("sequence", opts.sequence);
+  await page.goto(`/?${q.toString()}`);
+  return { study, pid };
+}
+
+export const serverEvents = (study: string) => shared.serverEvents(env.dataDir, study);
+export const waitForServerEvent = (study: string, predicate: (e: AnyGameEvent) => boolean, timeout?: number) =>
+  shared.waitForServerEvent(env.dataDir, study, predicate, timeout);
+
+/** Consent (with or without the cursor checkbox), intro, the kite design (Ready). */
+export async function startTrip(page: Page, opts: { cursor?: boolean; shape?: string } = {}) {
+  if (opts.cursor) await page.getByTestId("consent-optional").click();
+  await page.getByRole("button", { name: "I agree, start" }).click();
+  await page.getByRole("button", { name: "Begin" }).click();
+  await expect(page.getByTestId("design")).toBeVisible();
+  if (opts.shape) await page.getByTestId(`shape-${opts.shape}`).check({ force: true });
+  await page.getByTestId("ready").click();
+}
+
+export interface Policy {
+  /** How to choose sky points: pointer clicks or the keyboard marker. */
+  input?: "mouse" | "keyboard";
+  /** Open the weather card at every step ("constantly"), never, or now and then. */
+  checks?: "constantly" | "never" | "sometimes";
+  /** Version B check-ins: answer or skip. */
+  checkin?: "answer" | "skip";
+  pictures?: boolean;
+}
+
+const tryClick = (page: Page, testId: string) =>
+  page
+    .getByTestId(testId)
+    .click({ timeout: 1_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+
+/** Plays from the meadow to the end of the journal (Finish); returns what was seen. */
+export async function playTrip(page: Page, p: Policy = {}): Promise<{ landscapes: string[]; journalPages: string | null }> {
+  const landscapes: string[] = [];
+  const sky = page.getByTestId("sky");
+  for (let step = 0; step < 4_000; step++) {
+    if (await page.getByTestId("checkin").isVisible()) {
+      if (p.checkin === "answer") {
+        await page.getByTestId("worry-2").check({ force: true });
+        await page.getByTestId("irritation-1").check({ force: true });
+        await tryClick(page, "checkin-continue");
+      } else await tryClick(page, "checkin-skip");
+      continue;
+    }
+    if (await page.getByTestId("journal-end").isVisible()) {
+      const pages = await page.getByTestId("journal-pages").getAttribute("data-pages");
+      await page.getByTestId("finish").click();
+      return { landscapes, journalPages: pages };
+    }
+    if (await page.getByTestId("travel-on").isVisible()) {
+      await tryClick(page, "travel-on");
+      continue;
+    }
+    if (!(await sky.isVisible())) {
+      await page.waitForTimeout(150);
+      continue;
+    }
+    const l = await page.getByTestId("landscape").getAttribute("data-landscape");
+    if (l && landscapes.at(-1) !== l) landscapes.push(l);
+    if (p.input === "keyboard") {
+      await sky.focus();
+      await page.keyboard.press(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][step % 4]!);
+      await page.keyboard.press("Enter");
+    } else {
+      const box = (await sky.boundingBox())!;
+      await page.mouse.click(
+        box.x + box.width * (0.15 + ((step * 37) % 70) / 100),
+        box.y + box.height * (0.15 + ((step * 23) % 60) / 100),
+      );
+    }
+    const check = p.checks === "constantly" || (p.checks === "sometimes" && step % 7 === 0);
+    if (check && (await tryClick(page, "weather-vane"))) await tryClick(page, "weather-close");
+    if (p.pictures && step % 11 === 0) await tryClick(page, "picture");
+    if (step % 13 === 5) await tryClick(page, `viewpoint-${step % 3}`);
+    await page.waitForTimeout(200);
+  }
+  throw new Error("the trip did not end");
+}

@@ -1,0 +1,116 @@
+import { LANDSCAPES, type SequenceEvent, type SequenceFile } from "@little-worlds/schema";
+import { describe, expect, it } from "vitest";
+import { testConfig } from "../../test/fixtures.ts";
+import { SEQUENCES, WEATHER_TEXTS } from "../data.ts";
+
+/**
+ * Sequence rules (wind traveller PRD §6, §15): exact counts, window rules, no overlaps, 2 of 4 SU
+ * lead to an interruption, 2 unannounced interruptions; NU and SU cues matched in presentation and
+ * caption length. One test per sequence file.
+ */
+const config = testConfig();
+const words = (id: string | null) => (id ? WEATHER_TEXTS[id]!.trim().split(/\s+/).length : 0);
+
+/** The event's windows in landscape clock ms: [baseline start, end of recovery]. */
+export function span(e: SequenceEvent, c = config): { start: number; end: number } {
+  const start = e.onsetMs - c.baselineMs;
+  if (e.type === "BI") return { start, end: e.onsetMs + c.interruptionMs + c.recoveryMs };
+  const interruption = e.outcome === "interruption" ? c.interruptionMs : 0;
+  return { start, end: e.onsetMs + c.resolutionMs + interruption + c.recoveryMs };
+}
+
+const files = Object.values(SEQUENCES) as SequenceFile[];
+
+describe("sequence files", () => {
+  it("S1 and S2 exist (R1 and R2 come with the retest, K8)", () => {
+    expect(Object.keys(SEQUENCES).sort()).toEqual(["S1", "S2"]);
+  });
+
+  for (const seq of files) {
+    describe(seq.id, () => {
+      const ev = seq.events;
+      it("12 events: 4 NU, 4 SU (2 of them lead to an interruption), 2 unannounced interruptions", () => {
+        const nu = ev.filter((e) => e.type === "NU");
+        const su = ev.filter((e) => e.type === "SU");
+        const bi = ev.filter((e) => e.type === "BI");
+        expect(nu).toHaveLength(4);
+        expect(su).toHaveLength(4);
+        expect(bi).toHaveLength(2);
+        expect(su.filter((e) => e.outcome === "interruption")).toHaveLength(2);
+        expect(su.filter((e) => e.outcome === "calm")).toHaveLength(2);
+        expect(nu.every((e) => e.outcome === "pleasant" || e.outcome === "none")).toBe(true);
+        expect(nu.filter((e) => e.outcome === "pleasant")).toHaveLength(2);
+        expect(bi.every((e) => e.outcome === "interruption")).toBe(true);
+        // 10 scheduled windows; with the 2 announced interruptions, 12 events
+        expect(ev.length + su.filter((e) => e.outcome === "interruption").length).toBe(12);
+      });
+
+      it("ids are e01… in time order; 4 events per landscape counting interruptions", () => {
+        const order = [...ev].sort(
+          (a, b) => LANDSCAPES.indexOf(a.landscape) - LANDSCAPES.indexOf(b.landscape) || a.onsetMs - b.onsetMs,
+        );
+        expect(order.map((e) => e.eventId)).toEqual(ev.map((_, k) => `e${String(k + 1).padStart(2, "0")}`));
+        for (const l of LANDSCAPES) {
+          const own = ev.filter((e) => e.landscape === l);
+          const count = own.length + own.filter((e) => e.type === "SU" && e.outcome === "interruption").length;
+          expect(count, l).toBe(4);
+        }
+      });
+
+      it("windows never overlap and each has a full baseline inside the landscape", () => {
+        for (const l of LANDSCAPES) {
+          const own = ev.filter((e) => e.landscape === l).map((e) => span(e));
+          own.forEach((w, k) => {
+            expect(w.start).toBeGreaterThanOrEqual(0);
+            if (k > 0) expect(w.start).toBeGreaterThanOrEqual(own[k - 1]!.end);
+          });
+        }
+      });
+
+      it("text ids exist; cues and captions only on NU and SU; the card changes at the end of an announced interruption only", () => {
+        for (const e of ev) {
+          for (const id of [e.cueText, e.resolveText, e.cueCard, e.resolveCard, e.endCard])
+            if (id) expect(WEATHER_TEXTS[id], id).toBeDefined();
+          if (e.type === "BI")
+            expect([e.cueText, e.resolveText, e.cueCard, e.resolveCard, e.endCard]).toEqual([null, null, null, null, null]);
+          else {
+            expect(e.cueText?.startsWith(e.type.toLowerCase() + "_cue_")).toBe(true);
+            expect(e.cueCard).toBe(`${e.type.toLowerCase()}_card_cue`);
+            expect(e.resolveCard).toBe(`card_res_${e.outcome}`);
+            expect(e.endCard === null).toBe(e.outcome !== "interruption");
+          }
+        }
+        for (const l of LANDSCAPES) expect(WEATHER_TEXTS[seq.landscapeCard[l]]).toBeDefined();
+      });
+
+      it("each cue caption is used once", () => {
+        const cues = ev.flatMap((e) => (e.cueText ? [e.cueText] : []));
+        expect(new Set(cues).size).toBe(cues.length);
+      });
+    });
+  }
+
+  it("NU and SU are matched: one presentation for every cue, captions within 2 words of each other", () => {
+    for (const seq of files) expect(seq.presentation).toEqual(files[0]!.presentation);
+    const ids = Object.keys(WEATHER_TEXTS);
+    for (const [a, b] of [
+      ["nu_cue_", "su_cue_"],
+      ["nu_card_cue", "su_card_cue"],
+    ] as const) {
+      const lengths = ids.filter((id) => id.startsWith(a) || id.startsWith(b)).map(words);
+      expect(lengths.length).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...lengths) - Math.min(...lengths), `${a}/${b}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("a landscape lasts landscapeMs or until its last window ends (summary for OPEN_QUESTIONS K2)", () => {
+    const lengths = files.map((seq) =>
+      LANDSCAPES.map((l) => Math.max(config.landscapeMs, ...seq.events.filter((e) => e.landscape === l).map((e) => span(e).end))),
+    );
+    for (const ls of lengths) for (const ms of ls) expect(ms).toBeLessThanOrEqual(config.landscapeMs + 70_000);
+    expect(lengths).toEqual([
+      [300_000, 300_000, 361_000],
+      [361_000, 300_000, 300_000],
+    ]);
+  });
+});

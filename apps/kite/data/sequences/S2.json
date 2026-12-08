@@ -1,0 +1,137 @@
+{
+  "id": "S2",
+  "note": "Main sequence S2 (PRD \u00a76.3): the same ten events as S1 in another order, counterbalanced with S1 (seeded). Windows never overlap (OPEN_QUESTIONS K2). TO VERIFY with the research team.",
+  "presentation": {
+    "visual": "clouds",
+    "size": 0.35,
+    "fadeInMs": 3000,
+    "captionMs": 6000
+  },
+  "landscapeCard": {
+    "meadow": "card_meadow",
+    "coast": "card_coast",
+    "summit": "card_summit"
+  },
+  "events": [
+    {
+      "eventId": "e01",
+      "landscape": "meadow",
+      "onsetMs": 35000,
+      "type": "BI",
+      "outcome": "interruption",
+      "cueText": null,
+      "resolveText": null,
+      "cueCard": null,
+      "resolveCard": null,
+      "endCard": null
+    },
+    {
+      "eventId": "e02",
+      "landscape": "meadow",
+      "onsetMs": 118000,
+      "type": "SU",
+      "outcome": "calm",
+      "cueText": "su_cue_drop",
+      "resolveText": "su_res_calm_steady",
+      "cueCard": "su_card_cue",
+      "resolveCard": "card_res_calm",
+      "endCard": null
+    },
+    {
+      "eventId": "e03",
+      "landscape": "meadow",
+      "onsetMs": 213000,
+      "type": "BI",
+      "outcome": "interruption",
+      "cueText": null,
+      "resolveText": null,
+      "cueCard": null,
+      "resolveCard": null,
+      "endCard": null
+    },
+    {
+      "eventId": "e04",
+      "landscape": "meadow",
+      "onsetMs": 296000,
+      "type": "NU",
+      "outcome": "none",
+      "cueText": "nu_cue_clouds",
+      "resolveText": "nu_res_none_clouds",
+      "cueCard": "nu_card_cue",
+      "resolveCard": "card_res_none",
+      "endCard": null
+    },
+    {
+      "eventId": "e05",
+      "landscape": "coast",
+      "onsetMs": 35000,
+      "type": "SU",
+      "outcome": "interruption",
+      "cueText": "su_cue_tangle",
+      "resolveText": "su_res_tangle",
+      "cueCard": "su_card_cue",
+      "resolveCard": "card_res_interruption",
+      "endCard": "card_res_calm"
+    },
+    {
+      "eventId": "e06",
+      "landscape": "coast",
+      "onsetMs": 138000,
+      "type": "NU",
+      "outcome": "pleasant",
+      "cueText": "nu_cue_water",
+      "resolveText": "nu_res_pleasant_rose",
+      "cueCard": "nu_card_cue",
+      "resolveCard": "card_res_pleasant",
+      "endCard": null
+    },
+    {
+      "eventId": "e07",
+      "landscape": "coast",
+      "onsetMs": 233000,
+      "type": "SU",
+      "outcome": "calm",
+      "cueText": "su_cue_turn",
+      "resolveText": "su_res_calm_settled",
+      "cueCard": "su_card_cue",
+      "resolveCard": "card_res_calm",
+      "endCard": null
+    },
+    {
+      "eventId": "e08",
+      "landscape": "summit",
+      "onsetMs": 35000,
+      "type": "NU",
+      "outcome": "none",
+      "cueText": "nu_cue_sky",
+      "resolveText": "nu_res_none_sky",
+      "cueCard": "nu_card_cue",
+      "resolveCard": "card_res_none",
+      "endCard": null
+    },
+    {
+      "eventId": "e09",
+      "landscape": "summit",
+      "onsetMs": 130000,
+      "type": "SU",
+      "outcome": "interruption",
+      "cueText": "su_cue_pause",
+      "resolveText": "su_res_pause",
+      "cueCard": "su_card_cue",
+      "resolveCard": "card_res_interruption",
+      "endCard": "card_res_calm"
+    },
+    {
+      "eventId": "e10",
+      "landscape": "summit",
+      "onsetMs": 233000,
+      "type": "NU",
+      "outcome": "pleasant",
+      "cueText": "nu_cue_sunset",
+      "resolveText": "nu_res_pleasant_gold",
+      "cueCard": "nu_card_cue",
+      "resolveCard": "card_res_pleasant",
+      "endCard": null
+    }
+  ]
+}

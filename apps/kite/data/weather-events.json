@@ -1,0 +1,36 @@
+{
+  "note": "Wind Traveller weather texts (PRD §6.1). Captions and weather-card lines; NU and SU cues are matched pairs (same style, length within 2 words; a test checks). Wording TO VERIFY by the research team (open question 1).",
+  "texts": {
+    "card_meadow": "Light, steady wind over the meadow. Clear skies.",
+    "card_coast": "A fresh sea breeze along the coast. Clear skies.",
+    "card_summit": "A cool, steady wind at the summit. Clear skies.",
+
+    "nu_cue_sunset": "The sunset might turn a different color.",
+    "nu_cue_clouds": "The clouds might drift into a new shape.",
+    "nu_cue_water": "The light on the water might change soon.",
+    "nu_cue_sky": "The sky might change its color in a while.",
+    "su_cue_pause": "The wind might pause for a moment.",
+    "su_cue_tangle": "The string might tangle in a passing gust.",
+    "su_cue_drop": "The breeze might drop for a short while.",
+    "su_cue_turn": "The wind might turn around for a moment.",
+
+    "nu_card_cue": "Clouds are gathering. The colors may change soon.",
+    "su_card_cue": "The wind is shifting. It may pause briefly soon.",
+
+    "nu_res_pleasant_gold": "The sky has turned a warm gold.",
+    "nu_res_pleasant_rose": "The clouds have opened into soft rose.",
+    "nu_res_none_sky": "The sky has stayed just as it was.",
+    "nu_res_none_clouds": "The clouds have drifted on, unchanged.",
+    "su_res_calm_settled": "The wind has settled.",
+    "su_res_calm_steady": "The breeze is steady again.",
+    "su_res_pause": "The wind has paused.",
+    "su_res_tangle": "The string has tangled for a moment.",
+
+    "card_res_pleasant": "Steady wind. Warm colors across the sky.",
+    "card_res_none": "Steady wind. The sky looks as before.",
+    "card_res_calm": "Steady wind again. Clear skies ahead.",
+    "card_res_interruption": "The wind is resting. It returns in a moment.",
+
+    "bi_indicator": "The wind will be back in a moment"
+  }
+}
