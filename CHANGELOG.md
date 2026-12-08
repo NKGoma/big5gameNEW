@@ -12,6 +12,10 @@
   (median < 30 fps in more than 20% of samples); the festival per day.
 - `dry-run -- --app festival` takes `--bots n` and `--name prefix`; a real-time run (2 bots × 2
   days at `--speed 1`) is in `analysis/sample_data/festival_realtime_*`.
+  Compared with 4×: the clocks and trip times scale as designed; the 4× afternoon is too short for
+  real-speed trips and activities (0 activities completed at 4×, 2 and 5 at 1×), so 4× tables check
+  the pipeline only. Headless software rendering here gives 15–20 fps and the `low_fps` flag
+  (details in `OPEN_QUESTIONS.md`, "After F8").
 - SVO: the unit test's table is labeled for what it is (the PRD's values, not checked against the
   paper); the data stays TO VERIFY until the research team compares it with Murphy et al. (2011).
 - Approved: canal trips about 38 s, the trading dock on the railway dock, music on by default; the
