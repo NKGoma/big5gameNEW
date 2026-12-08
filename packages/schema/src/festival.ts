@@ -58,7 +58,7 @@ export const DEFAULT_BOAT: BoatDesign = { boatColor: "teal", lanternColor: "ambe
 export const ButtonOrderSchema = z.enum(["accept_first", "decline_first"]);
 export type ButtonOrder = z.infer<typeof ButtonOrderSchema>;
 
-/** Kinds of opportunity logged as encountered (GDD §6.8, PRD §7). */
+/** Kinds of opportunity logged as encountered (GDD §6.8, festival PRD §7, wind traveller PRD §6). */
 export const OPPORTUNITY_KINDS = [
   "spot_choice",
   "contact_initiation",
@@ -66,6 +66,8 @@ export const OPPORTUNITY_KINDS = [
   "group_decision",
   "gathering",
   "finale",
+  // wind traveller: every scripted weather event (the same for everyone)
+  "weather_event",
 ] as const;
 export const OpportunityKindSchema = z.enum(OPPORTUNITY_KINDS);
 export type OpportunityKind = z.infer<typeof OpportunityKindSchema>;

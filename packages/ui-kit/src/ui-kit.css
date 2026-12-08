@@ -249,6 +249,23 @@ img {
   word-break: break-all;
 }
 
+.consent-optional {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper-2);
+  cursor: pointer;
+}
+.consent-optional input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: none;
+}
+
 /* ---------- dialog ---------- */
 
 .dialog-backdrop {

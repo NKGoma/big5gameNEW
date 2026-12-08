@@ -148,3 +148,58 @@ describe("workshop payloads", () => {
     expect(ok(env("C", "commitment_offer", { requestId: "top", answerOrder: "accept_first" }))).toBe(false);
   });
 });
+
+describe("wind traveller payloads (PRD §10)", () => {
+  const K = (type: string, payload: unknown) => ok(env("K", type, payload));
+  it("accepts the PRD shapes", () => {
+    expect(
+      K("kite_design", { shape: "delta", colors: ["sky", "rose"], tail: "bows", pattern: "dots", designActiveMs: 41_000 }),
+    ).toBe(true);
+    expect(K("landscape_enter", { landscape: "coast" })).toBe(true);
+    expect(K("viewpoint_move", { from: 0, to: 2 })).toBe(true);
+    expect(K("kite_target", { x: 0.5, y: 0.2, glideMs: 1500 })).toBe(true);
+    expect(K("picture_capture", { landscape: "summit", viewpoint: 1 })).toBe(true);
+    expect(K("weather_card_open", { textId: "card_meadow" })).toBe(true);
+    expect(K("weather_card_close", { textId: "card_meadow", openMs: 2400 })).toBe(true);
+    expect(K("event_cue", { eventId: "e01", type: "SU", landscape: "meadow", sequence: "S1", delayMs: 0 })).toBe(true);
+    expect(K("event_resolve", { eventId: "e01", outcome: "calm" })).toBe(true);
+    expect(K("interruption_start", { eventId: "e08", announced: false, delayMs: 0 })).toBe(true);
+    expect(K("interruption_end", { eventId: "e08", announced: false })).toBe(true);
+    expect(K("interruption_input", { eventId: "e08", count: 3 })).toBe(true);
+    expect(K("window_mark", { eventId: "e08", window: "recovery", edge: "end" })).toBe(true);
+    expect(K("checkin_shown", { at: "start" })).toBe(true);
+    expect(K("checkin_response", { at: "e03", worry: 2, irritation: 1, skipped: false, latencyMs: 4000 })).toBe(true);
+    expect(K("checkin_response", { at: "end", worry: null, irritation: null, skipped: true, latencyMs: 900 })).toBe(true);
+    expect(K("cursor_batch", { t0: 1000, hz: 30, dt: [0, 33], x: [5000, 12], y: [4000, -3] })).toBe(true);
+    expect(K("cursor_consent", { given: false })).toBe(true);
+    expect(K("pointer_hint", { pointerType: "mouse" })).toBe(true);
+    expect(K("pointer_hint", { wheelDeltaMode: 0, pinch: true })).toBe(true);
+    expect(K("journal_view", { pages: 3, pictures: 4, where: "end" })).toBe(true);
+    expect(K("pause_open", {})).toBe(true);
+    expect(K("pause_close", { pausedMs: 12_000 })).toBe(true);
+    expect(K("session_end", { reason: "stopped", totalMs: 1, activeMs: 1 })).toBe(true);
+    expect(K("phase_enter", { phase: "meadow" })).toBe(true);
+    expect(K("opportunity_encountered", { opportunityId: "weather:e01", kind: "weather_event", context: { type: "NU" } })).toBe(
+      true,
+    );
+  });
+
+  it("rejects out-of-range values and other locations' modes", () => {
+    expect(K("kite_design", { shape: "round", colors: ["sky", "rose"], tail: "bows", pattern: "dots", designActiveMs: 1 })).toBe(
+      false,
+    );
+    expect(K("kite_design", { shape: "delta", colors: ["sky"], tail: "bows", pattern: "dots", designActiveMs: 1 })).toBe(false);
+    expect(K("landscape_enter", { landscape: "forest" })).toBe(false);
+    expect(K("viewpoint_move", { from: 0, to: 3 })).toBe(false);
+    expect(K("kite_target", { x: 1.2, y: 0.2, glideMs: 1500 })).toBe(false);
+    expect(K("event_cue", { eventId: "e01", type: "BI", landscape: "meadow", sequence: "S1", delayMs: 0 })).toBe(false);
+    expect(K("event_resolve", { eventId: "e01", outcome: "storm" })).toBe(false);
+    expect(K("checkin_response", { at: "e03", worry: 6, irritation: 1, skipped: false, latencyMs: 1 })).toBe(false);
+    expect(K("checkin_response", { at: "middle", worry: 1, irritation: 1, skipped: false, latencyMs: 1 })).toBe(false);
+    expect(K("cursor_batch", { t0: 0, hz: 30, dt: [0, 33], x: [1], y: [1, 2] })).toBe(false);
+    expect(K("journal_view", { pages: 4, pictures: 0, where: "end" })).toBe(false);
+    expect(K("phase_enter", { phase: "afternoon" })).toBe(false);
+    expect(ok(env("F", "kite_target", { x: 0.5, y: 0.2, glideMs: 1500 }))).toBe(false);
+    expect(ok(env("K", "sail_to", { from: "square", to: "market" }))).toBe(false);
+  });
+});

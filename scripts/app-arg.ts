@@ -1,8 +1,8 @@
 /**
- * `--app museum|workshop|festival` for the shared scripts. Without it, the default keeps the existing
+ * `--app museum|workshop|festival|kite` for the shared scripts. Without it, the default keeps the existing
  * museum commands working.
  */
-export const APPS = ["museum", "workshop", "festival"] as const;
+export const APPS = ["museum", "workshop", "festival", "kite"] as const;
 export type AppName = (typeof APPS)[number];
 
 export function appArg(

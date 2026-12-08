@@ -342,7 +342,8 @@ async function runBot(browser: Browser, spec: BotSpec, endpoint: string): Promis
 // ---------------------------------------------------------------------------------------------
 
 async function main(): Promise<void> {
-  const apps = appArg(process.argv.slice(2), { allowed: APPS });
+  // Wind Traveller bots come with K8
+  const apps = appArg(process.argv.slice(2), { allowed: APPS.filter((a) => a !== "kite") });
   if (apps.includes("festival")) {
     const { festivalDryRun } = await import("./dry-run-festival.ts");
     return festivalDryRun();

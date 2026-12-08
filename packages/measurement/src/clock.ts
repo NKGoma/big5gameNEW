@@ -12,6 +12,9 @@ export interface ActiveClockOptions {
   tickMs?: number;
 }
 
+/** Order offset of `late` callbacks. */
+const LATE = 1e12;
+
 interface Due {
   at: number;
   every: number | null;
@@ -31,11 +34,14 @@ export class ActiveClock {
   private handle: unknown = null;
   private dues: Due[] = [];
   private nextOrder = 0;
-  private readonly scale: number;
+  private readonly clockScale: number;
   private readonly tickMs: number;
+  /** Paused (session time it began), and the active ms spent paused before. */
+  private pausedAt: number | null = null;
+  private pausedActiveMs = 0;
 
   constructor(private readonly opts: ActiveClockOptions) {
-    this.scale = opts.scale ?? 1;
+    this.clockScale = opts.scale ?? 1;
     this.tickMs = opts.tickMs ?? 100;
   }
 
@@ -57,16 +63,46 @@ export class ActiveClock {
     return this.startedAt !== null && this.frozen === null;
   }
 
-  /** Clock ms since start (active ms × scale). */
+  /** Clock ms per active ms. */
+  get scale(): number {
+    return this.clockScale;
+  }
+
+  get paused(): boolean {
+    return this.pausedAt !== null;
+  }
+
+  /**
+   * Holds the clock (wind traveller: the pause menu and the version B check-ins stop every event,
+   * PRD §7, §12.6): elapsed() stays where it is and nothing fires until resume().
+   */
+  pause(): void {
+    if (!this.running || this.pausedAt !== null) return;
+    this.pausedAt = this.opts.now();
+  }
+
+  resume(): void {
+    if (this.pausedAt === null) return;
+    this.pausedActiveMs += this.opts.activeMsBetween(this.pausedAt, this.opts.now());
+    this.pausedAt = null;
+    this.tick();
+  }
+
+  /** Clock ms since start (active ms outside pauses × scale). */
   elapsed(): number {
     if (this.frozen !== null) return this.frozen;
     if (this.startedAt === null) return 0;
-    return this.opts.activeMsBetween(this.startedAt, this.opts.now()) * this.scale;
+    const until = this.pausedAt ?? this.opts.now();
+    return (this.opts.activeMsBetween(this.startedAt, until) - this.pausedActiveMs) * this.clockScale;
   }
 
-  /** Runs fn once the clock reaches `ms`. Returns a cancel function. */
-  at(ms: number, fn: () => void): () => void {
-    return this.add({ at: ms, every: null, fn, order: this.nextOrder++ });
+  /**
+   * Runs fn once the clock reaches `ms`. Returns a cancel function. `late`: at the same clock time,
+   * run after every callback that is not late (e.g. a window that starts where another ends, so
+   * that whatever the ending one starts, such as a pause, comes first).
+   */
+  at(ms: number, fn: () => void, opts: { late?: boolean } = {}): () => void {
+    return this.add({ at: ms, every: null, fn, order: (opts.late ? LATE : 0) + this.nextOrder++ });
   }
 
   /** Runs fn every `ms` of clock time, from now on. Returns a cancel function. */
@@ -84,7 +120,7 @@ export class ActiveClock {
 
   /** Checks due callbacks now (also called by the interval). */
   tick(): void {
-    if (!this.running) return;
+    if (!this.running || this.pausedAt !== null) return;
     const now = this.elapsed();
     for (;;) {
       let next: Due | null = null;
@@ -95,7 +131,7 @@ export class ActiveClock {
       if (next.every !== null) next.at += next.every;
       else this.dues = this.dues.filter((d) => d !== next);
       next.fn();
-      if (!this.running) return;
+      if (!this.running || this.pausedAt !== null) return;
     }
   }
 }

@@ -14,16 +14,16 @@ export const WorkshopModeSchema = z.literal("W");
 export const FestivalModeSchema = z.literal("F");
 
 /** The `mode` of the event envelope: any location's mode. */
-export const EnvelopeModeSchema = z.enum(["A", "B", "C", "W", "F"]);
+export const EnvelopeModeSchema = z.enum(["A", "B", "C", "W", "F", "K"]);
 export type EnvelopeMode = z.infer<typeof EnvelopeModeSchema>;
 
 /** The location (app) a session belongs to; logged in `session_start.module`. */
-export const MODULES = ["museum", "workshop", "festival"] as const;
+export const MODULES = ["museum", "workshop", "festival", "kite"] as const;
 export const ModuleSchema = z.enum(MODULES);
 export type Module = z.infer<typeof ModuleSchema>;
 
 export function moduleOfMode(mode: EnvelopeMode): Module {
-  return mode === "W" ? "workshop" : mode === "F" ? "festival" : "museum";
+  return mode === "W" ? "workshop" : mode === "F" ? "festival" : mode === "K" ? "kite" : "museum";
 }
 
 export const DeviceClassSchema = z.enum(["desktop", "mobile"]);
@@ -159,6 +159,8 @@ export const ConsentTextSchema = z
     placeholder: z.boolean(),
     title: z.string().min(1),
     paragraphs: z.array(z.string().min(1)).min(1),
+    /** An optional extra agreement shown as an unchecked checkbox (wind traveller: cursor recording, PRD §9). */
+    optionalConsentLabel: z.string().min(1).optional(),
     agreeLabel: z.string().min(1),
     declineLabel: z.string().min(1),
     /** Shown on the end screen, after the session has ended. Empty: nothing extra is shown. */

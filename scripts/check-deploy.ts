@@ -321,7 +321,8 @@ export async function checkDeployDir(
 }
 
 async function main(): Promise<void> {
-  const [app] = appArg(process.argv.slice(2)) as [AppName];
+  // Wind Traveller joins with its research deployment (K8)
+  const [app] = appArg(process.argv.slice(2), { allowed: ["museum", "workshop", "festival"] }) as [AppName];
   const i = process.argv.indexOf("--public");
   // the festival is always checked from its deploy folder (both days); public/ holds development settings
   const fallback = join(root, "apps", app, app === "festival" ? "deploy" : "public");

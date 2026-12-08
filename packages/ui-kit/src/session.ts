@@ -44,13 +44,20 @@ export function startSession(
 
 export type FinishState = "saving" | "saved" | "unsaved";
 
-/** Logs session_end, flushes the queue, then redirects (if configured). */
-export async function finishSession(session: ShellSession, onState: (s: FinishState) => void): Promise<void> {
+/**
+ * Logs session_end, flushes the queue, then redirects (if configured). `reason` "stopped": the
+ * player chose Stop in a pause menu (a normal end with the same redirect).
+ */
+export async function finishSession(
+  session: ShellSession,
+  onState: (s: FinishState) => void,
+  reason: "finish" | "stopped" = "finish",
+): Promise<void> {
   session.enterPhase("end");
   onState("saving");
   let ok: boolean;
   try {
-    ok = await session.finish();
+    ok = await session.finish(undefined, reason);
   } catch {
     ok = false;
   }

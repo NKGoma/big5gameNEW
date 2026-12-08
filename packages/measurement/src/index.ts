@@ -8,3 +8,4 @@ export * from "./transport.ts";
 export * from "./clock.ts";
 export * from "./opportunity.ts";
 export * from "./perf.ts";
+export * from "./cursor.ts";

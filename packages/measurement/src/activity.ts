@@ -77,11 +77,30 @@ export class ActivityTracker {
   private unsubs: (() => void)[] = [];
   private started = false;
   private holds = 0;
+  private idleMs: number;
 
   constructor(
     private readonly platform: ActivityPlatform,
     private readonly opts: ActivityTrackerOptions,
-  ) {}
+  ) {
+    this.idleMs = opts.idleThresholdMs;
+  }
+
+  get idleThresholdMs(): number {
+    return this.idleMs;
+  }
+
+  /**
+   * Changes the input-idle threshold from now on (wind traveller: 45 s in the landscapes, where
+   * watching the kite needs no input; PRD §5.2). Past intervals are not rewritten.
+   */
+  setIdleThreshold(ms: number): void {
+    if (!(ms > 0)) throw new Error("idle threshold must be positive");
+    if (ms === this.idleMs) return;
+    if (this.started) this.settle(this.platform.now());
+    this.idleMs = ms;
+    if (this.started) this.reevaluate();
+  }
 
   start(): void {
     if (this.started) return;
@@ -164,7 +183,7 @@ export class ActivityTracker {
   // ----- internals -----
 
   private computeActive(now: number): boolean {
-    return this.visible && this.focused && (this.holds > 0 || now - this.lastInput < this.opts.idleThresholdMs);
+    return this.visible && this.focused && (this.holds > 0 || now - this.lastInput < this.idleMs);
   }
 
   /**
@@ -174,7 +193,7 @@ export class ActivityTracker {
    */
   private settle(now: number): void {
     if (this.activeSince === null || this.holds > 0) return;
-    const deadline = this.lastInput + this.opts.idleThresholdMs;
+    const deadline = this.lastInput + this.idleMs;
     if (now >= deadline) {
       this.endActive(Math.max(this.activeSince, deadline));
     }
@@ -236,7 +255,7 @@ export class ActivityTracker {
   private armIdleTimer(): void {
     this.clearIdleTimer();
     if (this.holds > 0) return; // no input deadline while the player watches
-    const delay = Math.max(0, this.lastInput + this.opts.idleThresholdMs - this.platform.now());
+    const delay = Math.max(0, this.lastInput + this.idleMs - this.platform.now());
     this.idleTimer = this.platform.timers.setTimeout(() => {
       this.idleTimer = null;
       this.reevaluate();

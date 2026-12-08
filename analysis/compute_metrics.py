@@ -130,7 +130,35 @@ FESTIVAL_TYPES = frozenset(
     }
 )
 
-KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | frozenset(
+# Wind Traveller (kite) events: read and kept; the kite metrics come with K7.
+KITE_TYPES = frozenset(
+    {
+        "kite_design",
+        "landscape_enter",
+        "landscape_leave",
+        "viewpoint_move",
+        "kite_target",
+        "picture_capture",
+        "weather_card_open",
+        "weather_card_close",
+        "event_cue",
+        "event_resolve",
+        "interruption_start",
+        "interruption_end",
+        "interruption_input",
+        "window_mark",
+        "checkin_shown",
+        "checkin_response",
+        "cursor_batch",
+        "cursor_consent",
+        "pointer_hint",
+        "journal_view",
+        "pause_open",
+        "pause_close",
+    }
+)
+
+KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | KITE_TYPES | frozenset(
     {
         "session_start",
         "device_info",

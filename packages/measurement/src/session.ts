@@ -8,6 +8,9 @@ import { computeSeed, uuidV4 } from "./rng.ts";
 import { Transport, type TransportDeps } from "./transport.ts";
 
 /** The configuration fields the measurement layer itself reads. Each app's config extends it. */
+/** Why a session ended: the game's end, the page closing, or the player's Stop (pause menu). */
+export type EndReason = "finish" | "pagehide" | "stopped";
+
 export interface MeasurementConfig {
   mode: Mode;
   studyId: string;
@@ -54,7 +57,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
   protected readonly timers: TimerApi;
   private phase: Phase | null = null;
   private ended = false;
-  private endReason: "finish" | "pagehide" | null = null;
+  private endReason: EndReason | null = null;
   private started = false;
   private readonly cleanups: (() => void)[] = [];
 
@@ -158,7 +161,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
   protected beforeEnd(): void {}
 
   /** Ends the session: closes what is open, logs session_end, stops tracking. */
-  end(reason: "finish" | "pagehide"): void {
+  end(reason: EndReason): void {
     if (this.ended) return;
     this.beforeEnd();
     this.activity.stop();
@@ -166,9 +169,9 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
     const totalMs = Math.round(this.logger.now());
     const activeMs = Math.round(this.activity.activeMsBetween(0, totalMs));
     this.logger.log("session_end", { reason, totalMs, activeMs });
-    // After "finish" nothing more is logged. After "pagehide" the page may come back from the
-    // back/forward cache, in which case resume() continues the same session (seq continues).
-    if (reason === "finish") this.logger.close();
+    // After "finish" or "stopped" nothing more is logged. After "pagehide" the page may come back
+    // from the back/forward cache, in which case resume() continues the same session (seq continues).
+    if (reason !== "pagehide") this.logger.close();
     this.endReason = reason;
     this.ended = true;
   }
@@ -183,9 +186,12 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
     this.transport.restart();
   }
 
-  /** Finish: end, then flush everything to the server within a time budget. */
-  async finish(budgetMs = 4000): Promise<boolean> {
-    this.end("finish");
+  /**
+   * Finish: end, then flush everything to the server within a time budget. `reason` "stopped":
+   * the player chose Stop (a normal end, wind traveller PRD §12.6).
+   */
+  async finish(budgetMs = 4000, reason: "finish" | "stopped" = "finish"): Promise<boolean> {
+    this.end(reason);
     this.transport.stop();
     if (this.transport.consoleOnly) return true;
     const ok = await this.transport.flushAll(budgetMs);

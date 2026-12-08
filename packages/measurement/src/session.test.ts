@@ -82,6 +82,18 @@ describe("MeasurementSession (shared)", () => {
     expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i));
   });
 
+  it('finish(…, "stopped") ends normally with reason "stopped" (the pause menu\'s Stop)', async () => {
+    const { session } = make();
+    session.start();
+    session.consent();
+    await session.finish(100, "stopped");
+    const end = session.logger.events().at(-1);
+    expect(end?.type === "session_end" && end.payload.reason).toBe("stopped");
+    expect(session.logger.log("idle_start", {})).toBeNull();
+    session.resume(); // only a pagehide end can resume
+    expect(session.hasEnded).toBe(true);
+  });
+
   it("declining consent logs nothing more", () => {
     const { session } = make();
     session.start();

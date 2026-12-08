@@ -13,9 +13,11 @@ export function ConsentScreen({
   onDecline,
 }: {
   consent: ConsentText;
-  onAccept: () => void;
+  /** `optional`: the optional agreement's checkbox (unchecked unless the participant ticks it). */
+  onAccept: (choices: { optional: boolean }) => void;
   onDecline: () => void;
 }) {
+  const [optional, setOptional] = useState(false);
   return (
     <main className="screen screen--paper" data-testid="consent">
       <div className="card prose">
@@ -24,8 +26,18 @@ export function ConsentScreen({
         {consent.paragraphs.map((p, i) => (
           <p key={i}>{p}</p>
         ))}
+        {consent.optionalConsentLabel && (
+          <label className="consent-optional" data-testid="consent-optional">
+            <input type="checkbox" checked={optional} onChange={(e) => setOptional(e.target.checked)} />
+            <span>{consent.optionalConsentLabel}</span>
+          </label>
+        )}
         <div className="actions">
-          <button type="button" className="btn btn--primary" onClick={onAccept}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => onAccept({ optional: consent.optionalConsentLabel ? optional : false })}
+          >
             {consent.agreeLabel}
           </button>
           <button type="button" className="btn btn--quiet" onClick={onDecline}>

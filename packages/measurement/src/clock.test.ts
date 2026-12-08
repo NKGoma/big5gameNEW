@@ -83,4 +83,54 @@ describe("ActiveClock", () => {
     expect(clock.elapsed()).toBe(60_000);
     expect(clock.running).toBe(false);
   });
+
+  it("pause() holds the clock and every due callback; resume() continues from where it stopped", () => {
+    const { time, platform, clock } = setup(2);
+    const fired: number[] = [];
+    clock.start();
+    clock.at(6_000, () => fired.push(clock.elapsed()));
+    time.advance(2_000);
+    expect(clock.elapsed()).toBe(4_000);
+    clock.pause();
+    expect(clock.paused).toBe(true);
+    for (let k = 0; k < 20; k++) {
+      time.advance(1_000);
+      platform.input(); // active the whole time: only the pause holds the clock
+    }
+    expect(clock.elapsed()).toBe(4_000);
+    expect(fired).toEqual([]);
+    clock.resume();
+    expect(clock.elapsed()).toBe(4_000);
+    time.advance(1_000);
+    expect(clock.elapsed()).toBe(6_000);
+    expect(fired).toEqual([6_000]);
+    expect(clock.scale).toBe(2);
+  });
+
+  it("a pause during idle time costs nothing twice", () => {
+    const { time, platform, clock } = setup();
+    clock.start();
+    time.advance(5_000);
+    clock.pause();
+    time.advance(30_000); // idle and paused
+    platform.input();
+    clock.resume();
+    time.advance(1_000);
+    expect(clock.elapsed()).toBe(6_000);
+  });
+
+  it("`late` callbacks run after the others due at the same clock time, and a pause in between holds them", () => {
+    const { time, clock } = setup();
+    const fired: string[] = [];
+    clock.start();
+    clock.at(1_000, () => fired.push("late"), { late: true });
+    clock.at(1_000, () => {
+      fired.push("first");
+      clock.pause();
+    });
+    time.advance(1_000);
+    expect(fired).toEqual(["first"]);
+    clock.resume();
+    expect(fired).toEqual(["first", "late"]);
+  });
 });

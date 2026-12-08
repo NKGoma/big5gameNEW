@@ -185,4 +185,30 @@ describe("ActivityTracker", () => {
       expect(tracker.activeMsTotal()).toBe(3_000);
     });
   });
+
+  it("setIdleThreshold changes the input deadline from now on (wind traveller landscapes: 45 s)", () => {
+    const { time, platform, tracker, signals } = setup(15_000);
+    tracker.setIdleThreshold(45_000);
+    expect(tracker.idleThresholdMs).toBe(45_000);
+    time.advance(30_000);
+    expect(tracker.isActive()).toBe(true);
+    time.advance(20_000);
+    expect(tracker.isActive()).toBe(false);
+    expect(tracker.activeMsTotal()).toBe(45_000);
+    platform.input();
+    tracker.setIdleThreshold(15_000);
+    time.advance(16_000);
+    expect(tracker.isActive()).toBe(false);
+    expect(tracker.activeMsTotal()).toBe(60_000);
+    expect(signals.filter((s) => s.type === "idle_start")).toHaveLength(2);
+    expect(() => tracker.setIdleThreshold(0)).toThrow();
+  });
+
+  it("lowering the threshold below the time since the last input starts idle at the old input's new deadline", () => {
+    const { time, tracker } = setup(45_000);
+    time.advance(20_000);
+    tracker.setIdleThreshold(15_000);
+    expect(tracker.isActive()).toBe(false);
+    expect(tracker.activeMsTotal()).toBe(15_000);
+  });
 });

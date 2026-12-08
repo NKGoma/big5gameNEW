@@ -41,6 +41,22 @@ import {
   OpportunityKindSchema,
   VillagerIdSchema,
 } from "./festival.ts";
+import {
+  CheckinAtSchema,
+  KiteConfigSchema,
+  KiteOutcomeSchema,
+  KiteVersionSchema,
+  KiteWindowSchema,
+  KITE_COLORS,
+  KITE_PATTERNS,
+  KITE_SHAPES,
+  KITE_TAILS,
+  LandscapeSchema,
+  RatingSchema,
+  SequenceIdSchema,
+  TextIdSchema,
+  ViewpointSchema,
+} from "./kite.ts";
 
 export const EVENT_SCHEMA_VERSION = 1 as const;
 
@@ -62,6 +78,7 @@ export const FESTIVAL_PHASES = [
   "summary",
   "end",
 ] as const;
+export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "journal", "end"] as const;
 export const PHASES = [
   "intro",
   "rating",
@@ -79,6 +96,11 @@ export const PHASES = [
   "deliveries",
   "parade",
   "summary",
+  "checkin",
+  "meadow",
+  "coast",
+  "summit",
+  "journal",
   "end",
 ] as const;
 export const PhaseSchema = z.enum(PHASES);
@@ -86,10 +108,12 @@ export type Phase = z.infer<typeof PhaseSchema>;
 export type MuseumPhase = (typeof MUSEUM_PHASES)[number];
 export type WorkshopPhase = (typeof WORKSHOP_PHASES)[number];
 export type FestivalPhase = (typeof FESTIVAL_PHASES)[number];
+export type KitePhase = (typeof KITE_PHASES)[number];
 export const PHASES_BY_MODULE: Record<Module, readonly Phase[]> = {
   museum: MUSEUM_PHASES,
   workshop: WORKSHOP_PHASES,
   festival: FESTIVAL_PHASES,
+  kite: KITE_PHASES,
 };
 
 /** Map coordinates: x from 0 to 1 (the map width), y from 0 to MAP_HEIGHT, in map-width units. */
@@ -175,6 +199,18 @@ export const PayloadSchemas = {
         appVersion: z.string(),
         config: FestivalConfigSchema,
         /** Sound at the start (optional: older logs have none). */
+        sound: SoundStateSchema.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        module: z.literal("kite"),
+        seed: z.number().int().min(0),
+        appVersion: z.string(),
+        config: KiteConfigSchema,
+        /** The version played (A: no check-ins; B: check-ins) and the weather sequence. */
+        version: KiteVersionSchema,
+        sequence: SequenceIdSchema,
         sound: SoundStateSchema.optional(),
       })
       .strict(),
@@ -535,6 +571,86 @@ export const PayloadSchemas = {
     })
     .strict(),
 
+  // ---- wind traveller (PRD §10)
+  /** The kite as designed (a covariate, never scored). */
+  kite_design: z
+    .object({
+      shape: z.enum(KITE_SHAPES),
+      colors: z.tuple([z.enum(KITE_COLORS), z.enum(KITE_COLORS)]),
+      tail: z.enum(KITE_TAILS),
+      pattern: z.enum(KITE_PATTERNS),
+      designActiveMs: Ms,
+    })
+    .strict(),
+  landscape_enter: z.object({ landscape: LandscapeSchema }).strict(),
+  landscape_leave: z.object({ landscape: LandscapeSchema }).strict(),
+  viewpoint_move: z.object({ from: ViewpointSchema, to: ViewpointSchema }).strict(),
+  /** A point chosen in the sky (0..1 across, 0..1 down the sky) and the glide's fixed duration. */
+  kite_target: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), glideMs: Ms }).strict(),
+  picture_capture: z.object({ landscape: LandscapeSchema, viewpoint: ViewpointSchema }).strict(),
+  /** The weather card opened (the line shown) and closed (the line then, and how long it was open). */
+  weather_card_open: z.object({ textId: TextIdSchema }).strict(),
+  weather_card_close: z.object({ textId: TextIdSchema, openMs: Ms }).strict(),
+  /** An NU or SU cue; `delayMs` > 0 when it waited for a move between viewpoints to end (max 10 s). */
+  event_cue: z
+    .object({
+      eventId: z.string().regex(/^e\d{2}$/),
+      type: z.enum(["NU", "SU"]),
+      landscape: LandscapeSchema,
+      sequence: SequenceIdSchema,
+      delayMs: Ms,
+    })
+    .strict(),
+  event_resolve: z.object({ eventId: z.string().regex(/^e\d{2}$/), outcome: KiteOutcomeSchema }).strict(),
+  /** The kite hangs for interruptionMs (announced: after an SU cue; otherwise unannounced, with its own delayMs). */
+  interruption_start: z.object({ eventId: z.string().regex(/^e\d{2}$/), announced: z.boolean(), delayMs: Ms }).strict(),
+  interruption_end: z.object({ eventId: z.string().regex(/^e\d{2}$/), announced: z.boolean() }).strict(),
+  /** Sky clicks during an interruption, at most one event per second. */
+  interruption_input: z.object({ eventId: z.string().regex(/^e\d{2}$/), count: z.number().int().min(1) }).strict(),
+  window_mark: z
+    .object({ eventId: z.string().regex(/^e\d{2}$/), window: KiteWindowSchema, edge: z.enum(["start", "end"]) })
+    .strict(),
+  /** Version B only. */
+  checkin_shown: z.object({ at: CheckinAtSchema }).strict(),
+  checkin_response: z
+    .object({
+      at: CheckinAtSchema,
+      worry: RatingSchema.nullable(),
+      irritation: RatingSchema.nullable(),
+      /** Skip pressed: both ratings null. */
+      skipped: z.boolean(),
+      latencyMs: Ms,
+    })
+    .strict(),
+  /**
+   * Pointer samples inside the game picture (packages/measurement/src/cursor.ts): first value
+   * absolute, then differences; x and y in 1/10 000 of the picture, dt in ms.
+   */
+  cursor_batch: z
+    .object({
+      t0: Ms,
+      hz: z.number().int().min(1).max(60),
+      dt: z.array(z.number().int().min(0)).min(1),
+      x: z.array(z.number().int()).min(1),
+      y: z.array(z.number().int()).min(1),
+    })
+    .strict()
+    .refine((b) => b.dt.length === b.x.length && b.x.length === b.y.length, "dt, x and y have the same length"),
+  cursor_consent: z.object({ given: z.boolean() }).strict(),
+  /** Pointer covariates: the pointer type seen, and wheel deltaMode / pinch (trackpad heuristic); each value once. */
+  pointer_hint: z
+    .object({
+      pointerType: z.string().max(16).optional(),
+      wheelDeltaMode: z.number().int().min(0).max(2).optional(),
+      pinch: z.boolean().optional(),
+    })
+    .strict(),
+  /** The journal opened: during the trip (pages so far) or at the end (all three). */
+  journal_view: z.object({ pages: z.number().int().min(1).max(3), pictures: Count, where: z.enum(["trip", "end"]) }).strict(),
+  /** The pause menu opened and closed (never a personality signal on its own, PRD §12.6). */
+  pause_open: Empty,
+  pause_close: z.object({ pausedMs: Ms }).strict(),
+
   // ---- shared
   idle_start: Empty,
   idle_end: Empty,
@@ -545,7 +661,8 @@ export const PayloadSchemas = {
   perf_sample: z
     .object({ medianFps: z.number().min(0), frames: z.number().int().min(1), windowMs: z.number().int().min(1) })
     .strict(),
-  session_end: z.object({ reason: z.enum(["finish", "pagehide"]), totalMs: Ms, activeMs: Ms }).strict(),
+  /** "stopped": the player chose Stop in the pause menu (wind traveller PRD §12.6), a normal end. */
+  session_end: z.object({ reason: z.enum(["finish", "pagehide", "stopped"]), totalMs: Ms, activeMs: Ms }).strict(),
 } as const;
 
 export type EventType = keyof typeof PayloadSchemas;
@@ -631,11 +748,37 @@ export const FESTIVAL_EVENT_TYPES = [
   "bonus_summary",
 ] as const satisfies readonly EventType[];
 
+export const KITE_EVENT_TYPES = [
+  "kite_design",
+  "landscape_enter",
+  "landscape_leave",
+  "viewpoint_move",
+  "kite_target",
+  "picture_capture",
+  "weather_card_open",
+  "weather_card_close",
+  "event_cue",
+  "event_resolve",
+  "interruption_start",
+  "interruption_end",
+  "interruption_input",
+  "window_mark",
+  "checkin_shown",
+  "checkin_response",
+  "cursor_batch",
+  "cursor_consent",
+  "pointer_hint",
+  "journal_view",
+  "pause_open",
+  "pause_close",
+] as const satisfies readonly EventType[];
+
 /** Which location may log each event type ("shared": any). */
 export function moduleOfEventType(type: EventType): Module | "shared" {
   if ((SHARED_EVENT_TYPES as readonly string[]).includes(type)) return "shared";
   if ((WORKSHOP_EVENT_TYPES as readonly string[]).includes(type)) return "workshop";
   if ((FESTIVAL_EVENT_TYPES as readonly string[]).includes(type)) return "festival";
+  if ((KITE_EVENT_TYPES as readonly string[]).includes(type)) return "kite";
   return "museum";
 }
 
