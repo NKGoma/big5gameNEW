@@ -119,11 +119,13 @@
 
 /* ---------- corner controls (every screen after consent) ---------- */
 
+/* above the version B check-in (50), below the pause menu dialog (60): Pause and Stop stay
+   reachable during a check-in (PRD §12.6) */
 .corner-controls {
   position: fixed;
   top: 12px;
   right: 12px;
-  z-index: 40;
+  z-index: 55;
   display: flex;
   gap: 8px;
 }

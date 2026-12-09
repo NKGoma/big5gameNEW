@@ -30,6 +30,15 @@ const phases: [string, (page: Page) => Promise<void>][] = [
     },
   ],
   [
+    "checkin during the trip",
+    async (page) => {
+      await startTrip(page);
+      await page.getByTestId("checkin-skip").click();
+      // the first check-in in the meadow comes after the first event's recovery window
+      await expect(page.getByTestId("checkin")).toBeVisible({ timeout: 60_000 });
+    },
+  ],
+  [
     "meadow",
     async (page) => {
       await startTrip(page);
@@ -51,7 +60,7 @@ const phases: [string, (page: Page) => Promise<void>][] = [
 
 for (const [phase, reach] of phases) {
   test(`Stop in the pause menu ends the session normally (${phase})`, async ({ page }, testInfo) => {
-    const { study } = await openKite(page, testInfo, { version: phase === "checkin" ? "B" : "A", debug: true });
+    const { study } = await openKite(page, testInfo, { version: phase.startsWith("checkin") ? "B" : "A", debug: true });
     await reach(page);
     await stopHere(page);
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");
@@ -59,7 +68,10 @@ for (const [phase, reach] of phases) {
     expect(ofType(events, "session_end").map((e) => e.payload.reason)).toEqual(["stopped"]);
     expect(ofType(events, "pause_open")).toHaveLength(1);
     const phasesSeen = ofType(events, "phase_enter").map((e) => e.payload.phase);
-    expect(phasesSeen).toContain(phase);
+    // a check-in during the trip is shown over the landscape (its phase is the landscape's)
+    expect(phasesSeen).toContain(phase === "checkin during the trip" ? "meadow" : phase);
+    if (phase === "checkin during the trip")
+      expect(ofType(events, "checkin_shown").map((e) => e.payload.at)).toEqual(["start", "e01"]);
   });
 }
 
