@@ -1,5 +1,32 @@
 # Changelog
 
+## Wind Traveller K7–K8 — Analysis and research deployment
+
+Decisions after K6 (approved): the 12 events as 10 windows, the session of about 18 min, the
+payload additions and opt-in cursor consent; the research build randomizes A/B. The GDD's S4 row
+now says about 20 min (version A or B, randomized). Playtests of all four games come after the
+build is complete.
+
+- **Schema docs.** `packages/schema/README.md`: the shared and kite events with the approved
+  additions marked; a unit test checks that every kite and shared event type is listed.
+- **K7 Analysis.** `compute_metrics.py --module kite`: per-event rows (`--events`: windows on the
+  landscape clock, checks per window, card time, flight interruption, targets and pace,
+  interruption inputs, switching away and recovery latency, cursor dynamics in matched windows,
+  version B ratings), per-participant summaries by event type with SU − NU contrasts, quality
+  flags (`events_incomplete`, `mostly_idle` > 30%, `cursor_declined`, `checkin_skipped`,
+  `stopped`, `time_scaled`, `low_fps`) and `--consent-compare` (cursor opt-in vs declined on every
+  other variable). Decliners' cursor columns are empty, never 0. The README has the variables and
+  the model specification (multilevel, SU vs NU within person, random slopes). 15 tests.
+- **K8 Research deployment.** `apps/kite/deploy/` (version "randomized", counterbalanced, real
+  time; TO_VERIFY until filled in), `check-deploy` and `build:research -- --app kite` (refusing a
+  fixed version or sequence, a sped-up clock, consent without the cursor box or a debrief),
+  `docs/DEPLOYMENT-kite.md`. Retest sequences R1/R2: S1's and S2's structure with new captions and
+  a soft mist cue (same size and timing). `dry-run -- --app kite [--realtime]`: 10 bots at 4× and
+  4 at research speed; sample tables in `analysis/sample_data/kite_*` and `kite_realtime_*`.
+- **Fix.** Pause and Stop were hidden under a version B check-in shown in a landscape (PRD §12.6);
+  found by the dry-run bot that stops early. The pause controls now sit above check-ins (e2e).
+- Consent text: "about 20 minutes" (was 17).
+
 ## Wind Traveller K0–K6 — Kite Island, playable (feel playtest next)
 
 - **K0 Scaffold.** `apps/kite` (Vite, React, PixiJS stage, port 5183, `npm run dev:kite`), config

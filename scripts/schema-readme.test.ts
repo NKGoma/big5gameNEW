@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { KITE_EVENT_TYPES, PayloadSchemas, SHARED_EVENT_TYPES } from "./events.ts";
+import { KITE_EVENT_TYPES, PayloadSchemas, SHARED_EVENT_TYPES } from "@little-worlds/schema";
 
-const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+const readme = readFileSync(new URL("../packages/schema/README.md", import.meta.url), "utf8");
 const section = (title: string) => {
   const i = readme.indexOf(`## ${title}`);
   const j = readme.indexOf("\n## ", i + 1);
