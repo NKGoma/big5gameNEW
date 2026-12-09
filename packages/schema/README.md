@@ -1,0 +1,70 @@
+# @little-worlds/schema
+
+Zod schemas and types shared by the apps, the log server, the scripts and (by name) the analysis:
+the event envelope and every event payload (`src/events.ts`), the research configuration of each
+location (`src/config.ts`, `src/festival.ts`, `src/kite.ts`), the artwork manifest
+(`src/manifest.ts`) and the festival and kite data files.
+
+Every event is one NDJSON line with the envelope `{ v, studyId, participantId, sessionId, mode, seq,
+t, wall, type, payload }`; `t` is session time in ms, `seq` counts from 0 per session. The server
+validates each line with `EventSchema` and refuses anything else. Payloads are `.strict()`: a field
+that is not listed here is refused, not ignored.
+
+Adding an event type: add its payload to `PayloadSchemas`, its name to the module's list
+(`SHARED_EVENT_TYPES`, `WORKSHOP_EVENT_TYPES`, `FESTIVAL_EVENT_TYPES`, `KITE_EVENT_TYPES`; museum
+events are the rest), a test in `src/events.test.ts`, the type to `KNOWN_TYPES` in
+`analysis/compute_metrics.py`, and, for the kite, a row below (a unit test checks that every kite
+event type has one).
+
+## Shared events (every location)
+
+| Type                      | Payload                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `session_start`           | `{ module, seed, appVersion, config, sound? }` plus per module: festival `day`; kite `version` ("A" \| "B", as played) and `sequence` (S1, S2, R1, R2) |
+| `device_info`             | `{ userAgent, viewportW, viewportH, devicePixelRatio, pointerType }`                                                                                   |
+| `consent_given`           | `{ consentVersion }`                                                                                                                                   |
+| `phase_enter`             | `{ phase }`; `phase_exit` the same                                                                                                                     |
+| `idle_start` / `idle_end` | `{}`                                                                                                                                                   |
+| `visibility_change`       | `{ visible }`                                                                                                                                          |
+| `opportunity_encountered` | `{ opportunityId, kind, context }` (the kite: `kind: "weather_event"`, context `{ type, landscape, sequence }`)                                        |
+| `position_sample`         | `{ x, y, nearestVillagerDist, villagersWithinR }` (festival: every 1 s on the canal map)                                                               |
+| `sound_toggle`            | `{ channel, on }` (covariate)                                                                                                                          |
+| `perf_sample`             | `{ medianFps, frames, windowMs }` (covariate; one per 10 s of active play)                                                                             |
+| `session_end`             | `{ reason: "finish" \| "pagehide" \| "stopped", totalMs, activeMs }`                                                                                   |
+
+The museum, workshop and festival events are documented next to their schemas in `src/events.ts`
+and in each location's PRD.
+
+## Wind Traveller (`module: "kite"`)
+
+Wind traveller PRD §10, with the additions approved after K6 (marked **added**). Times are ms;
+`eventId` is the sequence file's id (`e01` …); sky points are 0..1 across and down the sky.
+
+| Type                                   | Payload                                                                                                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kite_design`                          | `{ shape, colors: [main, accent], tail, pattern, designActiveMs }`                                                                                                                                                 |
+| `landscape_enter` / `landscape_leave`  | `{ landscape: "meadow" \| "coast" \| "summit" }`                                                                                                                                                                   |
+| `viewpoint_move`                       | `{ from, to }` (viewpoints 0, 1, 2)                                                                                                                                                                                |
+| `kite_target`                          | `{ x, y, glideMs }`: the point chosen in the sky and the glide's duration (900 ms + 2.2 s per sky width)                                                                                                           |
+| `picture_capture`                      | `{ landscape, viewpoint }`                                                                                                                                                                                         |
+| `weather_card_open`                    | `{ textId }`: the line shown. **Added:** the PRD's `openMs` is only known at close                                                                                                                                 |
+| `weather_card_close`                   | `{ textId, openMs }`: the line at close and how long the card was open                                                                                                                                             |
+| `event_cue`                            | `{ eventId, type: "NU" \| "SU", landscape, sequence, delayMs }`: `delayMs` > 0 when the cue waited for a move between viewpoints (max 10 s)                                                                        |
+| `event_resolve`                        | `{ eventId, outcome: "pleasant" \| "none" \| "calm" \| "interruption" }`                                                                                                                                           |
+| `interruption_start`                   | `{ eventId, announced, delayMs }`. **Added:** `delayMs`, since an unannounced interruption can wait for a move too (0 when announced)                                                                              |
+| `interruption_end`                     | `{ eventId, announced }`                                                                                                                                                                                           |
+| `interruption_input`                   | `{ eventId, count }`: sky clicks while the kite hangs, at most one event per second                                                                                                                                |
+| `window_mark`                          | `{ eventId, window: "baseline" \| "cue" \| "interruption" \| "recovery", edge: "start" \| "end" }`                                                                                                                 |
+| `checkin_shown`                        | `{ at: "start" \| eventId \| "end" }` (version B only)                                                                                                                                                             |
+| `checkin_response`                     | `{ at, worry, irritation, skipped, latencyMs }` (version B only). **Added:** `skipped`; with Skip both ratings are `null`. Ratings 1 ("not at all") … 5 ("very")                                                   |
+| `cursor_batch`                         | `{ t0, hz, dt, x, y }`: samples inside the game picture; `t0` session time of the first sample; `dt` ms since the previous sample (first 0); `x`, `y` first absolute, then differences, in 1/10 000 of the picture |
+| `cursor_consent`                       | `{ given }`: the optional cursor box on the consent screen (unchecked by default)                                                                                                                                  |
+| `pointer_hint`                         | **Added** (PRD §9 covariates): `{ pointerType?, wheelDeltaMode?, pinch? }`, each value logged once when first seen (trackpad heuristic)                                                                            |
+| `journal_view`                         | `{ pages, pictures, where }`. **Added:** `where`, "trip" (opened during the journey) or "end" (the closing journal)                                                                                                |
+| `pause_open` / `pause_close`           | **Added** (PRD §12.6): `{}` / `{ pausedMs }`. Never a personality signal on its own                                                                                                                                |
+| `session_end` with `reason: "stopped"` | **Added:** Stop in the pause menu, a normal end with full base payment                                                                                                                                             |
+
+Window order per event, in landscape clock time (active time, paused during the pause menu and
+check-ins): `baseline` → `cue` (cue to resolution; NU and SU) → `interruption` (SU into an
+interruption, or an unannounced interruption on its own) → `recovery`. The 12 events of PRD §6.1
+are 10 windows: the 2 announced interruptions sit inside their SU windows (approved after K6).

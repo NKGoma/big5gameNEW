@@ -219,7 +219,7 @@ Games come before all trait questionnaires, so the questionnaires don't prime pl
 | S1 | Consent · Tiny Museum (mode C) · Little Workshop | ≈ 20 min |
 | S2 (2–3 days later) | Lantern Festival day 1 (Extraversion) | ≈ 15 min |
 | S3 (2–3 days later) | Lantern Festival day 2 (Agreeableness) | ≈ 15 min |
-| S4 (2–3 days later) | Wind Traveller (version A) | ≈ 15 min |
+| S4 (2–3 days later) | Wind Traveller (version A or B, randomized between participants) | ≈ 20 min |
 | S5 (same day as S4, after a break, or next day) | All questionnaires (Section 9) · debrief | ≈ 35 min |
 | Retest (subsample ≈ 50, two weeks later) | Replay of one randomly assigned location with matched alternative content | ≈ 15 min |
 | Diary (optional subsample) | 7-day everyday-life diary of events and emotions | ≈ 3 min/day |
