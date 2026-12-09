@@ -18,7 +18,10 @@ come from it, so use the manifest the study ran with) and `--complexity-split` (
 
 `sample_data/` holds the output of `npm run dry-run`: 10 scripted bot sessions and their
 metrics table (`workshop_*` for `-- --app workshop`; `festival_*` for `-- --app festival`: 10 bots
-× 2 days, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`).
+× 2 days, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`;
+`kite_*` for `-- --app kite`: 10 bots at 4× with the research settings, the participant table,
+the per-event rows and the cursor opt-in comparison; `kite_realtime_*` for `-- --app kite
+--realtime`: 4 bots at research speed, 2 per version).
 It is synthetic and only shows that the pipeline works end to end.
 
 ## Input handling
