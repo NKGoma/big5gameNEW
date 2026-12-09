@@ -19,6 +19,6 @@ export function bootSession(args: {
     appVersion: args.appVersion,
     validation: args.validation,
   });
-  sequence(session.sequence); // refuse a sequence that does not exist yet, before anything is shown
+  sequence(session.sequence); // refuse an unknown sequence before anything is shown
   return { session, initialStep: startSession(session) };
 }

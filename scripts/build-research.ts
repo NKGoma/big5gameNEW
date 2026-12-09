@@ -3,6 +3,7 @@
  *
  *   npm run build:research -- --app workshop
  *   npm run build:research -- --app festival    (one folder per day: apps/festival/dist/day1, day2)
+ *   npm run build:research -- --app kite        (apps/kite/dist)
  *
  * Checks `apps/<app>/deploy/` (research.config.json and consent.json) with check-deploy and
  * refuses to build while anything is not ready (the TO VERIFY research settings: study id,
@@ -22,7 +23,7 @@ import { ROOT } from "./dry-run-lib.ts";
 const FILES = ["research.config.json", "consent.json"];
 
 async function main(): Promise<void> {
-  const [app] = appArg(process.argv.slice(2), { allowed: ["workshop", "festival"], fallback: "workshop" }) as [AppName];
+  const [app] = appArg(process.argv.slice(2), { allowed: ["workshop", "festival", "kite"], fallback: "workshop" }) as [AppName];
   const deployDir = join(ROOT, "apps", app, "deploy");
   const { errors, warnings } = await checkDeployDir(deployDir, process.env, app);
   for (const w of warnings) console.warn(`warning: ${w}`);

@@ -9,7 +9,9 @@ import workshopConsent from "../apps/workshop/public/consent.json" with { type: 
 import festivalDay1 from "../apps/festival/deploy/day1/research.config.json" with { type: "json" };
 import festivalDay2 from "../apps/festival/deploy/day2/research.config.json" with { type: "json" };
 import festivalConsent from "../apps/festival/deploy/day1/consent.json" with { type: "json" };
-import { checkDeploy, checkDeployDir, checkFestival } from "./check-deploy.ts";
+import kiteConfig from "../apps/kite/deploy/research.config.json" with { type: "json" };
+import kiteConsent from "../apps/kite/deploy/consent.json" with { type: "json" };
+import { checkDeploy, checkDeployDir, checkFestival, checkKite } from "./check-deploy.ts";
 
 const appsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps");
 const publicDir = join(appsDir, "museum", "public");
@@ -239,5 +241,62 @@ describe("check-deploy: Lantern Festival (both days)", () => {
     const { warnings } = checkFestival(r);
     expect(warnings.join("\n")).toMatch(/same for both days/);
     expect(warnings.join("\n")).toMatch(/profileEndpoint is empty/);
+  });
+});
+
+describe("check-deploy: Wind Traveller", () => {
+  const ready = () => ({
+    config: {
+      ...kiteConfig,
+      studyId: "kite1",
+      consentVersion: "ethics-2027-03",
+      logEndpoint: "https://log.example.org/events",
+      allowedOrigins: ["https://game.example.org"],
+      completionRedirectUrl: "https://platform.example/kite",
+    } as Record<string, unknown>,
+    consent: { ...kiteConsent, version: "ethics-2027-03", placeholder: false } as Record<string, unknown>,
+    env: {},
+  });
+
+  it("the shipped deploy folder is not ready, for the right reasons, and randomizes the version", async () => {
+    const { errors, warnings } = await checkDeployDir(join(appsDir, "kite", "deploy"), {}, "kite");
+    const text = errors.join("\n");
+    expect(text).toMatch(/studyId is "TO_VERIFY"/);
+    expect(text).toMatch(/consent.json is still the placeholder/);
+    expect(text).not.toMatch(/version is/);
+    expect(kiteConfig.version).toBe("randomized");
+    expect(warnings.join("\n")).toMatch(/data file still marked TO VERIFY/);
+  });
+
+  it("filled in, it passes (with warnings for the PRD defaults to confirm)", () => {
+    const { errors, warnings } = checkKite(ready());
+    expect(errors).toEqual([]);
+    expect(warnings.join("\n")).toMatch(/open question 2: landscapeMs, baselineMs/);
+  });
+
+  it("refuses a fixed version, a fixed sequence, a sped-up clock, debug builds", () => {
+    const r = ready();
+    r.config = { ...r.config, version: "A", sequencePolicy: "S1", timeScale: 4 };
+    const text = checkKite({ ...r, env: { VITE_ALLOW_DEBUG: "true" } }).errors.join("\n");
+    expect(text).toMatch(/version is "A"/);
+    expect(text).toMatch(/sequencePolicy is "S1"/);
+    expect(text).toMatch(/timeScale is 4/);
+    expect(text).toMatch(/VITE_ALLOW_DEBUG/);
+  });
+
+  it("refuses consent text without the cursor checkbox or without a debrief (PRD §9, §12.7)", () => {
+    const r = ready();
+    const { optionalConsentLabel: _, ...noBox } = r.consent;
+    const text = checkKite({ ...r, consent: { ...noBox, debrief: [] } }).errors.join("\n");
+    expect(text).toMatch(/optionalConsentLabel/);
+    expect(text).toMatch(/no debrief/);
+  });
+
+  it("warns for a retest build and a per-session seed", () => {
+    const r = ready();
+    r.config = { ...r.config, retest: true, seedPolicy: "session" };
+    const text = checkKite(r).warnings.join("\n");
+    expect(text).toMatch(/retest is true/);
+    expect(text).toMatch(/seedPolicy is "session"/);
   });
 });

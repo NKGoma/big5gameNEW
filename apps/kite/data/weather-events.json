@@ -1,10 +1,9 @@
 {
-  "note": "Wind Traveller weather texts (PRD §6.1). Captions and weather-card lines; NU and SU cues are matched pairs (same style, length within 2 words; a test checks). Wording TO VERIFY by the research team (open question 1).",
+  "note": "Wind Traveller weather texts (PRD §6.1). Captions and weather-card lines; NU and SU cues are matched pairs (same style, length within 2 words; a test checks). Wording TO VERIFY by the research team (open question 1). Ids with `_r` are the retest sequences R1/R2 (PRD §6.3: different captions and visuals).",
   "texts": {
     "card_meadow": "Light, steady wind over the meadow. Clear skies.",
     "card_coast": "A fresh sea breeze along the coast. Clear skies.",
     "card_summit": "A cool, steady wind at the summit. Clear skies.",
-
     "nu_cue_sunset": "The sunset might turn a different color.",
     "nu_cue_clouds": "The clouds might drift into a new shape.",
     "nu_cue_water": "The light on the water might change soon.",
@@ -13,10 +12,8 @@
     "su_cue_tangle": "The string might tangle in a passing gust.",
     "su_cue_drop": "The breeze might drop for a short while.",
     "su_cue_turn": "The wind might turn around for a moment.",
-
     "nu_card_cue": "Clouds are gathering. The colors may change soon.",
     "su_card_cue": "The wind is shifting. It may pause briefly soon.",
-
     "nu_res_pleasant_gold": "The sky has turned a warm gold.",
     "nu_res_pleasant_rose": "The clouds have opened into soft rose.",
     "nu_res_none_sky": "The sky has stayed just as it was.",
@@ -25,12 +22,35 @@
     "su_res_calm_steady": "The breeze is steady again.",
     "su_res_pause": "The wind has paused.",
     "su_res_tangle": "The string has tangled for a moment.",
-
     "card_res_pleasant": "Steady wind. Warm colors across the sky.",
     "card_res_none": "Steady wind. The sky looks as before.",
     "card_res_calm": "Steady wind again. Clear skies ahead.",
     "card_res_interruption": "The wind is resting. It returns in a moment.",
-
+    "card_meadow_r": "A light, even breeze over the meadow. Clear skies.",
+    "card_coast_r": "A soft breeze off the sea along the coast. Clear skies.",
+    "card_summit_r": "A cool, even breeze at the summit. Clear skies.",
+    "nu_cue_r_shade": "The horizon might take on a new shade.",
+    "nu_cue_r_haze": "The haze might lift into a new color.",
+    "nu_cue_r_light": "The light over the hills might soften soon.",
+    "nu_cue_r_glow": "The far hills might glow a little later.",
+    "su_cue_r_still": "The air might go still for a moment.",
+    "su_cue_r_knot": "The string might catch in a small knot.",
+    "su_cue_r_lull": "The breeze might fade for a little while.",
+    "su_cue_r_shift": "The wind might ease off for a moment.",
+    "nu_card_cue_r": "Mist is gathering. The light may change soon.",
+    "su_card_cue_r": "The breeze is easing. It may fade briefly soon.",
+    "nu_res_r_pleasant_peach": "The sky has warmed to a soft peach.",
+    "nu_res_r_pleasant_lilac": "The haze has lifted into pale lilac.",
+    "nu_res_r_none_light": "The light has stayed just as it was.",
+    "nu_res_r_none_haze": "The haze has drifted past, unchanged.",
+    "su_res_r_calm_even": "The wind is even again.",
+    "su_res_r_calm_back": "The breeze is back again.",
+    "su_res_r_still": "The air has gone still.",
+    "su_res_r_knot": "The string has caught in a small knot.",
+    "card_res_pleasant_r": "Steady breeze. Soft colors along the sky.",
+    "card_res_none_r": "Steady breeze. The light looks as before.",
+    "card_res_calm_r": "Steady breeze again. Clear skies ahead.",
+    "card_res_interruption_r": "The breeze is resting. It returns in a moment.",
     "bi_indicator": "The wind will be back in a moment"
   }
 }

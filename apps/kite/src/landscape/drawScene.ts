@@ -18,8 +18,8 @@ export interface SceneDeps {
     kite: SkyPoint;
     /** The kite hangs (an interruption): 0..1 how far it has drooped. */
     hang: number;
-    /** The cue's cloud bank: 0..1 how far in it is, with its size. */
-    clouds: { amount: number; size: number };
+    /** The cue's change: 0..1 how far in it is, its size, and a cloud bank or a band of mist. */
+    clouds: { amount: number; size: number; visual: "clouds" | "mist" };
     /** A warm, pleasant change in the sky: 0..1. */
     glow: number;
   };
@@ -37,11 +37,12 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
   const glow = new Graphics();
   const ambient = new Container();
   const bank = new Container();
+  const mist = new Graphics();
   const ground = new Container();
   const string = new Graphics();
   const kite = new Container();
   const flyer = new Graphics();
-  app.stage.addChild(sky, glow, ambient, bank, ground, string, kite, flyer);
+  app.stage.addChild(sky, glow, ambient, bank, mist, ground, string, kite, flyer);
 
   // ambient clouds: three soft ones, always the same
   const puffs = [0.18, 0.55, 0.82].map((x, k) => {
@@ -91,8 +92,21 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
       p.g.position.set(x, p.y * h);
       p.g.scale.set((w / 1280) * 0.9);
     }
+    const isMist = f.clouds.visual === "mist";
     bank.alpha = f.clouds.amount * 0.95;
-    bank.visible = f.clouds.amount > 0;
+    bank.visible = f.clouds.amount > 0 && !isMist;
+    // the retest cue: soft, pale bands of mist over the same share of the sky, drifting in alike
+    mist.clear();
+    if (isMist && f.clouds.amount > 0) {
+      const span = f.clouds.size * w * 1.5 + w * 0.12;
+      const x0 = w * 0.02 - (1 - f.clouds.amount) * w * 0.12;
+      for (let k = 0; k < 4; k++) {
+        const wave = deps.reducedMotion ? 0 : Math.sin(t / 3200 + k) * 8;
+        mist
+          .roundRect(x0 + k * w * 0.03 + wave, h * (0.06 + 0.045 * k), span - k * w * 0.05, h * 0.05, h * 0.025)
+          .fill({ color: 0xf2eef6, alpha: 0.5 * f.clouds.amount });
+      }
+    }
     // the bank covers about `size` of the sky's width, drifting in from the left edge
     for (const c of bankClouds) {
       const span = f.clouds.size * w * 1.5;

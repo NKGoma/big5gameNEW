@@ -3,8 +3,8 @@
  *
  *   npm run dry-run [-- --app museum]
  *
- * `--app workshop` and `--app festival` run those locations' own dry runs (dry-run-workshop.ts,
- * dry-run-festival.ts).
+ * `--app workshop`, `--app festival` and `--app kite` run those locations' own dry runs
+ * (dry-run-workshop.ts, dry-run-festival.ts, dry-run-kite.ts).
  *
  * Starts the Vite dev server and the log server on spare ports, plays 10 sessions in headless
  * Chromium (3 in Mode A, 3 in Mode B, 4 in Mode C; desktop and phone emulation), waits until every
@@ -342,8 +342,11 @@ async function runBot(browser: Browser, spec: BotSpec, endpoint: string): Promis
 // ---------------------------------------------------------------------------------------------
 
 async function main(): Promise<void> {
-  // Wind Traveller bots come with K8
-  const apps = appArg(process.argv.slice(2), { allowed: APPS.filter((a) => a !== "kite") });
+  const apps = appArg(process.argv.slice(2), { allowed: APPS });
+  if (apps.includes("kite")) {
+    const { kiteDryRun } = await import("./dry-run-kite.ts");
+    return kiteDryRun();
+  }
   if (apps.includes("festival")) {
     const { festivalDryRun } = await import("./dry-run-festival.ts");
     return festivalDryRun();

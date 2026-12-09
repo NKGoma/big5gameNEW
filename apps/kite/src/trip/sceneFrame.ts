@@ -2,6 +2,7 @@ import type { Landscape } from "@little-worlds/schema";
 import type { SkyPoint } from "../flight/flight.ts";
 import { VIEW_MOVE_MS, ease } from "../flight/flight.ts";
 import type { TripState } from "./trip.ts";
+import type { CueVisual } from "../weather/engine.ts";
 
 /** What the renderer draws at one moment: computed from the trip's state, never logged. */
 export interface SceneFrame {
@@ -9,7 +10,8 @@ export interface SceneFrame {
   view: number;
   kite: SkyPoint;
   hang: number;
-  clouds: { amount: number; size: number };
+  /** The cue's change in the sky: how far in (0..1), its size, and how it looks. */
+  clouds: { amount: number; size: number; visual: CueVisual };
   glow: number;
 }
 
@@ -25,7 +27,7 @@ const GLOW_RAMP_MS = 3_000;
  * trip's state into a SceneFrame. All times are the landscape clock's, so pausing freezes the sky.
  */
 export function createFramer() {
-  let lastCue: { size: number; endedAt: number; amount: number } | null = null;
+  let lastCue: { size: number; visual: CueVisual; endedAt: number; amount: number } | null = null;
   let lastHang: { endedAt: number } | null = null;
   let seenLandscape: Landscape | null = null;
 
@@ -46,15 +48,15 @@ export function createFramer() {
       view = f.viewpoint + (f.moving.to - f.viewpoint) * k;
     }
 
-    let clouds = { amount: 0, size: 0 };
+    let clouds: SceneFrame["clouds"] = { amount: 0, size: 0, visual: "clouds" };
     if (w.cue) {
       const amount = Math.min(1, (t - w.cue.since) / w.cue.fadeInMs);
-      clouds = { amount, size: w.cue.size };
-      lastCue = { size: w.cue.size, endedAt: -1, amount };
+      clouds = { amount, size: w.cue.size, visual: w.cue.visual };
+      lastCue = { size: w.cue.size, visual: w.cue.visual, endedAt: -1, amount };
     } else if (lastCue) {
       if (lastCue.endedAt < 0) lastCue.endedAt = t;
       const left = lastCue.amount * (1 - (t - lastCue.endedAt) / (CLOUD_FADE_OUT_MS * scale));
-      if (left > 0) clouds = { amount: left, size: lastCue.size };
+      if (left > 0) clouds = { amount: left, size: lastCue.size, visual: lastCue.visual };
       else lastCue = null;
     }
 

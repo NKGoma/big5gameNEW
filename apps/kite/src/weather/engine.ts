@@ -1,4 +1,6 @@
-import type { KiteOutcome, Landscape, SequenceEvent, SequenceFile, SequenceId } from "@little-worlds/schema";
+import type { CuePresentation, KiteOutcome, Landscape, SequenceEvent, SequenceFile, SequenceId } from "@little-worlds/schema";
+
+export type CueVisual = CuePresentation["visual"];
 import type { Logger, OpportunityTracker } from "@little-worlds/measurement";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
@@ -29,8 +31,8 @@ export interface WeatherState {
   card: string;
   /** A caption on screen, with the clock time it goes away. */
   caption: { textId: string; until: number } | null;
-  /** The cue's visible change (clouds), from the cue to the resolution. */
-  cue: { eventId: string; size: number; fadeInMs: number; since: number } | null;
+  /** The cue's visible change (clouds or mist), from the cue to the resolution. */
+  cue: { eventId: string; visual: CueVisual; size: number; fadeInMs: number; since: number } | null;
   /** A pleasant change in the sky after a resolution, until the clock time given. */
   glow: { until: number } | null;
   /** The kite hangs (string tangled or wind paused). */
@@ -137,7 +139,7 @@ export function createWeather(deps: WeatherDeps) {
     logger.log("event_cue", { eventId: e.eventId, type: e.type, landscape, sequence: seqId, delayMs });
     mark(e.eventId, "cue", "start");
     set({
-      cue: { eventId: e.eventId, size: pres.size, fadeInMs: pres.fadeInMs, since: t },
+      cue: { eventId: e.eventId, visual: pres.visual, size: pres.size, fadeInMs: pres.fadeInMs, since: t },
       ...(e.cueCard ? { card: e.cueCard } : {}),
     });
     caption(e.cueText);

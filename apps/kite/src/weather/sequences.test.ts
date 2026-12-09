@@ -22,8 +22,30 @@ export function span(e: SequenceEvent, c = config): { start: number; end: number
 const files = Object.values(SEQUENCES) as SequenceFile[];
 
 describe("sequence files", () => {
-  it("S1 and S2 exist (R1 and R2 come with the retest, K8)", () => {
-    expect(Object.keys(SEQUENCES).sort()).toEqual(["S1", "S2"]);
+  it("S1 and S2 (main) and R1 and R2 (retest) exist", () => {
+    expect(Object.keys(SEQUENCES).sort()).toEqual(["R1", "R2", "S1", "S2"]);
+  });
+
+  it("R1 and R2 have the structure of S1 and S2 with other captions and the other cue visual", () => {
+    for (const [r, s] of [
+      ["R1", "S1"],
+      ["R2", "S2"],
+    ] as const) {
+      const structure = (f: SequenceFile) => f.events.map((e) => [e.eventId, e.landscape, e.onsetMs, e.type, e.outcome]);
+      expect(structure(SEQUENCES[r])).toEqual(structure(SEQUENCES[s]));
+      const own = (f: SequenceFile) =>
+        new Set(
+          [
+            ...f.events.flatMap((e) => [e.cueText, e.resolveText, e.cueCard, e.resolveCard, e.endCard]),
+            ...Object.values(f.landscapeCard),
+          ].filter(Boolean),
+        );
+      const shared = [...own(SEQUENCES[r])].filter((id) => own(SEQUENCES[s]).has(id));
+      expect(shared, `${r} shares texts with ${s}`).toEqual([]);
+      expect(SEQUENCES[r].presentation.visual).not.toBe(SEQUENCES[s].presentation.visual);
+      // the same strength of change: only the look differs
+      expect({ ...SEQUENCES[r].presentation, visual: null }).toEqual({ ...SEQUENCES[s].presentation, visual: null });
+    }
   });
 
   for (const seq of files) {
@@ -75,8 +97,8 @@ describe("sequence files", () => {
             expect([e.cueText, e.resolveText, e.cueCard, e.resolveCard, e.endCard]).toEqual([null, null, null, null, null]);
           else {
             expect(e.cueText?.startsWith(e.type.toLowerCase() + "_cue_")).toBe(true);
-            expect(e.cueCard).toBe(`${e.type.toLowerCase()}_card_cue`);
-            expect(e.resolveCard).toBe(`card_res_${e.outcome}`);
+            expect(e.cueCard?.startsWith(`${e.type.toLowerCase()}_card_cue`)).toBe(true);
+            expect(e.resolveCard?.startsWith(`card_res_${e.outcome}`)).toBe(true);
             expect(e.endCard === null).toBe(e.outcome !== "interruption");
           }
         }
@@ -90,8 +112,11 @@ describe("sequence files", () => {
     });
   }
 
-  it("NU and SU are matched: one presentation for every cue, captions within 2 words of each other", () => {
-    for (const seq of files) expect(seq.presentation).toEqual(files[0]!.presentation);
+  it("NU and SU are matched: one presentation for every cue of a sequence, captions within 2 words of each other", () => {
+    // every cue of a file shares the file's one presentation (the schema allows no other); the main
+    // sequences share theirs, and so do the retest sequences
+    expect(SEQUENCES.S1.presentation).toEqual(SEQUENCES.S2.presentation);
+    expect(SEQUENCES.R1.presentation).toEqual(SEQUENCES.R2.presentation);
     const ids = Object.keys(WEATHER_TEXTS);
     for (const [a, b] of [
       ["nu_cue_", "su_cue_"],
@@ -109,6 +134,8 @@ describe("sequence files", () => {
     );
     for (const ls of lengths) for (const ms of ls) expect(ms).toBeLessThanOrEqual(config.landscapeMs + 70_000);
     expect(lengths).toEqual([
+      [300_000, 300_000, 361_000],
+      [361_000, 300_000, 300_000],
       [300_000, 300_000, 361_000],
       [361_000, 300_000, 300_000],
     ]);

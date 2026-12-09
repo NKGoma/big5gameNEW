@@ -5,6 +5,7 @@
  *   npm run check-deploy [-- --app museum|workshop] [--public apps/<app>/public]
  *   npm run check-deploy -- --app workshop --public apps/workshop/deploy   (the research build's files)
  *   npm run check-deploy -- --app festival     (apps/festival/deploy/day1 and day2: both days at once)
+ *   npm run check-deploy -- --app kite         (apps/kite/deploy: Wind Traveller's research settings)
  *
  * Checks research.config.json and consent.json in the public folder that will be built (and the
  * artwork manifest for the museum), plus the build environment (VITE_ALLOW_DEBUG). Without
@@ -13,7 +14,13 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConsentTextSchema, FestivalConfigSchema, ResearchConfigSchema, WorkshopConfigSchema } from "@little-worlds/schema";
+import {
+  ConsentTextSchema,
+  FestivalConfigSchema,
+  KiteConfigSchema,
+  ResearchConfigSchema,
+  WorkshopConfigSchema,
+} from "@little-worlds/schema";
 import { appArg, type AppName } from "./app-arg.ts";
 import { validateManifestFile } from "./validate-manifest.ts";
 
@@ -202,6 +209,68 @@ export function checkFestival(input: {
   return { errors, warnings };
 }
 
+/**
+ * Wind Traveller (wind traveller PRD §11, §12; K8): the research settings in `deploy/`. Version A/B
+ * randomized between participants (decided after K6), sequences counterbalanced, real time, the
+ * optional cursor box in the consent text, and a debrief (§12.7).
+ */
+export function checkKite(input: {
+  config: unknown;
+  consent: unknown;
+  /** Notes of the weather data files (weather-events.json, sequences): TO VERIFY while not confirmed. */
+  dataNotes?: string[];
+  env: Record<string, string | undefined>;
+}): DeployReport {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const cfg = KiteConfigSchema.safeParse(input.config);
+  if (!cfg.success) {
+    errors.push(
+      `research.config.json is invalid: ${cfg.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+    );
+  }
+  const consent = ConsentTextSchema.safeParse(input.consent);
+  if (!consent.success) {
+    errors.push(`consent.json is invalid: ${consent.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  }
+  if (cfg.success) {
+    const c = cfg.data;
+    commonConfigChecks(c, consent.success ? consent.data.version : null, errors, warnings);
+    if (c.version !== "randomized")
+      errors.push(
+        `version is "${c.version}": the research build randomizes A/B between participants ("randomized"); a fixed version is for demo builds`,
+      );
+    if (c.sequencePolicy !== "counterbalanced")
+      errors.push(`sequencePolicy is "${c.sequencePolicy}": research builds counterbalance the sequences ("counterbalanced")`);
+    if (c.timeScale !== 1) errors.push(`timeScale is ${c.timeScale}: research builds run at 1 (the speed-up is for development)`);
+    if (c.seedPolicy === "session")
+      warnings.push('seedPolicy is "session": a reload would draw the version and the sequence again; confirm');
+    if (c.retest) warnings.push("retest is true: this build plays the retest sequences R1/R2 (the test–retest subsample only)");
+    const windows = { landscapeMs: 300000, baselineMs: 30000, resolutionMs: 20000, interruptionMs: 8000, recoveryMs: 45000 };
+    const atDefault = Object.entries(windows)
+      .filter(([k, v]) => c[k as keyof typeof windows] === v)
+      .map(([k]) => k);
+    if (atDefault.length > 0)
+      warnings.push(`open question 2: ${atDefault.join(", ")} at the PRD defaults; confirm after the feasibility pilot`);
+    if (c.idleThresholdMs === 15000) warnings.push("idleThresholdMs is the default (15000); confirm");
+    if (c.kiteIdleMs === 45000) warnings.push("kiteIdleMs is the PRD default (45000); confirm");
+    if (c.cursorHz !== 30) warnings.push(`cursorHz is ${c.cursorHz}: the PRD asks for 30; confirm`);
+  }
+  if (consent.success) {
+    consentChecks(consent, errors, warnings);
+    const k = consent.data;
+    if (!k.optionalConsentLabel)
+      errors.push("consent.json has no optionalConsentLabel: the cursor recording needs its own checkbox (PRD §9)");
+    if (k.debrief.length === 0)
+      errors.push("consent.json has no debrief: it must say the weather was scripted and the same for everyone (PRD §12.7)");
+  }
+  for (const n of input.dataNotes ?? [])
+    if (/TO[ _]?VERIFY/i.test(n))
+      warnings.push(`data file still marked TO VERIFY (confirm with the research team): ${n.slice(0, 70)}…`);
+  envChecks(input.env, errors);
+  return { errors, warnings };
+}
+
 /** Checks every app's config needs: study id, consent version, endpoint, origins, redirect, devices. */
 function commonConfigChecks(
   c: {
@@ -300,6 +369,19 @@ export async function checkDeployDir(
       env,
     });
   }
+  if (app === "kite") {
+    const data = join(root, "apps", "kite", "data");
+    const note = async (f: string) => (JSON.parse(await readFile(join(data, f), "utf8")) as { note: string }).note;
+    return checkKite({
+      config: await read("research.config.json"),
+      consent: await read("consent.json"),
+      dataNotes: [
+        await note("weather-events.json"),
+        ...(await Promise.all(["S1", "S2", "R1", "R2"].map((id) => note(`sequences/${id}.json`)))),
+      ],
+      env,
+    });
+  }
   if (app === "workshop") {
     return checkDeploy({
       app,
@@ -321,11 +403,10 @@ export async function checkDeployDir(
 }
 
 async function main(): Promise<void> {
-  // Wind Traveller joins with its research deployment (K8)
-  const [app] = appArg(process.argv.slice(2), { allowed: ["museum", "workshop", "festival"] }) as [AppName];
+  const [app] = appArg(process.argv.slice(2), { allowed: ["museum", "workshop", "festival", "kite"] }) as [AppName];
   const i = process.argv.indexOf("--public");
-  // the festival is always checked from its deploy folder (both days); public/ holds development settings
-  const fallback = join(root, "apps", app, app === "festival" ? "deploy" : "public");
+  // the festival and the kite are checked from their deploy folders; public/ holds development settings
+  const fallback = join(root, "apps", app, app === "festival" || app === "kite" ? "deploy" : "public");
   const publicDir = resolve(i > 0 && process.argv[i + 1] ? process.argv[i + 1]! : fallback);
   const { errors, warnings } = await checkDeployDir(publicDir, process.env, app);
   for (const w of warnings) console.warn(`warning: ${w}`);

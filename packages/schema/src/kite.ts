@@ -104,8 +104,11 @@ export const TextIdSchema = z.string().regex(/^[a-z0-9_]{1,48}$/);
 /** How a cue is shown. NU and SU in a landscape share every parameter (PRD §6.1 matching rules). */
 export const CuePresentationSchema = z
   .object({
-    /** The visible change in the sky: drifting cloud bank, tint, vane swing. */
-    visual: z.enum(["clouds"]),
+    /**
+     * The visible change in the sky: a drifting cloud bank (main sequences) or a soft band of mist
+     * (retest sequences, PRD §6.3 "different visuals"); the same size and timing either way.
+     */
+    visual: z.enum(["clouds", "mist"]),
     /** Size of the change as a share of the sky. */
     size: z.number().positive().max(1),
     /** How long the change takes to come in (ms). */

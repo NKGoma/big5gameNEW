@@ -53,6 +53,18 @@ export interface Policy {
   /** Version B check-ins: answer or skip. */
   checkin?: "answer" | "skip";
   pictures?: boolean;
+  /** Wait between steps (ms; default 200). Slower bots look more like people at research speed. */
+  pace?: number;
+  /** Pointer moves to a sky point in this many steps before the click (default 1: a jump). */
+  moveSteps?: number;
+  /** At this step, open the pause menu for `ms` and resume. */
+  pauseOnce?: { atStep: number; ms: number };
+  /** At this step, give no input for `ms` (an idle period). */
+  idleOnce?: { atStep: number; ms: number };
+  /** At this step, stop in the pause menu (a normal end, "stopped"). */
+  stopAtStep?: number;
+  /** Give up after this long (default 40 min). */
+  timeoutMs?: number;
 }
 
 const tryClick = (page: Page, testId: string) =>
@@ -64,11 +76,15 @@ const tryClick = (page: Page, testId: string) =>
       () => false,
     );
 
-/** Plays from the meadow to the end of the journal (Finish); returns what was seen. */
-export async function playTrip(page: Page, p: Policy = {}): Promise<{ landscapes: string[]; journalPages: string | null }> {
+/** Plays from the meadow to the end of the journal (Finish), or until Stop; returns what was seen. */
+export async function playTrip(
+  page: Page,
+  p: Policy = {},
+): Promise<{ landscapes: string[]; journalPages: string | null; stopped?: boolean }> {
   const landscapes: string[] = [];
   const sky = page.getByTestId("sky");
-  for (let step = 0; step < 4_000; step++) {
+  const until = Date.now() + (p.timeoutMs ?? 40 * 60_000);
+  for (let step = 0; Date.now() < until; step++) {
     if (await page.getByTestId("checkin").isVisible()) {
       if (p.checkin === "answer") {
         await page.getByTestId("worry-2").check({ force: true });
@@ -92,22 +108,33 @@ export async function playTrip(page: Page, p: Policy = {}): Promise<{ landscapes
     }
     const l = await page.getByTestId("landscape").getAttribute("data-landscape");
     if (l && landscapes.at(-1) !== l) landscapes.push(l);
+    if (step === p.stopAtStep) {
+      await page.getByTestId("pause").click();
+      await page.getByTestId("stop").click();
+      return { landscapes, journalPages: null, stopped: true };
+    }
+    if (step === p.pauseOnce?.atStep) {
+      await page.getByTestId("pause").click();
+      await page.waitForTimeout(p.pauseOnce.ms);
+      await page.getByTestId("resume").click();
+    }
+    if (step === p.idleOnce?.atStep) await page.waitForTimeout(p.idleOnce.ms);
     if (p.input === "keyboard") {
       await sky.focus();
       await page.keyboard.press(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][step % 4]!);
       await page.keyboard.press("Enter");
     } else {
       const box = (await sky.boundingBox())!;
-      await page.mouse.click(
-        box.x + box.width * (0.15 + ((step * 37) % 70) / 100),
-        box.y + box.height * (0.15 + ((step * 23) % 60) / 100),
-      );
+      const x = box.x + box.width * (0.15 + ((step * 37) % 70) / 100);
+      const y = box.y + box.height * (0.15 + ((step * 23) % 60) / 100);
+      if ((p.moveSteps ?? 1) > 1) await page.mouse.move(x, y, { steps: p.moveSteps });
+      await page.mouse.click(x, y);
     }
     const check = p.checks === "constantly" || (p.checks === "sometimes" && step % 7 === 0);
     if (check && (await tryClick(page, "weather-vane"))) await tryClick(page, "weather-close");
     if (p.pictures && step % 11 === 0) await tryClick(page, "picture");
     if (step % 13 === 5) await tryClick(page, `viewpoint-${step % 3}`);
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(p.pace ?? 200);
   }
   throw new Error("the trip did not end");
 }
