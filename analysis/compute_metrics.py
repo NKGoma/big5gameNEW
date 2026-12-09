@@ -3,11 +3,15 @@
 
     python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
     python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module workshop -o workshop.csv
+    python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module festival -o festival.csv
+    python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module kite -o kite.csv
+        [--events kite_events.csv] [--consent-compare kite_consent.csv]
 
 Sessions are split by location (`session_start.module`; a session without it is a museum
-session, as logged before the field existed). Each run writes one table for one module:
-Tiny Museum (museum PRD section 12, the default) or Little Workshop (workshop PRD section 12;
-station residue from the leave snapshots so far, the full set of variables comes with M8).
+session, as logged before the field existed). Each run writes one table for one module: Tiny
+Museum (museum PRD section 12, the default), Little Workshop (workshop PRD section 12), Lantern
+Festival (festival PRD section 13, both days in one row) or Wind Traveller (wind traveller PRD
+section 14; per-event rows with --events).
 
 These are candidate variables only, with no weights and no interpretation. The game never
 computes scores; this script is the only place where behavior is summarized, and only for the
@@ -73,7 +77,7 @@ WORKSHOP_TYPES = frozenset(
         "snapshot",
     }
 )
-MODULES = ("museum", "workshop", "festival")
+MODULES = ("museum", "workshop", "festival", "kite")
 WORKSHOP_STATIONS = (1, 2, 3)
 # Residue variables computed per station (suffix _s1.._s3) and as the mean over the stations
 # that were left (suffix _mean; workshop PRD section 12: "per station and mean").
@@ -130,7 +134,7 @@ FESTIVAL_TYPES = frozenset(
     }
 )
 
-# Wind Traveller (kite) events: read and kept; the kite metrics come with K7.
+# Wind Traveller (kite) events (wind traveller PRD section 10).
 KITE_TYPES = frozenset(
     {
         "kite_design",
@@ -660,14 +664,14 @@ def compute_metrics(
 
 def session_modules(events: Iterable[dict[str, Any]]) -> dict[str, str]:
     """Module of every session: session_start.module, else the envelope mode ("W" = workshop,
-    "F" = festival), else museum."""
+    "F" = festival, "K" = kite), else museum."""
     out: dict[str, str] = {}
     for e in events:
         sid = e["sessionId"]
         if e["type"] == "session_start":
             out[sid] = e["payload"].get("module", "museum")
         elif sid not in out:
-            out[sid] = {"W": "workshop", "F": "festival"}.get(e.get("mode"), "museum")
+            out[sid] = {"W": "workshop", "F": "festival", "K": "kite"}.get(e.get("mode"), "museum")
     return out
 
 
@@ -695,6 +699,8 @@ def compute_module_metrics(
         rows = [workshop_row(evs) for _, evs in sorted(by_participant.items())]
     elif module == "festival":
         rows = [festival_row(evs) for _, evs in sorted(by_participant.items())]
+    elif module == "kite":
+        rows = [kite_row(evs) for _, evs in sorted(by_participant.items())]
     else:
         raise ValueError(f"unknown module {module!r}")
     return pd.DataFrame(rows)
@@ -1466,6 +1472,511 @@ def festival_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row["quality_flags"] = ";".join(flags)
     return row
 
+# --------------------------------------------------------------------------------------------
+# Wind Traveller (wind traveller PRD sections 8 and 14). Candidate variables only: no combined
+# score. One row per participant x weather event (--events), and per-participant summaries for
+# quick inspection; the models (events nested in participants, SU vs NU within person) are run in
+# R or Python on the per-event rows (analysis/README.md).
+
+KITE_TYPES_ORDER = ("NU", "SU", "BI")
+KITE_WINDOWS = ("baseline", "cue", "interruption", "recovery")
+# PRD section 6.1 counts 12 events: 10 windows, 2 of them (SU into an interruption) holding an
+# announced interruption that counts as an event of its own.
+KITE_PRD_EVENTS = 12
+KITE_MIN_EVENTS = 10
+KITE_MAX_IDLE_SHARE = 0.3
+KITE_SHORT_SESSION_MS = 60_000
+# A pointer step shorter than this (share of the picture) counts as standing still (hesitation).
+CURSOR_STILL = 0.002
+CURSOR_FEATURES = ("dist", "speed", "eff", "hes")
+
+FLAG_EVENTS_INCOMPLETE = "events_incomplete"  # kite: fewer than 10 of the 12 PRD events completed
+FLAG_CURSOR_DECLINED = "cursor_declined"  # kite: the optional cursor box was not ticked (cursor columns empty)
+FLAG_CHECKIN_SKIPPED = "checkin_skipped"  # kite version B: at least one check-in skipped
+FLAG_STOPPED = "stopped"  # kite: Stop in the pause menu (a normal end; never a personality signal on its own)
+
+KITE_EVENT_COLUMNS = (
+    "study_id",
+    "participant_id",
+    "session_id",
+    "version",
+    "sequence",
+    "event_id",
+    "position",
+    "landscape",
+    "landscape_position",
+    "type",
+    "outcome",
+    "interruption",
+    "announced",
+    "delay_ms",
+    "completed",
+    *(f"{w}_ms" for w in KITE_WINDOWS),
+    *(f"checks_{w}" for w in KITE_WINDOWS),
+    *(f"card_open_ms_{w}" for w in KITE_WINDOWS),
+    "targets_baseline",
+    "targets_cue",
+    "targets_recovery",
+    "target_rate_baseline",
+    "target_rate_recovery",
+    "pace_change",
+    "viewpoint_moves_baseline",
+    "viewpoint_moves_recovery",
+    "cue_longest_no_target_ms",
+    "int_inputs",
+    "int_input_rate",
+    "int_switches",
+    "recovery_latency_ms",
+    *(f"cursor_{x}_{w}" for w in ("baseline", "recovery") for x in ("moves", *CURSOR_FEATURES)),
+    "worry",
+    "irritation",
+    "checkin_skipped",
+    "checkin_latency_ms",
+)
+
+
+def overlap(a0: float, a1: float, b0: float, b1: float) -> tuple[float, float] | None:
+    lo, hi = max(a0, b0), min(a1, b1)
+    return (lo, hi) if hi > lo else None
+
+
+@dataclass
+class KiteSession:
+    """One kite session with the spans the landscape clock does not count (paused)."""
+
+    s: Session
+    paused: list[tuple[float, float]]
+
+    @classmethod
+    def build(cls, s: Session) -> "KiteSession":
+        paused: list[tuple[float, float]] = []
+        opened: float | None = None
+        shown: float | None = None
+        for e in s.events:
+            t = float(e["t"])
+            if e["type"] == "pause_open" and opened is None:
+                opened = t
+            elif e["type"] == "pause_close" and opened is not None:
+                paused.append((opened, t))
+                opened = None
+            elif e["type"] == "checkin_shown" and shown is None:
+                shown = t
+            elif e["type"] == "checkin_response" and shown is not None:
+                paused.append((shown, t))
+                shown = None
+        for since in (opened, shown):
+            if since is not None and s.end_t > since:
+                paused.append((since, s.end_t))
+        return cls(s, paused)
+
+    def clock_ms(self, t0: float, t1: float) -> float:
+        """Active ms between t0 and t1 that the landscape clock counted (not idle, not paused)."""
+        if t1 <= t0:
+            return 0.0
+        total = self.s.active_ms_between(t0, t1)
+        # pause spans can overlap each other (the pause menu during a check-in): merge them first
+        spans = sorted(o for p in self.paused if (o := overlap(t0, t1, *p)))
+        merged: list[list[float]] = []
+        for a, b in spans:
+            if merged and a <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        return max(0.0, total - sum(self.s.active_ms_between(a, b) for a, b in merged))
+
+    def is_paused_in(self, t0: float, t1: float) -> bool:
+        return any(overlap(t0, t1, *p) for p in self.paused)
+
+
+def cursor_samples(s: Session) -> list[tuple[float, float, float]]:
+    """Decoded cursor samples (t, x, y), x and y as shares of the picture."""
+    out: list[tuple[float, float, float]] = []
+    for e in s.events:
+        if e["type"] != "cursor_batch":
+            continue
+        p = e["payload"]
+        t, x, y = float(p["t0"]), 0, 0
+        for k, (dt, dx, dy) in enumerate(zip(p["dt"], p["x"], p["y"])):
+            t += dt
+            x, y = (dx, dy) if k == 0 else (x + dx, y + dy)
+            out.append((t, x / 10_000, y / 10_000))
+    out.sort()
+    return out
+
+
+def cursor_movement(samples: list[tuple[float, float, float]], t0: float, t1: float) -> dict[str, float] | None:
+    """Features of one target-choice movement (glide end -> click): path length, speed (picture
+    widths per s), path efficiency (straight / path) and hesitation (share of time standing still).
+    None when fewer than two samples fall in it (pointer outside the picture, or keyboard play)."""
+    pts = [p for p in samples if t0 <= p[0] <= t1]
+    if len(pts) < 2:
+        return None
+    dist = 0.0
+    still = 0.0
+    for (ta, xa, ya), (tb, xb, yb) in zip(pts, pts[1:]):
+        step = math.hypot(xb - xa, yb - ya)
+        dist += step
+        if step < CURSOR_STILL:
+            still += tb - ta
+    span = pts[-1][0] - pts[0][0]
+    straight = math.hypot(pts[-1][1] - pts[0][1], pts[-1][2] - pts[0][2])
+    return {
+        "dist": dist,
+        "speed": dist / (span / 1000) if span > 0 else nan(),
+        "eff": straight / dist if dist > 0 else nan(),
+        "hes": still / span if span > 0 else nan(),
+    }
+
+
+def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any]]:
+    s = ks.s
+    events = s.events
+    start = next((e for e in events if e["type"] == "session_start"), None)
+    first = events[0]
+    meta: dict[str, dict[str, Any]] = {}
+    for e in events:
+        p = e["payload"]
+        if e["type"] == "opportunity_encountered" and p["kind"] == "weather_event":
+            eid = p["opportunityId"].split(":", 1)[1]
+            meta[eid] = {"type": p["context"]["type"], "landscape": p["context"]["landscape"], "t": float(e["t"])}
+    windows: dict[tuple[str, str], list[float | None]] = {}
+    for e in events:
+        if e["type"] == "window_mark":
+            p = e["payload"]
+            w = windows.setdefault((p["eventId"], p["window"]), [None, None])
+            w[0 if p["edge"] == "start" else 1] = float(e["t"])
+    by_type: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_type[e["type"]].append(e)
+    targets = [float(e["t"]) for e in by_type["kite_target"]]
+    glide_end = [(float(e["t"]), float(e["t"]) + float(e["payload"]["glideMs"])) for e in by_type["kite_target"]]
+    opens = [float(e["t"]) for e in by_type["weather_card_open"]]
+    card_spans: list[tuple[float, float]] = []
+    open_at: float | None = None
+    for e in events:
+        if e["type"] == "weather_card_open":
+            open_at = float(e["t"])
+        elif e["type"] == "weather_card_close" and open_at is not None:
+            card_spans.append((open_at, float(e["t"])))
+            open_at = None
+    if open_at is not None:
+        card_spans.append((open_at, s.end_t))
+    leaves = sorted(float(e["t"]) for e in by_type["landscape_leave"])
+    samples = cursor_samples(s) if consent else []
+    checkins = {e["payload"]["at"]: e["payload"] for e in by_type["checkin_response"]}
+    resolve = {e["payload"]["eventId"]: e["payload"]["outcome"] for e in by_type["event_resolve"]}
+    int_start = {e["payload"]["eventId"]: e["payload"] for e in by_type["interruption_start"]}
+    cue = {e["payload"]["eventId"]: e["payload"] for e in by_type["event_cue"]}
+    inputs: Counter[str] = Counter()
+    for e in by_type["interruption_input"]:
+        inputs[e["payload"]["eventId"]] += int(e["payload"]["count"])
+
+    def span(eid: str, w: str) -> tuple[float, float] | None:
+        a, b = windows.get((eid, w), [None, None])
+        return (a, b) if a is not None and b is not None else None
+
+    def count(ts: list[float], sp: tuple[float, float] | None) -> float:
+        return nan() if sp is None else float(sum(1 for t in ts if sp[0] <= t < sp[1]))
+
+    rows: list[dict[str, Any]] = []
+    order = sorted(meta.items(), key=lambda kv: kv[1]["t"])
+    per_landscape: Counter[str] = Counter()
+    for pos, (eid, m) in enumerate(order, start=1):
+        per_landscape[m["landscape"]] += 1
+        has_int = eid in int_start
+        outcome = resolve.get(eid, "interruption" if m["type"] == "BI" and has_int else None)
+        delay = cue[eid]["delayMs"] if eid in cue else int_start[eid]["delayMs"] if eid in int_start else nan()
+        r: dict[str, Any] = {
+            "study_id": first["studyId"],
+            "participant_id": first["participantId"],
+            "session_id": s.session_id,
+            "version": start["payload"].get("version") if start else None,
+            "sequence": start["payload"].get("sequence") if start else None,
+            "event_id": eid,
+            "position": pos,
+            "landscape": m["landscape"],
+            "landscape_position": per_landscape[m["landscape"]],
+            "type": m["type"],
+            "outcome": outcome,
+            "interruption": int(has_int),
+            "announced": int(bool(int_start[eid]["announced"])) if has_int else nan(),
+            "delay_ms": delay,
+            "completed": int(span(eid, "recovery") is not None),
+        }
+        sp = {w: span(eid, w) for w in KITE_WINDOWS}
+        for w in KITE_WINDOWS:
+            r[f"{w}_ms"] = ks.clock_ms(*sp[w]) if sp[w] else nan()
+            r[f"checks_{w}"] = count(opens, sp[w])
+            r[f"card_open_ms_{w}"] = (
+                sum(ks.clock_ms(*o) for c in card_spans if (o := overlap(*sp[w], *c))) if sp[w] else nan()
+            )
+        for w in ("baseline", "cue", "recovery"):
+            r[f"targets_{w}"] = count(targets, sp[w])
+        for w in ("baseline", "recovery"):
+            minutes = r[f"{w}_ms"] / 60_000
+            r[f"target_rate_{w}"] = r[f"targets_{w}"] / minutes if minutes > 0 else nan()
+            r[f"viewpoint_moves_{w}"] = count([float(e["t"]) for e in by_type["viewpoint_move"]], sp[w])
+        r["pace_change"] = r["target_rate_recovery"] - r["target_rate_baseline"]
+        if sp["cue"]:
+            a, b = sp["cue"]
+            cuts = [a, *(t for t in targets if a <= t < b), b]
+            r["cue_longest_no_target_ms"] = max(ks.clock_ms(x, y) for x, y in zip(cuts, cuts[1:]))
+        else:
+            r["cue_longest_no_target_ms"] = nan()
+        if sp["interruption"]:
+            a, b = sp["interruption"]
+            r["int_inputs"] = float(inputs[eid])
+            secs = r["interruption_ms"] / 1000
+            r["int_input_rate"] = inputs[eid] / secs if secs > 0 else nan()
+            away = [float(e["t"]) for e in by_type["viewpoint_move"] + by_type["weather_card_open"]]
+            away += [float(e["t"]) for e in by_type["journal_view"] if e["payload"].get("where") == "trip"]
+            r["int_switches"] = count(away, sp["interruption"])
+            leave = next((t for t in leaves if t >= b), s.end_t)
+            nxt = next((t for t in targets if b <= t <= leave), None)
+            r["recovery_latency_ms"] = ks.clock_ms(b, nxt) if nxt is not None else nan()
+        else:
+            r["int_inputs"] = r["int_input_rate"] = r["int_switches"] = r["recovery_latency_ms"] = nan()
+        # cursor dynamics in matched windows: target-choice movements (end of one glide to the
+        # next click in the sky) whose click falls in the window; empty without cursor consent
+        for w in ("baseline", "recovery"):
+            if not consent or sp[w] is None:
+                for x in ("moves", *CURSOR_FEATURES):
+                    r[f"cursor_{x}_{w}"] = nan()
+                continue
+            a, b = sp[w]
+            moves = []
+            for (prev_t, prev_end), click in zip(glide_end, targets[1:]):
+                if not (a <= click < b) or prev_end >= click or ks.is_paused_in(prev_end, click):
+                    continue
+                if any(prev_t < lv <= click for lv in leaves):
+                    continue
+                f = cursor_movement(samples, prev_end, click)
+                if f:
+                    moves.append(f)
+            r[f"cursor_moves_{w}"] = float(len(moves))
+            for x in CURSOR_FEATURES:
+                r[f"cursor_{x}_{w}"] = mean(f[x] for f in moves if not math.isnan(f[x]))
+        c = checkins.get(eid)
+        r["worry"] = c["worry"] if c and c["worry"] is not None else nan()
+        r["irritation"] = c["irritation"] if c and c["irritation"] is not None else nan()
+        r["checkin_skipped"] = int(c["skipped"]) if c else nan()
+        r["checkin_latency_ms"] = c["latencyMs"] if c else nan()
+        rows.append(r)
+    return rows
+
+
+def kite_sessions(events: list[dict[str, Any]]) -> list[Session]:
+    by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in events:
+        by_session[e["sessionId"]].append(e)
+    return sorted((Session.build(sid, evs) for sid, evs in by_session.items()), key=lambda s: (s.events[0]["wall"], s.session_id))
+
+
+def kite_consent(s: Session) -> bool | None:
+    given = [bool(e["payload"]["given"]) for e in s.events if e["type"] == "cursor_consent"]
+    return given[-1] if given else None
+
+
+def kite_events_table(events: list[dict[str, Any]]) -> pd.DataFrame:
+    """One row per participant x session x weather event (PRD section 14, --events)."""
+    mine = split_by_module(events).get("kite", [])
+    by_participant: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for e in mine:
+        by_participant[(e["studyId"], e["participantId"])].append(e)
+    rows = [r for _, evs in sorted(by_participant.items()) for s in kite_sessions(evs) for r in kite_event_rows(KiteSession.build(s), kite_consent(s))]
+    return pd.DataFrame(rows, columns=KITE_EVENT_COLUMNS)
+
+
+# Per-event variables summarized per event type in the participant row (means), and contrasts.
+KITE_TYPE_MEANS = (
+    "checks_baseline",
+    "checks_cue",
+    "checks_recovery",
+    "card_open_ms_cue",
+    "cue_longest_no_target_ms",
+    "target_rate_recovery",
+    "pace_change",
+    "viewpoint_moves_recovery",
+    "worry",
+    "irritation",
+)
+KITE_SU_NU_CONTRASTS = ("checks_cue", "checks_recovery", "cue_longest_no_target_ms", "worry", "irritation")
+KITE_INTERRUPTION_MEANS = ("int_inputs", "int_input_rate", "int_switches", "recovery_latency_ms")
+
+
+def kite_row(events: list[dict[str, Any]]) -> dict[str, Any]:
+    sessions = kite_sessions(events)
+    first = sessions[0].events[0]
+    all_events = [e for s in sessions for e in s.events]
+    starts = [e for e in all_events if e["type"] == "session_start"]
+    s0 = starts[0]["payload"] if starts else {}
+    consent = kite_consent(sessions[0])
+    ev = pd.DataFrame(
+        [r for s in sessions for r in kite_event_rows(KiteSession.build(s), kite_consent(s))], columns=KITE_EVENT_COLUMNS
+    )
+    row: dict[str, Any] = {
+        "study_id": first["studyId"],
+        "participant_id": first["participantId"],
+        "n_sessions": len(sessions),
+        "first_wall": first["wall"],
+        "app_version": s0.get("appVersion"),
+        "seed": s0.get("seed"),
+        "version": s0.get("version"),
+        "sequence": s0.get("sequence"),
+        "time_scale": float((s0.get("config") or {}).get("timeScale", 1)) if starts else nan(),
+        "cursor_consent": nan() if consent is None else int(consent),
+    }
+    pointers = sorted({e["payload"]["pointerType"] for e in all_events if e["type"] == "device_info"})
+    row["device_pointer_type"] = "|".join(pointers) if pointers else None
+    hints = [e["payload"] for e in all_events if e["type"] == "pointer_hint"]
+    row["pointer_hint_type"] = "|".join(sorted({h["pointerType"] for h in hints if "pointerType" in h})) or None
+    modes = sorted({int(h["wheelDeltaMode"]) for h in hints if "wheelDeltaMode" in h})
+    row["wheel_delta_mode"] = "|".join(map(str, modes)) or None
+    row["pinch_seen"] = int(any(h.get("pinch") for h in hints))
+    design = next((e["payload"] for e in all_events if e["type"] == "kite_design"), None)
+    row["kite_shape"] = design["shape"] if design else None
+    row["kite_colors"] = "|".join(design["colors"]) if design else None
+    row["kite_tail"] = design["tail"] if design else None
+    row["kite_pattern"] = design["pattern"] if design else None
+    row["design_active_ms"] = design["designActiveMs"] if design else nan()
+
+    total_ms = sum(s.total_ms() for s in sessions)
+    active_ms = sum(s.active_ms() for s in sessions)
+    row["total_ms"] = total_ms
+    row["active_ms"] = active_ms
+    row["idle_share"] = (total_ms - active_ms) / total_ms if total_ms > 0 else nan()
+    row["n_idle_periods"] = sum(1 for e in all_events if e["type"] == "idle_start")
+    row["pauses_n"] = sum(1 for e in all_events if e["type"] == "pause_open")
+    row["paused_ms"] = sum(float(e["payload"]["pausedMs"]) for e in all_events if e["type"] == "pause_close")
+    ends = [s.last_end for s in sessions if s.last_end]
+    row["stopped"] = int(any(e["payload"]["reason"] == "stopped" for e in ends))
+
+    windows_done = int(ev["completed"].sum()) if len(ev) else 0
+    announced_done = int(((ev["completed"] == 1) & (ev["announced"] == 1)).sum()) if len(ev) else 0
+    row["windows_completed"] = windows_done
+    row["events_completed"] = windows_done + announced_done
+    for name in ("kite_target", "weather_card_open", "viewpoint_move", "picture_capture"):
+        row[f"{name}_n"] = sum(1 for e in all_events if e["type"] == name)
+    row["journal_views_trip"] = sum(1 for e in all_events if e["type"] == "journal_view" and e["payload"].get("where") == "trip")
+
+    done = ev[ev["completed"] == 1] if len(ev) else ev
+    for t in KITE_TYPES_ORDER:
+        sub = done[done["type"] == t] if len(done) else done
+        row[f"{t.lower()}_events_n"] = len(sub)
+        for v in KITE_TYPE_MEANS:
+            row[f"{t.lower()}_{v}_mean"] = float(sub[v].mean()) if len(sub) and sub[v].notna().any() else nan()
+    for v in KITE_SU_NU_CONTRASTS:
+        row[f"su_minus_nu_{v}"] = row[f"su_{v}_mean"] - row[f"nu_{v}_mean"]
+    ints = done[done["interruption"] == 1] if len(done) else done
+    for v in KITE_INTERRUPTION_MEANS:
+        for label, sub in (("all", ints), ("announced", ints[ints["announced"] == 1] if len(ints) else ints), ("unannounced", ints[ints["announced"] == 0] if len(ints) else ints)):
+            row[f"int_{label}_{v.removeprefix('int_')}_mean"] = float(sub[v].mean()) if len(sub) and sub[v].notna().any() else nan()
+    for w in ("baseline", "recovery"):
+        for x in ("moves", *CURSOR_FEATURES):
+            col = f"cursor_{x}_{w}"
+            if not consent:
+                row[f"{col}_mean"] = nan()
+            elif x == "moves":
+                row[f"{col}_mean"] = float(done[col].mean()) if len(done) else nan()
+            else:
+                row[f"{col}_mean"] = float(done[col].mean()) if len(done) and done[col].notna().any() else nan()
+
+    responses = [e["payload"] for e in all_events if e["type"] == "checkin_response"]
+    by_at = {p["at"]: p for p in responses}
+    for at in ("start", "end"):
+        p = by_at.get(at)
+        row[f"checkin_{at}_worry"] = p["worry"] if p and p["worry"] is not None else nan()
+        row[f"checkin_{at}_irritation"] = p["irritation"] if p and p["irritation"] is not None else nan()
+    is_b = s0.get("version") == "B"
+    row["checkins_shown"] = sum(1 for e in all_events if e["type"] == "checkin_shown") if is_b else nan()
+    row["checkins_skipped"] = sum(1 for p in responses if p["skipped"]) if is_b else nan()
+
+    row.update(covariates(sessions))
+
+    flags: list[str] = []
+    if any(s.total_ms() < KITE_SHORT_SESSION_MS for s in sessions):
+        flags.append(FLAG_SHORT)
+    if total_ms > 0 and (total_ms - active_ms) / total_ms > KITE_MAX_IDLE_SHARE:
+        flags.append(FLAG_IDLE)
+    if any(s.last_end is None for s in sessions):
+        flags.append(FLAG_NO_END)
+    if not all(s.seq_ok() for s in sessions):
+        flags.append(FLAG_SEQ_GAP)
+    if len(sessions) > 1:
+        flags.append(FLAG_MULTI)
+    if row["events_completed"] < KITE_MIN_EVENTS:
+        flags.append(FLAG_EVENTS_INCOMPLETE)
+    if consent is False:
+        flags.append(FLAG_CURSOR_DECLINED)
+    if is_b and row["checkins_skipped"] > 0:
+        flags.append(FLAG_CHECKIN_SKIPPED)
+    if row["stopped"]:
+        flags.append(FLAG_STOPPED)
+    if starts and row["time_scale"] != 1:
+        flags.append(FLAG_TIME_SCALED)
+    if low_fps(row):
+        flags.append(FLAG_LOW_FPS)
+    row["quality_flags"] = ";".join(flags)
+    return row
+
+
+# Columns left out of the cursor-consent comparison: identifiers, the grouping itself, and the
+# cursor columns (empty for those who declined).
+CONSENT_COMPARE_SKIP = frozenset({"study_id", "participant_id", "first_wall", "app_version", "seed", "cursor_consent", "kite_colors"})
+
+
+def kite_consent_comparison(table: pd.DataFrame) -> pd.DataFrame:
+    """Participants who ticked the optional cursor box vs those who did not, on every other
+    variable of the participant table: n, mean and SD per group, the difference (opted in minus
+    declined) and the standardized difference (pooled SD). Text columns give the share of each
+    value; quality flags one row each. Descriptive: inference belongs in the model scripts."""
+    cols = ["variable", "level", "n_opted_in", "n_declined", "mean_opted_in", "mean_declined", "sd_opted_in", "sd_declined", "difference", "std_difference"]
+    if table.empty or "cursor_consent" not in table:
+        return pd.DataFrame(columns=cols)
+    known = table[table["cursor_consent"].notna()]
+    groups = (known[known["cursor_consent"] == 1], known[known["cursor_consent"] == 0])
+    out: list[dict[str, Any]] = []
+
+    def add(variable: str, level: str | None, a: pd.Series, b: pd.Series) -> None:
+        a, b = a.dropna().astype(float), b.dropna().astype(float)
+        ma, mb = (float(a.mean()) if len(a) else nan()), (float(b.mean()) if len(b) else nan())
+        sa, sb = (float(a.std()) if len(a) > 1 else nan()), (float(b.std()) if len(b) > 1 else nan())
+        pooled = math.sqrt(((len(a) - 1) * sa**2 + (len(b) - 1) * sb**2) / (len(a) + len(b) - 2)) if len(a) > 1 and len(b) > 1 else nan()
+        diff = ma - mb
+        out.append(
+            {
+                "variable": variable,
+                "level": level,
+                "n_opted_in": len(a),
+                "n_declined": len(b),
+                "mean_opted_in": ma,
+                "mean_declined": mb,
+                "sd_opted_in": sa,
+                "sd_declined": sb,
+                "difference": diff,
+                "std_difference": diff / pooled if pooled and pooled > 0 else nan(),
+            }
+        )
+
+    for c in table.columns:
+        if c in CONSENT_COMPARE_SKIP or c.startswith("cursor_"):
+            continue
+        if c == "quality_flags":
+            flags = sorted({f for v in known[c].fillna("") for f in str(v).split(";") if f and f != FLAG_CURSOR_DECLINED})
+            for f in flags:
+                has = lambda g: g[c].fillna("").map(lambda v: f in str(v).split(";")).astype(float)  # noqa: E731
+                add("quality_flags", f, has(groups[0]), has(groups[1]))
+            continue
+        if pd.api.types.is_numeric_dtype(table[c]):
+            add(c, None, groups[0][c], groups[1][c])
+            continue
+        levels = sorted({str(v) for v in known[c].dropna()})
+        for lv in levels:
+            share = lambda g: g[c].map(lambda v: nan() if pd.isna(v) else float(str(v) == lv))  # noqa: E731
+            add(c, lv, share(groups[0]), share(groups[1]))
+    return pd.DataFrame(out, columns=cols)
+
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -1480,6 +1991,10 @@ def main(argv: list[str] | None = None) -> int:
         help="complexity threshold for high/low liking (default: median of the manifest; TO VERIFY)",
     )
     ap.add_argument("--choices", help="festival: also write one row per day 2 delivery choice to this CSV")
+    ap.add_argument("--events", help="kite: also write one row per participant x weather event to this CSV")
+    ap.add_argument(
+        "--consent-compare", help="kite: also write the comparison of cursor opt-in vs declined (every other variable) to this CSV"
+    )
     args = ap.parse_args(argv)
 
     report = LoadReport()
@@ -1498,6 +2013,12 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("--choices needs --module festival")
         festival_events = split_by_module(events).get("festival", [])
         festival_delivery_choices(festival_events).to_csv(args.choices, index=False)
+    if (args.events or args.consent_compare) and args.module != "kite":
+        ap.error("--events and --consent-compare need --module kite")
+    if args.events:
+        kite_events_table(events).to_csv(args.events, index=False)
+    if args.consent_compare:
+        kite_consent_comparison(df).to_csv(args.consent_compare, index=False)
     if args.output:
         df.to_csv(args.output, index=False)
     else:

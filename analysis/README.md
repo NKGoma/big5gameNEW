@@ -10,7 +10,7 @@ python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
 python3 -m unittest discover -s analysis                # tests (npm run test:analysis)
 ```
 
-Options: `--module museum|workshop|festival` (default `museum`: which location's table to write; each
+Options: `--module museum|workshop|festival|kite` (default `museum`: which location's table to write; each
 session's `session_start.module` says where it belongs, and sessions logged before the field
 existed are museum sessions; the number of sessions of the other location is reported on stderr),
 `--manifest` (default `apps/museum/public/artworks/manifest.json`: styles and complexity
@@ -120,15 +120,15 @@ Not measured behaviors: conditions of the session that can change how someone pl
 has them (the festival per day, prefixed `d1_` and `d2_`). Sessions logged before these events
 existed have them empty (missing, not zero).
 
-| Column              | Definition                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sound_on_start`    | 1 if the main sound channel was on at `session_start` (`sound.all` in the festival and the workshop, `sound.effects` in the museum), else 0 |
-| `sound_toggles_n`   | Number of `sound_toggle` events (any channel)                                                                                               |
-| `sound_off_share`   | Share of active time with the main channel off                                                                                              |
-| `ambience_on_share` | Museum only: share of active time with the ambient room tone on (off by default)                                                            |
-| `perf_samples_n`    | Number of `perf_sample` events (one per 10 s of active play; none where the browser gives no animation frames)                              |
-| `fps_median`        | Median of the samples' `medianFps`                                                                                                          |
-| `low_fps_share`     | Share of samples with `medianFps` < 30 (`LOW_FPS`); above 20% (`LOW_FPS_MAX_SHARE`) the row is flagged `low_fps`                            |
+| Column              | Definition                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sound_on_start`    | 1 if the main sound channel was on at `session_start` (`sound.all` in the festival, the workshop and the kite, `sound.effects` in the museum), else 0 |
+| `sound_toggles_n`   | Number of `sound_toggle` events (any channel)                                                                                                         |
+| `sound_off_share`   | Share of active time with the main channel off                                                                                                        |
+| `ambience_on_share` | Museum only: share of active time with the ambient room tone on (off by default)                                                                      |
+| `perf_samples_n`    | Number of `perf_sample` events (one per 10 s of active play; none where the browser gives no animation frames)                                        |
+| `fps_median`        | Median of the samples' `medianFps`                                                                                                                    |
+| `low_fps_share`     | Share of samples with `medianFps` < 30 (`LOW_FPS`); above 20% (`LOW_FPS_MAX_SHARE`) the row is flagged `low_fps`                                      |
 
 A game that stutters changes behavior (fewer activities, slower choices), which can look like a
 personality difference: check `low_fps` rows before interpreting them, and consider the sound
@@ -300,3 +300,125 @@ the seed with the payout. Columns: own tokens (paid manifest and crates for "you
 `recipient_id`, `received_from`, `received_tokens`, `total_tokens`, `bonus` (tokens × rate, to the
 cent, only with `--rate`) and `flags` (`later_session_ignored:<id>`, `no_paid_item`,
 `day2_incomplete`, `no_other_participant`). Only a participant's first day 2 session counts.
+
+## Wind Traveller (`--module kite`)
+
+```bash
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module kite -o kite.csv \
+  --events kite_events.csv --consent-compare kite_consent.csv
+```
+
+Wind traveller PRD §8 and §14. Candidate variables only, never combined into one score, and every
+comparison is **within person** (SU vs NU events of the same player). The per-event table is the
+analysis table; the participant table is for quick inspection.
+
+### Time base
+
+Windows are measured on the landscape clock: active time (idle excluded) minus the pause menu and
+version B check-ins, which stop the clock (`*_ms` columns). A window that never ended (the player
+stopped, or the page closed) is empty, as is every variable of a window the event does not have
+(an unannounced interruption has no cue window; NU and calm SU events no interruption). Counts in
+a window that exists are numbers, 0 included. Sessions sped up with `?speed=` (development only,
+`time_scaled`) report real milliseconds, so their window lengths and rates are not comparable.
+
+### Per-event rows (`--events`)
+
+One row per participant × session × scheduled event: the 10 windows of PRD §6 (the 12 events of
+§6.1 counted with the 2 announced interruptions inside their SU windows, approved after K6).
+
+| Column                                                                                        | Definition                                                                                                                       |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `event_id`, `position`, `landscape`, `landscape_position`                                     | Sequence file id; order in the session (1–10); landscape and order within it                                                     |
+| `type`, `outcome`                                                                             | `NU`, `SU` or `BI`; `pleasant`, `none` (NU), `calm`, `interruption` (SU), `interruption` (BI)                                    |
+| `interruption`, `announced`                                                                   | 1 if the event holds an interruption; 1 if it followed an SU cue, 0 if unannounced (empty without one)                           |
+| `delay_ms`, `completed`                                                                       | Wait for a move between viewpoints (max 10 s); 1 if the recovery window ended                                                    |
+| `baseline_ms`, `cue_ms`, `interruption_ms`, `recovery_ms`                                     | Window lengths on the landscape clock (30, 20, 8, 45 s by default)                                                               |
+| `checks_<window>`                                                                             | Weather-card opens in the window (**checking under SU vs NU**: `checks_cue`; **continued checking**: `checks_recovery`)          |
+| `card_open_ms_<window>`                                                                       | Time the card was open inside the window                                                                                         |
+| `targets_<window>`, `target_rate_<window>`                                                    | Kite targets (sky clicks that set a glide) in the baseline, cue and recovery windows; per minute for baseline and recovery       |
+| `pace_change`                                                                                 | **Recovery of pace:** `target_rate_recovery` − `target_rate_baseline`                                                            |
+| `viewpoint_moves_baseline`, `viewpoint_moves_recovery`                                        | Moves between viewpoints in the window                                                                                           |
+| `cue_longest_no_target_ms`                                                                    | **Flight interruption:** the longest stretch of the cue window without a new target                                              |
+| `int_inputs`, `int_input_rate`                                                                | **Inputs during interruption:** sky clicks while the kite hung (`interruption_input`); per second of interruption (experimental) |
+| `int_switches`                                                                                | **Switching away:** viewpoint moves, weather-card opens and journal opens during the interruption (experimental)                 |
+| `recovery_latency_ms`                                                                         | **Recovery latency:** from the interruption's end to the next target in the same landscape (empty if none)                       |
+| `cursor_moves_<w>`, `cursor_dist_<w>`, `cursor_speed_<w>`, `cursor_eff_<w>`, `cursor_hes_<w>` | **Cursor dynamics** (exploratory) in the matched windows `baseline` and `recovery`; see below                                    |
+| `worry`, `irritation`, `checkin_skipped`, `checkin_latency_ms`                                | Version B: the check-in after the event's recovery (1 "not at all" … 5 "very"; empty when skipped and in version A)              |
+
+**Cursor dynamics.** Only _target-choice movements_ are used (PRD §9): from the end of one glide
+(`kite_target` time + `glideMs`) to the next click in the sky, counted in the window where the
+click falls; movements that cross a landscape change or a pause, or start before the glide ended,
+are left out, as are movements with fewer than two samples inside the picture. Per movement:
+`dist` path length (shares of the picture, x and y each 0..1), `speed` path length per second,
+`eff` straight distance ÷ path length, `hes` share of the movement's time with steps shorter than
+0.002 of the picture (standing still). The window's columns are means over its movements;
+`cursor_moves_<w>` counts them. **Participants who declined the optional cursor box have every
+cursor column empty, never 0**, and the flag `cursor_declined`; a participant who consented but
+played with the keyboard has `cursor_moves_<w>` = 0 and the features empty.
+
+### Participant table
+
+| Column                                                                                                | Definition                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`, `sequence`, `seed`, `time_scale`                                                           | As played (`session_start`): A/B, S1/S2 (R1/R2 at retest)                                                                                                                                                                                  |
+| `cursor_consent`                                                                                      | 1 opted in, 0 declined (the grouping of `--consent-compare`)                                                                                                                                                                               |
+| `device_pointer_type`, `pointer_hint_type`, `wheel_delta_mode`, `pinch_seen`                          | Pointer covariates (PRD §9): device pointer type; pointer types seen; wheel `deltaMode` values; a pinch seen (trackpad heuristic)                                                                                                          |
+| `kite_shape`, `kite_colors`, `kite_tail`, `kite_pattern`, `design_active_ms`                          | The kite (covariates, never scored); design time                                                                                                                                                                                           |
+| `total_ms`, `active_ms`, `idle_share`, `n_idle_periods`                                               | Session time                                                                                                                                                                                                                               |
+| `pauses_n`, `paused_ms`, `stopped`                                                                    | Pause menu use and Stop; logged, **never a personality signal on their own** (PRD §12.6)                                                                                                                                                   |
+| `windows_completed`, `events_completed`                                                               | Of 10 windows; of the PRD's 12 events (windows + announced interruptions)                                                                                                                                                                  |
+| `kite_target_n`, `weather_card_open_n`, `viewpoint_move_n`, `picture_capture_n`, `journal_views_trip` | Totals (descriptive)                                                                                                                                                                                                                       |
+| `<nu\|su\|bi>_events_n`, `<type>_<variable>_mean`                                                     | Means over completed events of each type, for `checks_baseline`, `checks_cue`, `checks_recovery`, `card_open_ms_cue`, `cue_longest_no_target_ms`, `target_rate_recovery`, `pace_change`, `viewpoint_moves_recovery`, `worry`, `irritation` |
+| `su_minus_nu_<variable>`                                                                              | SU mean − NU mean for `checks_cue`, `checks_recovery`, `cue_longest_no_target_ms`, `worry`, `irritation` (inspection only; the models use the event rows)                                                                                  |
+| `int_<all\|announced\|unannounced>_<variable>_mean`                                                   | Interruption means: `inputs`, `input_rate`, `switches`, `recovery_latency_ms`                                                                                                                                                              |
+| `cursor_<feature>_<baseline\|recovery>_mean`                                                          | Means over events (empty for decliners)                                                                                                                                                                                                    |
+| `checkin_<start\|end>_<worry\|irritation>`, `checkins_shown`, `checkins_skipped`                      | Version B (empty in version A)                                                                                                                                                                                                             |
+| Covariates                                                                                            | `sound_on_start`, `sound_toggles_n`, `sound_off_share`, `perf_samples_n`, `fps_median`, `low_fps_share` (above)                                                                                                                            |
+
+Quality flags (for review): `short_session` (< 60 s), `mostly_idle` (**more than 30%** inactive,
+PRD §14), `missing_session_end`, `seq_gap`, `multiple_sessions`, `events_incomplete` (fewer than
+10 of the 12 PRD events completed), `cursor_declined` (cursor columns empty, not zero),
+`checkin_skipped` (version B: at least one check-in skipped), `stopped` (Stop in the pause menu: a
+normal end with full payment), `time_scaled` (development only), `low_fps`.
+
+### Cursor opt-in vs declined (`--consent-compare`)
+
+Whether those who tick the optional cursor box differ from those who do not (decided after K6).
+One row per variable of the participant table (identifiers, the cursor columns and the grouping
+left out): `n_opted_in`, `n_declined`, mean and SD per group, `difference` (opted in − declined)
+and `std_difference` (difference ÷ pooled SD). Text columns (version, sequence, kite shape, …)
+give one row per value with the share of each group (`level`); quality flags one row each.
+Descriptive only: if the groups differ, model the cursor variables with the consent group in mind
+(cursor results generalize only to those who opt in), and test differences in the model scripts.
+
+### Model specification (PRD §14; run in R or Python)
+
+On the per-event rows of completed events, version A (version B only for the comparisons below).
+For each candidate variable _y_ (`checks_cue`, `checks_recovery`, `cue_longest_no_target_ms`,
+`pace_change`; for interruptions `int_inputs`, `int_switches`, `recovery_latency_ms`; cursor
+features recovery − baseline):
+
+```
+y_ij = β0 + β1·SU_ij + β2·position_ij + β3·landscape_ij + γ·covariates_j
+       + u0_j + u1_j·SU_ij + e_ij
+```
+
+- _i_ event, _j_ participant; `SU_ij` = 1 for SU, 0 for NU (an effect-coded −½/+½ contrast works
+  too); NU and SU only for the checking and flight variables. Interruptions: `announced` as the
+  contrast instead of SU (announced vs unannounced), over the 4 interruption rows.
+- Random intercept _u0_j_ and **random slope _u1_j_ for the SU contrast**; the person-level slopes
+  (β1 + u1_j, as BLUPs or from a Bayesian model) are the candidate Neuroticism indicators,
+  correlated with the questionnaire scores in the validation analysis. Never a combined score.
+- Covariates _j_: `sequence`, `design_active_ms`, `device_pointer_type` / `wheel_delta_mode`,
+  `sound_off_share`, `low_fps`; per event: `landscape`, `position` (fatigue and learning).
+- Counts (`checks_*`, `int_inputs`): Poisson or negative binomial GLMM with log(window ms) as an
+  offset; times (`cue_longest_no_target_ms`, `recovery_latency_ms`): log-normal or gamma.
+- Example (R, lme4): `glmer(checks_cue ~ SU + position + landscape + sequence + (1 + SU | participant_id) + offset(log(cue_ms)), family = poisson, data = nu_su)`.
+- **Version comparison:** the same models on A and B rows together with `version` and
+  `version × SU` (do the check-ins change the behavior they measure?). In B, the association of
+  each behavior with `worry` and `irritation` per event (within person: person-mean-centered
+  ratings).
+- Reliability: split-half by event (odd vs even positions) of the person-level slopes, and
+  test–retest at the retest session (R1/R2).
+- Review rows flagged `events_incomplete`, `mostly_idle`, `low_fps`, `time_scaled`, `stopped`
+  before the models; the exclusion rules are the research team's decision (TO VERIFY).
