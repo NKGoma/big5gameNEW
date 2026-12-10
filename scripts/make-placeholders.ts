@@ -5,9 +5,11 @@
  * (no styles shown during play) if they were ever used with participants.
  * Replace them with the research team's final set before any data collection.
  *
- * Usage: npm run make-placeholders
+ * Refuses to overwrite a real (non-placeholder) set unless run with --force.
+ *
+ * Usage: npm run make-placeholders [-- --force]
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -56,7 +58,20 @@ function svgCard(id: string, style: Style, k: number, width: number, height: num
 </svg>`;
 }
 
+/** True when manifest.json exists and is not the generated placeholder set. */
+async function holdsRealSet(): Promise<boolean> {
+  try {
+    const existing = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8")) as Partial<Manifest>;
+    return !String(existing.version ?? "").endsWith("-placeholder");
+  } catch {
+    return false;
+  }
+}
+
 async function main(): Promise<void> {
+  if (!process.argv.includes("--force") && (await holdsRealSet())) {
+    throw new Error(`${outDir} holds the real artwork set; not overwritten (pass --force to replace it with placeholders)`);
+  }
   await mkdir(outDir, { recursive: true });
   const artworks: Manifest["artworks"] = [];
   let n = 0;

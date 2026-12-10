@@ -40,7 +40,16 @@ describe("check-deploy", () => {
     expect(text).toMatch(/logEndpoint is empty/);
     expect(text).toMatch(/allowedOrigins is empty/);
     expect(text).toMatch(/consent.json is still the placeholder/);
-    expect(text).toMatch(/placeholder artworks/);
+    // the real 24 artworks are in place (research decision 2)
+    expect(text).not.toMatch(/placeholder artworks/);
+  });
+
+  it("placeholder artworks are refused", () => {
+    const { errors } = checkDeploy({
+      ...ready,
+      manifestWarnings: ["aw_01: placeholder artwork (development only, never use with participants)"],
+    });
+    expect(errors.join("\n")).toMatch(/placeholder artworks are in place/);
   });
 
   it("a complete production setup passes; TO VERIFY settings left at their defaults are listed as warnings", () => {

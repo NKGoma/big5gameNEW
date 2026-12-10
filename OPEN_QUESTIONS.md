@@ -8,7 +8,7 @@ confirm. Each is implemented as configuration or a documented default; none is f
 | #   | Question                                                                                  | Current default                                                                                                                  | Where                                                              |
 | --- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | 1   | Exact rating question, scale anchors and counter display (Chamorro-Premuzic et al., 2009) | "How much do you like this painting?"; 1 = "Dislike very much", 4 = "Neither like nor dislike", 7 = "Like very much"; counter on | `research.config.json` → `ratingScale`                             |
-| 2   | Final 24 public-domain/CC0 artworks with consensual complexity pre-ratings                | 24 generated placeholders, `complexity: null`                                                                                    | `apps/museum/public/artworks/manifest.json`                        |
+| 2   | Final 24 public-domain/CC0 artworks with consensual complexity pre-ratings                | **Artworks decided** (approved 2026-12-10, see below); `complexity: null` until the pre-rating study                             | `apps/museum/public/artworks/manifest.json`                        |
 | 3   | Plaques (title/artist) in the walkthrough                                                 | on                                                                                                                               | `showPlaquesInWalkthrough`                                         |
 | 4   | Idle threshold                                                                            | 15,000 ms                                                                                                                        | `idleThresholdMs`                                                  |
 | 5   | Device policy for the pilot (PRD recommends desktop only)                                 | **Decided:** desktop only (`["desktop"]`); `?devices=all` allows phones in development builds                                    | `allowedDevices`                                                   |
@@ -23,9 +23,31 @@ confirm. Each is implemented as configuration or a documented default; none is f
   crates one at a time and choose how much you like each painting." Mode C: the PRD line only.
   The A/B rating instructions should be checked against the published procedure.
 
-- **Placeholder artworks show id and style.** PRD §6.4 asks for this, but it conflicts with
-  guardrail 9 if ever shown to participants. They are development-only; `validate-manifest`
-  warns while they are present.
+- **The 24 artworks (research decision 2). Decided (approved 2026-12-10):** real works replace
+  the placeholders, manifest `1.0.0`. All 24 are marked CC0 by their museum: Art Institute of
+  Chicago (`is_public_domain`, never `is_boosted`), National Gallery of Art, Washington (open
+  access) and the Cleveland Museum of Art (CC0, not `is_highlight`); no Met work was chosen.
+  Lesser-known works, chosen for a spread of visual complexity per style (a pixel edge-density
+  proxy was used only to pick them; it is not the consensual rating). Excluded: iconic works,
+  museum highlights, violent or erotic subjects, nudes, extreme formats. Still open:
+  - **`complexity` is null** for all 24 until the pre-rating study supplies consensual ratings.
+  - **Cubism row.** Core cubist paintings are not PD/CC0 at the AIC or the Met, so the row is
+    Marsden Hartley's _Provincetown_ (AIC; an American modernist painting in a cubist idiom,
+    tagged Cubism by the AIC, not a core Paris cubist; kept by the research team's decision),
+    two by Juan Gris and _The Musician_ by Louis Marcoussis (NGA), and María Blanchard's
+    _Still Life_ and Marcoussis's _Night Café_ (Cleveland). Two artists appear twice.
+  - **Renaissance row** has at most two religious works (aw_02, aw_05), by the research team's
+    request: aw_03 (Biagio d'Antonio, _Portrait of a Boy_) and aw_06 (Dosso Dossi, _The Trojans
+    Repairing Their Ships in Sicily_), both NGA, replaced two religious works.
+  - **Four images are below 2048 px** on the long edge: aw_04 (1707), aw_08 (1686), aw_09
+    (1985), aw_11 (1686); the AIC image server serves no larger size. Kept by the research
+    team's decision; never upscaled. (The fifth, aw_06, was replaced by a 2048 px image.)
+  - **Japanese row** is six woodblock prints (allowed by PRD §6.1).
+  - **NGA `sourceUrl`s** follow the NGA's object-page pattern but could not be opened from the
+    build environment; check them once.
+  - **Placeholders** remain available for development (`npm run make-placeholders -- --force`);
+    the script now refuses to overwrite the real set without `--force`. They print id and style,
+    so they must never reach participants (`validate-manifest` warns, `check-deploy` fails).
 - **Logging before consent.** Events are recorded in memory from page load (so `session_start`
   and `device_info` exist), but nothing is sent or written to `localStorage` until consent is
   given. If consent is declined, everything is discarded. Exception: when the device is not

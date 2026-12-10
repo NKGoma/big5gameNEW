@@ -1,5 +1,19 @@
 # Changelog
 
+## Tiny Museum — the 24 real artworks
+
+Research decision 2 (artworks) approved: the placeholders are replaced by 24 lesser-known works,
+6 per style, all marked CC0 by their museum (Art Institute of Chicago, National Gallery of Art,
+Cleveland Museum of Art). Manifest `1.0.0` with title, artist, year, institution, source URL and
+license for each; `complexity` stays null until the pre-rating study. WebP, long edge 2048 px
+(four AIC images are smaller: no larger size is served; never upscaled), thumbnails 512 px,
+original color profile kept, no cropping. The renaissance row has at most two religious works
+(two were swapped for secular NGA works after review). `make-placeholders` now refuses to
+overwrite a real set without `--force`. No code or behavior change: the game never shows labels
+during play; plaques in the walkthrough now show the real titles and artists.
+The museum dry-run sample (`analysis/sample_data/dryrun.ndjson`, `metrics.csv`) was regenerated
+with manifest `1.0.0`; `check-deploy` no longer reports placeholder artworks for the repository.
+
 ## Playtest fixes — Little Workshop request items
 
 - **Bug (playtest):** a person could never make the requested items. People hold a tool by its
