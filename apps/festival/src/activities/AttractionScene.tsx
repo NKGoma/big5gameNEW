@@ -12,6 +12,7 @@ import { REGULAR_COLORS, SPOT_OCCUPANTS, activityPlan, emoteAt } from "./activit
 import { ActivityArt } from "./ActivityArt.tsx";
 import type { RunStore } from "./run.ts";
 import { cue } from "../ui/audio.ts";
+import { PIECE_NAMES } from "../lantern/pieces.ts";
 
 const PLAYER_COLOR = "#3c6e8f";
 
@@ -172,6 +173,7 @@ function Spot({
 function RunPanel({ run, making, reducedMotion }: { run: RunStore; making: Making; reducedMotion: boolean }) {
   const st = useStore(run);
   const step = st.step();
+  const note = useStore(making.store, (m) => (m.pieceNote && m.pieceNote.source === st.plan.activityId ? m.pieceNote : null));
   const firstControl = useRef<HTMLButtonElement>(null);
   // keep keyboard focus on the activity when a new step needs input
   useEffect(() => {
@@ -226,6 +228,11 @@ function RunPanel({ run, making, reducedMotion }: { run: RunStore; making: Makin
               </button>
             ))}
           </div>
+        )}
+        {st.done && note && (
+          <p className="piece-note" data-testid="piece-note" data-new={note.isNew} role="status">
+            {note.isNew ? COPY.pieceGot(PIECE_NAMES[note.source]) : COPY.pieceAlready}
+          </p>
         )}
         {st.done && (
           <button

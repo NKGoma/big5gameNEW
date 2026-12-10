@@ -43,7 +43,10 @@ export async function startMaking(page: Page) {
  * treasurer's boat and for the token disclosure.
  */
 export async function endMaking(page: Page) {
-  await page.getByTestId("end-making").click();
+  await page
+    .getByTestId("end-making")
+    .click({ timeout: 2_000 })
+    .catch(() => {}); // already rung
   await page.getByTestId("disclosure").waitFor({ timeout: 20_000 });
 }
 

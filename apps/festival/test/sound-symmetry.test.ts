@@ -18,11 +18,12 @@ function files(dir: string): string[] {
 describe("sound symmetry", () => {
   const all = files(src).map((p) => ({ path: relative(src, p).replaceAll("\\", "/"), text: readFileSync(p, "utf8") }));
 
-  it("cues are played only for an activity step (any spot) and for mooring (any dock)", () => {
+  it("cues are played only for an activity step (any spot), for mooring (any dock) and for a new lantern piece (any source)", () => {
     const calls = all.flatMap((f) => [...f.text.matchAll(/\bcue\(("[a-z]+")\)/g)].map((m) => `${f.path} ${m[1]}`));
     expect(calls.sort()).toEqual([
       'activities/AttractionScene.tsx "tap"',
       'activities/AttractionScene.tsx "tap"',
+      'lantern/LanternHud.tsx "piece"',
       'map/MapView.tsx "arrive"',
     ]);
   });
@@ -32,6 +33,7 @@ describe("sound symmetry", () => {
     expect(users.sort()).toEqual([
       "activities/AttractionScene.tsx",
       "flow/FestivalFlow.tsx",
+      "lantern/LanternHud.tsx",
       "map/MapView.tsx",
       "measurement/session.ts",
       "ui/SoundToggle.tsx",
@@ -40,6 +42,14 @@ describe("sound symmetry", () => {
     const session = all.find((f) => f.path === "measurement/session.ts")!;
     expect(session.text).toMatch(/import \{ soundState \} from "\.\.\/ui\/audio\.ts";/);
     for (const f of all) if (f.path !== "ui/audio.ts") expect(f.text, f.path).not.toMatch(/AudioContext|new Audio\(/);
+  });
+
+  it("the piece chime depends only on the number of pieces (no source, spot or company in the HUD)", () => {
+    const hud = all
+      .find((f) => f.path === "lantern/LanternHud.tsx")!
+      .text.replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, ""); // code only, not comments
+    expect(hud).not.toMatch(/source|configuration|companion|isQuiet|quiet/i);
   });
 
   it("the step buttons play the tap whatever the configuration (no branch on the spot)", () => {

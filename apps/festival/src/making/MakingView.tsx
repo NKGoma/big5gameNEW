@@ -11,6 +11,8 @@ import { InvitationDialog } from "./InvitationDialog.tsx";
 import { DecisionDialog } from "./MomentDialogs.tsx";
 import type { Making } from "./store.ts";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
+import { LanternHud } from "../lantern/LanternHud.tsx";
+import { LANTERN_HEX } from "../boat/colors.ts";
 
 /**
  * Phase A on screen (Lantern Night spec §2): the canal map, an attraction scene over it when
@@ -26,6 +28,7 @@ export function MakingView({
   now,
   reducedMotion,
   debug,
+  piecesRequired,
 }: {
   making: Making;
   design: BoatDesign;
@@ -35,6 +38,7 @@ export function MakingView({
   now: () => number;
   reducedMotion: boolean;
   debug: boolean;
+  piecesRequired: number;
 }) {
   const s = making.store;
   const scene = useStore(s, (st) => st.scene);
@@ -44,6 +48,8 @@ export function MakingView({
   const daylight = useStore(s, (st) => Math.round(st.daylight() * 100) / 100);
   const decision = useStore(s, (st) => st.decision);
   const ended = useStore(s, (st) => st.ended);
+  const pieces = useStore(s, (st) => st.pieces.length + st.autoCompleted);
+  const helped = useStore(s, (st) => st.autoCompleted > 0);
 
   return (
     <main className="festival" data-testid="making" style={{ ["--daylight" as string]: daylight }}>
@@ -76,8 +82,20 @@ export function MakingView({
       {ended && (
         <p className="cargo-strip" data-testid="bell" role="status">
           {COPY.bell}
+          {helped && (
+            <span className="lantern-help" data-testid="lantern-help">
+              {" "}
+              {COPY.lanternHelp}
+            </span>
+          )}
         </p>
       )}
+      <LanternHud
+        count={pieces}
+        required={piecesRequired}
+        color={LANTERN_HEX[design.lanternColor]}
+        reducedMotion={reducedMotion}
+      />
       {companions.length > 0 && !invitation && !ended && (
         <div className="companions" data-testid="companions">
           {companions.map((c) => (
@@ -114,7 +132,7 @@ export function MakingView({
         <SoundToggle />
       </div>
       {debug && !ended && (
-        <div className="festival-overlay">
+        <div className="festival-overlay festival-overlay--above-hud">
           <button type="button" className="btn" data-testid="end-making" onClick={() => s.getState().endNow()}>
             {COPY.endMakingDebug}
           </button>

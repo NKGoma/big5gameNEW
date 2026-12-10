@@ -1,5 +1,19 @@
 # Changelog
 
+## Lantern Night R-F2 — the lantern goal
+
+- The lantern needs 4 pieces; 8 sources (six stalls, two quiet spots) each give their own piece
+  once, on completing their activity. A repeat says "You already have this piece."
+- Lantern HUD (bottom right): an empty frame that grows by the number of pieces (pieces 5–8 are
+  decorations), with the same glow and chime for every new piece, whatever the source or spot.
+- Quiet spots get real activities (a pressed lotus petal, a willow ribbon), as long as the
+  attractions' median ± 10% (test).
+- At the bell, a lantern with fewer than 4 pieces is finished by the lantern makers (one plain
+  line); `lantern_piece` and `lantern_complete {pieces, autoCompleted}` are logged.
+- Tests: pieces once per source, the same at every spot, nothing for an activity left early,
+  completion and auto-completion, quiet durations, the chime's symmetry; e2e for the HUD, the notes
+  and complete lanterns in the solo and social sessions.
+
 ## Lantern Night R-F1 — one session
 
 The Lantern Festival is now one session, Lantern Night (`docs/lantern-night-redesign.md`, saved

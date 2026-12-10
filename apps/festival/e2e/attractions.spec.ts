@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { finishEvening } from "./evening.ts";
 import { E2E_CONFIG, playMaking, startMaking } from "./making.ts";
-import { expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
+import { endMaking, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -41,4 +41,48 @@ test("F4: every attraction scene has no WCAG A/AA violations", async ({ page }, 
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations, dock).toEqual([]);
     await page.getByTestId("back-to-boat").click();
   }
+});
+
+test('R-F2: a quiet spot gives its piece once: the note, the HUD, then "You already have this piece."', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const { study } = await openFestival(page, testInfo, { config: E2E_CONFIG, debug: true });
+  await startMaking(page);
+  const hud = page.getByTestId("lantern-hud");
+  await expect(hud).toHaveAttribute("data-pieces", "0");
+  await page.getByTestId("dock-lily_pond").click();
+  await expect(page.getByTestId("scene-lily_pond")).toBeVisible({ timeout: 15_000 });
+  const playThrough = async () => {
+    for (let g = 0; g < 400; g++) {
+      await page.mouse.move(5 + (g % 7), 5);
+      if (await page.getByTestId("invitation").isVisible()) await page.getByTestId("invite-decline").click();
+      if ((await page.getByTestId("activity").getAttribute("data-done")) === "true") return;
+      const tap = page.getByTestId("step-tap");
+      const choose = page.locator('[data-testid^="step-choose-"]').first();
+      if (await tap.isVisible()) await tap.click({ timeout: 1_000 }).catch(() => {});
+      else if (await choose.isVisible()) await choose.click({ timeout: 1_000 }).catch(() => {});
+      else await page.waitForTimeout(300);
+    }
+    throw new Error("the quiet activity did not end");
+  };
+  await playThrough();
+  await expect(page.getByTestId("piece-note")).toHaveText("Lotus petal for your lantern.");
+  await expect(hud).toHaveAttribute("data-pieces", "1");
+  await expect(hud).toContainText("1 of 4 pieces");
+  expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+  await page.getByTestId("again").click();
+  await playThrough();
+  await expect(page.getByTestId("piece-note")).toHaveText("You already have this piece.");
+  await expect(hud).toHaveAttribute("data-pieces", "1");
+  await page.getByTestId("back-to-boat").click();
+  await endMaking(page);
+  await finishEvening(page);
+  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  expectCleanLog(events);
+  expect(ofType(events, "lantern_piece").map((e) => [e.payload.sourceId, e.payload.isNew])).toEqual([
+    ["lily_pond", true],
+    ["lily_pond", false],
+  ]);
+  expect(ofType(events, "lantern_complete").map((e) => e.payload)).toEqual([{ pieces: 4, autoCompleted: 3 }]);
 });

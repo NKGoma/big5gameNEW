@@ -67,6 +67,8 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
       ...payloads(ev, "activity_leave").map((p) => p.sceneId),
     ];
     expect(quiet).toContain("lily_pond");
+    // pieces only from quiet spots and solo spots
+    for (const p of payloads(ev, "lantern_piece")) expect(p.configuration).toBe("solo");
   }
   // social: every invitation accepted, a suggestion every time, group spots, a passer-by invited
   {
@@ -81,6 +83,12 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
     expect(payloads(ev, "companion_join").some((j) => j.by === "villager")).toBe(true);
   }
   for (const ev of [solo.events, social.events]) {
+    // both finish with a complete lantern (made, or finished by the lantern makers at the bell)
+    const complete = payloads(ev, "lantern_complete");
+    expect(complete).toHaveLength(1);
+    expect(complete[0]!.pieces).toBe(4);
+    const made = payloads(ev, "lantern_piece").filter((p) => p.isNew).length;
+    expect((complete[0]!.autoCompleted as number) + Math.min(made, 4)).toBe(4);
     const kinds = new Set(payloads(ev, "opportunity_encountered").map((p) => p.kind));
     for (const k of ["invitation", "group_decision"]) expect(kinds.has(k), k).toBe(true);
     expect(payloads(ev, "phase_start").map((p) => p.phase)).toEqual(["customize", "making", "treasurer", "delivery", "parade"]);

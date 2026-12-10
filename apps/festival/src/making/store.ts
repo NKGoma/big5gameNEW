@@ -9,6 +9,7 @@ import { dist, type Point } from "../canals/graph.ts";
 import { VILLAGERS, detourArrival, villagerPlace, villagersAtDock, type Detour } from "../villagers/villagers.ts";
 import { DECIDED_MS, GROUP_DECISIONS, GROUP_STAY_MS, askersFor, decisionSwapFor, groupPickFor, pairFor } from "./decisions.ts";
 import { INVITATIONS, createMomentQueue, type Moment } from "./moments.ts";
+import { missingAtBell, sourceType } from "../lantern/pieces.ts";
 
 export interface MakingDeps {
   logger: Logger;
@@ -23,7 +24,10 @@ export interface MakingDeps {
   watch: () => () => void;
   activeMsBetween: (t0: number, t1: number) => number;
   opportunities: OpportunityTracker;
-  config: Pick<FestivalConfig, "makingMs" | "timeScale" | "proximityRadius" | "activityWatchMs" | "groupDecisionWaitMs">;
+  config: Pick<
+    FestivalConfig,
+    "makingMs" | "timeScale" | "proximityRadius" | "activityWatchMs" | "groupDecisionWaitMs" | "piecesRequired"
+  >;
   seed: number;
   spotOrder: readonly Configuration[];
   buttonOrder: ButtonOrder;
@@ -69,6 +73,14 @@ export interface OpenDecision {
   destination: ActivityId | null;
 }
 
+/** The line under a finished activity: a new piece, or the one the player already has. */
+export interface PieceNote {
+  source: SceneId;
+  isNew: boolean;
+  /** Counts every completion, so the same note shown twice still animates. */
+  n: number;
+}
+
 export interface MakingState {
   /** Phase A clock (active ms × timeScale), refreshed 4 times a second for the view. */
   clockMs: number;
@@ -82,6 +94,12 @@ export interface MakingState {
   detours: Partial<Record<VillagerId, Detour>>;
   /** The treasurer's bell has rung: the boat sails there by itself (no other destination). */
   ended: boolean;
+  /** Sources of the lantern's pieces, in the order received (one piece per source; spec §2.2). */
+  pieces: SceneId[];
+  /** The note for the activity just finished. */
+  pieceNote: PieceNote | null;
+  /** Pieces the lantern makers added at the bell (spec §2.4); 0 if the lantern was complete. */
+  autoCompleted: number;
   /** Sky: 0 at the start of phase A, 1 at the bell (evening falls; no clock on screen). */
   daylight(): number;
   /** Named villagers moored at the scene's dock who can be invited now (solo, mid-activity). */
@@ -272,7 +290,12 @@ export function createMaking(deps: MakingDeps) {
     deps.timers.clearInterval(uiTimer);
     if (decisionTimer !== null) deps.timers.clearTimeout(decisionTimer); // debug end only: the queue waits otherwise
     decisionTimer = null;
+    // no failure (spec §2.4): the lantern makers add the missing pieces
+    const missing = missingAtBell(s.pieces.length, deps.config.piecesRequired);
+    if (missing > 0) logger.log("lantern_complete", { pieces: deps.config.piecesRequired, autoCompleted: missing });
     store.setState({
+      autoCompleted: missing,
+      pieceNote: null,
       ended: true,
       clockMs: deps.config.makingMs,
       scene: null,
@@ -295,6 +318,27 @@ export function createMaking(deps: MakingDeps) {
     deps.onEnd?.();
   }
 
+  /**
+   * A finished activity gives its source's piece, once (spec §2.2): the same piece, note and
+   * feedback whatever the spot or company. A repeat logs `isNew: false` and changes nothing.
+   */
+  function givePiece(source: SceneId, configuration: Configuration) {
+    const s = store.getState();
+    const known = s.pieces.indexOf(source);
+    const isNew = known < 0;
+    const pieces = isNew ? [...s.pieces, source] : s.pieces;
+    logger.log("lantern_piece", {
+      sourceId: source,
+      sourceType: sourceType(source),
+      configuration,
+      pieceIndex: isNew ? pieces.length : known + 1,
+      isNew,
+    });
+    store.setState({ pieces, pieceNote: { source, isNew, n: (s.pieceNote?.n ?? 0) + 1 } });
+    if (isNew && pieces.length === deps.config.piecesRequired)
+      logger.log("lantern_complete", { pieces: pieces.length, autoCompleted: 0 });
+  }
+
   function leaveAll(by: "player" | "villager") {
     for (const c of store.getState().companions) logger.log("companion_leave", { villagerId: c.villagerId, by });
     store.setState({ companions: [] });
@@ -311,6 +355,7 @@ export function createMaking(deps: MakingDeps) {
         activityWatchMs: deps.config.activityWatchMs,
         onBoundary: () => queue.pause(),
         onComplete: () => {
+          givePiece(dock, c);
           // companions stay for one activity (PRD §5.3), whoever invited whom
           leaveAll("villager");
           store.setState({ scene: { ...store.getState().scene! } }); // re-render the finished scene
@@ -331,6 +376,9 @@ export function createMaking(deps: MakingDeps) {
     decision: null,
     detours: {},
     ended: false,
+    pieces: [],
+    pieceNote: null,
+    autoCompleted: 0,
 
     daylight: () => Math.min(1, get().clockMs / deps.config.makingMs),
 
@@ -368,6 +416,7 @@ export function createMaking(deps: MakingDeps) {
       if (get().ended || !(isOpenActivity(dock) || isQuietDock(dock))) return;
       const prev = get().scene;
       if (prev?.dock === dock) return;
+      set({ pieceNote: null });
       if (isQuietDock(dock)) {
         // a calm scene starts right away: no spots to choose
         set({ scene: { dock, kind: "quiet", choiceN: 0, run: newRun(dock, "solo"), runN: (prev?.runN ?? 0) + 1 } });
@@ -421,6 +470,7 @@ export function createMaking(deps: MakingDeps) {
     again() {
       const scene = get().scene;
       if (!scene?.run?.getState().done) return;
+      set({ pieceNote: null });
       if (scene.kind === "quiet") set({ scene: { ...scene, run: newRun(scene.dock, "solo"), runN: scene.runN + 1 } });
       else set({ scene: { ...scene, run: null, choiceN: scene.choiceN + 1 } });
     },

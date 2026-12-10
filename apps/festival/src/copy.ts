@@ -22,6 +22,15 @@ export const COPY = {
   decisionLine: (a: string, b: string) => `${a} or ${b} next? We can't decide.`,
   /** TO VERIFY (PRD §5.3 says "Let's try the garden!"; there is no garden, so the destination is named). */
   decided: (x: string) => `Let's try the ${x}!`,
+  /** The lantern (Lantern Night spec §2). All TO VERIFY (spec §13 question 1). */
+  lanternTitle: "Your lantern",
+  lanternHint: "Every stall and quiet spot gives one lantern piece.",
+  lanternProgress: (n: number, required: number) => `${n} of ${required} pieces`,
+  lanternComplete: (n: number, required: number) =>
+    n > required ? `Complete, with ${n - required} ${n - required === 1 ? "decoration" : "decorations"}` : "Complete",
+  pieceGot: (name: string) => `${name} for your lantern.`,
+  pieceAlready: "You already have this piece.",
+  lanternHelp: "The lantern makers help you finish.",
   /** The treasurer's bell ends phase A (spec §2.4); the boat sails there by itself. TO VERIFY. */
   bell: "The treasurer's bell rings. Your boat sails to the treasurer's boat.",
   endMakingDebug: "Ring the treasurer's bell (debug)",

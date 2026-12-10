@@ -149,24 +149,17 @@ function PicnicArt(p: ArtProgress) {
   );
 }
 
-const WATCH_FILL: Record<string, string> = {
-  frogs: "#6aa84f",
-  dragonflies: "#5b8fd6",
-  fish: "#e8904c",
-  lilies: "#f3a6c8",
-  heron: "#9aa7b0",
-  reeds: "#a7a35a",
-  clouds: "#ffffff",
-  reflections: "#bfe3ef",
-};
+const PETAL_FILL: Record<string, string> = { pink: "#f7c6d9", white: "#fbf7f2", rose: "#e98aa6", pale_gold: "#f2dca0" };
+const RIBBON_FILL: Record<string, string> = { green: "#7fa66a", silver: "#c9d0d6", gold: "#e0b84f", blue: "#6d97c9" };
 
-/** Lily pond (quiet dock): petals drift, something to watch, rings on the water. */
+/** Lily pond (quiet spot): petals picked from a lotus, one dried and pressed flat (its lantern piece). */
 function LilyArt(p: ArtProgress) {
   const { passed, at } = where(p);
-  const petals = passed("petals") ? 3 : at === "petals" ? p.tapsDone : 0;
-  const what = p.choices["watch_what"];
-  const rings = (at === "ripple" && p.tapsDone > 0) || passed("ripple");
+  const picked = passed("pick") ? 3 : at === "pick" ? p.tapsDone : 0;
+  const petal = p.choices["petal"];
+  const pressing = (at === "press" && p.tapsDone > 0) || passed("press");
   const evening = at === "evening" || p.done;
+  const fill = petal ? PETAL_FILL[petal] : "#f7c6d9";
   return (
     <g>
       <rect x="0" y="0" width="320" height="170" fill={evening ? "#c9b6d8" : "#cfe8d8"} />
@@ -174,40 +167,59 @@ function LilyArt(p: ArtProgress) {
       {[60, 130, 230, 270].map((x, k) => (
         <ellipse key={x} cx={x} cy={100 + (k % 2) * 25} rx="18" ry="7" fill="#5c9a5a" />
       ))}
-      {[0, 1, 2].slice(0, petals).map((k) => (
-        <circle key={k} cx={110 + k * 45} cy={95 + (k % 2) * 12} r="5" fill="#f7c6d9" />
+      <g transform="translate(90 92)">
+        {[0, 1, 2, 3, 4].map((k) => (
+          <ellipse
+            key={k}
+            cx="0"
+            cy="-8"
+            rx="5"
+            ry="10"
+            fill="#f3a6c8"
+            transform={`rotate(${k * 72})`}
+            opacity={k < 5 - picked ? 1 : 0.15}
+          />
+        ))}
+        <circle r="4" fill="#f2d06b" />
+      </g>
+      {[0, 1, 2].slice(0, picked).map((k) => (
+        <ellipse key={k} cx={190 + k * 26} cy={70} rx="6" ry="11" fill={fill} />
       ))}
-      {what && (passed("watch_what") || at === "look") && <circle cx="200" cy="85" r="9" fill={WATCH_FILL[what]} />}
-      {rings && [14, 26, 38].map((r) => <circle key={r} cx="160" cy="115" r={r} fill="none" stroke="#e6f4f0" strokeWidth="2" />)}
+      {pressing && (
+        <g>
+          <rect x="200" y="112" width="70" height="40" rx="4" fill="#e8dcc4" stroke="#b49c74" />
+          <ellipse cx="235" cy="132" rx="9" ry="15" fill={fill} transform="rotate(90 235 132)" />
+        </g>
+      )}
     </g>
   );
 }
 
-/** Willow bend (quiet dock): branches part, something to watch, a still evening. */
+/** Willow bend (quiet spot): a willow strand snipped, braided and tied as a ribbon (its lantern piece). */
 function WillowArt(p: ArtProgress) {
   const { passed, at } = where(p);
-  const parted = passed("branches") ? 3 : at === "branches" ? p.tapsDone : 0;
-  const what = p.choices["watch_what"];
-  const rings = (at === "leaf" && p.tapsDone > 0) || passed("leaf");
+  const snipped = passed("snip") ? 3 : at === "snip" ? p.tapsDone : 0;
+  const ribbon = p.choices["ribbon"];
+  const braiding = passed("ribbon");
+  const tied = (at === "tie" && p.tapsDone > 0) || passed("tie");
   const evening = at === "evening" || p.done;
+  const fill = ribbon ? RIBBON_FILL[ribbon] : "#7fa66a";
   return (
     <g>
       <rect x="0" y="0" width="320" height="170" fill={evening ? "#d8bfa8" : "#dbeadf"} />
       <rect x="0" y="110" width="320" height="60" fill="#86b6c4" />
       {[0, 1, 2, 3, 4, 5].map((k) => (
-        <path
-          key={k}
-          d={`M${40 + k * 48 - (k < 3 ? parted * 6 : -parted * 6)} 0 q -8 60 4 120`}
-          stroke="#7fa66a"
-          strokeWidth="6"
-          fill="none"
-        />
+        <path key={k} d={`M${40 + k * 48} 0 q -8 60 4 ${k < snipped ? 80 : 120}`} stroke="#7fa66a" strokeWidth="6" fill="none" />
       ))}
-      {what && (passed("watch_what") || at === "look") && <circle cx="160" cy="70" r="10" fill={WATCH_FILL[what]} />}
-      {rings &&
-        [14, 26].map((r) => (
-          <ellipse key={r} cx="160" cy="135" rx={r * 1.6} ry={r / 2} fill="none" stroke="#e6f4f0" strokeWidth="2" />
-        ))}
+      {braiding && (
+        <path d="M140 60 q 10 15 0 30 q -10 15 0 30" stroke={fill} strokeWidth="7" fill="none" strokeLinecap="round" />
+      )}
+      {tied && (
+        <g>
+          <path d="M140 60 l -14 -10 M140 60 l 14 -10" stroke={fill} strokeWidth="6" strokeLinecap="round" />
+          <circle cx="140" cy="60" r="5" fill={fill} />
+        </g>
+      )}
     </g>
   );
 }

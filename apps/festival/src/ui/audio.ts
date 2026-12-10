@@ -3,14 +3,15 @@ import { createStore } from "zustand/vanilla";
 
 /**
  * Festival sound, synthesized with the Web Audio API (no audio files to license). One soft piece
- * of music plays the same everywhere and all day (PRD §11): it never changes with the place, the
- * company or the choices. Two plain cues, the same wherever they happen: a water "plop" when the
- * boat moors at any dock, and a soft tap for every step of every activity at every spot. Nothing
- * else makes a sound: no sound marks a social moment, a choice or a delivery (self or other).
+ * of music plays the same everywhere and all session (PRD §11): it never changes with the place, the
+ * company or the choices. Three plain cues, the same wherever they happen: a water "plop" when the
+ * boat moors at any dock, a soft tap for every step of every activity at every spot, and a chime
+ * when the lantern gets a new piece (from any source; Lantern Night spec §2.1). Nothing else makes
+ * a sound: no sound marks a social moment, a choice or a delivery (self or other).
  * Sound is not a measured behavior. Its state is a covariate (mood): logged in session_start and,
  * when the player changes it, as `sound_toggle` (from the toggle's click handler).
  */
-export type Cue = "arrive" | "tap";
+export type Cue = "arrive" | "tap" | "piece";
 
 export const soundPrefs = createStore<{ on: boolean; setOn: (on: boolean) => void }>()((set) => ({
   on: true,
@@ -83,6 +84,10 @@ export function cue(kind: Cue) {
     osc.connect(g).connect(master);
     osc.start(t);
     osc.stop(t + 0.3);
+  } else if (kind === "piece") {
+    // a small two-note chime (D5, A5), the same for every piece
+    tone(ac, { at: t, freq: 587.33, dur: 0.5, gain: 0.05, attack: 0.01 });
+    tone(ac, { at: t + 0.12, freq: 880, dur: 0.7, gain: 0.045, attack: 0.01 });
   } else {
     tone(ac, { at: t, freq: 660, dur: 0.12, gain: 0.04, type: "triangle", attack: 0.004 });
   }

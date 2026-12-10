@@ -1,7 +1,7 @@
 import { CONFIGURATIONS, type ActivityId } from "@little-worlds/schema";
 import { describe, expect, it } from "vitest";
 import { startedSession } from "../../test/fixtures.ts";
-import { ACTIVITY_DEFS, EMOTES, SPOT_OCCUPANTS, activityPlan, emoteAt } from "./activities.ts";
+import { ACTIVITY_DEFS, EMOTES, QUIET_DEFS, SPOT_OCCUPANTS, activityPlan, emoteAt } from "./activities.ts";
 import { createRun, type RunStore } from "./run.ts";
 
 /** Plays a run to the end the same way whatever the spot: every tap, the first option, every scene watched. */
@@ -98,5 +98,28 @@ describe("matched configurations (PRD §5.2, guardrail D1 1)", () => {
     playThrough(run, (ms) => time.advance(ms));
     const done = events().find((e) => e.type === "activity_complete")!;
     expect(done.payload).toMatchObject({ configuration: "group", switched: true });
+  });
+});
+
+describe("quiet spots are a real activity of the same length (Lantern Night spec §2.2, guardrail LN 3)", () => {
+  const median = (xs: number[]) => {
+    const s = [...xs].sort((a, b) => a - b);
+    const m = s.length / 2;
+    return s.length % 2 ? s[Math.floor(m)]! : (s[m - 1]! + s[m]!) / 2;
+  };
+  for (const watchMs of [5_000, 30_000, 60_000])
+    it(`each lasts the attractions' median ± 10% (closing scene ${watchMs / 1000} s)`, () => {
+      const m = median(ACTIVITY_DEFS.map((a) => activityPlan(a.id, "solo", watchMs).nominalMs));
+      for (const q of QUIET_DEFS) {
+        const ms = activityPlan(q.id, "solo", watchMs).nominalMs;
+        expect(ms, q.id).toBeGreaterThanOrEqual(m * 0.9);
+        expect(ms, q.id).toBeLessThanOrEqual(m * 1.1);
+      }
+    });
+  it("each has taps, a choice and watching, like the attractions", () => {
+    for (const q of QUIET_DEFS) {
+      const kinds = new Set(q.steps.map((s) => s.kind));
+      expect([...kinds].sort(), q.id).toEqual(["choose", "tap", "watch"]);
+    }
   });
 });

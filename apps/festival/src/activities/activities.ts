@@ -157,55 +157,56 @@ export const ACTIVITY_DEFS: readonly (ActivityDef & { id: ActivityId })[] = [
 ];
 
 /**
- * The quiet docks' calm scenes (PRD §4.2–4.3): as pretty and as long-lasting as the attractions,
- * built the same way (a few taps, a choice, short scenes, the closing watch scene), no spots.
+ * The quiet spots' activities (Lantern Night spec §2.2; PRD §4.2–4.3): solo only, no spots, a
+ * real activity that gives a piece, built like the attractions (a few taps, a choice, short scenes,
+ * the closing watch scene) and as long as the attractions' median ± 10% (activities.test.ts).
  */
 export const QUIET_DEFS: readonly (ActivityDef & { id: QuietDockId })[] = [
   {
     id: "lily_pond",
     steps: [
-      { kind: "tap", id: "petals", label: "Float a petal", taps: 3 },
+      { kind: "tap", id: "pick", label: "Pick a lotus petal", taps: 3 },
       { kind: "watch", id: "drift", ms: 8_000 },
       {
         kind: "choose",
-        id: "watch_what",
-        label: "Watch",
+        id: "petal",
+        label: "Petal",
         options: [
-          { id: "frogs", label: "Frogs" },
-          { id: "dragonflies", label: "Dragonflies" },
-          { id: "fish", label: "Fish" },
-          { id: "lilies", label: "Lilies" },
+          { id: "pink", label: "Pink" },
+          { id: "white", label: "White" },
+          { id: "rose", label: "Rose" },
+          { id: "pale_gold", label: "Pale gold" },
         ],
       },
-      { kind: "watch", id: "look", ms: 15_000 },
-      { kind: "tap", id: "ripple", label: "Touch the water", taps: 2 },
-      { kind: "watch", id: "rings", ms: 4_000 },
+      { kind: "watch", id: "dry", ms: 15_000 },
+      { kind: "tap", id: "press", label: "Press the petal", taps: 2 },
+      { kind: "watch", id: "pressed", ms: 4_000 },
       { kind: "watch", id: "evening", ms: 30_000, linger: true },
     ],
-    outcome: "a quiet while by the lily pond",
+    outcome: "a pressed lotus petal",
   },
   {
     id: "willow_bend",
     steps: [
-      { kind: "tap", id: "branches", label: "Part the branches", taps: 3 },
+      { kind: "tap", id: "snip", label: "Snip a willow strand", taps: 3 },
       { kind: "watch", id: "sway", ms: 8_000 },
       {
         kind: "choose",
-        id: "watch_what",
-        label: "Watch",
+        id: "ribbon",
+        label: "Ribbon",
         options: [
-          { id: "heron", label: "The heron" },
-          { id: "reeds", label: "The reeds" },
-          { id: "clouds", label: "The clouds" },
-          { id: "reflections", label: "Reflections" },
+          { id: "green", label: "Green" },
+          { id: "silver", label: "Silver" },
+          { id: "gold", label: "Gold" },
+          { id: "blue", label: "Blue" },
         ],
       },
-      { kind: "watch", id: "look", ms: 15_000 },
-      { kind: "tap", id: "leaf", label: "Drop a leaf", taps: 2 },
-      { kind: "watch", id: "float", ms: 4_000 },
+      { kind: "watch", id: "braid", ms: 15_000 },
+      { kind: "tap", id: "tie", label: "Tie the ribbon", taps: 2 },
+      { kind: "watch", id: "tied", ms: 4_000 },
       { kind: "watch", id: "evening", ms: 30_000, linger: true },
     ],
-    outcome: "a quiet while under the willow",
+    outcome: "a willow ribbon",
   },
 ];
 

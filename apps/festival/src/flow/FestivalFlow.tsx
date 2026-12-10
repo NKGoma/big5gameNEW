@@ -174,6 +174,7 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           now={() => session.now()}
           reducedMotion={prefersReducedMotion()}
           debug={debug}
+          piecesRequired={config.piecesRequired}
         />
       );
     case "disclosure":
