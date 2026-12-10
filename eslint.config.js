@@ -15,7 +15,7 @@ const noMathRandom = {
 };
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "test-results/**", "playwright-report/**", "server/data/**", "analysis/**"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "_site/**", "test-results/**", "playwright-report/**", "server/data/**", "analysis/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
