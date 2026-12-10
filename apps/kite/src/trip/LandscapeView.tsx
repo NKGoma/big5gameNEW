@@ -8,10 +8,11 @@ import { KEY_STEP, START_POINT, clampSky, type SkyPoint } from "../flight/flight
 import { AlbumButton, AlbumPages, Polaroid } from "../camera/AlbumView.tsx";
 import { wondersDone } from "../camera/album.ts";
 import { bestInFrame } from "../camera/camera.ts";
-import { WONDERS, WONDER_COUNT, subjectName, subjectsOf } from "../camera/subjects.ts";
+import { WONDERS, WONDER_COUNT, subjectName, subjectsOf, wondersOf } from "../camera/subjects.ts";
 import { drawScene, SKY_SHARE } from "../landscape/drawScene.ts";
 import { PixiStage } from "./PixiStage.tsx";
 import { createFramer } from "./sceneFrame.ts";
+import { fillWonder } from "../camera/targeting.ts";
 import type { Trip } from "./trip.ts";
 import { WeatherVane } from "./WeatherVane.tsx";
 import { Dialog } from "@little-worlds/ui-kit";
@@ -92,7 +93,10 @@ export function LandscapeView({
     });
 
   const t = s.clock.elapsed();
-  const caption = weatherState.caption && weatherState.caption.until > t ? text(weatherState.caption.textId) : null;
+  const caption =
+    weatherState.caption && weatherState.caption.until > t
+      ? fillWonder(text(weatherState.caption.textId), weatherState.target)
+      : null;
   const resting = weatherState.interruption !== null;
   const gliding = flightState.glide !== null;
 
@@ -230,6 +234,11 @@ export function LandscapeView({
         </p>
       </nav>
 
+      {s.timeUp && !s.travelReady && s.stage === "fly" && (
+        <div className="travel travel--overtime" data-testid="overtime">
+          <p className="travel-hint">{COPY.overtime(wondersOf(s.landscape).filter((w) => !albumState.photos[w.id]).length)}</p>
+        </div>
+      )}
       {s.travelReady && s.stage === "fly" && (
         <div className="travel" data-testid="travel">
           <p className="travel-hint">{COPY.travelHint[s.landscape]}</p>

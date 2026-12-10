@@ -1,4 +1,13 @@
-import type { CuePresentation, KiteOutcome, Landscape, SequenceEvent, SequenceFile, SequenceId } from "@little-worlds/schema";
+import type {
+  CuePresentation,
+  KiteOutcome,
+  Landscape,
+  SequenceEvent,
+  SequenceFile,
+  SequenceId,
+  WonderId,
+} from "@little-worlds/schema";
+import { wondersOf } from "../camera/subjects.ts";
 
 export type CueVisual = CuePresentation["visual"];
 import type { Logger, OpportunityTracker } from "@little-worlds/measurement";
@@ -33,10 +42,12 @@ export interface WeatherState {
   caption: { textId: string; until: number } | null;
   /** The cue's visible change (clouds or mist), from the cue to the resolution. */
   cue: { eventId: string; visual: CueVisual; size: number; fadeInMs: number; since: number } | null;
-  /** A pleasant change in the sky after a resolution, until the clock time given. */
-  glow: { until: number } | null;
-  /** The kite hangs (string tangled or wind paused). */
-  interruption: { eventId: string; announced: boolean; since: number; until: number } | null;
+  /** A pleasant change after a resolution (golden light, on the target wonder too), until the clock time given. */
+  glow: { until: number; target: WonderId } | null;
+  /** The kite hangs (string tangled or wind paused); a soft mist covers the event's target wonder. */
+  interruption: { eventId: string; announced: boolean; since: number; until: number; target: WonderId } | null;
+  /** The wonder the current (or last) event is about: captions and card lines name it (photo journey spec §5.1). */
+  target: WonderId | null;
   /** The analysis window the landscape is in now (photo snaps log it as `windowContext`). */
   window: { eventId: string; window: "baseline" | "cue" | "interruption" | "recovery" } | null;
   /** Every window of this landscape has ended. */
@@ -57,6 +68,10 @@ export interface WeatherDeps {
   timers: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(h: unknown): void };
   /** A recovery window ended (version B shows a check-in here). */
   onRecoveryEnd?: (eventId: string) => void;
+  /** The event's target wonder, chosen when the event begins (photo journey spec §5.1). */
+  target?: () => { target: WonderId; targetPhotographed: boolean };
+  /** Whether a wonder is in the album now (logged at an announced interruption's start). */
+  photographed?: (id: string) => boolean;
 }
 
 export const MAX_EVENT_DELAY_MS = 10_000;
@@ -77,6 +92,7 @@ export function createWeather(deps: WeatherDeps) {
     cue: null,
     glow: null,
     interruption: null,
+    target: null,
     window: null,
     done: events.length === 0,
   }));
@@ -120,11 +136,12 @@ export function createWeather(deps: WeatherDeps) {
     });
   };
 
-  const interrupt = (e: SequenceEvent, from: number, announced: boolean, delayMs: number) => {
+  const interrupt = (e: SequenceEvent, from: number, announced: boolean, delayMs: number, target: WonderId) => {
     flushInputs(e.eventId);
-    logger.log("interruption_start", { eventId: e.eventId, announced, delayMs });
+    const targetPhotographed = deps.photographed?.(target) ?? false;
+    logger.log("interruption_start", { eventId: e.eventId, announced, delayMs, target, targetPhotographed });
     mark(e.eventId, "interruption", "start");
-    set({ interruption: { eventId: e.eventId, announced, since: from, until: from + config.interruptionMs } });
+    set({ interruption: { eventId: e.eventId, announced, since: from, until: from + config.interruptionMs, target } });
     at(from + config.interruptionMs, () => {
       flushInputs(e.eventId);
       set({ interruption: null, ...(e.endCard ? { card: e.endCard } : {}) });
@@ -141,11 +158,24 @@ export function createWeather(deps: WeatherDeps) {
       kind: "weather_event",
       context: { type: e.type, landscape, sequence: seqId },
     });
+    const { target, targetPhotographed } = deps.target?.() ?? {
+      target: wondersOf(landscape)[0]!.id as WonderId,
+      targetPhotographed: false,
+    };
+    set({ target });
     if (e.type === "BI") {
-      interrupt(e, t, false, delayMs);
+      interrupt(e, t, false, delayMs, target);
       return;
     }
-    logger.log("event_cue", { eventId: e.eventId, type: e.type, landscape, sequence: seqId, delayMs });
+    logger.log("event_cue", {
+      eventId: e.eventId,
+      type: e.type,
+      landscape,
+      sequence: seqId,
+      delayMs,
+      target,
+      targetPhotographed,
+    });
     mark(e.eventId, "cue", "start");
     set({
       cue: { eventId: e.eventId, visual: pres.visual, size: pres.size, fadeInMs: pres.fadeInMs, since: t },
@@ -159,10 +189,10 @@ export function createWeather(deps: WeatherDeps) {
       set({
         cue: null,
         ...(e.resolveCard ? { card: e.resolveCard } : {}),
-        ...(outcome === "pleasant" ? { glow: { until: t + config.resolutionMs + GLOW_MS } } : {}),
+        ...(outcome === "pleasant" ? { glow: { until: t + config.resolutionMs + GLOW_MS, target } } : {}),
       });
       caption(e.resolveText);
-      if (outcome === "interruption") interrupt(e, t + config.resolutionMs, true, 0);
+      if (outcome === "interruption") interrupt(e, t + config.resolutionMs, true, 0, target);
       else recovery(e, t + config.resolutionMs);
     });
   };

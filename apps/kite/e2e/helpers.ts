@@ -101,13 +101,21 @@ async function missingWonders(page: Page): Promise<string[]> {
  * was taken (the Snap button glowed and the shot counter went up).
  */
 export async function photograph(page: Page, subjectId: string, input: "mouse" | "keyboard" = "mouse"): Promise<boolean> {
+  const shots = Number(await page.getByTestId("album").getAttribute("data-shots"));
+  if (!(await frame(page, subjectId, input))) return false;
+  if (input === "keyboard") await page.keyboard.press("s");
+  else await page.getByTestId("snap").click();
+  return Number(await page.getByTestId("album").getAttribute("data-shots")) > shots;
+}
+
+/** Brings a wonder into the viewfinder (its viewpoint, then the kite); true once Snap would take it. */
+export async function frame(page: Page, subjectId: string, input: "mouse" | "keyboard" = "mouse"): Promise<boolean> {
   const subject = WONDERS.find((w) => w.id === subjectId);
   if (!subject) throw new Error(`unknown subject ${subjectId}`);
   const aim = aimFor(subject)!;
   const sky = page.getByTestId("sky");
   // between landscapes the sky ignores clicks: wait until the next landscape is there
   await expect(page.getByTestId("traveling")).toHaveCount(0, { timeout: 20_000 });
-  const shots = Number(await page.getByTestId("album").getAttribute("data-shots"));
   const vp = page.getByTestId(`viewpoint-${aim.viewpoint}`);
   if ((await vp.getAttribute("aria-pressed")) !== "true") {
     if (input === "keyboard") {
@@ -133,7 +141,7 @@ export async function photograph(page: Page, subjectId: string, input: "mouse" |
   }
   // wait for the glide and the pan to end: Snap glows when this subject is in the frame (the last
   // one photographed can still be in it as the kite sets off)
-  const ready = await page
+  return page
     .getByTestId("snap")
     .and(page.locator(`[data-subject="${subjectId}"]`))
     .waitFor({ timeout: 8_000 })
@@ -141,10 +149,6 @@ export async function photograph(page: Page, subjectId: string, input: "mouse" |
       () => true,
       () => false,
     );
-  if (!ready) return false;
-  if (input === "keyboard") await page.keyboard.press("s");
-  else await page.getByTestId("snap").click();
-  return Number(await page.getByTestId("album").getAttribute("data-shots")) > shots;
 }
 
 /** Plays from the meadow to grandma's postcard (Finish), or until Stop; returns what was seen. */

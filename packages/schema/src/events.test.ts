@@ -176,9 +176,18 @@ describe("wind traveller payloads (PRD §10)", () => {
     expect(K("phase_enter", { phase: "postcard" })).toBe(true);
     expect(K("weather_card_open", { textId: "card_meadow" })).toBe(true);
     expect(K("weather_card_close", { textId: "card_meadow", openMs: 2400 })).toBe(true);
-    expect(K("event_cue", { eventId: "e01", type: "SU", landscape: "meadow", sequence: "S1", delayMs: 0 })).toBe(true);
+    const aim = { target: "lighthouse", targetPhotographed: false };
+    expect(K("event_cue", { eventId: "e01", type: "SU", landscape: "meadow", sequence: "S1", delayMs: 0, ...aim })).toBe(true);
+    // photo journey R-K2: every event names its target wonder
+    expect(K("event_cue", { eventId: "e01", type: "SU", landscape: "meadow", sequence: "S1", delayMs: 0 })).toBe(false);
+    expect(
+      K("event_cue", { eventId: "e01", type: "SU", landscape: "meadow", sequence: "S1", delayMs: 0, ...aim, target: "dog" }),
+    ).toBe(false);
+    expect(K("landscape_overtime", { landscape: "coast", overtimeMs: 12_000, missing: 1 })).toBe(true);
+    expect(K("landscape_overtime", { landscape: "coast", overtimeMs: 0, missing: 3 })).toBe(false);
     expect(K("event_resolve", { eventId: "e01", outcome: "calm" })).toBe(true);
-    expect(K("interruption_start", { eventId: "e08", announced: false, delayMs: 0 })).toBe(true);
+    expect(K("interruption_start", { eventId: "e08", announced: false, delayMs: 0, ...aim })).toBe(true);
+    expect(K("interruption_start", { eventId: "e08", announced: false, delayMs: 0 })).toBe(false);
     expect(K("interruption_end", { eventId: "e08", announced: false })).toBe(true);
     expect(K("interruption_input", { eventId: "e08", count: 3 })).toBe(true);
     expect(K("window_mark", { eventId: "e08", window: "recovery", edge: "end" })).toBe(true);

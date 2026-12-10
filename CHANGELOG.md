@@ -1,5 +1,31 @@
 # Changelog
 
+## Wind Traveller: Photo Journey R-K2 — wonders as the weather's targets, mist, overtime
+
+- Every weather event is about one wonder (spec §5.1): the landscape's wonder not yet photographed
+  if there is one; otherwise the one nearest the camera (among the missing ones when both are
+  missing). Chosen when the event begins, from the album and the camera only.
+- Captions and weather-card lines name it: "Clouds are drifting toward the lighthouse. The light
+  might change for a moment." (NU) and "Mist is gathering near the lighthouse. It might hide it for
+  a moment." (SU); "Lighthouse: mist gathering." on the card. NU and SU templates match within two
+  words with the longest name filled in (a test checks). **Flag:** the spec's own NU line ("…The
+  light might change.") is three words shorter than its SU line, beyond its ±2 rule; "for a moment"
+  was added to the NU line (OPEN_QUESTIONS). The retest sequences R1/R2 have their own templates;
+  the captions they replace are removed from `weather-events.json`.
+- A pleasant NU resolution lays golden light on the target. During any interruption a soft mist
+  covers the target for exactly `interruptionMs`: Snap does nothing on it (the press is logged as
+  `covered: true`), and the mist lifts as the wind comes back.
+- Overtime (spec §6): no event comes after a landscape's time is up; "Travel on" appears only once
+  its two wonders are in the album. Until then a gentle line says "One more wonder to photograph
+  here." (or "Two more wonders…"), with no time limit. `landscape_overtime {landscape, overtimeMs,
+missing}` is logged once per landscape (0 and 0 when both were already in).
+- Events (`packages/schema`): `event_cue` and `interruption_start` gain `target` and
+  `targetPhotographed`; new `landscape_overtime`.
+- Tests: targeting (pure function and whole trips: a waiting bot always gets missing targets, a
+  snap-at-once bot photographed ones), mist on exactly the target for exactly the interruption,
+  overtime (late, at once, never), template lengths; e2e: whole sessions per version and sequence,
+  Snap does nothing on the mist, the overtime line.
+
 ## Wind Traveller: Photo Journey R-K1 — the camera, the album, the postcard
 
 - Story intro: "Your grandmother flew kites on this island as a girl. She'd love photos of its six

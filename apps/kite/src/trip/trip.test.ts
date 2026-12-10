@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { startedSession } from "../../test/fixtures.ts";
 import { sequence } from "../data.ts";
 import { createTrip, TRAVEL_MS, type Trip } from "./trip.ts";
+import { aimFor, bestInFrame } from "../camera/camera.ts";
+import { WONDERS, subjectsOf, wondersOf } from "../camera/subjects.ts";
 
 interface Policy {
   version?: KiteVersion;
@@ -19,6 +21,21 @@ interface Policy {
   each?: (sec: number, trip: Trip, input: () => void) => void;
   /** Input every second (stays active). */
   input?: boolean;
+  /** The two wonders of each landscape: at once (default), once the time is up, or never. */
+  photos?: "immediately" | "late" | "never";
+}
+
+/** One step toward photographing a wonder: the viewpoint, then the kite, then Snap. */
+function shootStep(trip: Trip, id: string, now: number) {
+  const w = WONDERS.find((x) => x.id === id)!;
+  const aim = aimFor(w)!;
+  const s = trip.store.getState();
+  const f = s.flight.getState();
+  if (f.moving || f.glide) return;
+  if (f.viewpoint !== aim.viewpoint) return s.flight.moveTo(aim.viewpoint);
+  const framed = bestInFrame(subjectsOf(s.landscape), f.position(now), f.viewAt(now), trip.hidden());
+  if (framed?.subject.id === id) return trip.snap();
+  s.flight.target(aim.kite);
 }
 
 /** Plays a whole trip in 1 s steps; travels on as soon as it may. */
@@ -79,6 +96,14 @@ function play(p: Policy = {}) {
       trip.travelOn();
       continue;
     }
+    const photos = p.photos ?? "immediately";
+    if (s.stage === "fly" && photos !== "never" && (photos === "immediately" || s.timeUp)) {
+      const missing = wondersOf(s.landscape).find((w) => !trip.album.store.getState().photos[w.id]);
+      if (missing) {
+        shootStep(trip, missing.id, session.now());
+        continue;
+      }
+    }
     if (s.stage === "fly" && p.clickEvery && sec % p.clickEvery === 0) s.flight.target({ x: 0.2 + (sec % 7) / 10, y: 0.3 });
     if (s.stage === "fly" && p.checkEvery && sec % p.checkEvery === 0) {
       session.logger.log("weather_card_open", { textId: s.weather.store.getState().card });
@@ -89,7 +114,7 @@ function play(p: Policy = {}) {
   const all = events() as AnyGameEvent[];
   const of = <T extends AnyGameEvent["type"]>(type: T) =>
     all.filter((e) => e.type === type) as Extract<AnyGameEvent, { type: T }>[];
-  return { done, all, of, card, session };
+  return { done, all, of, card, session, trip };
 }
 
 const windowAt = (r: ReturnType<typeof play>, eventId: string, window: string, edge: string) =>
@@ -148,7 +173,11 @@ describe("a whole trip", () => {
     const strip = (r: ReturnType<typeof play>) =>
       r.all
         .filter((e) => ["event_cue", "event_resolve", "interruption_start", "interruption_end", "window_mark"].includes(e.type))
-        .map((e) => `${e.t} ${e.type} ${JSON.stringify(e.payload)}`);
+        // the target follows the player's camera and album (spec §5.1); the schedule must not
+        .map((e) => {
+          const { target: _t, targetPhotographed: _p, ...rest } = e.payload as Record<string, unknown>;
+          return `${e.t} ${e.type} ${JSON.stringify(rest)}`;
+        });
     const constant = play({ seq: "S2", checkEvery: 1, clickEvery: 1 });
     const never = play({ seq: "S2" });
     expect(strip(constant)).toEqual(strip(never));
@@ -265,5 +294,78 @@ describe("version B check-ins (PRD §7, guardrail 5)", () => {
   it("version A never shows a check-in", () => {
     const r = play({ seq: "S2", version: "A", checkinMs: 1_000 });
     expect(r.of("checkin_shown")).toHaveLength(0);
+  });
+});
+
+describe("the photo journey's events (photo journey spec §5–6)", () => {
+  it("every event targets a wonder of its landscape; an unphotographed one while there is one", () => {
+    const r = play({ seq: "S1", photos: "late" });
+    expect(r.done).toBe(true);
+    const cues = r.of("event_cue");
+    expect(cues).toHaveLength(8);
+    for (const c of cues) {
+      expect(wondersOf(c.payload.landscape).map((w) => w.id)).toContain(c.payload.target);
+      // the late bot photographs nothing before the time is up: every target is still missing
+      expect(c.payload.targetPhotographed).toBe(false);
+    }
+    for (const i of r.of("interruption_start")) expect(i.payload.targetPhotographed).toBe(false);
+  });
+
+  it("a bot that photographs at once gets targets already in the album", () => {
+    const r = play({ seq: "S1", photos: "immediately" });
+    expect(r.of("event_cue").every((c) => c.payload.targetPhotographed)).toBe(true);
+  });
+
+  it("during an interruption, and only then, a mist covers exactly its target (Snap cannot take it)", () => {
+    const seen: { int: string | null; target: string | null; hidden: string[] }[] = [];
+    const r = play({
+      seq: "S2",
+      photos: "late",
+      each: (_sec, trip) => {
+        const i = trip.store.getState().weather.store.getState().interruption;
+        seen.push({ int: i?.eventId ?? null, target: i?.target ?? null, hidden: [...trip.hidden()] });
+      },
+    });
+    const starts = r.of("interruption_start");
+    expect(starts).toHaveLength(4);
+    for (const s of starts) {
+      const end = r.of("interruption_end").find((e) => e.payload.eventId === s.payload.eventId)!;
+      expect(end.t - s.t).toBe(r.session.config.interruptionMs);
+      const during = seen.filter((x) => x.int === s.payload.eventId);
+      expect(during.length).toBeGreaterThanOrEqual(7);
+      for (const x of during) expect(x.hidden).toEqual([s.payload.target]);
+    }
+    for (const x of seen.filter((x) => x.int === null)) expect(x.hidden).toEqual([]);
+  });
+
+  it("overtime: no travel until both wonders are in the album; then one landscape_overtime per landscape", () => {
+    const late = play({ seq: "S1", photos: "late" });
+    expect(late.done).toBe(true);
+    const over = late.of("landscape_overtime");
+    expect(over.map((e) => e.payload.landscape)).toEqual(["meadow", "coast", "summit"]);
+    for (const o of over) {
+      expect(o.payload.missing).toBe(2);
+      expect(o.payload.overtimeMs).toBeGreaterThan(0);
+    }
+    const early = play({ seq: "S1", photos: "immediately" });
+    expect(early.of("landscape_overtime").map((e) => [e.payload.missing, e.payload.overtimeMs])).toEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    // the same schedule for both: no event comes after the time is up, and photos never change it
+    const strip = (r: ReturnType<typeof play>) =>
+      r.of("window_mark").map((e) => `${e.payload.eventId} ${e.payload.window} ${e.payload.edge}`);
+    expect(strip(late)).toEqual(strip(early));
+  });
+
+  it("a bot that never photographs never travels on (and is never pushed: no event after the time is up)", () => {
+    const r = play({ seq: "S1", photos: "never" });
+    expect(r.done).toBe(false);
+    expect(r.of("landscape_leave")).toHaveLength(0);
+    // only the meadow's events, all of them, and nothing after its time
+    expect(r.of("event_cue").every((e) => e.payload.landscape === "meadow")).toBe(true);
+    expect(r.of("opportunity_encountered")).toHaveLength(3);
+    expect(r.trip.store.getState().timeUp).toMatchObject({ missing: 2 });
   });
 });

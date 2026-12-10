@@ -47,6 +47,9 @@ export const COPY = {
     summit: "The light is turning to evening.",
   } as Record<Landscape, string>,
   travelOn: "Travel on",
+  // the landscape's time is up but a wonder is still missing (photo journey spec §6; TO VERIFY)
+  overtime: (missing: number) =>
+    missing === 1 ? "One more wonder to photograph here." : `${missing === 2 ? "Two" : missing} more wonders to photograph here.`,
   traveling: (to: string) => `Traveling to the ${to.toLowerCase()}…`,
   // the ending: the album is sent, and grandma's postcard (photo journey spec §2; TO VERIFY)
   albumSent: "You send the album to your grandmother.",

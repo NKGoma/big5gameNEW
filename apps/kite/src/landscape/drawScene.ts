@@ -29,6 +29,8 @@ export interface SceneDeps {
     framed: boolean;
     /** Subjects under a soft mist (the interruption's target; photo journey spec §5.2): 0..1 each. */
     covered: Readonly<Record<string, number>>;
+    /** Golden light on a wonder after a pleasant resolution (its target), 0..1. */
+    spotlight: { id: string; amount: number } | null;
   };
 }
 
@@ -49,10 +51,11 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
   const string = new Graphics();
   const subjects = new Container();
   const veil = new Graphics();
+  const light = new Graphics();
   const finder = new Graphics();
   const kite = new Container();
   const flyer = new Graphics();
-  app.stage.addChild(sky, glow, ambient, bank, mist, ground, subjects, veil, finder, string, kite, flyer);
+  app.stage.addChild(sky, glow, ambient, bank, mist, ground, subjects, light, veil, finder, string, kite, flyer);
 
   // ambient clouds: three soft ones, always the same
   const puffs = [0.18, 0.55, 0.82].map((x, k) => {
@@ -97,8 +100,16 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
     for (const l of layers) l.g.x = -(f.view - 1) * w * PARALLAX * l.depth;
     // the subjects stand on their layers and move with them (camera.ts uses the same shift)
     veil.clear();
+    light.clear();
     for (const d of drawn) {
       d.g.x = -(f.view - 1) * w * PARALLAX * d.s.depth;
+      if (f.spotlight && f.spotlight.id === d.s.id) {
+        const bx = (d.s.x - (f.view - 1) * PARALLAX * d.s.depth) * w;
+        const pad = 0.02 * w;
+        light
+          .roundRect(bx - pad, d.s.y * h - pad, d.s.w * w + 2 * pad, d.s.h * h + 2 * pad, pad)
+          .fill({ color: 0xffc46b, alpha: 0.28 * f.spotlight.amount });
+      }
       const c = f.covered[d.s.id] ?? 0;
       if (c > 0) {
         const bx = (d.s.x - (f.view - 1) * PARALLAX * d.s.depth) * w;

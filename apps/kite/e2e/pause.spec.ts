@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { WCAG, expectCleanLog, ofType, openKite, photograph, startTrip, waitForServerEvent } from "./helpers.ts";
+import { WCAG, expectCleanLog, frame, ofType, openKite, photograph, startTrip, waitForServerEvent } from "./helpers.ts";
 
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
 
@@ -55,7 +55,8 @@ const phases: [string, (page: Page) => Promise<void>][] = [
         ["stone_arch", "mountain_lake"],
       ]) {
         await expect(page.getByTestId("sky")).toBeVisible();
-        for (const id of pair) expect(await photograph(page, id)).toBe(true);
+        // an interruption can hide the wonder (or hold the kite) for a moment: try again, as a player would
+        for (const id of pair) await expect.poll(() => photograph(page, id), { timeout: 60_000 }).toBe(true);
         await page.getByTestId("debug-skip").click();
         await page.getByTestId("travel-on").click();
       }
@@ -127,6 +128,9 @@ test("the viewfinder, Snap, the polaroid and the album pass axe; S snaps; the al
   await expect(page.getByTestId("polaroid")).toBeVisible();
   await expect(page.getByTestId("snap-status")).toHaveText("A photo of the old windmill is in the album.");
   await expect(page.getByTestId("album")).toHaveText(/Wonders 1\/6/);
+  // the polaroid is decorative (aria-hidden; the line above is announced) and fades as it develops
+  // and flies into the album: check the page once it has landed
+  await expect(page.getByTestId("polaroid")).toHaveCount(0, { timeout: 5_000 });
   await axe(page);
   await page.getByTestId("album").click();
   await expect(page.getByTestId("album-dialog")).toBeVisible();
@@ -162,4 +166,60 @@ test("design and check-in screens pass axe; the kite design is logged once", asy
   const events = await waitForServerEvent(study, (e) => e.type === "checkin_response");
   expect(ofType(events, "kite_design")[0]!.payload.shape).toBe("bird");
   expect(ofType(events, "checkin_response")[0]!.payload).toMatchObject({ at: "start", worry: 1, irritation: 3, skipped: false });
+});
+
+test("R-K2: the mist covers the event's target and Snap does nothing on it; no travel until both wonders are in", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  // S2 starts with an unannounced interruption 35 s into the meadow (8.75 s at 4x); the meadow's
+  // time is up after its last window (361 s: about 90 s at 4x)
+  const { study } = await openKite(page, testInfo, { version: "A", sequence: "S2", speed: 4 });
+  await startTrip(page);
+  await expect(page.getByTestId("sky")).toBeVisible();
+  // the windmill in the frame, not photographed: the interruption's target is the nearest missing wonder
+  expect(await frame(page, "windmill")).toBe(true);
+  await expect(page.getByTestId("wind-back")).toBeVisible({ timeout: 15_000 });
+  const snap = page.getByTestId("snap");
+  await expect(snap).toHaveAttribute("data-ready", "false");
+  await page.keyboard.press("s");
+  await expect(page.getByTestId("wind-back")).toHaveCount(0, { timeout: 15_000 });
+  // the mist lifts with the wind: the windmill can be taken again
+  await expect(snap).toHaveAttribute("data-subject", "windmill");
+  let events = await waitForServerEvent(study, (e) => e.type === "interruption_end");
+  const start = ofType(events, "interruption_start")[0]!;
+  expect(start.payload).toMatchObject({ announced: false, target: "windmill", targetPhotographed: false });
+  const covered = ofType(events, "photo_snap");
+  expect(covered.map((e) => [e.payload.subjectId, e.payload.subjectType, e.payload.covered])).toEqual([
+    ["windmill", "none", true],
+  ]);
+  expect(covered[0]!.payload.windowContext).toBe("interruption");
+
+  // overtime: a gentle line, no Travel on, until both wonders are in the album
+  // the landscape clock counts active time only: stay active (pointer moves) until the time is up
+  const box = (await page.getByTestId("sky").boundingBox())!;
+  for (let k = 0; k < 60 && !(await page.getByTestId("overtime").isVisible()); k++) {
+    await page.mouse.move(box.x + box.width * (0.3 + 0.02 * (k % 5)), box.y + box.height * 0.9);
+    await page.waitForTimeout(2_500);
+  }
+  await expect(page.getByTestId("overtime")).toHaveText("Two more wonders to photograph here.");
+  await expect(page.getByTestId("travel")).toHaveCount(0);
+  await new AxeBuilder({ page })
+    .withTags(WCAG)
+    .analyze()
+    .then((r) => expect(r.violations).toEqual([]));
+  expect(await photograph(page, "windmill")).toBe(true);
+  await expect(page.getByTestId("overtime")).toHaveText("One more wonder to photograph here.");
+  await expect(page.getByTestId("travel")).toHaveCount(0);
+  expect(await photograph(page, "ponies")).toBe(true);
+  await expect(page.getByTestId("travel")).toBeVisible();
+  await expect(page.getByTestId("overtime")).toHaveCount(0);
+  events = await waitForServerEvent(study, (e) => e.type === "landscape_overtime");
+  const over = ofType(events, "landscape_overtime");
+  expect(over).toHaveLength(1);
+  expect(over[0]!.payload).toMatchObject({ landscape: "meadow", missing: 2 });
+  expect(over[0]!.payload.overtimeMs).toBeGreaterThan(0);
+  // no event came after the meadow's time was up
+  const last = Math.max(...ofType(events, "window_mark").map((e) => e.t));
+  expect(last).toBeLessThanOrEqual(over[0]!.t);
 });

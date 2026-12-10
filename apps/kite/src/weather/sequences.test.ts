@@ -2,14 +2,22 @@ import { LANDSCAPES, type SequenceEvent, type SequenceFile } from "@little-world
 import { describe, expect, it } from "vitest";
 import { testConfig } from "../../test/fixtures.ts";
 import { SEQUENCES, WEATHER_TEXTS } from "../data.ts";
+import { WONDER_NAMES } from "../camera/subjects.ts";
+import { fillWonder } from "../camera/targeting.ts";
 
 /**
  * Sequence rules (wind traveller PRD §6, §15): exact counts, window rules, no overlaps, 2 of 4 SU
  * lead to an interruption, 2 unannounced interruptions; NU and SU cues matched in presentation and
- * caption length. One test per sequence file.
+ * caption length. One test per sequence file. Since the photo journey (R-K2) every NU and SU caption
+ * and card line is a template naming the event's target wonder; lengths are compared with the
+ * longest name filled in.
  */
 const config = testConfig();
-const words = (id: string | null) => (id ? WEATHER_TEXTS[id]!.trim().split(/\s+/).length : 0);
+/** The longest wonder name: the template lengths are compared with it filled in. */
+const LONGEST = Object.keys(WONDER_NAMES).sort(
+  (a, b) => WONDER_NAMES[b]!.split(" ").length - WONDER_NAMES[a]!.split(" ").length,
+)[0]!;
+const words = (id: string | null) => (id ? fillWonder(WEATHER_TEXTS[id]!, LONGEST).trim().split(/\s+/).length : 0);
 
 /** The event's windows in landscape clock ms: [baseline start, end of recovery]. */
 export function span(e: SequenceEvent, c = config): { start: number; end: number } {
@@ -97,17 +105,19 @@ describe("sequence files", () => {
             expect([e.cueText, e.resolveText, e.cueCard, e.resolveCard, e.endCard]).toEqual([null, null, null, null, null]);
           else {
             expect(e.cueText?.startsWith(e.type.toLowerCase() + "_cue_")).toBe(true);
-            expect(e.cueCard?.startsWith(`${e.type.toLowerCase()}_card_cue`)).toBe(true);
-            expect(e.resolveCard?.startsWith(`card_res_${e.outcome}`)).toBe(true);
+            expect(e.cueCard?.startsWith(`${e.type.toLowerCase()}_card_wonder`)).toBe(true);
+            expect(e.resolveCard).not.toBeNull();
             expect(e.endCard === null).toBe(e.outcome !== "interruption");
           }
         }
         for (const l of LANDSCAPES) expect(WEATHER_TEXTS[seq.landscapeCard[l]]).toBeDefined();
       });
 
-      it("each cue caption is used once", () => {
-        const cues = ev.flatMap((e) => (e.cueText ? [e.cueText] : []));
-        expect(new Set(cues).size).toBe(cues.length);
+      it("every cue caption and cue card names the event's target wonder (photo journey spec §5.2)", () => {
+        for (const e of ev.filter((x) => x.type !== "BI")) {
+          expect(WEATHER_TEXTS[e.cueText!], e.eventId).toContain("{wonder}");
+          expect(WEATHER_TEXTS[e.cueCard!], e.eventId).toContain("{Wonder}");
+        }
       });
     });
   }
@@ -119,11 +129,13 @@ describe("sequence files", () => {
     expect(SEQUENCES.R1.presentation).toEqual(SEQUENCES.R2.presentation);
     const ids = Object.keys(WEATHER_TEXTS);
     for (const [a, b] of [
-      ["nu_cue_", "su_cue_"],
-      ["nu_card_cue", "su_card_cue"],
+      ["nu_cue_wonder", "su_cue_wonder"],
+      ["nu_cue_r_wonder", "su_cue_r_wonder"],
+      ["nu_card_wonder", "su_card_wonder"],
+      ["nu_card_wonder_r", "su_card_wonder_r"],
     ] as const) {
-      const lengths = ids.filter((id) => id.startsWith(a) || id.startsWith(b)).map(words);
-      expect(lengths.length).toBeGreaterThanOrEqual(2);
+      const lengths = ids.filter((id) => id === a || id === b).map(words);
+      expect(lengths).toHaveLength(2);
       expect(Math.max(...lengths) - Math.min(...lengths), `${a}/${b}`).toBeLessThanOrEqual(2);
     }
   });

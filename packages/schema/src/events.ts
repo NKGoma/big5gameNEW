@@ -152,6 +152,11 @@ export const SoundStateSchema = z
 export type SoundState = z.infer<typeof SoundStateSchema>;
 
 /** One zod schema per event type. Payloads are strict: unknown keys are errors. */
+/** The six wonders of the photo journey (apps/kite/src/camera/subjects.ts). */
+export const WONDER_IDS = ["windmill", "ponies", "lighthouse", "seal_rocks", "stone_arch", "mountain_lake"] as const;
+const WonderIdSchema = z.enum(WONDER_IDS);
+export type WonderId = (typeof WONDER_IDS)[number];
+
 export const PayloadSchemas = {
   /**
    * `module` names the location. Museum sessions logged before it existed have no `module`;
@@ -575,6 +580,12 @@ export const PayloadSchemas = {
     .strict(),
   landscape_enter: z.object({ landscape: LandscapeSchema }).strict(),
   landscape_leave: z.object({ landscape: LandscapeSchema }).strict(),
+  /**
+   * The landscape's time was up and Travel on appeared once its two wonders were in the album
+   * (spec §6): `overtimeMs` of active time after the time was up (0 when both were already in),
+   * `missing` wonders when the time was up. Logged once per landscape.
+   */
+  landscape_overtime: z.object({ landscape: LandscapeSchema, overtimeMs: Ms, missing: z.number().int().min(0).max(2) }).strict(),
   viewpoint_move: z.object({ from: ViewpointSchema, to: ViewpointSchema }).strict(),
   /** A point chosen in the sky (0..1 across, 0..1 down the sky) and the glide's fixed duration. */
   kite_target: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), glideMs: Ms }).strict(),
@@ -605,7 +616,11 @@ export const PayloadSchemas = {
   /** The weather card opened (the line shown) and closed (the line then, and how long it was open). */
   weather_card_open: z.object({ textId: TextIdSchema }).strict(),
   weather_card_close: z.object({ textId: TextIdSchema, openMs: Ms }).strict(),
-  /** An NU or SU cue; `delayMs` > 0 when it waited for a move between viewpoints to end (max 10 s). */
+  /**
+   * An NU or SU cue; `delayMs` > 0 when it waited for a move between viewpoints to end (max 10 s).
+   * `target`: the wonder the event is about (photo journey spec §5.1); `targetPhotographed`: it was
+   * already in the album when the event began.
+   */
   event_cue: z
     .object({
       eventId: z.string().regex(/^e\d{2}$/),
@@ -613,11 +628,24 @@ export const PayloadSchemas = {
       landscape: LandscapeSchema,
       sequence: SequenceIdSchema,
       delayMs: Ms,
+      target: WonderIdSchema,
+      targetPhotographed: z.boolean(),
     })
     .strict(),
   event_resolve: z.object({ eventId: z.string().regex(/^e\d{2}$/), outcome: KiteOutcomeSchema }).strict(),
-  /** The kite hangs for interruptionMs (announced: after an SU cue; otherwise unannounced, with its own delayMs). */
-  interruption_start: z.object({ eventId: z.string().regex(/^e\d{2}$/), announced: z.boolean(), delayMs: Ms }).strict(),
+  /**
+   * The kite hangs for interruptionMs (announced: after an SU cue; otherwise unannounced, with its own
+   * delayMs) and a mist covers `target` (spec §5.2); `targetPhotographed` as of this moment.
+   */
+  interruption_start: z
+    .object({
+      eventId: z.string().regex(/^e\d{2}$/),
+      announced: z.boolean(),
+      delayMs: Ms,
+      target: WonderIdSchema,
+      targetPhotographed: z.boolean(),
+    })
+    .strict(),
   interruption_end: z.object({ eventId: z.string().regex(/^e\d{2}$/), announced: z.boolean() }).strict(),
   /** Sky clicks during an interruption, at most one event per second. */
   interruption_input: z.object({ eventId: z.string().regex(/^e\d{2}$/), count: z.number().int().min(1) }).strict(),
@@ -767,6 +795,7 @@ export const KITE_EVENT_TYPES = [
   "kite_design",
   "landscape_enter",
   "landscape_leave",
+  "landscape_overtime",
   "viewpoint_move",
   "kite_target",
   "photo_snap",

@@ -143,6 +143,7 @@ KITE_TYPES = frozenset(
         "kite_design",
         "landscape_enter",
         "landscape_leave",
+        "landscape_overtime",
         "viewpoint_move",
         "kite_target",
         "weather_card_open",

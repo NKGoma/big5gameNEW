@@ -12,6 +12,9 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { uiStrings } from "../../workshop/test/guardrail-copy.test.ts";
+import { WEATHER_TEXTS } from "../src/data.ts";
+import { WONDER_NAMES } from "../src/camera/subjects.ts";
+import { fillWonder } from "../src/camera/targeting.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, "..");
@@ -97,6 +100,17 @@ describe("no danger words, no judgment, no mental-health language in anything th
       expect(hits).toEqual([]);
     });
   }
+
+  it("every weather template with every wonder's name filled in (photo journey spec §5.2)", () => {
+    const hits: string[] = [];
+    for (const [id, text] of Object.entries(WEATHER_TEXTS))
+      for (const w of Object.keys(WONDER_NAMES)) {
+        const filled = fillWonder(text, w);
+        expect(filled, id).not.toMatch(/[{}]/);
+        if (bad(filled)) hits.push(`${id} (${w}): "${filled}"`);
+      }
+    expect(hits).toEqual([]);
+  });
 
   it("apps/kite/public and data JSON (consent, debrief, weather lines, sequences)", () => {
     const hits: string[] = [];

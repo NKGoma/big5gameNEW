@@ -1,6 +1,6 @@
 {
   "id": "S2",
-  "note": "Main sequence S2 (PRD \u00a76.3): the same ten events as S1 in another order, counterbalanced with S1 (seeded). Windows never overlap (OPEN_QUESTIONS K2). TO VERIFY with the research team.",
+  "note": "Main sequence S2 (PRD §6.3): the same ten events as S1 in another order, counterbalanced with S1 (seeded). Windows never overlap (OPEN_QUESTIONS K2). TO VERIFY with the research team. Photo journey (R-K2): each NU/SU event targets a wonder of its landscape; its captions and card lines are the `_wonder` templates, filled with the target's name.",
   "presentation": {
     "visual": "clouds",
     "size": 0.35,
@@ -31,10 +31,10 @@
       "onsetMs": 118000,
       "type": "SU",
       "outcome": "calm",
-      "cueText": "su_cue_drop",
-      "resolveText": "su_res_calm_steady",
-      "cueCard": "su_card_cue",
-      "resolveCard": "card_res_calm",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_calm",
+      "cueCard": "su_card_wonder",
+      "resolveCard": "card_res_wonder_calm",
       "endCard": null
     },
     {
@@ -55,10 +55,10 @@
       "onsetMs": 296000,
       "type": "NU",
       "outcome": "none",
-      "cueText": "nu_cue_clouds",
-      "resolveText": "nu_res_none_clouds",
-      "cueCard": "nu_card_cue",
-      "resolveCard": "card_res_none",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_none",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_none",
       "endCard": null
     },
     {
@@ -67,9 +67,9 @@
       "onsetMs": 35000,
       "type": "SU",
       "outcome": "interruption",
-      "cueText": "su_cue_tangle",
-      "resolveText": "su_res_tangle",
-      "cueCard": "su_card_cue",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_pause",
+      "cueCard": "su_card_wonder",
       "resolveCard": "card_res_interruption",
       "endCard": "card_res_calm"
     },
@@ -79,10 +79,10 @@
       "onsetMs": 138000,
       "type": "NU",
       "outcome": "pleasant",
-      "cueText": "nu_cue_water",
-      "resolveText": "nu_res_pleasant_rose",
-      "cueCard": "nu_card_cue",
-      "resolveCard": "card_res_pleasant",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_gold",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_gold",
       "endCard": null
     },
     {
@@ -91,10 +91,10 @@
       "onsetMs": 233000,
       "type": "SU",
       "outcome": "calm",
-      "cueText": "su_cue_turn",
-      "resolveText": "su_res_calm_settled",
-      "cueCard": "su_card_cue",
-      "resolveCard": "card_res_calm",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_calm",
+      "cueCard": "su_card_wonder",
+      "resolveCard": "card_res_wonder_calm",
       "endCard": null
     },
     {
@@ -103,10 +103,10 @@
       "onsetMs": 35000,
       "type": "NU",
       "outcome": "none",
-      "cueText": "nu_cue_sky",
-      "resolveText": "nu_res_none_sky",
-      "cueCard": "nu_card_cue",
-      "resolveCard": "card_res_none",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_none",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_none",
       "endCard": null
     },
     {
@@ -115,9 +115,9 @@
       "onsetMs": 130000,
       "type": "SU",
       "outcome": "interruption",
-      "cueText": "su_cue_pause",
-      "resolveText": "su_res_pause",
-      "cueCard": "su_card_cue",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_pause",
+      "cueCard": "su_card_wonder",
       "resolveCard": "card_res_interruption",
       "endCard": "card_res_calm"
     },
@@ -127,10 +127,10 @@
       "onsetMs": 233000,
       "type": "NU",
       "outcome": "pleasant",
-      "cueText": "nu_cue_sunset",
-      "resolveText": "nu_res_pleasant_gold",
-      "cueCard": "nu_card_cue",
-      "resolveCard": "card_res_pleasant",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_gold",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_gold",
       "endCard": null
     }
   ]

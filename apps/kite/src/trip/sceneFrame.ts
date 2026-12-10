@@ -19,6 +19,8 @@ export interface SceneFrame {
   framed: boolean;
   /** Subjects under the interruption's mist, 0..1 (photo journey spec §5.2). */
   covered: Record<string, number>;
+  /** Golden light on a wonder after a pleasant resolution, 0..1. */
+  spotlight: { id: string; amount: number } | null;
 }
 
 /** Cloud bank fade-out after the resolution (landscape clock ms). */
@@ -74,12 +76,16 @@ export function createFramer(hidden: () => ReadonlySet<string> = () => new Set()
 
     let glow = 0;
     if (w.glow && w.glow.until > t) glow = Math.min(1, (w.glow.until - t) / (GLOW_RAMP_MS * scale));
+    const spotlight = w.glow && glow > 0 ? { id: w.glow.target, amount: glow } : null;
 
     const kite = f.position(now);
     const gone = hidden();
+    // the mist drifts over the target as the kite drops (snap is blocked from the first moment) and
+    // lifts at once when the wind is back
     const covered: Record<string, number> = {};
-    for (const id of gone) covered[id] = 1;
+    for (const id of gone)
+      covered[id] = w.interruption ? Math.max(0.35, ease((t - w.interruption.since) / (HANG_IN_MS * scale))) : 1;
     const framed = bestInFrame(subjectsOf(s.landscape), kite, view, gone) !== null;
-    return { landscape: s.landscape, view, kite, hang: Math.max(0, hang), clouds, glow, framed, covered };
+    return { landscape: s.landscape, view, kite, hang: Math.max(0, hang), clouds, glow, framed, covered, spotlight };
   };
 }

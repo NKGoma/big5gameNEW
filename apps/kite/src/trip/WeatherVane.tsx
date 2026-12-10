@@ -3,6 +3,7 @@ import { useStore } from "zustand";
 import { COPY } from "../copy.ts";
 import { text } from "../data.ts";
 import type { Weather } from "../weather/engine.ts";
+import { fillWonder } from "../camera/targeting.ts";
 
 /**
  * The weather station (wind traveller PRD §5.4): a small vane in the same corner, the same size and
@@ -25,6 +26,7 @@ export function WeatherVane({
   closeRef?: MutableRefObject<(() => void) | null>;
 }) {
   const card = useStore(weather.store, (s) => s.card);
+  const target = useStore(weather.store, (s) => s.target);
   const [open, setOpen] = useState(false);
   const openedAt = useRef(0);
   const button = useRef<HTMLButtonElement>(null);
@@ -86,7 +88,7 @@ export function WeatherVane({
           }}
         >
           <h2 className="weather-card-title">{COPY.weatherTitle}</h2>
-          <p className="weather-card-line">{text(card)}</p>
+          <p className="weather-card-line">{fillWonder(text(card), target)}</p>
           <button type="button" className="btn btn--quiet" data-testid="weather-close" onClick={() => hide()} autoFocus>
             {COPY.close}
           </button>

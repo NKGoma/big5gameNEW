@@ -6,13 +6,17 @@ import { createWeather, type Weather } from "../weather/engine.ts";
 import { createAlbum, type Album } from "../camera/album.ts";
 import { subjectsOf } from "../camera/subjects.ts";
 import type { Subject } from "../camera/camera.ts";
+import { chooseTarget } from "../camera/targeting.ts";
+import { wondersOf } from "../camera/subjects.ts";
 
 /**
  * The journey across the island (wind traveller PRD §4): meadow → coast → summit, in this order.
  * Each landscape has its own active-time clock (× timeScale in development: every window and the
  * landscape's time shrink together), the weather engine running on it, and
- * the kite. "Travel on" appears once the landscape's time is up (`landscapeMs`) and its last event
- * window has ended (a window is never cut short). The pause menu stops the clock and with it every
+ * the kite. The landscape's time is up once `landscapeMs` has passed and its last event window has
+ * ended (a window is never cut short); no event comes after that. "Travel on" then appears as soon
+ * as the landscape's two wonders are in the album (photo journey spec §6): until then a gentle line
+ * says how many are left, with no time limit (`landscape_overtime`). The pause menu stops the clock and with it every
  * event (§12.6); so does a version B check-in (§7), which comes only after an event's recovery
  * window, never during its cue, resolution or interruption.
  */
@@ -22,6 +26,8 @@ export interface TripState {
   stage: "fly" | "travel";
   /** Travel on is available. */
   travelReady: boolean;
+  /** The landscape's time is up (clock ms) and how many wonders were missing then. */
+  timeUp: { at: number; missing: number } | null;
   paused: { since: number } | null;
   /** A version B check-in after an event (eventId). */
   checkin: { at: string; shownAt: number } | null;
@@ -79,6 +85,12 @@ export function createTrip(deps: TripDeps) {
       busy: () => !!flight.getState().moving,
       now: deps.now,
       timers: deps.timers,
+      target: () => {
+        const f = flight.getState();
+        const now = deps.now();
+        return chooseTarget(landscape, photographed(), f.position(now), f.viewAt(now));
+      },
+      photographed: (id) => !!album.store.getState().photos[id],
       onRecoveryEnd: (eventId) => {
         if (deps.version !== "B") return;
         clock.pause();
@@ -98,11 +110,14 @@ export function createTrip(deps: TripDeps) {
   };
 
   const album = createAlbum({ logger, now: deps.now, timers: deps.timers });
+  const photographed = () => new Set(Object.keys(album.store.getState().photos));
+  const missingHere = (l: Landscape) => wondersOf(l).filter((w) => !album.store.getState().photos[w.id]).length;
   const first = makeLandscape(LANDSCAPES[0]);
   const store: StoreApi<TripState> = createStore<TripState>()(() => ({
     landscape: LANDSCAPES[0],
     stage: "fly",
     travelReady: false,
+    timeUp: null,
     paused: null,
     checkin: null,
     ...first,
@@ -124,16 +139,26 @@ export function createTrip(deps: TripDeps) {
       if (w.done && !prev.done) checkTravel();
     });
     clock.start();
-    clock.at(config.landscapeMs, checkTravel);
+    clock.at(config.landscapeMs, () => checkTravel());
     weather.start();
   };
 
-  const checkTravel = () => {
+  const checkTravel = (force = false) => {
     const s = store.getState();
     if (s.stage !== "fly" || s.travelReady) return;
-    if (s.clock.elapsed() >= config.landscapeMs && s.weather.store.getState().done) {
-      store.setState({ travelReady: true });
+    let timeUp = s.timeUp;
+    if (!timeUp) {
+      if (!force && !(s.clock.elapsed() >= config.landscapeMs && s.weather.store.getState().done)) return;
+      timeUp = { at: s.clock.elapsed(), missing: missingHere(s.landscape) };
+      store.setState({ timeUp });
     }
+    if (missingHere(s.landscape) > 0) return;
+    logger.log("landscape_overtime", {
+      landscape: s.landscape,
+      overtimeMs: Math.max(0, Math.round(s.clock.elapsed() - timeUp.at)),
+      missing: timeUp.missing,
+    });
+    store.setState({ travelReady: true });
   };
 
   const leave = () => {
@@ -146,8 +171,11 @@ export function createTrip(deps: TripDeps) {
     logger.log("landscape_leave", { landscape: s.landscape });
   };
 
-  /** The subjects that cannot be photographed now (R-K2: the target under the interruption's mist). */
-  const hidden = (): Set<string> => new Set<string>();
+  /** The subjects that cannot be photographed now: the target under the interruption's mist (spec §5.2). */
+  const hidden = (): Set<string> => {
+    const i = store.getState().weather.store.getState().interruption;
+    return new Set(i ? [i.target] : []);
+  };
 
   return {
     store,
@@ -167,7 +195,10 @@ export function createTrip(deps: TripDeps) {
         hidden: hidden(),
         windowContext: s.weather.store.getState().window?.window ?? "none",
       });
-      if (got) deps.onPhoto?.();
+      if (got) {
+        deps.onPhoto?.();
+        checkTravel();
+      }
       return got;
     },
     start() {
@@ -187,7 +218,7 @@ export function createTrip(deps: TripDeps) {
         return;
       }
       const endHold = deps.watch();
-      store.setState({ stage: "travel", travelReady: false });
+      store.setState({ stage: "travel", travelReady: false, timeUp: null });
       travelTimer = deps.timers.setTimeout(() => {
         travelTimer = null;
         endHold();
@@ -224,9 +255,9 @@ export function createTrip(deps: TripDeps) {
       store.setState({ checkin: null });
       if (!s.paused) s.clock.resume();
     },
-    /** Debug only: the landscape's time is up at once (the weather still runs to its end). */
+    /** Debug only: the landscape's time is up at once (the weather still runs to its end; the wonders are still needed). */
     debugSkip() {
-      if (store.getState().stage === "fly") store.setState({ travelReady: true });
+      checkTravel(true);
     },
     /** The game ends here (Stop, or the page is closed): nothing more fires. */
     stop() {

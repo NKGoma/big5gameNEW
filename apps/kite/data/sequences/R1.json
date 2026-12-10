@@ -1,6 +1,6 @@
 {
   "id": "R1",
-  "note": "Retest sequence R1 (PRD §6.3): the structure of S1 (the same types, outcomes, landscapes and onsets, so the windows match) with different captions (`_r` texts) and a different cue visual (mist instead of clouds, same size and timing). For the test–retest subsample (`retest: true`). TO VERIFY with the research team.",
+  "note": "Retest sequence R1 (PRD §6.3): the structure of S1 (the same types, outcomes, landscapes and onsets, so the windows match) with different captions (`_r` texts) and a different cue visual (mist instead of clouds, same size and timing). For the test–retest subsample (`retest: true`). TO VERIFY with the research team. Photo journey (R-K2): each NU/SU event targets a wonder of its landscape; its captions and card lines are the `_wonder` templates, filled with the target's name.",
   "presentation": {
     "visual": "mist",
     "size": 0.35,
@@ -19,10 +19,10 @@
       "onsetMs": 35000,
       "type": "NU",
       "outcome": "pleasant",
-      "cueText": "nu_cue_r_shade",
-      "resolveText": "nu_res_r_pleasant_peach",
-      "cueCard": "nu_card_cue_r",
-      "resolveCard": "card_res_pleasant_r",
+      "cueText": "nu_cue_r_wonder",
+      "resolveText": "nu_res_r_wonder_soft",
+      "cueCard": "nu_card_wonder_r",
+      "resolveCard": "card_res_wonder_soft_r",
       "endCard": null
     },
     {
@@ -31,9 +31,9 @@
       "onsetMs": 130000,
       "type": "SU",
       "outcome": "interruption",
-      "cueText": "su_cue_r_still",
-      "resolveText": "su_res_r_still",
-      "cueCard": "su_card_cue_r",
+      "cueText": "su_cue_r_wonder",
+      "resolveText": "su_res_r_wonder_still",
+      "cueCard": "su_card_wonder_r",
       "resolveCard": "card_res_interruption_r",
       "endCard": "card_res_calm_r"
     },
@@ -43,10 +43,10 @@
       "onsetMs": 233000,
       "type": "NU",
       "outcome": "none",
-      "cueText": "nu_cue_r_haze",
-      "resolveText": "nu_res_r_none_haze",
-      "cueCard": "nu_card_cue_r",
-      "resolveCard": "card_res_none_r",
+      "cueText": "nu_cue_r_wonder",
+      "resolveText": "nu_res_r_wonder_none",
+      "cueCard": "nu_card_wonder_r",
+      "resolveCard": "card_res_wonder_none_r",
       "endCard": null
     },
     {
@@ -55,10 +55,10 @@
       "onsetMs": 35000,
       "type": "SU",
       "outcome": "calm",
-      "cueText": "su_cue_r_lull",
-      "resolveText": "su_res_r_calm_back",
-      "cueCard": "su_card_cue_r",
-      "resolveCard": "card_res_calm_r",
+      "cueText": "su_cue_r_wonder",
+      "resolveText": "su_res_r_wonder_calm",
+      "cueCard": "su_card_wonder_r",
+      "resolveCard": "card_res_wonder_calm_r",
       "endCard": null
     },
     {
@@ -67,10 +67,10 @@
       "onsetMs": 130000,
       "type": "NU",
       "outcome": "pleasant",
-      "cueText": "nu_cue_r_light",
-      "resolveText": "nu_res_r_pleasant_lilac",
-      "cueCard": "nu_card_cue_r",
-      "resolveCard": "card_res_pleasant_r",
+      "cueText": "nu_cue_r_wonder",
+      "resolveText": "nu_res_r_wonder_soft",
+      "cueCard": "nu_card_wonder_r",
+      "resolveCard": "card_res_wonder_soft_r",
       "endCard": null
     },
     {
@@ -79,9 +79,9 @@
       "onsetMs": 225000,
       "type": "SU",
       "outcome": "interruption",
-      "cueText": "su_cue_r_knot",
-      "resolveText": "su_res_r_knot",
-      "cueCard": "su_card_cue_r",
+      "cueText": "su_cue_r_wonder",
+      "resolveText": "su_res_r_wonder_still",
+      "cueCard": "su_card_wonder_r",
       "resolveCard": "card_res_interruption_r",
       "endCard": "card_res_calm_r"
     },
@@ -91,10 +91,10 @@
       "onsetMs": 35000,
       "type": "NU",
       "outcome": "none",
-      "cueText": "nu_cue_r_glow",
-      "resolveText": "nu_res_r_none_light",
-      "cueCard": "nu_card_cue_r",
-      "resolveCard": "card_res_none_r",
+      "cueText": "nu_cue_r_wonder",
+      "resolveText": "nu_res_r_wonder_none",
+      "cueCard": "nu_card_wonder_r",
+      "resolveCard": "card_res_wonder_none_r",
       "endCard": null
     },
     {
@@ -115,10 +115,10 @@
       "onsetMs": 213000,
       "type": "SU",
       "outcome": "calm",
-      "cueText": "su_cue_r_shift",
-      "resolveText": "su_res_r_calm_even",
-      "cueCard": "su_card_cue_r",
-      "resolveCard": "card_res_calm_r",
+      "cueText": "su_cue_r_wonder",
+      "resolveText": "su_res_r_wonder_calm",
+      "cueCard": "su_card_wonder_r",
+      "resolveCard": "card_res_wonder_calm_r",
       "endCard": null
     },
     {
