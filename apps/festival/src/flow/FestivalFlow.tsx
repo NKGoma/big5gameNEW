@@ -1,7 +1,7 @@
 import { DEFAULT_BOAT, type BoatDesign, type FestivalStagePhase } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { OpportunityTracker } from "@little-worlds/measurement";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Customize } from "../boat/Customize.tsx";
 import { MakingView } from "../making/MakingView.tsx";
 import { createMaking, type Making } from "../making/store.ts";
@@ -43,6 +43,7 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
   const [step, setStep] = useState<Step>({ kind: initialStep });
   const finish = useFinish();
   const [opportunities] = useState(() => new OpportunityTracker(session.logger));
+  const lantern = useRef(0);
   const spotOrder = spotOrderFor(session.seed);
   const buttonOrder = buttonOrderFor(session.seed);
 
@@ -72,7 +73,11 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       seed: session.seed,
       spotOrder,
       buttonOrder,
-      onEnd: () => openTreasurer(design),
+      onEnd: () => {
+        // the finished lantern floats in the parade: at least the required pieces (the lantern makers finish it)
+        lantern.current = Math.min(config.piecesMax, Math.max(config.piecesRequired, making.store.getState().pieces.length));
+        openTreasurer(design);
+      },
     });
     session.logger.log("dock_arrive", { dockId: "square" });
     making.start();
@@ -187,6 +192,9 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           deliveries={step.deliveries}
           design={step.design}
           cargoSpeedFactor={config.cargoSpeedFactor}
+          opportunities={opportunities}
+          lanternPieces={lantern.current}
+          piecesRequired={config.piecesRequired}
           reducedMotion={prefersReducedMotion()}
           debug={debug}
           onFinish={(tokens) => summary(step.paid.self + tokens.self, step.paid.other + tokens.other)}

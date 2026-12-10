@@ -14,6 +14,11 @@ export interface MapSceneDeps {
   daylight?: () => number;
   /** Lanterns of the sunset release (empty before it), read every frame. */
   lanterns?: () => readonly { id: string; at: Point; rise: number; player: boolean }[];
+  /**
+   * Phase C (spec §4): the docks lit so far. Given, only the string lanterns next to a lit dock
+   * shine, and every lit dock glows; absent (phase A), every string shines.
+   */
+  lit?: () => readonly DockId[];
   /** 0 at the start of phase A, 1 at the treasurer's bell (evening). */
   dusk?: () => number;
   reducedMotion: boolean;
@@ -158,6 +163,8 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
         y: A.y + (B.y - A.y) * f + off.y + sag,
         color: STRING_COLORS[(e * 5 + k) % STRING_COLORS.length]!,
         phase: e * 1.3 + k * 0.7,
+        /** The dock this lantern hangs nearer to (it shines once that dock is lit). */
+        near: (f < 0.5 ? a : b) as string,
       };
     });
   });
@@ -226,7 +233,15 @@ export function drawMap(app: Application, deps: MapSceneDeps): () => void {
     // the strings glow more as the light fades
     const evening = Math.max(Math.min(1, Math.max(0, deps.daylight?.() ?? 0)), Math.min(1, Math.max(0, deps.dusk?.() ?? 0)));
     strings.clear();
+    const lit = deps.lit ? new Set<string>(deps.lit()) : null;
+    if (lit)
+      for (const d of lit) {
+        const q = nodePoint(d as DockId);
+        const pulse = deps.reducedMotion ? 0 : Math.sin(t / 900) * 2;
+        strings.circle(q.x * K, q.y * K, 30 + pulse).fill({ color: 0xffcf70, alpha: 0.22 + evening * 0.15 });
+      }
     for (const l of stringLanterns) {
+      if (lit && !lit.has(l.near)) continue;
       const bob = deps.reducedMotion ? 0 : Math.sin(t / 1100 + l.phase) * 1.5;
       const x = l.x * K;
       const y = l.y * K + bob;

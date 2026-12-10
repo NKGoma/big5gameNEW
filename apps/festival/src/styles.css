@@ -794,3 +794,25 @@ button.spot-btn:hover {
     animation: none;
   }
 }
+
+/* ---------- Lantern Night phases B and C (R-F4) ---------- */
+.dock-count {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #5b5566;
+}
+.cargo-menu-intro {
+  margin: 0 0 6px;
+  font-style: italic;
+}
+.parade-lantern {
+  display: inline-block;
+  width: 40px;
+  flex: none;
+}
+.parade-lantern .lantern-art {
+  width: 40px;
+  height: 50px;
+}

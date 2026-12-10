@@ -28,7 +28,7 @@ const SOCIAL: Policy = {
 };
 
 /** A whole session: phase A by the policy, then the treasurer (keep), phase C and the parade. */
-async function session(browser: Browser, testInfo: TestInfo, name: string, policy: Policy) {
+async function session(browser: Browser, testInfo: TestInfo, name: string, policy: Policy, finale: "flotilla" | "quiet_bank") {
   const context = await browser.newContext();
   const page = await context.newPage();
   const study = `e2e_festival_${name}_${Date.now().toString(36)}`;
@@ -37,7 +37,7 @@ async function session(browser: Browser, testInfo: TestInfo, name: string, polic
   await playMaking(page, policy);
   await page.getByTestId("disclosure-continue").click();
   await fillManifests(page, "keep");
-  const crowd = await playDeliveries(page, "near");
+  const crowd = await playDeliveries(page, "near", finale);
   await page.getByTestId("finish").click();
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   await context.close();
@@ -47,8 +47,8 @@ async function session(browser: Browser, testInfo: TestInfo, name: string, polic
 test("R-F1: a fully solo and a fully social session, side by side, end with identical parades", async ({ browser }, testInfo) => {
   test.setTimeout(480_000);
   const [solo, social] = await Promise.all([
-    session(browser, testInfo, "solo", SOLO),
-    session(browser, testInfo, "social", SOCIAL),
+    session(browser, testInfo, "solo", SOLO, "quiet_bank"),
+    session(browser, testInfo, "social", SOCIAL, "flotilla"),
   ]);
   expect(solo.crowd).not.toBe("");
   expect(solo.crowd).toBe(social.crowd);
@@ -70,6 +70,7 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
     ];
     expect(quiet).toContain("lily_pond");
     expect(payloads(ev, "float_test_response").map((p) => p.choice)).toEqual(["alone"]);
+    expect(payloads(ev, "finale_position").map((p) => p.position)).toEqual(["quiet_bank"]);
     // pieces only from quiet spots and solo spots
     for (const p of payloads(ev, "lantern_piece")) expect(p.configuration).toBe("solo");
   }
@@ -85,6 +86,7 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
     expect(payloads(ev, "activity_spot_choose")[0]).toMatchObject({ configuration: "group", midActivity: false });
     expect(payloads(ev, "companion_join").some((j) => j.by === "villager")).toBe(true);
     expect(payloads(ev, "float_test_response").map((p) => p.choice)).toEqual(["group"]);
+    expect(payloads(ev, "finale_position").map((p) => p.position)).toEqual(["flotilla"]);
   }
   for (const ev of [solo.events, social.events]) {
     // both finish with a complete lantern (made, or finished by the lantern makers at the bell)
@@ -102,9 +104,17 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
     // group decisions offer two stalls that still lack their piece, unless the fallback was needed
     for (const o of payloads(ev, "group_decision_offer")) expect(typeof o.bothUseful).toBe("boolean");
     expect(payloads(ev, "phase_start").map((p) => p.phase)).toEqual(["customize", "making", "treasurer", "delivery", "parade"]);
-    // the bell: the boat sailed itself to the treasurer's boat
+    // the bell: the boat sailed itself to the treasurer's boat, unless it was already docked there
     expect(payloads(ev, "making_end")).toHaveLength(1);
-    expect(payloads(ev, "sail_to").some((p) => p.source === "auto" && p.destinationId === "railway")).toBe(true);
+    const bell = ev.findIndex((e) => e.type === "making_end");
+    const docks = ev.slice(0, bell).filter((e) => e.type === "dock_arrive" || e.type === "dock_leave");
+    const last = docks.at(-1);
+    const atTreasurer = last?.type === "dock_arrive" && (last.payload as { dockId: string }).dockId === "railway";
+    const sailed = payloads(ev, "sail_to").some((p) => p.source === "auto" && p.destinationId === "railway");
+    expect(sailed || atTreasurer).toBe(true);
+    // phase C: every delivered box lights its dock; the finale asked once
+    expect(payloads(ev, "canal_lit").map((p) => p.crateId)).toEqual(payloads(ev, "delivery_complete").map((p) => p.crateId));
+    expect(kinds.has("finale")).toBe(true);
     // the frame-rate covariate: one sample per 10 s of active play
     const perf = payloads(ev, "perf_sample");
     expect(perf.length).toBeGreaterThan(0);

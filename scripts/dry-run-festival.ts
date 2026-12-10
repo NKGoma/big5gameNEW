@@ -126,7 +126,12 @@ async function runBot(spec: BotSpec, endpoint: string, speed: number): Promise<v
     await page.getByTestId("disclosure-continue").click();
     await fillManifests(page, spec.manifests);
     if (spec.lookAwayMs) await page.waitForTimeout(spec.lookAwayMs);
-    await playDeliveries(page, spec.deliveries);
+    // the parade finale follows the bot's float-test leaning (mixed bots differ between the two)
+    await playDeliveries(
+      page,
+      spec.deliveries,
+      spec.pid === "fdry09" ? "flotilla" : spec.making.float === "group" ? "flotilla" : "quiet_bank",
+    );
     await page.getByTestId("finish").click();
     await page
       .getByText(/saved|thank/i)

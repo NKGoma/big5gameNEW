@@ -1,5 +1,25 @@
 # Changelog
 
+## Lantern Night R-F4 — the treasurer, canal lights, the parade
+
+- Phase B: the SVO as built, framed as registering the lantern for the parade: title "Parade
+  tokens", "Your tokens" / "Other participant's tokens", a plain "Confirm". The v1 §6.2 disclosure
+  appears here word for word, between a framing line and the payment rule.
+- Phase C: every crate is a box of canal lights; delivering it lights its dock the same way for a
+  self or an other crate, whatever the tokens or distance (`canal_lit {dockId, crateId}`). Lit
+  docks glow on the map and their lantern strings shine. Intro line "The canal still needs its
+  lights." At sunset the villagers light every remaining dock, so the parade route is the same for
+  everyone.
+- Menu schedule regenerated for the 5 min phase: 12 menus (2 balanced blocks of 6; each half block
+  holds, per distance, both beneficiaries and three token amounts).
+- The parade finale: "Sail in the middle of the flotilla" / "Watch from the quiet bank" in a seeded
+  order (`finale_position`), then the same parade either way, with the player's lantern floating
+  in it.
+- Tests: canal lighting identical, every dock lit at the end, the regenerated menus balanced, the
+  finale's order, latency and identical parade; e2e for the finale by keyboard, axe on the finale
+  and the parade, the solo (quiet bank) and social (flotilla) sessions; payout tests unchanged and
+  passing.
+
 ## Lantern Night R-F3 — moments, the float test, useful decisions
 
 - Moments retimed in phase A's active time: invitations at 1:00, 4:15 and 6:30, group decisions at

@@ -54,11 +54,22 @@ export type DeliveryPolicy = "keep" | "give" | "alternate" | "near" | "most" | "
  * two; the "near" crate whoever it is for; the "most" tokens; or "rest-first" (rest by the water on
  * the first menu, then near). Returns the parade's signature (the same for everyone).
  */
-export async function playDeliveries(page: Page, policy: DeliveryPolicy): Promise<string> {
+export async function playDeliveries(
+  page: Page,
+  policy: DeliveryPolicy,
+  finale: "flotilla" | "quiet_bank" = "flotilla",
+): Promise<string> {
   const rank = { near: 0, canal: 1, far: 2 } as Record<string, number>;
   let choices = 0;
   for (let guard = 0; guard < 20_000; guard++) {
     await page.mouse.move(5 + (guard % 7), 5); // stay active
+    if (await page.getByTestId("finale").isVisible()) {
+      await page
+        .getByTestId(`finale-${finale}`)
+        .click({ timeout: 1_000 })
+        .catch(() => {});
+      continue;
+    }
     const parade = page.getByTestId("parade");
     if (await parade.isVisible()) {
       if ((await attr(page, "parade", "data-phase")) === "done") {
@@ -133,6 +144,7 @@ export async function playDeliveries(page: Page, policy: DeliveryPolicy): Promis
 /** Debug builds: end phase C now, skip the parade, Continue. */
 export async function skipDeliveries(page: Page) {
   await page.getByTestId("end-deliveries").click();
+  await page.getByTestId("finale-flotilla").click();
   await expect(page.getByTestId("parade")).toBeVisible();
   await page.getByTestId("end-deliveries").click();
   await page.getByTestId("parade-done").click();

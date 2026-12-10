@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import raw from "../../data/delivery-menus.json";
 import { startedSession } from "../../test/fixtures.ts";
 import { DELIVERED_NOTE_MS, PARADE_MS, PARADE_SIGNATURE, REST_MS, createDeliveries } from "./deliveries.ts";
+import { socialOrderFor } from "../measurement/counterbalance.ts";
 import { DELIVERY_MENUS, TRADING_DOCK, cratesShown, menuAt, tripMs, tripSeconds } from "./menus.ts";
 
 function setup(over: Partial<FestivalConfig> = {}, participantId = "p1") {
@@ -194,11 +195,13 @@ describe("deliveries", () => {
     const done = of("delivery_complete");
     expect(done).toHaveLength(1);
     expect(done[0]!.payload).toMatchObject({ crateId: crate.crateId, auto: true });
-    expect(st().phase).toBe("parade");
+    expect(st().phase).toBe("finale");
     expect(st().tokens[crate.beneficiary]).toBe(crate.tokens);
     expect(d.boat.getState().voyage).toBeNull();
     expect(session.currentPhase).toBe("parade");
     // no arrival after sunset
+    play(5_000);
+    st().answerFinale("flotilla");
     play(60_000);
     expect(of("dock_arrive").filter((e) => (e.payload as { dockId: string }).dockId === crate.dockId)).toHaveLength(0);
     expect(st().phase).toBe("done");
@@ -209,6 +212,8 @@ describe("deliveries", () => {
     a.st().choose("rest");
     a.time.advance(20_100);
     expect(a.of("delivery_rest_end")[0]!.payload).toMatchObject({ bySunset: true });
+    expect(a.st().phase).toBe("finale");
+    a.st().answerFinale("flotilla");
     expect(a.st().phase).toBe("parade");
     a.time.advance(a.st().paradeStartedAt + PARADE_MS - 1 - a.session.now());
     expect(a.st().phase).toBe("parade");
@@ -217,6 +222,8 @@ describe("deliveries", () => {
     // everyone's parade: the same villager boats at the same places, the player in slot 0
     const b = setup({ deliveryMs: 20_000 }, "p2");
     b.st().endNow();
+    expect(b.st().phase).toBe("finale");
+    b.st().answerFinale("quiet_bank");
     b.st().endNow();
     expect(b.st().phase).toBe("done");
     expect(a.st().others()).toEqual(b.st().others());
@@ -228,5 +235,101 @@ describe("deliveries", () => {
     const { st, time } = setup({ deliveryMs: 30_000 });
     time.advance(120_000); // no input: idle after the threshold
     expect(st().phase).toBe("deliveries");
+  });
+});
+
+describe("lighting the canal (Lantern Night spec §4)", () => {
+  it("every crate lights its dock the same way, whoever it is for and however far", () => {
+    const runs = (["self", "other"] as const).map((who) => {
+      const x = setup({}, `p-${who}`);
+      const crate = x.st().menu!.crates.find((c) => c.beneficiary === who)!;
+      x.st().choose(crate.crateId);
+      x.sail(crate.dockId);
+      return { x, crate };
+    });
+    for (const { x, crate } of runs) {
+      expect(x.of("canal_lit").map((e) => e.payload)).toEqual([{ dockId: crate.dockId, crateId: crate.crateId }]);
+      expect(x.st().lit).toEqual([crate.dockId]);
+      expect(x.st().litDocks()).toEqual([crate.dockId]);
+    }
+    // the same dock lit by a self crate and an other crate: the same state apart from the tokens
+    const strip = (x: ReturnType<typeof setup>) => ({
+      lit: x.st().lit,
+      litDocks: x.st().litDocks(),
+      delivered: !!x.st().delivered,
+    });
+    const [a, b] = runs.map(({ x }) => x);
+    if (runs[0]!.crate.dockId === runs[1]!.crate.dockId) expect(strip(a!)).toEqual(strip(b!));
+  });
+
+  it("a second crate for a lit dock logs again; the dock stays lit once", () => {
+    const { st, sail, of } = setup();
+    for (let k = 0; k < 2; k++) {
+      const crate = st().menu!.crates.find((c) => c.distance === "near")!;
+      st().choose(crate.crateId);
+      sail(crate.dockId);
+      sail(TRADING_DOCK);
+    }
+    const lit = of("canal_lit").map((e) => (e.payload as { dockId: DockId }).dockId);
+    expect(lit).toHaveLength(2);
+    expect(st().lit).toEqual([...new Set(lit)]);
+  });
+
+  it("at the end the villagers light every remaining dock: the same route for every player", () => {
+    const a = setup({ deliveryMs: 60_000 }, "pa");
+    const crate = a.st().menu!.crates[0]!;
+    a.st().choose(crate.crateId);
+    a.sail(crate.dockId);
+    const b = setup({ deliveryMs: 60_000 }, "pb"); // delivers nothing
+    for (const x of [a, b]) {
+      x.play(61_000);
+      expect(x.st().phase).toBe("finale");
+      expect(x.st().allLit).toBe(true);
+    }
+    expect(a.st().litDocks()).toEqual(b.st().litDocks());
+    expect(b.of("canal_lit")).toHaveLength(0); // the villagers' lights are not the player's
+  });
+});
+
+describe("the parade finale (Lantern Night spec §5)", () => {
+  it("two answers in a seeded order, logged with the latency; the parade is the same either way", () => {
+    const orders = new Set<string>();
+    const results = (["flotilla", "quiet_bank"] as const).map((position, k) => {
+      const x = setup({ deliveryMs: 10_000 }, `pf${k}`);
+      x.play(10_500);
+      expect(x.st().phase).toBe("finale");
+      const finale = x.st().finale!;
+      orders.add(finale.order);
+      expect(finale.order).toBe(socialOrderFor(x.session.seed, "finale"));
+      x.time.advance(1_500);
+      const latencyMs = Math.round(x.session.now() - finale.shownAt);
+      x.st().answerFinale(position);
+      expect(x.of("finale_position")[0]!.payload).toEqual({ position, latencyMs, buttonOrder: finale.order });
+      x.st().answerFinale(position === "flotilla" ? "quiet_bank" : "flotilla"); // once only
+      expect(x.of("finale_position")).toHaveLength(1);
+      const at = x.st().paradeStartedAt;
+      x.time.advance(PARADE_MS / 2);
+      const mid = { others: x.st().others(), boat: x.st().paradeBoat(false), lit: x.st().litDocks() };
+      x.time.advance(PARADE_MS / 2);
+      return { mid, ms: x.st().paradeStartedAt - at, phase: x.st().phase };
+    });
+    expect(results[0]).toEqual(results[1]);
+    expect(results[0]!.phase).toBe("done");
+    // the seeded order differs between participants
+    for (let i = 0; i < 12 && orders.size < 2; i++) {
+      const { session } = startedSession({}, `po${i}`);
+      orders.add(socialOrderFor(session.seed, "finale"));
+    }
+    expect(orders).toEqual(new Set(["social_first", "solo_first"]));
+  });
+
+  it("the finale is asked once the deliveries end; nothing else is chosen meanwhile", () => {
+    const x = setup({ deliveryMs: 5_000 });
+    x.play(6_000);
+    const crate = x.st().menu?.crates[0];
+    expect(x.st().menu).toBeNull();
+    if (crate) x.st().choose(crate.crateId);
+    expect(x.of("delivery_choice")).toHaveLength(0);
+    expect(x.session.currentPhase).toBe("parade");
   });
 });

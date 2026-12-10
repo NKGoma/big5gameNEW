@@ -5,7 +5,10 @@ import { useStore } from "zustand";
 import { COPY } from "../copy.ts";
 import type { DockStore } from "./dock.ts";
 
-/** Before the dock (PRD §6.2): the tokens are real, the other participant is real, one manifest is paid. */
+/**
+ * Before phase B (PRD §6.2, Lantern Night spec §3): registering the lantern for the parade; the
+ * tokens are real, the other participant is real, one of six choices is paid.
+ */
 export function Disclosure({ design, onContinue }: { design: BoatDesign; onContinue: () => void }) {
   return (
     <main className="screen screen--festival-intro" data-testid="disclosure">
@@ -49,7 +52,7 @@ export function DockView({ dock }: { dock: DockStore }) {
       <div className="dock-panel">
         <p className="dock-place">{COPY.tradingDock}</p>
         <h2 ref={heading} tabIndex={-1} className="dock-title" id="manifest-title">
-          {COPY.manifestOf(m.order, 6)}
+          {COPY.svoTitle} <span className="dock-count">{COPY.manifestOf(m.order, 6)}</span>
         </h2>
         <p className="dock-hint">{COPY.manifestHint}</p>
         <div className="dock-legend" aria-hidden="true">

@@ -142,7 +142,13 @@ test("F6: keyboard only: a crate, the marked dock, back to the treasurer's boat,
   await expect(page.getByTestId("resting")).toBeVisible();
   await tabTo('[data-testid="end-deliveries"]');
   await page.keyboard.press("Enter"); // sunset
+  // the finale question: focus on the line, Tab to the left answer (the participant's order)
+  await expect(page.getByTestId("finale")).toBeVisible();
+  await expect(page.locator("#finale-text")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
   await expect(page.getByTestId("parade")).toBeVisible();
+  await tabTo('[data-testid="end-deliveries"]');
   await page.keyboard.press("Enter"); // the debug control again: skip the parade
   await expect(page.getByTestId("parade-done")).toBeFocused();
   await page.keyboard.press("Enter");
@@ -153,6 +159,10 @@ test("F6: keyboard only: a crate, the marked dock, back to the treasurer's boat,
   expect(payloads(events, "delivery_choice").map((c) => c.choice === "rest")).toEqual([false, true]);
   expect(payloads(events, "delivery_complete")).toHaveLength(1);
   expect(payloads(events, "delivery_rest_end")).toMatchObject([{ bySunset: true }]);
+  // the crate lit its dock; the finale answer is the left one of the participant's order
+  expect(payloads(events, "canal_lit")).toHaveLength(1);
+  const finale = payloads(events, "finale_position")[0]!;
+  expect(finale.position).toBe(finale.buttonOrder === "social_first" ? "flotilla" : "quiet_bank");
   // the boat's own sail to the treasurer at the bell is "auto"; phase C's trips were by keyboard
   expect(payloads(events, "sail_to").map((p) => p.source)).toEqual(["auto", "keyboard", "keyboard"]);
 });
@@ -168,7 +178,12 @@ test("F6: the deliveries map, a menu, a crate aboard and the parade have no WCAG
   await expect(page.getByTestId("cargo")).toBeVisible();
   await axe();
   await page.getByTestId("end-deliveries").click();
+  await expect(page.getByTestId("finale")).toBeVisible();
+  await expect(page.getByTestId("all-lit")).toBeVisible();
+  await axe();
+  await page.getByTestId("finale-quiet_bank").click();
   await expect(page.getByTestId("parade")).toBeVisible();
+  await expect(page.getByTestId("parade-lantern")).toBeVisible();
   await axe();
   await skipDeliveriesFromParade(page);
 });

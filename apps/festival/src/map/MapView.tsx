@@ -33,6 +33,7 @@ export function MapView({
   hideDocks = false,
   labels = DOCK_LABELS,
   marked = null,
+  lit,
   boatAt,
   children,
 }: {
@@ -52,6 +53,8 @@ export function MapView({
   labels?: Record<DockId, string>;
   /** A dock to show as the destination (phase C: where the crate aboard goes). */
   marked?: DockId | null;
+  /** Phase C: the docks lit so far (they glow on the map; spec §4). */
+  lit?: readonly DockId[];
   /** Overrides where the player's boat is drawn (the parade), read every frame. */
   boatAt?: () => Point | null;
   children?: ReactNode;
@@ -59,6 +62,8 @@ export function MapView({
   const docked = useStore(boat, (s) => s.docked);
   const covered = useRef(hideDocks);
   covered.current = hideDocks;
+  const litRef = useRef(lit);
+  litRef.current = lit;
   const boatOverride = useRef(boatAt);
   boatOverride.current = boatAt;
   const sailing = useStore(boat, (s) => s.voyage?.dock ?? (s.voyage ? "canal" : null));
@@ -90,6 +95,7 @@ export function MapView({
         daylight,
         lanterns,
         dusk,
+        lit: lit ? () => litRef.current ?? [] : undefined,
         reducedMotion,
         onWaterTap: (p) => {
           if (covered.current) return; // a scene is open over the map
@@ -119,6 +125,7 @@ export function MapView({
                 className={`dock-btn ${docked === d ? "is-here" : ""} ${marked === d ? "is-marked" : ""}`}
                 data-testid={`dock-${d}`}
                 data-marked={marked === d ? "true" : undefined}
+                data-lit={lit?.includes(d) ? "true" : undefined}
                 aria-current={docked === d ? "location" : undefined}
                 onClick={(e) => onDock(d, e.detail === 0 ? "keyboard" : "tap")}
               >

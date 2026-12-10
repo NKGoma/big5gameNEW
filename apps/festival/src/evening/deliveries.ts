@@ -1,10 +1,11 @@
-import type { Crate, DockId, FestivalConfig } from "@little-worlds/schema";
+import type { Crate, DockId, FestivalConfig, SocialOrder } from "@little-worlds/schema";
 import { ActiveClock, type Logger, type TimerApi } from "@little-worlds/measurement";
 import { createStore } from "zustand/vanilla";
 import { createBoatStore, type BoatStore } from "../canals/boat.ts";
 import { CENTER, nodePoint, type Point } from "../canals/graph.ts";
 import { MAP_DOCKS } from "../canals/docks.ts";
 import { VILLAGERS } from "../villagers/villagers.ts";
+import { socialOrderFor } from "../measurement/counterbalance.ts";
 import { TRADING_DOCK, cratesShown, menuAt } from "./menus.ts";
 
 /** "Rest by the water" (PRD §6.4): 30 s, no tokens. Never sped up, like a trip. */
@@ -40,7 +41,14 @@ export interface Cargo {
   loadedAt: number;
 }
 
-export type DeliveriesPhase = "deliveries" | "parade" | "done";
+/** The finale position question (Lantern Night spec §5), open at sunset until answered. */
+export interface OpenFinale {
+  shownAt: number;
+  /** `social_first`: "Sail in the middle of the flotilla" on the left. Seeded per participant. */
+  order: SocialOrder;
+}
+
+export type DeliveriesPhase = "deliveries" | "finale" | "parade" | "done";
 
 export interface DeliveriesState {
   phase: DeliveriesPhase;
@@ -53,10 +61,20 @@ export interface DeliveriesState {
   /** The crate just unloaded (the plain note shows for a moment). */
   delivered: string | null;
   tokens: { self: number; other: number };
+  /** Docks lit by the player's crates, in the order lit (each once). */
+  lit: DockId[];
+  /** At sunset the villagers light every remaining dock (the same route for everyone). */
+  allLit: boolean;
+  /** The finale question, open between sunset and the parade. */
+  finale: OpenFinale | null;
   paradeStartedAt: number;
+  /** Where to be for the parade; logs finale_position. The parade is the same for both answers. */
+  answerFinale(position: "flotilla" | "quiet_bank"): void;
+  /** The docks that glow on the map now. */
+  litDocks(): readonly DockId[];
   /** Load a crate shown on the menu, or rest by the water. Logs delivery_choice. */
   choose(choice: string): void;
-  /** Debug: sunset now; during the parade, skip to its end. */
+  /** Debug: sunset now; during the parade, skip to its end (the finale question waits for an answer). */
   endNow(): void;
   /** The other boats: moored at the square during deliveries, in the parade at sunset. */
   others(): readonly { id: string; at: Point; color: string }[];
@@ -145,7 +163,27 @@ export function createDeliveries(deps: DeliveriesDeps) {
     resting: null,
     delivered: null,
     tokens: { self: 0, other: 0 },
+    lit: [],
+    allLit: false,
+    finale: null,
     paradeStartedAt: 0,
+
+    answerFinale(position) {
+      const { finale, phase } = get();
+      if (phase !== "finale" || !finale) return;
+      logger.log("finale_position", {
+        position,
+        latencyMs: Math.round(deps.now() - finale.shownAt),
+        buttonOrder: finale.order,
+      });
+      set({ phase: "parade", finale: null, paradeStartedAt: deps.now() });
+      paradeTimer = deps.timers.setTimeout(endParade, scaled(PARADE_MS));
+    },
+
+    litDocks() {
+      const { allLit, lit } = get();
+      return allLit ? MAP_DOCKS : lit;
+    },
 
     choose(choice) {
       const s = get();
@@ -180,13 +218,13 @@ export function createDeliveries(deps: DeliveriesDeps) {
     },
 
     others() {
-      if (get().phase === "deliveries") return MOORED;
+      if (get().phase === "deliveries" || get().phase === "finale") return MOORED;
       const p = paradeProgress(false);
       return MOORED.map((m, i) => ({ ...m, at: paradePosition(i + 1, p) }));
     },
 
     paradeBoat(reducedMotion) {
-      if (get().phase === "deliveries") return null;
+      if (get().phase === "deliveries" || get().phase === "finale") return null;
       return paradePosition(0, paradeProgress(reducedMotion));
     },
 
@@ -198,7 +236,7 @@ export function createDeliveries(deps: DeliveriesDeps) {
   /** Share of the parade loop done (still with reduced motion). */
   function paradeProgress(reducedMotion: boolean): number {
     const s = store.getState();
-    if (reducedMotion || s.phase === "deliveries") return 0;
+    if (reducedMotion || s.phase === "deliveries" || s.phase === "finale") return 0;
     return Math.min(1, (deps.now() - s.paradeStartedAt) / scaled(PARADE_MS));
   }
 
@@ -219,7 +257,7 @@ export function createDeliveries(deps: DeliveriesDeps) {
   }
 
   function deliver(auto: boolean) {
-    const { cargo, tokens } = store.getState();
+    const { cargo, tokens, lit } = store.getState();
     if (!cargo) return;
     const { crate } = cargo;
     logger.log("delivery_complete", {
@@ -231,8 +269,11 @@ export function createDeliveries(deps: DeliveriesDeps) {
       tripMs: Math.round(deps.now() - cargo.loadedAt),
       auto,
     });
+    // a box of canal lights: the same string at the dock whoever the crate was for (spec §4)
+    logger.log("canal_lit", { dockId: crate.dockId, crateId: crate.crateId });
     store.setState({
       cargo: null,
+      lit: lit.includes(crate.dockId) ? lit : [...lit, crate.dockId],
       delivered: crate.crateId,
       tokens: { ...tokens, [crate.beneficiary]: tokens[crate.beneficiary] + crate.tokens },
     });
@@ -255,7 +296,10 @@ export function createDeliveries(deps: DeliveriesDeps) {
     if (!bySunset) showMenu();
   }
 
-  /** Sunset (PRD §6.4): no failure; a crate aboard is delivered and counted. Then the parade. */
+  /**
+   * Sunset (PRD §6.4): no failure; a crate aboard is delivered and counted, the villagers light the
+   * remaining docks (spec §4), and the finale question opens (spec §5). Then the parade.
+   */
   function sunset() {
     if (store.getState().phase !== "deliveries") return;
     clock.stop();
@@ -264,8 +308,12 @@ export function createDeliveries(deps: DeliveriesDeps) {
     boat.getState().stop();
     deps.enterPhase?.("parade");
     endParadeWatch = deps.watch();
-    store.setState({ phase: "parade", menu: null, paradeStartedAt: deps.now() });
-    paradeTimer = deps.timers.setTimeout(endParade, scaled(PARADE_MS));
+    store.setState({
+      phase: "finale",
+      menu: null,
+      allLit: true,
+      finale: { shownAt: deps.now(), order: socialOrderFor(deps.seed, "finale") },
+    });
   }
 
   function endParade() {
