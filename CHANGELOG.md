@@ -1,5 +1,13 @@
 # Changelog
 
+## Playtest site on GitHub Pages
+
+`scripts/build-pages.sh` builds the four games with development settings (study "dev", no log
+endpoint, so nothing is sent anywhere; debug-capable so `?version=B` works) and relative paths,
+plus a start page (`scripts/pages/index.html`) with links to every mode, day and version.
+`.github/workflows/pages.yml` deploys it to GitHub Pages on pushes to `main` and the review branch.
+Not a participant build: those still come from `npm run build:research`.
+
 ## Wind Traveller after K8 — Flight rate change
 
 K7–K8 approved. "Flight interruption" (`cue_longest_no_target_ms`) is kept as defined; beside it,

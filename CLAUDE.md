@@ -136,6 +136,8 @@ npm run build             # both apps -> apps/*/dist (development settings)
 npm run build:research -- --app workshop   # check-deploy on apps/workshop/deploy, then the participant build
 npm run build:research -- --app festival   # both days checked, then apps/festival/dist/day1 and dist/day2
 npm run build:research -- --app kite       # apps/kite/deploy checked, then apps/kite/dist
+./scripts/build-pages.sh  # playtest site (all four games + start page, dev settings) -> _site/;
+                          # .github/workflows/pages.yml deploys it to GitHub Pages
 python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival [--choices c.csv]
                           # --module kite [--events e.csv] [--consent-compare c.csv]
 python3 analysis/festival_payouts.py server/data/<study>/*.ndjson --seed N [--rate R] -o payouts.csv
