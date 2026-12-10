@@ -298,8 +298,6 @@
 }
 .step-badge {
   position: absolute;
-  right: -16%;
-  bottom: 30%;
   display: flex;
   gap: 0.4cqw;
   align-items: center;
@@ -309,9 +307,27 @@
   box-shadow: var(--shadow);
   pointer-events: none;
 }
+.step-badge--toy {
+  right: -16%;
+  bottom: 30%;
+}
 .badge-tool {
   display: block;
   width: 5.5cqw;
+}
+/* a requested item's next step: the toy's badge, sized to the small item and standing above it */
+.item-badge-spot {
+  position: absolute;
+  left: 50%;
+}
+.step-badge--item {
+  bottom: 0;
+  left: 0;
+  padding: 0.5cqw 0.6cqw;
+  transform: translateX(-50%);
+}
+.step-badge--item .badge-tool {
+  width: 3.6cqw;
 }
 .badge-tool svg {
   display: block;
@@ -1064,30 +1080,18 @@
 }
 .request-item {
   z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+}
+.request-item-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
 .item-art {
   display: block;
   width: 100%;
   height: 100%;
 }
-/* the next tool for an item: the same plain badge as the toy's, smaller */
-.item-badge {
-  position: absolute;
-  top: -22%;
-  left: 50%;
-  display: block;
-  width: 4cqw;
-  padding: 0.3cqw 0.5cqw;
-  border-radius: 999px;
-  background: rgb(255 253 249 / 0.95);
-  box-shadow: var(--shadow);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
 .offer-backdrop {
   position: fixed;
   inset: 0;

@@ -7,10 +7,12 @@ import {
   answerOffer,
   buildStation,
   drag,
+  dragLikeAPerson,
   dragToScene,
   expectCleanLog,
   leaveStation,
   makeItem,
+  middleOf,
   MODULES_OFF,
   ofType,
   openWorkshop,
@@ -411,6 +413,44 @@ test.describe("with reduced motion", () => {
     await expect(page.getByTestId("finish")).toBeVisible({ timeout: 8000 });
     await scan();
   });
+});
+
+test("A requested item made with person-like drags: held by the handle, the tool's working end over the item or its badge", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const { study } = await openWorkshop(page, testInfo);
+  await enterStation(page);
+  await answerOffer(page, "top", true);
+  const item = page.getByTestId("item-top");
+  // the item shows its next tool the way the toy does: the same badge, never a pulse or glow
+  await expect(page.getByTestId("item-badge-top")).toHaveAttribute("data-tool", "saw");
+  await expect(page.getByTestId("item-badge-top")).toHaveClass(/step-badge/);
+  await expect(item).not.toHaveClass(/is-pulsing|is-current/);
+
+  // a wrong tool held over the item does nothing to it (it is put down, like any drop)
+  await dragLikeAPerson(page, "clamp", await middleOf(page, '[data-testid="item-top"] .request-item-art'));
+  await expect(item).toHaveAttribute("data-stage", "0");
+
+  // the saw held by its handle, its blade over the item (the pointer up at the handle)
+  await dragLikeAPerson(page, "saw", await middleOf(page, '[data-testid="item-top"] .request-item-art'));
+  await expect(item).toHaveAttribute("data-stage", "1");
+  await expect(page.getByTestId("item-badge-top")).toHaveAttribute("data-tool", "hammer");
+
+  // the hammer's head over the badge
+  await dragLikeAPerson(page, "hammer", await middleOf(page, '[data-testid="item-badge-top"]'));
+  await expect(item).toHaveAttribute("data-stage", "2");
+  await expect(page.getByTestId("item-badge-top")).toHaveCount(0);
+
+  // the toy still builds the same way afterwards
+  await buildStation(page, 1);
+  await runTest(page, 1);
+  const events = await waitForServerEvent(study, (e) => e.type === "commitment_fulfilled");
+  expect(ofType(events, "commitment_step").map((e) => e.payload)).toEqual([
+    { requestId: "top", stationId: 1, step: 1, toolId: "saw" },
+    { requestId: "top", stationId: 1, step: 2, toolId: "hammer" },
+  ]);
+  expect(ofType(events, "commitment_fulfilled").map((e) => e.payload)).toEqual([{ requestId: "top", stationId: 1 }]);
 });
 
 test("Tidying station 1 after the test (drag, close, sweep) gives 4 stored, 0 open, 0 scraps", async ({ page }, testInfo) => {

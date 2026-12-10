@@ -55,6 +55,50 @@ export async function dragToScene(page: Page, from: string, to: { x: number; y: 
   await page.waitForTimeout(120);
 }
 
+/**
+ * Drags a tool the way a person does (playtest finding): grabs it by its handle, not its middle,
+ * carries it on a curved path in real time, and lets go once the tool's working part (the middle
+ * of the held tool) is over the target point, so the pointer itself can be beside the target.
+ * Returns where the pointer was when it let go.
+ */
+export async function dragLikeAPerson(
+  page: Page,
+  tool: string,
+  target: { x: number; y: number },
+): Promise<{ x: number; y: number }> {
+  const t = await page.getByTestId(`tool-${tool}`).boundingBox();
+  if (!t) throw new Error(`no box for tool ${tool}`);
+  const grab = { x: t.x + t.width / 2, y: t.y + t.height * 0.15 }; // the handle end
+  await page.mouse.move(grab.x, grab.y);
+  await page.waitForTimeout(150);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(grab.x + i * 2, grab.y + i * 3);
+    await page.waitForTimeout(16);
+  }
+  const held = await page.locator(".ghost").boundingBox();
+  if (!held) throw new Error("no held tool");
+  const from = { x: grab.x + 16, y: grab.y + 24 };
+  // the pointer's offset from the middle of the held tool stays the same while it is carried
+  const end = { x: target.x - (held.x + held.width / 2 - from.x), y: target.y - (held.y + held.height / 2 - from.y) };
+  for (let i = 1; i <= 30; i++) {
+    const e = i / 30;
+    await page.mouse.move(from.x + (end.x - from.x) * e, from.y + (end.y - from.y) * e - Math.sin(e * Math.PI) * 30);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(350); // a short look before letting go
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  return end;
+}
+
+/** The middle of an element's box (for dragLikeAPerson). */
+export async function middleOf(page: Page, selector: string): Promise<{ x: number; y: number }> {
+  const b = await page.locator(selector).boundingBox();
+  if (!b) throw new Error(`no box for ${selector}`);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
 /** Where on the toy each step's tool is dropped (all inside the toy's drop area). */
 const DROP_OFFSETS = [{ y: 60 }, { x: -40, y: 60 }, { x: 40, y: 60 }, { y: 70 }] as const;
 

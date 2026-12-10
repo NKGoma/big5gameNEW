@@ -7,6 +7,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type ClientRect,
   type CollisionDetection,
   type DragEndEvent,
   type DragMoveEvent,
@@ -30,6 +31,7 @@ import { ToolArt } from "../art/ToolArt.tsx";
 import { ToyArt } from "../art/ToyArt.tsx";
 import { TOOL_LABELS, tinLabel } from "../projects/projects.ts";
 import { FrozenContext, useTestId } from "./frozen.ts";
+import { StepBadge } from "./StepBadge.tsx";
 import { RequestShelf, toolOnItem, useOpenItems } from "../modules/commitments/RequestShelf.tsx";
 import { REQUESTS, type RequestDef } from "../modules/commitments/requests.ts";
 import { useCommitments, type CommitmentStore } from "../modules/commitments/store.ts";
@@ -69,8 +71,44 @@ type Zone = "toy" | "pegboard" | "bin" | "bench" | "floor" | "scene";
 const ZONE_PRIORITY: readonly Zone[] = ["toy", "pegboard", "bin", "bench", "floor", "scene"];
 
 /** Requested items on the request shelf come first: they are the smallest zones. */
-const priority = (id: string | number) => (String(id).startsWith("item:") ? -1 : ZONE_PRIORITY.indexOf(id as Zone));
-const collision: CollisionDetection = (args) => pointerWithin(args).sort((a, b) => priority(a.id) - priority(b.id));
+const isItemZone = (id: string | number) => String(id).startsWith("item:");
+const priority = (id: string | number) => (isItemZone(id) ? -1 : ZONE_PRIORITY.indexOf(id as Zone));
+
+/**
+ * How much of a requested item's drop area a held tool must cover to count as let go on it.
+ * People aim with the tool's working end (the saw's blade, the hammer's head), not with the spot
+ * under their grip, and the items are small: the pointer alone missed them for real players.
+ */
+export const ITEM_COVER_SHARE = 0.25;
+
+function overlapArea(a: ClientRect, b: ClientRect): number {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * The zone under the pointer, the smallest first. A held tool whose body covers enough of a
+ * requested item (ITEM_COVER_SHARE of its drop area) counts as over that item, unless the pointer
+ * is over the item itself or the toy (the toy is far from the shelf; it always wins under the pointer).
+ */
+export const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args).sort((a, b) => priority(a.id) - priority(b.id));
+  const first = hits[0]?.id;
+  if (first !== undefined && (isItemZone(first) || first === "toy")) return hits;
+  if ((args.active.data.current as DragItem | undefined)?.kind !== "tool") return hits;
+  let best: { id: string | number; share: number } | null = null;
+  for (const c of args.droppableContainers) {
+    if (!isItemZone(c.id) || c.disabled) continue;
+    const rect = args.droppableRects.get(c.id);
+    if (!rect || rect.width * rect.height === 0) continue;
+    const share = overlapArea(args.collisionRect, rect) / (rect.width * rect.height);
+    if (share >= ITEM_COVER_SHARE && (!best || share > best.share)) best = { id: c.id, share };
+  }
+  return best
+    ? [{ id: best.id, data: { droppableContainer: args.droppableContainers.find((c) => c.id === best.id) } }, ...hits]
+    : hits;
+};
 
 const rectStyle = (r: Rect): CSSProperties => ({ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` });
 
@@ -337,17 +375,14 @@ function LiveScene({ store }: { store: StationStore }) {
               {s.buildTick > 0 && <BuildBurst tool={s.lastBuildTool} testId={tid("build-burst")} />}
             </div>
             {step && !s.painting && (
-              <span className="step-badge" data-testid={tid("step-badge")} data-step={step.id} aria-hidden="true">
-                {needsRidge && (
-                  <span className="badge-ridge">
-                    <RidgeArt />
-                  </span>
-                )}
-                {needsTin && <span className={`badge-tin badge-tin--${needsTin}`} />}
-                <span className="badge-tool">
-                  <ToolArt tool={step.tool} />
-                </span>
-              </span>
+              <StepBadge
+                variant="toy"
+                tool={step.tool}
+                tin={needsTin}
+                ridge={needsRidge}
+                testId={tid("step-badge")}
+                step={step.id}
+              />
             )}
           </DropZone>
 

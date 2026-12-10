@@ -2,10 +2,10 @@ import { useDroppable } from "@dnd-kit/core";
 import { REQUEST_STEPS, type ToolId } from "@little-worlds/schema";
 import { useStore } from "zustand";
 import { ItemArt } from "../../art/ItemArt.tsx";
-import { ToolArt } from "../../art/ToolArt.tsx";
 import { TOOL_LABELS } from "../../projects/projects.ts";
 import { useTestId } from "../../stations/frozen.ts";
-import { ITEM_SLOTS, REQUEST_SHELF, type Rect } from "../../stations/layout.ts";
+import { ITEM_SLOTS, ITEM_ZONES, REQUEST_SHELF, type Rect } from "../../stations/layout.ts";
+import { StepBadge } from "../../stations/StepBadge.tsx";
 import type { StationState, ToolTarget } from "../../stations/store.ts";
 import { REQUESTS, type RequestDef } from "./requests.ts";
 import { noCommitments, useCommitments, type CommitmentStore } from "./store.ts";
@@ -13,6 +13,9 @@ import { noCommitments, useCommitments, type CommitmentStore } from "./store.ts"
 const rectStyle = (r: Rect) => ({ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` });
 
 /** The drop-zone id of an item on the request shelf. */
+/** Where an item's badge stands, as a share of the slot's height from the shelf (above every unmade stage). */
+const ITEM_BADGE_LIFT = 0.62;
+
 export const itemZoneId = (r: RequestDef) => `item:${r.id}`;
 
 /**
@@ -55,14 +58,25 @@ export function RequestShelf({ commitments }: { commitments: CommitmentStore }) 
       <div className="request-shelf" style={rectStyle(REQUEST_SHELF)} aria-hidden="true" />
       {REQUESTS.map((r, i) =>
         status[r.id] === "accepted" ? (
-          <RequestItem key={r.id} request={r} slot={ITEM_SLOTS[i]!} commitments={commitments} />
+          <RequestItem key={r.id} request={r} slot={ITEM_SLOTS[i]!} zone={ITEM_ZONES[i]!} commitments={commitments} />
         ) : null,
       )}
     </>
   );
 }
 
-function RequestItem({ request, slot, commitments }: { request: RequestDef; slot: Rect; commitments: CommitmentStore }) {
+function RequestItem({
+  request,
+  slot,
+  zone,
+  commitments,
+}: {
+  request: RequestDef;
+  slot: Rect;
+  /** The drop area: the slot and the badge space above it. */
+  zone: Rect;
+  commitments: CommitmentStore;
+}) {
   const stage = useStore(commitments, (s) => s.stepsDone[request.id]);
   const made = stage >= REQUEST_STEPS;
   const { setNodeRef } = useDroppable({ id: itemZoneId(request), disabled: made });
@@ -72,17 +86,21 @@ function RequestItem({ request, slot, commitments }: { request: RequestDef; slot
     <div
       ref={setNodeRef}
       className={`zone request-item ${made ? "is-made" : ""}`}
-      style={rectStyle(slot)}
+      style={rectStyle(zone)}
       role="img"
       aria-label={`${request.item}${next ? `. Next: ${TOOL_LABELS[next].toLowerCase()}` : ""}`}
       data-testid={tid(`item-${request.id}`)}
       data-stage={stage}
     >
       {/* plain (PRD §5.7): the item simply shows its new stage, no bounce, chime or particles */}
-      <ItemArt id={request.id} stage={stage} />
+      <div className="request-item-art" style={{ height: `${(slot.h / zone.h) * 100}%` }}>
+        <ItemArt id={request.id} stage={stage} />
+      </div>
+      {/* how to build it, the same badge as the toy's next step; never a nudge (no pulse or glow) */}
       {next && (
-        <span className="item-badge" aria-hidden="true">
-          <ToolArt tool={next} />
+        // just above the item: the items fill the lower part of their slot (ItemArt's viewBox)
+        <span className="item-badge-spot" style={{ bottom: `${((slot.h * ITEM_BADGE_LIFT) / zone.h) * 100}%` }}>
+          <StepBadge variant="item" tool={next} testId={tid(`item-badge-${request.id}`)} step={String(stage + 1)} />
         </span>
       )}
     </div>

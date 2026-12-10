@@ -48,6 +48,12 @@ export const BIN: Rect = { x: 84, y: 62, w: 11, h: 28 };
  */
 export const REQUEST_SHELF: Rect = { x: 80, y: 51.5, w: 15.5, h: 1.6 };
 export const ITEM_SLOTS: readonly Rect[] = [0, 1, 2].map((i) => ({ x: 80.6 + i * 5, y: 41, w: 4.6, h: 10.5 }));
+/**
+ * Each item's drop area: its slot and the space above it where its next-tool badge shows, so a
+ * tool let go on the badge counts too (players aim at the badge as much as at the small item).
+ */
+export const ITEM_BADGE_H = 6;
+export const ITEM_ZONES: readonly Rect[] = ITEM_SLOTS.map((r) => ({ ...r, y: r.y - ITEM_BADGE_H, h: r.h + ITEM_BADGE_H }));
 export const FLOOR: Rect = { x: 0, y: 84, w: 100, h: 16 };
 
 export type RestZone = "bench" | "floor" | "toy" | "other";

@@ -1,5 +1,16 @@
 # Changelog
 
+## Playtest fixes — Little Workshop request items
+
+- **Bug (playtest):** a person could never make the requested items. People hold a tool by its
+  handle and aim with its working end, so the pointer missed the small item and the tool fell.
+  A held tool that covers at least a quarter of an item's drop area now counts as let go on it
+  (the toy under the pointer still wins; only tools; only the next tool makes a step), and the
+  drop area includes the badge above the item. New e2e test drags like a person (handle grip,
+  curved path, real time); unit tests for the drop rule.
+- The item shows its next tool with the toy's own step badge (shared `StepBadge`), just above it:
+  how to build it, with no glow or pulse (the request shelf stays without highlight).
+
 ## Playtest site on GitHub Pages
 
 `scripts/build-pages.sh` builds the four games with development settings (study "dev", no log
