@@ -1518,8 +1518,10 @@ KITE_EVENT_COLUMNS = (
     "targets_cue",
     "targets_recovery",
     "target_rate_baseline",
+    "target_rate_cue",
     "target_rate_recovery",
     "pace_change",
+    "flight_rate_change",
     "viewpoint_moves_baseline",
     "viewpoint_moves_recovery",
     "cue_longest_no_target_ms",
@@ -1712,11 +1714,16 @@ def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any
             )
         for w in ("baseline", "cue", "recovery"):
             r[f"targets_{w}"] = count(targets, sp[w])
-        for w in ("baseline", "recovery"):
+        for w in ("baseline", "cue", "recovery"):
             minutes = r[f"{w}_ms"] / 60_000
-            r[f"target_rate_{w}"] = r[f"targets_{w}"] / minutes if minutes > 0 else nan()
+            r[f"target_rate_{w}"] = r[f"targets_{w}"] / minutes if sp[w] and minutes > 0 else nan()
+        for w in ("baseline", "recovery"):
             r[f"viewpoint_moves_{w}"] = count([float(e["t"]) for e in by_type["viewpoint_move"]], sp[w])
         r["pace_change"] = r["target_rate_recovery"] - r["target_rate_baseline"]
+        # Flight interruption, rate form: the cue window's kite-target rate minus the player's own
+        # baseline rate for the same event (targets per minute of landscape time). A difference,
+        # not a ratio, so a baseline without targets does not divide by zero. NaN without a cue.
+        r["flight_rate_change"] = r["target_rate_cue"] - r["target_rate_baseline"]
         if sp["cue"]:
             a, b = sp["cue"]
             cuts = [a, *(t for t in targets if a <= t < b), b]
@@ -1794,13 +1801,21 @@ KITE_TYPE_MEANS = (
     "checks_recovery",
     "card_open_ms_cue",
     "cue_longest_no_target_ms",
+    "flight_rate_change",
     "target_rate_recovery",
     "pace_change",
     "viewpoint_moves_recovery",
     "worry",
     "irritation",
 )
-KITE_SU_NU_CONTRASTS = ("checks_cue", "checks_recovery", "cue_longest_no_target_ms", "worry", "irritation")
+KITE_SU_NU_CONTRASTS = (
+    "checks_cue",
+    "checks_recovery",
+    "cue_longest_no_target_ms",
+    "flight_rate_change",
+    "worry",
+    "irritation",
+)
 KITE_INTERRUPTION_MEANS = ("int_inputs", "int_input_rate", "int_switches", "recovery_latency_ms")
 
 

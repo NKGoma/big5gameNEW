@@ -1,5 +1,13 @@
 # Changelog
 
+## Wind Traveller after K8 — Flight rate change
+
+K7–K8 approved. "Flight interruption" (`cue_longest_no_target_ms`) is kept as defined; beside it,
+the per-event table gains `target_rate_cue` and `flight_rate_change` (cue-window kite-target rate
+− the player's own baseline rate for the same event, per minute of landscape time; empty for BI),
+which is also included in the participant means and the SU − NU contrasts. Every cursor variable is marked
+exploratory in `analysis/README.md`; cursor thresholds stay TO VERIFY. Sample tables regenerated.
+
 ## Wind Traveller K7–K8 — Analysis and research deployment
 
 Decisions after K6 (approved): the 12 events as 10 windows, the session of about 18 min, the

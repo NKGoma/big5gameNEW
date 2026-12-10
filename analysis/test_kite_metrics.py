@@ -161,13 +161,34 @@ class KiteEventRowsTest(unittest.TestCase):
         # windows an event does not have are empty, not zero
         self.assertTrue(math.isnan(ev.loc["e01", "checks_interruption"]))
 
+    def test_flight_rate_change_against_own_baseline(self):
+        lg = KiteLog()
+        lg.add(10_000, "landscape_enter", landscape="meadow")
+        lg.nu_su("e01", "SU", "calm", 10_000)
+        for t in (12_000, 14_000, 16_000, 18_000, 20_000, 22_000):  # 6 in 30 s: 12 per minute
+            lg.target(t)
+        lg.target(41_000)  # 1 in the 20 s cue window: 3 per minute
+        lg.end(120_000)
+        ev = rows(lg)
+        self.assertAlmostEqual(ev.loc["e01", "target_rate_cue"], 3.0)
+        self.assertAlmostEqual(ev.loc["e01", "flight_rate_change"], -9.0)
+        # no targets in the baseline: the difference is still defined (no division by zero)
+        lg = KiteLog()
+        lg.add(10_000, "landscape_enter", landscape="meadow")
+        lg.nu_su("e01", "SU", "calm", 10_000)
+        lg.target(41_000)
+        lg.end(120_000)
+        ev = rows(lg)
+        self.assertAlmostEqual(ev.loc["e01", "target_rate_baseline"], 0.0)
+        self.assertAlmostEqual(ev.loc["e01", "flight_rate_change"], 3.0)
+
     def test_bi_has_no_cue_window(self):
         lg = KiteLog()
         lg.add(10_000, "landscape_enter", landscape="meadow")
         lg.bi("e01", 10_000)
         lg.end(100_000)
         ev = rows(lg)
-        for c in ("cue_ms", "checks_cue", "targets_cue", "cue_longest_no_target_ms"):
+        for c in ("cue_ms", "checks_cue", "targets_cue", "target_rate_cue", "flight_rate_change", "cue_longest_no_target_ms"):
             self.assertTrue(math.isnan(ev.loc["e01", c]), c)
 
     def test_targets_pace_and_longest_stretch_without_a_target(self):
@@ -189,6 +210,9 @@ class KiteEventRowsTest(unittest.TestCase):
         self.assertAlmostEqual(ev.loc["e01", "target_rate_baseline"], 6.0)
         self.assertAlmostEqual(ev.loc["e01", "target_rate_recovery"], 8.0)
         self.assertAlmostEqual(ev.loc["e01", "pace_change"], 2.0)
+        # 2 targets in the 20 s cue window: 6 per minute, the same as the baseline
+        self.assertAlmostEqual(ev.loc["e01", "target_rate_cue"], 6.0)
+        self.assertAlmostEqual(ev.loc["e01", "flight_rate_change"], 0.0)
         self.assertEqual(ev.loc["e01", "cue_longest_no_target_ms"], 14_000)
         self.assertEqual(ev.loc["e01", "viewpoint_moves_recovery"], 1)
         self.assertEqual(ev.loc["e01", "viewpoint_moves_baseline"], 0)
