@@ -59,7 +59,8 @@ def ledger(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for evs in by_session.values():
         evs.sort(key=lambda e: e["seq"])
         start = next((e for e in evs if e["type"] == "session_start"), None)
-        if start is None or start["payload"].get("day") != 2:
+        # Lantern Night sessions carry no day (one session); of the old two-day logs only day 2 pays
+        if start is None or start["payload"].get("day", 2) != 2:
             continue
         day2[(evs[0]["studyId"], evs[0]["participantId"])].append(evs)
     out = []

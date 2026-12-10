@@ -19,7 +19,7 @@ export interface RunDeps {
   onComplete?: () => void;
 }
 
-export type LeaveReason = "back" | "gathering" | "sunset";
+export type LeaveReason = "back" | "float_test" | "bell";
 
 export interface RunState {
   plan: ActivityPlan;

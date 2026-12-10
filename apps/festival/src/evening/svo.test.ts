@@ -72,7 +72,7 @@ describe("SVO data (PRD §6.3)", () => {
 
 describe("the trading dock (PRD §6.3)", () => {
   function play(pick: (options: { self: number; other: number }[]) => number, pid = "p1") {
-    const { session, time, events } = startedSession({ day: 2 }, pid);
+    const { session, time, events } = startedSession({}, pid);
     let paid: unknown = null;
     const dock = createDock({ logger: session.logger, now: () => session.now(), seed: session.seed, onDone: (p) => (paid = p) });
     dock.getState().start();

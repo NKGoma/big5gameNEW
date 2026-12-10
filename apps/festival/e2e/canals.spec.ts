@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { acceptConsent, endAfternoon, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
+import { fillManifests, skipDeliveries } from "./evening.ts";
+import { acceptConsent, endMaking, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -11,7 +12,7 @@ async function toCustomize(page: Page) {
 }
 
 test("F1: customize the boat, then sail by click, by keyboard and by tapping the water", async ({ page }, testInfo) => {
-  const { study } = await openFestival(page, testInfo, { day: 1, debug: true });
+  const { study } = await openFestival(page, testInfo, { debug: true });
   await toCustomize(page);
   await page.getByTestId("boat-coral").click();
   await page.getByTestId("lantern-mint").click();
@@ -42,7 +43,11 @@ test("F1: customize the boat, then sail by click, by keyboard and by tapping the
   await expect(map).toHaveAttribute("data-docked", "", { timeout: 15_000 });
   await expect(map).toHaveAttribute("data-sailing", "", { timeout: 15_000 });
 
-  await endAfternoon(page);
+  await endMaking(page);
+  await page.getByTestId("disclosure-continue").click();
+  await fillManifests(page, "keep");
+  await skipDeliveries(page);
+  await page.getByTestId("finish").click();
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
   expect(ofType(events, "boat_customize")[0]!.payload).toMatchObject({ boatColor: "coral", lanternColor: "mint", sail: "twin" });
@@ -50,37 +55,22 @@ test("F1: customize the boat, then sail by click, by keyboard and by tapping the
   expect(sails[0]).toEqual(["lanterns", "tap"]);
   expect(sails[1]).toEqual(["picnic", "keyboard"]);
   expect(sails[2]![0]).toMatch(/^canal:/);
-  // the last arrival: the boat sails itself to the square for the sunset release
-  expect(ofType(events, "dock_arrive").map((e) => e.payload.dockId)).toEqual(["square", "lanterns", "picnic", "square"]);
-  expect(ofType(events, "dock_leave").map((e) => e.payload.dockId)).toEqual(["square", "lanterns", "picnic"]);
-});
-
-test("F1: the boat is saved with the participant and comes back on day 2", async ({ page }, testInfo) => {
-  const { study, pid } = await openFestival(page, testInfo, { day: 1, debug: true });
-  await toCustomize(page);
-  await page.getByTestId("boat-plum").click();
-  await page.getByTestId("lantern-gold").click();
-  await page.getByTestId("sail-curved").click();
-  await page.getByTestId("ready").click();
-  await expect(page.getByTestId("map")).toBeVisible();
-  await endAfternoon(page);
-  await waitForServerEvent(study, (e) => e.type === "session_end");
-
-  await openFestival(page, testInfo, { day: 2, study, pid });
-  await acceptConsent(page);
-  await page.getByRole("button", { name: "Begin" }).click();
-  const art = page.getByTestId("boat-art");
-  await expect(art).toHaveAttribute("data-boat", "plum");
-  await expect(art).toHaveAttribute("data-lantern", "gold");
-  await expect(art).toHaveAttribute("data-sail", "curved");
-  const events = await waitForServerEvent(study, (e) => e.type === "day_start" && e.payload.day === 2);
-  // two sessions in one study file: their events may interleave, so compare by day
-  const profiles = ofType(events, "day_start").map((e) => `${e.payload.day}:${e.payload.profile}`);
-  expect(profiles.sort()).toEqual(["1:customized", "2:loaded"]);
+  // the last arrival: at the bell the boat sails itself to the treasurer's boat (the railway dock)
+  // (phase C then starts moored there and logs its own arrival)
+  expect(
+    ofType(events, "dock_arrive")
+      .map((e) => e.payload.dockId)
+      .slice(0, 4),
+  ).toEqual(["square", "lanterns", "picnic", "railway"]);
+  expect(
+    ofType(events, "dock_leave")
+      .map((e) => e.payload.dockId)
+      .slice(0, 3),
+  ).toEqual(["square", "lanterns", "picnic"]);
 });
 
 test("F1: customization and the map have no WCAG A/AA violations", async ({ page }, testInfo) => {
-  await openFestival(page, testInfo, { day: 1 });
+  await openFestival(page, testInfo, {});
   await toCustomize(page);
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   // keyboard only: arrows move within a choice, Ready has the focus to start with

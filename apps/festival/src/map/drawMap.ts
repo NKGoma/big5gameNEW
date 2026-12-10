@@ -14,7 +14,7 @@ export interface MapSceneDeps {
   daylight?: () => number;
   /** Lanterns of the sunset release (empty before it), read every frame. */
   lanterns?: () => readonly { id: string; at: Point; rise: number; player: boolean }[];
-  /** 0 by day, 1 at dusk (the sunset finale). */
+  /** 0 at the start of phase A, 1 at the treasurer's bell (evening). */
   dusk?: () => number;
   reducedMotion: boolean;
   /** A tap on the water, in map units. */

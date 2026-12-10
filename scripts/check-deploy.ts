@@ -4,7 +4,7 @@
  *
  *   npm run check-deploy [-- --app museum|workshop] [--public apps/<app>/public]
  *   npm run check-deploy -- --app workshop --public apps/workshop/deploy   (the research build's files)
- *   npm run check-deploy -- --app festival     (apps/festival/deploy/day1 and day2: both days at once)
+ *   npm run check-deploy -- --app festival     (apps/festival/deploy: Lantern Night, one session)
  *   npm run check-deploy -- --app kite         (apps/kite/deploy: Wind Traveller's research settings)
  *
  * Checks research.config.json and consent.json in the public folder that will be built (and the
@@ -113,95 +113,59 @@ function checkWorkshop(input: { config: unknown; consent: unknown; env: Record<s
   return { errors, warnings };
 }
 
-/** One day of the Lantern Festival: its folder's research.config.json and consent.json. */
-export interface FestivalDayInput {
-  config: unknown;
-  consent: unknown;
-}
-
 /**
- * Lantern Festival (festival PRD §9, F8): one participant build per day, from `deploy/day1` and
- * `deploy/day2`. Both days share the study, the log server and the profile server (the boat design
- * goes from day 1 to day 2; analysis and payouts join the days by study and participant).
+ * Lantern Night (Lantern Night spec §1, §7; R-F1): one session, one participant build from
+ * `deploy/` (research.config.json and consent.json). The bonus is paid for real: the token rate
+ * and its label must be set.
  */
 export function checkFestival(input: {
-  days: Record<1 | 2, FestivalDayInput>;
+  config: unknown;
+  consent: unknown;
   /** Notes of the data files (svo-primary.json, delivery-menus.json): TO VERIFY while not confirmed. */
   dataNotes?: string[];
   env: Record<string, string | undefined>;
 }): DeployReport {
   const errors: string[] = [];
   const warnings: string[] = [];
-  const parsed: Partial<Record<1 | 2, ReturnType<typeof FestivalConfigSchema.parse>>> = {};
-  for (const day of [1, 2] as const) {
-    const at = `day ${day}`;
-    const cfg = FestivalConfigSchema.safeParse(input.days[day].config);
-    const consent = ConsentTextSchema.safeParse(input.days[day].consent);
-    if (!cfg.success) {
-      errors.push(
-        `${at}: research.config.json is invalid: ${cfg.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
-      );
-    }
-    if (!consent.success) {
-      errors.push(
-        `${at}: consent.json is invalid: ${consent.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
-      );
-    }
-    const e: string[] = [];
-    const w: string[] = [];
-    if (cfg.success) {
-      const c = cfg.data;
-      parsed[day] = c;
-      commonConfigChecks(c, consent.success ? consent.data.version : null, e, w);
-      if (c.day !== day) e.push(`day is ${c.day} in the day ${day} folder`);
-      if (c.timeScale !== 1) e.push(`timeScale is ${c.timeScale}: research builds run at 1 (the speed-up is for development)`);
-      const on = Object.entries(c.modules)
-        .filter(([, v]) => v)
-        .map(([k]) => k);
-      if (on.length > 0) e.push(`modules ${on.join(", ")} are on: the P2 modules are not built yet (F9); keep them off`);
-      if (c.seedPolicy === "session")
-        w.push('seedPolicy is "session": a reload would change the participant\'s orders (SVO items, menus); confirm');
-      if (TODO.test(c.profileEndpoint))
-        e.push(`profileEndpoint is "${c.profileEndpoint}": set the profile server (or "" for none)`);
-      else if (c.profileEndpoint.trim() === "")
-        w.push("profileEndpoint is empty: the boat design is not carried from day 1 to day 2 (the default boat is used)");
-      else {
-        try {
-          if (new URL(c.profileEndpoint).protocol !== "https:") e.push("profileEndpoint must use https");
-        } catch {
-          e.push(`profileEndpoint is not a URL: ${c.profileEndpoint}`);
-        }
-      }
-      if (c.idleThresholdMs === 15000) w.push("idleThresholdMs is the default (15000); confirm");
-      if (day === 1) {
-        if (c.afternoonMs === 600000)
-          w.push("open question 7: afternoonMs is the PRD default (600000, active time); confirm after the pilot");
-        if (c.activityWatchMs === 30000) w.push("activityWatchMs is the default (30000); confirm after the feel playtest");
-        if (c.groupDecisionWaitMs === 6000) w.push("groupDecisionWaitMs is the PRD default (6000); confirm");
-        if (c.proximityRadius === 0.15) w.push("proximityRadius is the PRD default (0.15); confirm");
-      } else {
-        if (TODO.test(String(c.tokenRate)))
-          e.push("tokenRate is TO_VERIFY: day 2 pays real money; set the rate (open question 2)");
-        if (TODO.test(c.tokenRateLabel)) e.push("tokenRateLabel is TO_VERIFY: the summary would show it to participants");
-        if (c.cargoSpeedFactor === 0.208) w.push("cargoSpeedFactor is the default (0.208: about 20, 38 and 50 s trips); confirm");
-        if (c.deliveriesMs === 480000) w.push("deliveriesMs is the PRD default (480000, active time); confirm");
-      }
-    }
-    if (consent.success) consentChecks(consent, e, w);
-    errors.push(...e.map((x) => `${at}: ${x}`));
-    warnings.push(...w.map((x) => `${at}: ${x}`));
+  const cfg = FestivalConfigSchema.safeParse(input.config);
+  const consent = ConsentTextSchema.safeParse(input.consent);
+  if (!cfg.success) {
+    errors.push(
+      `research.config.json is invalid: ${cfg.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+    );
   }
-  const [d1, d2] = [parsed[1], parsed[2]];
-  if (d1 && d2) {
-    for (const k of ["studyId", "logEndpoint", "profileEndpoint", "seedPolicy"] as const)
-      if (d1[k] !== d2[k])
-        errors.push(`${k} differs between day 1 and day 2: both days are one study (profiles, analysis, payouts)`);
-    const link = d1.completionRedirectUrl;
-    if (link.trim() !== "" && !TODO.test(link) && link === d2.completionRedirectUrl)
-      warnings.push(
-        "completionRedirectUrl is the same for both days: platforms usually have one completion link per day; confirm",
-      );
+  if (!consent.success) {
+    errors.push(`consent.json is invalid: ${consent.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
   }
+  // settings of the two-day festival: ignored by the schema, so a leftover would go unnoticed
+  for (const k of ["day", "afternoonMs", "deliveriesMs"])
+    if (input.config && typeof input.config === "object" && k in input.config)
+      errors.push(`${k} is set: Lantern Night is one session and no longer reads it; remove it (spec §7)`);
+  if (cfg.success) {
+    const c = cfg.data;
+    commonConfigChecks(c, consent.success ? consent.data.version : null, errors, warnings);
+    if (c.timeScale !== 1) errors.push(`timeScale is ${c.timeScale}: research builds run at 1 (the speed-up is for development)`);
+    const on = Object.entries(c.modules)
+      .filter(([, v]) => v)
+      .map(([k]) => k);
+    if (on.length > 0) errors.push(`modules ${on.join(", ")} are on: the P2 modules are not built yet (F9); keep them off`);
+    if (c.seedPolicy === "session")
+      warnings.push('seedPolicy is "session": a reload would change the participant\'s orders (SVO items, menus); confirm');
+    if (c.profileEndpoint.trim() !== "")
+      warnings.push("profileEndpoint is set but unused: Lantern Night is one session and keeps no boat profile; leave it empty");
+    if (TODO.test(String(c.tokenRate)))
+      errors.push("tokenRate is TO_VERIFY: the bonus is paid in real money; set the rate (open question 2)");
+    if (TODO.test(c.tokenRateLabel)) errors.push("tokenRateLabel is TO_VERIFY: the summary would show it to participants");
+    if (c.idleThresholdMs === 15000) warnings.push("idleThresholdMs is the default (15000); confirm");
+    if (c.makingMs === 540000) warnings.push("makingMs is the spec default (540000, active time); confirm after the pilot");
+    if (c.deliveryMs === 300000) warnings.push("deliveryMs is the spec default (300000, active time); confirm after the pilot");
+    if (c.activityWatchMs === 30000) warnings.push("activityWatchMs is the default (30000); confirm after the feel playtest");
+    if (c.groupDecisionWaitMs === 6000) warnings.push("groupDecisionWaitMs is the PRD default (6000); confirm");
+    if (c.proximityRadius === 0.15) warnings.push("proximityRadius is the PRD default (0.15); confirm");
+    if (c.cargoSpeedFactor === 0.208)
+      warnings.push("cargoSpeedFactor is the default (0.208: about 20, 38 and 50 s trips); confirm");
+  }
+  if (consent.success) consentChecks(consent, errors, warnings);
   for (const n of input.dataNotes ?? [])
     if (/TO[ _]?VERIFY/i.test(n))
       warnings.push(`data file still marked TO VERIFY (confirm with the research team): ${n.slice(0, 70)}…`);
@@ -361,10 +325,8 @@ export async function checkDeployDir(
     const data = join(root, "apps", "festival", "data");
     const note = async (f: string) => (JSON.parse(await readFile(join(data, f), "utf8")) as { note: string }).note;
     return checkFestival({
-      days: {
-        1: { config: await read("day1/research.config.json"), consent: await read("day1/consent.json") },
-        2: { config: await read("day2/research.config.json"), consent: await read("day2/consent.json") },
-      },
+      config: await read("research.config.json"),
+      consent: await read("consent.json"),
       dataNotes: [await note("svo-primary.json"), await note("delivery-menus.json")],
       env,
     });

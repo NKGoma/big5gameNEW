@@ -1,5 +1,29 @@
 # Changelog
 
+## Lantern Night R-F1 — one session
+
+The Lantern Festival is now one session, Lantern Night (`docs/lantern-night-redesign.md`, saved
+verbatim): consent → intro → boat → A. making the lantern (9 min active) → the treasurer's bell →
+B. the treasurer's boat (disclosure, six SVO manifests) → C. deliveries (5 min) → parade →
+bonus summary → end.
+
+- Config: `day`, `afternoonMs` and `deliveriesMs` removed; `makingMs` 540000, `deliveryMs`
+  300000, `piecesRequired` 4, `piecesMax` 8 and `floatTestMs` 30000 added (the last three are used
+  from R-F2/R-F3). One deploy folder and one participant build.
+- Events: `phase_start {phase, spotOrder?}` replaces `day_start`; `making_end` (the bell's wait);
+  phases `making`, `treasurer`, `delivery`; `day` is gone from `session_start`. Schema entries for
+  `lantern_piece`, `lantern_complete`, `float_test_offer/response`, `canal_lit` and the new
+  `finale_position` are in place for the next milestones. The gathering, the sunset finale and
+  their events are removed.
+- At 9:00 of active time the activity ends at its next pause and the boat sails itself to the
+  treasurer's boat (the relabeled railway dock).
+- One consent, with one added sentence that a bonus is possible; profile persistence removed.
+- Fun-core rule added to `GUARDRAILS.md` (universal 10) and the GDD (principle 11, guardrail 10,
+  decision log); Lantern Night guardrails and checklist; GDD study plan of four sessions.
+- Copy scan also refuses "fail", "too slow" and "missed".
+- Tests, e2e drivers, `check-deploy`, `build:research`, the dry run and the playtest start page
+  follow the one-session flow.
+
 ## Tiny Museum — the 24 real artworks
 
 Research decision 2 (artworks) approved: the placeholders are replaced by 24 lesser-known works,

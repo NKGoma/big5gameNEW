@@ -1,14 +1,16 @@
 {
   "mode": "F",
   "studyId": "TO_VERIFY",
-  "day": 1,
   "consentVersion": "TO_VERIFY",
   "showConsent": true,
   "idleThresholdMs": 15000,
   "seedPolicy": "participant",
-  "afternoonMs": 600000,
+  "makingMs": 540000,
   "activityWatchMs": 30000,
-  "deliveriesMs": 480000,
+  "deliveryMs": 300000,
+  "piecesRequired": 4,
+  "piecesMax": 8,
+  "floatTestMs": 30000,
   "groupDecisionWaitMs": 6000,
   "cargoSpeedFactor": 0.208,
   "proximityRadius": 0.15,
@@ -22,7 +24,7 @@
   "timeScale": 1,
   "allowedDevices": ["desktop"],
   "logEndpoint": "TO_VERIFY",
-  "profileEndpoint": "TO_VERIFY",
+  "profileEndpoint": "",
   "allowedOrigins": ["TO_VERIFY"],
   "completionRedirectUrl": "TO_VERIFY"
 }

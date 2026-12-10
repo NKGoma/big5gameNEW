@@ -7,7 +7,7 @@ export interface Voyage {
   route: Route;
   /** Session time when it started. */
   startedAt: number;
-  /** Speed as a share of the day 1 speed (1 on day 1; the loaded cargo boat on day 2). */
+  /** Speed as a share of the phase A speed (1 in phase A; the loaded cargo boat in phase C). */
   speed: number;
   travelMs: number;
   /** A dock, or null for a canal point. */
@@ -26,7 +26,7 @@ export interface BoatState {
   position(): Point;
   /** Where the boat is now on the canals (interpolated while sailing). */
   here(): CanalLoc;
-  /** Stops where it is, without logging (day 2 sunset: the parade takes over). */
+  /** Stops where it is, without logging (the end of phase C: the parade takes over). */
   stop(): void;
 }
 
@@ -43,7 +43,7 @@ export interface BoatDeps {
   /** Called on arrival at a dock (after dock_arrive is logged). */
   onArrive?: (dock: DockId) => void;
   start?: DockId;
-  /** Speed as a share of the day 1 speed, read when a voyage starts (default 1). */
+  /** Speed as a share of the phase A speed, read when a voyage starts (default 1). */
   speed?: () => number;
 }
 

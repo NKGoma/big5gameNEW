@@ -6,7 +6,7 @@ import { COPY } from "../copy.ts";
 import { useOpportunityRef } from "../measurement/useOpportunity.ts";
 import { Figure } from "../villagers/Figure.tsx";
 import { villager } from "../villagers/villagers.ts";
-import type { FinalePosition, GatheringChoice, OpenDecision, OpenGathering } from "./store.ts";
+import type { OpenDecision } from "./store.ts";
 
 interface Answer {
   label: string;
@@ -19,7 +19,7 @@ interface Answer {
  * identical, nothing preselected. Focus starts on the line, so Enter answers nothing; Escape and
  * clicks outside do nothing.
  */
-function MomentDialog({
+export function MomentDialog({
   testId,
   data,
   focusKey,
@@ -116,54 +116,6 @@ export function DecisionDialog({
               { label: DOCK_LABELS[b], testId: "suggest-1", onClick: () => onSuggest(1) },
             ]
       }
-    />
-  );
-}
-
-/** The lantern bell (PRD §5.3): three plain choices in the participant's seeded order. */
-export function GatheringDialog({
-  gathering,
-  opportunities,
-  onAnswer,
-}: {
-  gathering: OpenGathering;
-  opportunities: OpportunityTracker;
-  onAnswer: (c: GatheringChoice) => void;
-}) {
-  return (
-    <MomentDialog
-      testId="gathering"
-      focusKey="gathering"
-      opportunities={opportunities}
-      opportunity={{
-        opportunityId: "gathering",
-        kind: "gathering",
-        context: { order: [...gathering.order], where: gathering.where },
-      }}
-      text={COPY.gatheringLine}
-      answers={gathering.order.map((c) => ({ label: COPY.gathering[c], testId: `gathering-${c}`, onClick: () => onAnswer(c) }))}
-    />
-  );
-}
-
-/** Sunset (PRD §5.1, §5.3): where to release the lantern, in the participant's seeded order. */
-export function FinaleDialog({
-  order,
-  opportunities,
-  onChoose,
-}: {
-  order: FinalePosition[];
-  opportunities: OpportunityTracker;
-  onChoose: (p: FinalePosition) => void;
-}) {
-  return (
-    <MomentDialog
-      testId="finale"
-      focusKey="finale"
-      opportunities={opportunities}
-      opportunity={{ opportunityId: "finale", kind: "finale", context: { order: [...order] } }}
-      text={COPY.finaleLine}
-      answers={order.map((p) => ({ label: COPY.finale[p], testId: `finale-${p}`, onClick: () => onChoose(p) }))}
     />
   );
 }

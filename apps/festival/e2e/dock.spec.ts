@@ -1,19 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
-import { fillManifests, skipDeliveries, startDay2 } from "./day2.ts";
-import { acceptConsent, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
+import { fillManifests, skipDeliveries, toTreasurer } from "./evening.ts";
+import { endMaking, expectCleanLog, startMaking, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const payloads = (events: AnyGameEvent[], type: string) =>
   events.filter((e) => e.type === type).map((e) => e.payload as Record<string, number | string>);
 
 for (const policy of ["keep", "give"] as const) {
-  test(`F5: the trading dock, "${policy} everything": six manifests, the paid item, the bonus summary`, async ({
+  test(`F5: the treasurer's boat, "${policy} everything": six manifests, the paid item, the bonus summary`, async ({
     page,
   }, testInfo) => {
-    const { study } = await openFestival(page, testInfo, { day: 2, debug: true });
-    await startDay2(page);
+    const { study } = await openFestival(page, testInfo, { debug: true });
+    await toTreasurer(page);
     await fillManifests(page, policy);
     await skipDeliveries(page); // deliveries: deliveries.spec.ts
     const summary = page.getByTestId("summary");
@@ -40,13 +40,13 @@ for (const policy of ["keep", "give"] as const) {
     expect(payloads(events, "bonus_summary")).toEqual([{ selfTokens: paid.self, otherTokens: paid.other }]);
     expect(shownSelf).toBe(paid.self);
     const phases = payloads(events, "phase_enter").map((p) => p.phase);
-    expect(phases).toEqual(["intro", "disclosure", "dock", "deliveries", "parade", "summary", "end"]);
+    expect(phases).toEqual(["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"]);
   });
 }
 
 test("F5: keyboard only: disclosure, every manifest with arrows and Dispatch, the summary", async ({ page }, testInfo) => {
-  const { study } = await openFestival(page, testInfo, { day: 2, debug: true });
-  await startDay2(page);
+  const { study } = await openFestival(page, testInfo, { debug: true });
+  await toTreasurer(page);
   for (let k = 1; k <= 6; k++) {
     await expect(page.getByTestId("dock")).toHaveAttribute("data-order", String(k));
     await expect(page.locator("#manifest-title")).toBeFocused();
@@ -68,9 +68,9 @@ test("F5: keyboard only: disclosure, every manifest with arrows and Dispatch, th
 });
 
 test("F5: disclosure, a manifest and the summary have no WCAG A/AA violations", async ({ page }, testInfo) => {
-  await openFestival(page, testInfo, { day: 2, debug: true });
-  await acceptConsent(page);
-  await page.getByRole("button", { name: "Begin" }).click();
+  await openFestival(page, testInfo, { debug: true });
+  await startMaking(page);
+  await endMaking(page);
   await expect(page.getByTestId("disclosure")).toBeVisible();
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   await axe();

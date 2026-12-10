@@ -1,4 +1,4 @@
-import type { BoatDesign, ConsentText, FestivalConfig } from "@little-worlds/schema";
+import type { ConsentText, FestivalConfig } from "@little-worlds/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import type { FestivalSession } from "../measurement/session.ts";
 
@@ -8,8 +8,6 @@ export interface FestivalData {
   /** Consent and debrief wording from consent.json. */
   consent: ConsentText;
   debug: boolean;
-  /** Day 2: the boat design loaded from the profile endpoint at start-up (null: none, the default is used). */
-  savedBoat: BoatDesign | null;
 }
 
 const Ctx = createContext<FestivalData | null>(null);

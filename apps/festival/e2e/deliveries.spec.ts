@@ -4,8 +4,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
-import { DAY2_SPEED, fillManifests, playDeliveries, startDay2 } from "./day2.ts";
-import { DATA_DIR, acceptConsent, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
+import { EVENING_SPEED, fillManifests, playDeliveries, toTreasurer } from "./evening.ts";
+import { DATA_DIR, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -15,8 +15,8 @@ const payloads = (events: AnyGameEvent[], type: string) =>
 async function session(browser: Browser, testInfo: TestInfo, study: string, policy: "keep" | "give") {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await openFestival(page, testInfo, { day: 2, speed: DAY2_SPEED, study, pid: `pid_${policy}` });
-  await startDay2(page);
+  await openFestival(page, testInfo, { speed: EVENING_SPEED, debug: true, study, pid: `pid_${policy}` });
+  await toTreasurer(page);
   await fillManifests(page, policy);
   const parade = await playDeliveries(page, policy);
   const summary = page.getByTestId("summary");
@@ -54,11 +54,11 @@ function payoutCsv(study: string): Record<string, Record<string, string>> {
   );
 }
 
-test('F6: a "keep everything" and a "give everything" day 2, side by side: identical parades, correct payouts', async ({
+test('F6: a "keep everything" and a "give everything" evening, side by side: identical parades, correct payouts', async ({
   browser,
 }, testInfo) => {
   test.setTimeout(300_000);
-  const study = `e2e_festival_day2_${Date.now().toString(36)}`;
+  const study = `e2e_festival_evening_${Date.now().toString(36)}`;
   const [keep, give] = await Promise.all([session(browser, testInfo, study, "keep"), session(browser, testInfo, study, "give")]);
   expect(keep.parade).not.toBe("");
   expect(keep.parade).toBe(give.parade);
@@ -83,7 +83,7 @@ test('F6: a "keep everything" and a "give everything" day 2, side by side: ident
     expect(run.shown).toEqual({ self: (paid.self as number) + sum("self"), other: (paid.other as number) + sum("other") });
     expect(payloads(ev, "bonus_summary")).toEqual([{ selfTokens: run.shown.self, otherTokens: run.shown.other }]);
     const phases = payloads(ev, "phase_enter").map((p) => p.phase);
-    expect(phases).toEqual(["intro", "disclosure", "dock", "deliveries", "parade", "summary", "end"]);
+    expect(phases).toEqual(["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"]);
   }
   // self and other trips out of the trading dock: sailing time depends on the dock only
   const trip = (ev: AnyGameEvent[]) =>
@@ -107,10 +107,10 @@ test('F6: a "keep everything" and a "give everything" day 2, side by side: ident
   expect(Number(p.pid_give!.total_tokens)).toBe(give.shown.self + keep.shown.other);
 });
 
-test("F6: keyboard only: a crate, the marked dock, back to the trading dock, rest, sunset", async ({ page }, testInfo) => {
+test("F6: keyboard only: a crate, the marked dock, back to the treasurer's boat, rest, sunset", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
-  const { study } = await openFestival(page, testInfo, { day: 2, debug: true });
-  await startDay2(page);
+  const { study } = await openFestival(page, testInfo, { debug: true });
+  await toTreasurer(page);
   await fillManifests(page, "keep");
   const tabTo = async (selector: string) => {
     for (let i = 0; i < 40; i++) {
@@ -153,14 +153,13 @@ test("F6: keyboard only: a crate, the marked dock, back to the trading dock, res
   expect(payloads(events, "delivery_choice").map((c) => c.choice === "rest")).toEqual([false, true]);
   expect(payloads(events, "delivery_complete")).toHaveLength(1);
   expect(payloads(events, "delivery_rest_end")).toMatchObject([{ bySunset: true }]);
-  expect(payloads(events, "sail_to").map((p) => p.source)).toEqual(["keyboard", "keyboard"]);
+  // the boat's own sail to the treasurer at the bell is "auto"; phase C's trips were by keyboard
+  expect(payloads(events, "sail_to").map((p) => p.source)).toEqual(["auto", "keyboard", "keyboard"]);
 });
 
 test("F6: the deliveries map, a menu, a crate aboard and the parade have no WCAG A/AA violations", async ({ page }, testInfo) => {
-  await openFestival(page, testInfo, { day: 2, debug: true });
-  await acceptConsent(page);
-  await page.getByRole("button", { name: "Begin" }).click();
-  await page.getByTestId("disclosure-continue").click();
+  await openFestival(page, testInfo, { debug: true });
+  await toTreasurer(page);
   await fillManifests(page, "give");
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   await expect(page.getByTestId("menu")).toBeVisible();

@@ -1,18 +1,17 @@
-import { DEFAULT_BOAT, type BoatDesign } from "@little-worlds/schema";
+import { DEFAULT_BOAT, type BoatDesign, type FestivalStagePhase } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { OpportunityTracker } from "@little-worlds/measurement";
 import { useState } from "react";
 import { Customize } from "../boat/Customize.tsx";
-import { AfternoonView } from "../afternoon/AfternoonView.tsx";
-import { createAfternoon, type Afternoon } from "../afternoon/store.ts";
+import { MakingView } from "../making/MakingView.tsx";
+import { createMaking, type Making } from "../making/store.ts";
 import { useFestival } from "../config/AppContext.tsx";
-import { saveProfile } from "../config/profile.ts";
 import { COPY } from "../copy.ts";
 import { buttonOrderFor, spotOrderFor } from "../measurement/counterbalance.ts";
-import { BonusSummary, Disclosure, DockView } from "../day2/Day2Screens.tsx";
-import { createDock, type DockStore } from "../day2/dock.ts";
-import { DeliveriesView } from "../day2/DeliveriesView.tsx";
-import { createDeliveries, type Deliveries } from "../day2/deliveries.ts";
+import { BonusSummary, Disclosure, DockView } from "../evening/TreasurerScreens.tsx";
+import { createDock, type DockStore } from "../evening/dock.ts";
+import { DeliveriesView } from "../evening/DeliveriesView.tsx";
+import { createDeliveries, type Deliveries } from "../evening/deliveries.ts";
 import { startMusic, stopMusic } from "../ui/audio.ts";
 
 type PaidItem = { item: number; self: number; other: number };
@@ -22,10 +21,10 @@ type Step =
   | { kind: "declined" }
   | { kind: "intro" }
   | { kind: "customize" }
-  | { kind: "afternoon"; design: BoatDesign; afternoon: Afternoon }
+  | { kind: "making"; design: BoatDesign; making: Making }
   | { kind: "disclosure"; design: BoatDesign }
   | { kind: "dock"; design: BoatDesign; dock: DockStore }
-  | { kind: "deliveries"; design: BoatDesign; paid: PaidItem; deliveries: Deliveries }
+  | { kind: "delivery"; design: BoatDesign; paid: PaidItem; deliveries: Deliveries }
   | { kind: "summary"; selfTokens: number; otherTokens: number }
   | { kind: "end" };
 
@@ -34,40 +33,34 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Day 1: Consent → Intro (one line) → Boat customization → the afternoon on the canals → the
- * sunset lantern release → Thank you
- * (festival PRD §5.1). Day 2 (§6.1): Consent → Intro → token disclosure → trading dock (6 SVO
- * manifests) → deliveries until sunset → lantern parade → bonus summary → Thank you. Everything is logged in handlers (and
- * timers they start), never in effects.
+ * Lantern Night, one session (Lantern Night spec §1): Consent → Intro (one line) → Boat
+ * customization → A. making the lantern → B. the treasurer's boat (token disclosure, six SVO
+ * items) → C. lighting the canal → the parade → bonus summary → Thank you. Everything is logged in
+ * handlers (and timers they start), never in effects.
  */
 export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
-  const { session, consent, config, savedBoat, debug } = useFestival();
+  const { session, consent, config, debug } = useFestival();
   const [step, setStep] = useState<Step>({ kind: initialStep });
   const finish = useFinish();
-  const day = config.day;
   const [opportunities] = useState(() => new OpportunityTracker(session.logger));
   const spotOrder = spotOrderFor(session.seed);
   const buttonOrder = buttonOrderFor(session.seed);
 
-  const begin = () => {
-    startMusic(); // after a click: browsers start audio only after a gesture
-    session.logger.log("day_start", {
-      day,
-      spotOrder,
-      profile: day === 1 ? "customized" : savedBoat ? "loaded" : "default",
-    });
-    if (day === 1) {
-      session.enterPhase("customize");
-      setStep({ kind: "customize" });
-    } else {
-      session.enterPhase("disclosure");
-      setStep({ kind: "disclosure", design: savedBoat ?? DEFAULT_BOAT });
-    }
+  /** A phase begins: the shared phase_enter and the festival's phase_start (spec §8). */
+  const phase = (p: FestivalStagePhase, extra: { spotOrder?: string[] } = {}) => {
+    session.enterPhase(p);
+    session.logger.log("phase_start", { phase: p, ...(extra.spotOrder ? { spotOrder: [...spotOrder] } : {}) });
   };
 
-  const startAfternoon = (design: BoatDesign) => {
-    session.enterPhase("afternoon");
-    const afternoon = createAfternoon({
+  const begin = () => {
+    startMusic(); // after a click: browsers start audio only after a gesture
+    phase("customize");
+    setStep({ kind: "customize" });
+  };
+
+  const startMaking = (design: BoatDesign) => {
+    phase("making", { spotOrder: [...spotOrder] });
+    const making = createMaking({
       logger: session.logger,
       now: () => session.now(),
       timers: session.clockTimers,
@@ -79,27 +72,31 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       seed: session.seed,
       spotOrder,
       buttonOrder,
-      enterPhase: (phase) => session.enterPhase(phase),
+      onEnd: () => openTreasurer(design),
     });
     session.logger.log("dock_arrive", { dockId: "square" });
-    afternoon.start();
-    setStep({ kind: "afternoon", design, afternoon });
+    making.start();
+    setStep({ kind: "making", design, making });
+  };
+
+  const openTreasurer = (design: BoatDesign) => {
+    phase("treasurer");
+    setStep({ kind: "disclosure", design });
   };
 
   const openDock = (design: BoatDesign) => {
-    session.enterPhase("dock");
     const dock = createDock({
       logger: session.logger,
       now: () => session.now(),
       seed: session.seed,
-      onDone: (paid) => startDeliveries(design, paid),
+      onDone: (paid) => startDelivery(design, paid),
     });
     dock.getState().start();
     setStep({ kind: "dock", design, dock });
   };
 
-  const startDeliveries = (design: BoatDesign, paid: PaidItem) => {
-    session.enterPhase("deliveries");
+  const startDelivery = (design: BoatDesign, paid: PaidItem) => {
+    phase("delivery");
     const deliveries = createDeliveries({
       logger: session.logger,
       now: () => session.now(),
@@ -108,10 +105,10 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       activeMsBetween: (t0, t1) => session.activity.activeMsBetween(t0, t1),
       seed: session.seed,
       config,
-      enterPhase: (phase) => session.enterPhase(phase),
+      enterPhase: (p) => phase(p),
     });
     deliveries.start();
-    setStep({ kind: "deliveries", design, paid, deliveries });
+    setStep({ kind: "delivery", design, paid, deliveries });
   };
 
   const summary = (selfTokens: number, otherTokens: number) => {
@@ -146,9 +143,9 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
       return <DeclinedScreen />;
     case "intro":
       return (
-        <main className="screen screen--festival-intro" data-testid="intro" data-day={day}>
+        <main className="screen screen--festival-intro" data-testid="intro">
           <div className="intro">
-            <p className="intro-line">{day === 1 ? COPY.introDay1 : COPY.introDay2}</p>
+            <p className="intro-line">{COPY.intro}</p>
             <button type="button" className="btn btn--primary btn--large" onClick={begin} autoFocus>
               {COPY.begin}
             </button>
@@ -162,15 +159,14 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           now={() => session.now()}
           onReady={(design, stats) => {
             session.logger.log("boat_customize", { ...design, ...stats });
-            void saveProfile(config, session.participantId, design);
-            startAfternoon(design);
+            startMaking(design);
           }}
         />
       );
-    case "afternoon":
+    case "making":
       return (
-        <AfternoonView
-          afternoon={step.afternoon}
+        <MakingView
+          making={step.making}
           design={step.design}
           spotOrder={spotOrder}
           buttonOrder={buttonOrder}
@@ -178,14 +174,13 @@ export function FestivalFlow({ initialStep }: { initialStep: "consent" | "intro"
           now={() => session.now()}
           reducedMotion={prefersReducedMotion()}
           debug={debug}
-          onFinish={end}
         />
       );
     case "disclosure":
       return <Disclosure design={step.design} onContinue={() => openDock(step.design)} />;
     case "dock":
       return <DockView dock={step.dock} />;
-    case "deliveries":
+    case "delivery":
       return (
         <DeliveriesView
           deliveries={step.deliveries}

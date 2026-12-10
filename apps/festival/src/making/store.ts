@@ -1,16 +1,16 @@
 import type { ActivityId, ButtonOrder, Configuration, DockId, FestivalConfig, VillagerId } from "@little-worlds/schema";
-import { ActiveClock, hashString, mulberry32, shuffle, type Logger, type OpportunityTracker } from "@little-worlds/measurement";
+import { TRADING_DOCK } from "../evening/menus.ts";
+import { ActiveClock, type Logger, type OpportunityTracker } from "@little-worlds/measurement";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { SPOT_OCCUPANTS, isOpenActivity, isQuietDock, type SceneId } from "../activities/activities.ts";
 import { createRun, type LeaveReason, type RunStore } from "../activities/run.ts";
 import { createBoatStore, type BoatStore } from "../canals/boat.ts";
-import { QUIET_DOCKS } from "../canals/docks.ts";
-import { CENTER, dist, route, type Point } from "../canals/graph.ts";
+import { dist, type Point } from "../canals/graph.ts";
 import { VILLAGERS, detourArrival, villagerPlace, villagersAtDock, type Detour } from "../villagers/villagers.ts";
 import { DECIDED_MS, GROUP_DECISIONS, GROUP_STAY_MS, askersFor, decisionSwapFor, groupPickFor, pairFor } from "./decisions.ts";
-import { FINALE_MS, FLOAT_MS, GATHERING_AT_MS, INVITATIONS, createMomentQueue, type Moment } from "./moments.ts";
+import { INVITATIONS, createMomentQueue, type Moment } from "./moments.ts";
 
-export interface AfternoonDeps {
+export interface MakingDeps {
   logger: Logger;
   /** Session time. */
   now: () => number;
@@ -23,12 +23,12 @@ export interface AfternoonDeps {
   watch: () => () => void;
   activeMsBetween: (t0: number, t1: number) => number;
   opportunities: OpportunityTracker;
-  config: Pick<FestivalConfig, "afternoonMs" | "timeScale" | "proximityRadius" | "activityWatchMs" | "groupDecisionWaitMs">;
+  config: Pick<FestivalConfig, "makingMs" | "timeScale" | "proximityRadius" | "activityWatchMs" | "groupDecisionWaitMs">;
   seed: number;
   spotOrder: readonly Configuration[];
   buttonOrder: ButtonOrder;
-  /** Phase changes (the finale). */
-  enterPhase?: (phase: "finale") => void;
+  /** The boat reached the treasurer's boat after the bell: phase A is over. */
+  onEnd?: () => void;
 }
 
 export interface Companion {
@@ -69,43 +69,8 @@ export interface OpenDecision {
   destination: ActivityId | null;
 }
 
-export type GatheringChoice = "group" | "alone" | "continued";
-
-export interface OpenGathering {
-  order: GatheringChoice[];
-  where: Where;
-  shownAt: number;
-}
-
-export interface Floating {
-  with: "group" | "alone";
-  startedAt: number;
-}
-
-export type FinalePosition = "crowd" | "quiet";
-
-export interface Finale {
-  phase: "choose" | "sailing" | "release" | "done";
-  order: FinalePosition[];
-  where: Where;
-  shownAt: number;
-  position: FinalePosition | null;
-  dock: DockId | null;
-  /** From the question to the answer. */
-  latencyMs: number | null;
-  releasedAt: number | null;
-}
-
-/** A lantern on the water or in the sky during the release (map units; `rise` 0..1). */
-export interface ReleaseLantern {
-  id: string;
-  at: Point;
-  rise: number;
-  player: boolean;
-}
-
-export interface AfternoonState {
-  /** Afternoon clock (active ms × timeScale), refreshed 4 times a second for the view. */
+export interface MakingState {
+  /** Phase A clock (active ms × timeScale), refreshed 4 times a second for the view. */
   clockMs: number;
   scene: Scene | null;
   companions: Companion[];
@@ -113,23 +78,16 @@ export interface AfternoonState {
   /** The villager waving after "Maybe later" (the same smile and wave every time). */
   farewell: VillagerId | null;
   decision: OpenDecision | null;
-  gathering: OpenGathering | null;
-  /** The player chose to join the group and is sailing to the square. */
-  toGathering: boolean;
-  floating: Floating | null;
-  finale: Finale | null;
   /** Groups heading off after a decision. */
   detours: Partial<Record<VillagerId, Detour>>;
-  /** The afternoon is over (sunset reached). */
+  /** The treasurer's bell has rung: the boat sails there by itself (no other destination). */
   ended: boolean;
-  /** Sky: 0 at the start of the afternoon, 1 at sunset. */
+  /** Sky: 0 at the start of phase A, 1 at the bell (evening falls; no clock on screen). */
   daylight(): number;
   /** Named villagers moored at the scene's dock who can be invited now (solo, mid-activity). */
   nearby(): VillagerId[];
   /** Positions of the other boats for the map. */
   others(): readonly { id: string; at: Point; color: string }[];
-  /** Lanterns of the release (empty before it). */
-  lanterns(): ReleaseLantern[];
   openScene(dock: DockId): void;
   closeScene(reason?: LeaveReason): void;
   chooseSpot(c: Configuration): void;
@@ -140,9 +98,7 @@ export interface AfternoonState {
   respond(accepted: boolean): void;
   /** Group decision: suggest one of the two (index into `options` as shown). */
   suggest(optionIndex: 0 | 1): void;
-  answerGathering(choice: GatheringChoice): void;
-  chooseFinale(position: FinalePosition): void;
-  /** Debug only: jump to sunset; during the release, skip to its end. */
+  /** Debug only: ring the treasurer's bell now. */
   endNow(): void;
 }
 
@@ -150,12 +106,12 @@ export const FAREWELL_MS = 1_800;
 export const POSITION_SAMPLE_MS = 1_000;
 
 /**
- * Day 1's free afternoon (PRD §5): the boat, the attraction and quiet scenes, the eight scheduled
- * moments (invitations, group decisions, the lantern bell, the sunset) and the companions. All
- * logging happens in actions (called from handlers) and in timers they start. The afternoon clock
+ * Phase A, making the lantern (Lantern Night spec §2; festival PRD §5): the boat, the attraction
+ * and quiet scenes, the scheduled moments and the companions, until the treasurer's bell. All
+ * logging happens in actions (called from handlers) and in timers they start. The phase clock
  * runs on active time (ActiveClock); villagers follow it.
  */
-export function createAfternoon(deps: AfternoonDeps) {
+export function createMaking(deps: MakingDeps) {
   const { logger } = deps;
   const clock = new ActiveClock({
     activeMsBetween: deps.activeMsBetween,
@@ -165,18 +121,11 @@ export function createAfternoon(deps: AfternoonDeps) {
   });
   // position samples: every 1 s of active time on the map, never sped up
   const sampleClock = new ActiveClock({ activeMsBetween: deps.activeMsBetween, now: deps.now, timers: deps.timers });
-  const rng = (salt: string) => mulberry32(hashString(`${salt}:${deps.seed}`));
-  const gatheringOrder = shuffle(["group", "alone", "continued"] as GatheringChoice[], rng("gathering-order"));
-  const finaleOrder = shuffle(["crowd", "quiet"] as FinalePosition[], rng("finale-order"));
   const swapDecisions = decisionSwapFor(deps.seed);
   let farewellTimer: unknown = null;
   let uiTimer: unknown = null;
   let decisionTimer: unknown = null;
-  let endFloatWatch: (() => void) | null = null;
-  let endFinaleWatch: (() => void) | null = null;
-  let releaseTimer: unknown = null;
-  /** Floats and the release are afternoon scenes: `?speed=` (dev, e2e) shortens them too. */
-  const scaled = (ms: number) => Math.round(ms / deps.config.timeScale);
+  let endBellWatch: (() => void) | null = null;
   /** Group follow windows still open: decision id → destination and the group's leaving time. */
   const follows = new Map<number, { destination: ActivityId; until: number }>();
 
@@ -194,7 +143,7 @@ export function createAfternoon(deps: AfternoonDeps) {
     midStep: () => store.getState().scene?.run?.getState().inStep() ?? false,
     blocked: () => {
       const s = store.getState();
-      return !!(s.invitation || s.decision || s.gathering || s.toGathering || s.floating || s.finale);
+      return !!(s.invitation || s.decision || s.ended);
     },
     show: (m, deferredMs) => showMoment(m, deferredMs),
   });
@@ -216,28 +165,17 @@ export function createAfternoon(deps: AfternoonDeps) {
         follows.delete(id);
         logger.log("group_follow", { decisionId: id, followed: true });
       }
-    if (s.finale?.phase === "sailing") {
-      release();
+    if (s.ended) {
+      if (dock === TRADING_DOCK) finish();
       return;
     }
-    if (s.toGathering) {
-      store.setState({ toGathering: false });
-      if (dock === "square") startFloat("group");
-      else queue.pause();
-      return;
-    }
-    if (!s.ended && (isOpenActivity(dock) || isQuietDock(dock))) s.openScene(dock);
+    if (isOpenActivity(dock) || isQuietDock(dock)) s.openScene(dock);
   }
 
   function showMoment(m: Moment, deferredMs: number) {
     const s = store.getState();
     if (s.ended) return;
-    if (m.kind === "sunset") return sunset(deferredMs);
-    if (m.kind === "gathering") {
-      logger.log("gathering_offer", { deferredMs, where: where(), order: gatheringOrder });
-      store.setState({ gathering: { order: gatheringOrder, where: where(), shownAt: deps.now() }, farewell: null });
-      return;
-    }
+    if (m.kind === "bell") return bell(deferredMs);
     if (m.kind === "decision") {
       const def = GROUP_DECISIONS.find((d) => d.decisionId === m.decisionId)!;
       const { pair, fallback } = pairFor(def, currentAttraction());
@@ -318,83 +256,43 @@ export function createAfternoon(deps: AfternoonDeps) {
     }, DECIDED_MS);
   }
 
-  function startFloat(w: "group" | "alone") {
-    endFloatWatch = deps.watch();
-    store.setState({ floating: { with: w, startedAt: deps.now() } });
-    deps.timers.setTimeout(() => {
-      endFloatWatch?.();
-      endFloatWatch = null;
-      store.setState({ floating: null });
-      queue.pause();
-    }, scaled(FLOAT_MS));
-  }
-
-  function sunset(deferredMs: number) {
+  /**
+   * The treasurer's bell (spec §2.4): the activity ends at its natural pause (the queue waited for
+   * it, ≤ 20 s), companions part, and the boat sails to the treasurer's boat by itself.
+   */
+  function bell(deferredMs: number) {
     const s = store.getState();
-    s.scene?.run?.getState().abandon("sunset");
+    logger.log("making_end", { deferredMs, where: where() });
+    s.scene?.run?.getState().abandon("bell");
     clock.stop();
     sampleClock.stop();
     for (const [id] of follows) logger.log("group_follow", { decisionId: id, followed: false });
     follows.clear();
-    leaveAll("villager"); // the day's activities are over
+    leaveAll("villager");
     deps.timers.clearInterval(uiTimer);
     if (decisionTimer !== null) deps.timers.clearTimeout(decisionTimer); // debug end only: the queue waits otherwise
     decisionTimer = null;
-    deps.enterPhase?.("finale");
-    logger.log("finale_offer", { deferredMs, where: where(), order: finaleOrder });
     store.setState({
       ended: true,
-      clockMs: deps.config.afternoonMs,
+      clockMs: deps.config.makingMs,
       scene: null,
       invitation: null,
       decision: null,
-      gathering: null,
       farewell: null,
       detours: {},
-      finale: {
-        phase: "choose",
-        order: finaleOrder,
-        where: where(),
-        shownAt: deps.now(),
-        position: null,
-        dock: null,
-        latencyMs: null,
-        releasedAt: null,
-      },
     });
-  }
-
-  /** The quiet dock nearest the boat along the canals (alphabetical on a tie). */
-  function nearestQuietDock(): DockId {
-    const from = boat.getState().here();
-    let best: { dock: DockId; len: number } | null = null;
-    for (const dock of [...QUIET_DOCKS].sort()) {
-      const len = route(from, { node: dock }).length;
-      if (!best || len < best.len - 1e-9) best = { dock, len };
+    const b = boat.getState();
+    if (b.docked === TRADING_DOCK && !b.voyage) finish();
+    else {
+      endBellWatch = deps.watch(); // the sail to the treasurer is watched, like any voyage
+      b.sailTo({ dock: TRADING_DOCK }, "auto");
     }
-    return best!.dock;
   }
 
-  function release() {
-    const f = store.getState().finale!;
-    const p = boat.getState().position();
-    logger.log("finale_position", {
-      position: f.position!,
-      dockId: f.dock!,
-      distanceToCrowd: round(dist(p, CENTER)),
-      latencyMs: f.latencyMs ?? 0,
-    });
-    endFinaleWatch = deps.watch(); // the release is watched
-    store.setState({ finale: { ...f, phase: "release", releasedAt: deps.now() } });
-    releaseTimer = deps.timers.setTimeout(endRelease, scaled(FINALE_MS));
-  }
-
-  function endRelease() {
-    deps.timers.clearTimeout(releaseTimer);
-    releaseTimer = null;
-    endFinaleWatch?.();
-    endFinaleWatch = null;
-    store.setState({ finale: { ...store.getState().finale!, phase: "done" } });
+  function finish() {
+    endBellWatch?.();
+    endBellWatch = null;
+    deps.onEnd?.();
   }
 
   function leaveAll(by: "player" | "villager") {
@@ -424,21 +322,17 @@ export function createAfternoon(deps: AfternoonDeps) {
     );
   }
 
-  const store: StoreApi<AfternoonState> = createStore<AfternoonState>()((set, get) => ({
+  const store: StoreApi<MakingState> = createStore<MakingState>()((set, get) => ({
     clockMs: 0,
     scene: null,
     companions: [],
     invitation: null,
     farewell: null,
     decision: null,
-    gathering: null,
-    toGathering: false,
-    floating: null,
-    finale: null,
     detours: {},
     ended: false,
 
-    daylight: () => Math.min(1, get().clockMs / deps.config.afternoonMs),
+    daylight: () => Math.min(1, get().clockMs / deps.config.makingMs),
 
     nearby() {
       const { scene, companions, ended } = get();
@@ -457,8 +351,6 @@ export function createAfternoon(deps: AfternoonDeps) {
     },
 
     others() {
-      // at sunset every villager's boat waits at the square, the same for everyone
-      if (get().finale) return FINALE_RING;
       const t = get().clockMs;
       const ids = companionIds();
       const at = boat.getState().position();
@@ -470,14 +362,6 @@ export function createAfternoon(deps: AfternoonDeps) {
           : villagerPlace(v.id, t, get().detours[v.id]).at,
         color: v.color,
       }));
-    },
-
-    lanterns() {
-      const f = get().finale;
-      if (!f || f.releasedAt === null || (f.phase !== "release" && f.phase !== "done")) return [];
-      const rise = f.phase === "done" ? 1 : Math.min(1, (deps.now() - f.releasedAt) / scaled(FINALE_MS));
-      const crowd = FINALE_RING.map((o) => ({ id: o.id, at: o.at, rise, player: false }));
-      return [...crowd, { id: "player", at: boat.getState().position(), rise, player: true }];
     },
 
     openScene(dock) {
@@ -580,41 +464,12 @@ export function createAfternoon(deps: AfternoonDeps) {
       decide(destination, destination === d.pair[0] ? "suggestA" : "suggestB");
     },
 
-    answerGathering(choice) {
-      const g = get().gathering;
-      if (!g) return;
-      logger.log("gathering_response", { joined: choice, latencyMs: Math.round(deps.now() - g.shownAt) });
-      set({ gathering: null });
-      if (choice === "continued") {
-        queue.pause();
-        return;
-      }
-      // both ways of floating a lantern leave the activity scene (OPEN_QUESTIONS F3)
-      get().closeScene("gathering");
-      if (choice === "alone") return startFloat("alone");
-      const b = boat.getState();
-      if (b.docked === "square" && !b.voyage) return startFloat("group");
-      set({ toGathering: true });
-      b.sailTo({ dock: "square" }, "auto");
-    },
-
-    chooseFinale(position) {
-      const f = get().finale;
-      if (!f || f.phase !== "choose") return;
-      const dock = position === "crowd" ? "square" : nearestQuietDock();
-      set({ finale: { ...f, phase: "sailing", position, dock, latencyMs: Math.round(deps.now() - f.shownAt) } });
-      const b = boat.getState();
-      if (b.docked === dock && !b.voyage) release();
-      else b.sailTo({ dock }, "auto");
-    },
-
     endNow() {
-      if (!get().ended) sunset(0);
-      else if (get().finale?.phase === "release") endRelease(); // debug: skip the minute of lanterns
+      if (!get().ended) bell(0);
     },
   }));
 
-  /** Starts the afternoon: the clock, the moments, the samples. Call once, from a handler. */
+  /** Starts phase A: the clock, the moments, the samples. Call once, from a handler. */
   function start() {
     clock.start();
     sampleClock.start();
@@ -624,8 +479,7 @@ export function createAfternoon(deps: AfternoonDeps) {
         m: { kind: "invitation", inviteId: inv.inviteId, villagerId: inv.villagerId } as Moment,
       })),
       ...GROUP_DECISIONS.map((d) => ({ atMs: d.atMs, m: { kind: "decision", decisionId: d.decisionId } as Moment })),
-      { atMs: GATHERING_AT_MS, m: { kind: "gathering" } },
-      { atMs: deps.config.afternoonMs, m: { kind: "sunset" } },
+      { atMs: deps.config.makingMs, m: { kind: "bell" } },
     ];
     for (const { atMs, m } of moments.sort((a, b) => a.atMs - b.atMs)) clock.at(atMs, () => queue.due(m));
     sampleClock.every(POSITION_SAMPLE_MS, () => {
@@ -646,16 +500,6 @@ export function createAfternoon(deps: AfternoonDeps) {
   return { store, boat, clock, start, queue };
 }
 
-/** The villagers' boats around the square at sunset (fixed). */
-export const FINALE_RING: readonly { id: string; at: Point; color: string }[] = VILLAGERS.map((v, i) => ({
-  id: v.id,
-  at: {
-    x: CENTER.x + 0.055 * Math.cos((i / VILLAGERS.length) * 2 * Math.PI),
-    y: CENTER.y + 0.055 * Math.sin((i / VILLAGERS.length) * 2 * Math.PI),
-  },
-  color: v.color,
-}));
-
 const round = (v: number) => Math.round(v * 10_000) / 10_000;
 
-export type Afternoon = ReturnType<typeof createAfternoon>;
+export type Making = ReturnType<typeof createMaking>;

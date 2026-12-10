@@ -1,9 +1,9 @@
 import type { VillagerId } from "@little-worlds/schema";
 
 /**
- * The scheduled invitations of day 1 (PRD §5.3), by afternoon clock time (active time). Group
- * decisions come from `data/group-decisions.json`; the gathering and the sunset are below.
- * Lines are TO VERIFY.
+ * The scheduled invitations of phase A (Lantern Night spec §2.3; PRD §5.3), by phase clock time
+ * (active time). Group decisions come from `data/group-decisions.json`; the treasurer's bell is at
+ * `config.makingMs`. Lines are TO VERIFY.
  */
 export const INVITATIONS: readonly { inviteId: number; atMs: number; villagerId: VillagerId }[] = [
   { inviteId: 1, atMs: 90_000, villagerId: "bea" },
@@ -11,21 +11,11 @@ export const INVITATIONS: readonly { inviteId: number; atMs: number; villagerId:
   { inviteId: 3, atMs: 480_000, villagerId: "gio" },
 ];
 
-/** The lantern bell (PRD §5.3, 4:30). */
-export const GATHERING_AT_MS = 270_000;
-/** Floating a practice lantern (with the group at the square, or alone): the same length either way. */
-export const FLOAT_MS = 20_000;
-/** The lantern release at sunset (PRD §5.1: 1:00). */
-export const FINALE_MS = 60_000;
-
 /** A moment that falls during an activity waits for its next natural pause, at most this long. */
 export const MAX_DEFER_MS = 20_000;
 
 export type Moment =
-  | { kind: "invitation"; inviteId: number; villagerId: VillagerId }
-  | { kind: "decision"; decisionId: number }
-  | { kind: "gathering" }
-  | { kind: "sunset" };
+  { kind: "invitation"; inviteId: number; villagerId: VillagerId } | { kind: "decision"; decisionId: number } | { kind: "bell" };
 
 export interface MomentQueueDeps {
   /** Session time. */

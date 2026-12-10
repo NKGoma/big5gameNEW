@@ -1,12 +1,10 @@
 /**
- * Every line the festival shows (festival PRD §11: minimal text). Lines marked TO VERIFY are
- * research decisions (PRD §16 open question 4) tracked in OPEN_QUESTIONS.md.
+ * Every line Lantern Night shows (festival PRD §11: minimal text). Lines marked TO VERIFY are
+ * research decisions (Lantern Night spec §13 open question 1) tracked in OPEN_QUESTIONS.md.
  */
 export const COPY = {
-  /** TO VERIFY (PRD §5.1). */
-  introDay1: "It's festival day. The afternoon is yours.",
-  /** TO VERIFY (PRD §6.1). */
-  introDay2: "Tonight is the lantern parade. There's cargo to move before sunset.",
+  /** TO VERIFY (Lantern Night spec §1). */
+  intro: "Tonight is the lantern parade. Make your lantern, then help light the canal.",
   begin: "Begin",
   finish: "Finish",
   backToBoat: "Back to the boat",
@@ -24,24 +22,16 @@ export const COPY = {
   decisionLine: (a: string, b: string) => `${a} or ${b} next? We can't decide.`,
   /** TO VERIFY (PRD §5.3 says "Let's try the garden!"; there is no garden, so the destination is named). */
   decided: (x: string) => `Let's try the ${x}!`,
-  /** TO VERIFY (PRD §5.3). */
-  gatheringLine: "The lantern bell rings. Practice lanterns are going up at the square.",
-  gathering: { group: "Go to the square", alone: "Float one here", continued: "Carry on" },
-  /** The same line whether the player floats it with the group or alone. */
-  floating: "Your practice lantern drifts up into the sky.",
-  /** TO VERIFY (PRD §5.3). */
-  finaleLine: "The sun is setting. Where will you release your lantern?",
-  finale: { crowd: "At the square", quiet: "At a quiet dock" },
-  /** The release (identical for everyone). */
-  release: "Lanterns rise over the canals.",
-  endAfternoonDebug: "End the afternoon (debug)",
-  /** Day 2 token disclosure (PRD §6.2, verbatim) and the payment rule (§6.3). TO VERIFY. */
+  /** The treasurer's bell ends phase A (spec §2.4); the boat sails there by itself. TO VERIFY. */
+  bell: "The treasurer's bell rings. Your boat sails to the treasurer's boat.",
+  endMakingDebug: "Ring the treasurer's bell (debug)",
+  /** The token disclosure (PRD §6.2, verbatim, at its first use) and the payment rule (§6.3). TO VERIFY. */
   disclosure: [
     "Some of your choices today decide festival tokens for you and for another participant in this study. Tokens become a real bonus payment. The other participant is a real person, chosen at random later. You won't meet them.",
     "At the trading dock you will fill six cargo manifests. One of the six will be chosen at random, and its tokens are paid.",
   ],
   continue: "Continue",
-  tradingDock: "Trading dock",
+  tradingDock: "Treasurer's boat",
   manifestOf: (k: number, n: number) => `Manifest ${k} of ${n}`,
   manifestHint: "Choose how to split this cargo.",
   yourCargo: "Your cargo",

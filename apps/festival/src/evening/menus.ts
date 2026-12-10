@@ -8,7 +8,7 @@ const file = DeliveryMenusFileSchema.parse(raw);
 /** The fixed schedule of delivery menus (PRD §6.4), from `data/delivery-menus.json`. */
 export const DELIVERY_MENUS: readonly DeliveryMenu[] = file.menus;
 
-/** Day 2's trading dock: an existing dock (the miniature railway's), relabeled on day 2. */
+/** The treasurer's boat: an existing dock (the miniature railway's), relabeled after the bell. */
 export const TRADING_DOCK: DockId = file.tradingDock;
 
 /** The menu at a position of the schedule (it starts again from the top if a player gets that far). */

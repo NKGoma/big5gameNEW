@@ -1,12 +1,15 @@
 import { z } from "zod";
 
 /**
- * Lantern Festival vocabulary shared by the game, the server and the analysis (festival PRD §4,
- * §5, §8). Two days, one app: day 1 (Extraversion) and day 2 (Agreeableness).
+ * Lantern Night vocabulary shared by the game, the server and the analysis (festival PRD §4,
+ * §5, §8; redesign spec v2.0). One session: making the lantern (Extraversion), the treasurer's
+ * boat and lighting the canal (Agreeableness), the parade.
  */
-export const FESTIVAL_DAYS = [1, 2] as const;
-export const FestivalDaySchema = z.union([z.literal(1), z.literal(2)]);
-export type FestivalDay = z.infer<typeof FestivalDaySchema>;
+
+/** The phases announced by `phase_start` (spec §8). */
+export const FESTIVAL_STAGE_PHASES = ["customize", "making", "treasurer", "delivery", "parade"] as const;
+export const FestivalStagePhaseSchema = z.enum(FESTIVAL_STAGE_PHASES);
+export type FestivalStagePhase = z.infer<typeof FestivalStagePhaseSchema>;
 
 /** The six attractions (PRD §4.3, §5.2). Each has an activity scene with three matched spots. */
 export const ACTIVITY_IDS = ["lanterns", "boat_pond", "music", "painting", "picnic", "railway"] as const;
@@ -58,13 +61,17 @@ export const DEFAULT_BOAT: BoatDesign = { boatColor: "teal", lanternColor: "ambe
 export const ButtonOrderSchema = z.enum(["accept_first", "decline_first"]);
 export type ButtonOrder = z.infer<typeof ButtonOrderSchema>;
 
+/** Left/right order of a social and a solitary answer (the float test, the parade position): counterbalanced per participant. */
+export const SocialOrderSchema = z.enum(["social_first", "solo_first"]);
+export type SocialOrder = z.infer<typeof SocialOrderSchema>;
+
 /** Kinds of opportunity logged as encountered (GDD §6.8, festival PRD §7, wind traveller PRD §6). */
 export const OPPORTUNITY_KINDS = [
   "spot_choice",
   "contact_initiation",
   "invitation",
   "group_decision",
-  "gathering",
+  "float_test",
   "finale",
   // wind traveller: every scripted weather event (the same for everyone)
   "weather_event",

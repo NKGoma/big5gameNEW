@@ -1,7 +1,7 @@
 /**
  * Festival copy scan (PRD §14): no praise tied to sharing or socializing, no comment on being
- * alone or social (day 1 guardrail 4, day 2 guardrail 1), and nothing that hints that
- * personality is measured (universal guardrail 5). Every string literal, template-literal text
+ * alone or social (phase A guardrail 4, phases B–C guardrail 1), no failure language (Lantern
+ * Night spec §11) and nothing that hints that personality is measured (universal guardrail 5). Every string literal, template-literal text
  * and JSX text in the festival's source and the shared UI kit, and every string in its public
  * JSON files, is scanned (read with the TypeScript compiler, so comments and identifiers are not
  * text the player sees).
@@ -39,7 +39,10 @@ function jsonStrings(v: unknown): string[] {
   return [];
 }
 
-const bad = (s: string) => PRAISE.test(s) || TRAIT.test(s);
+/** Lantern Night spec §11: no failure language (the lantern is always completed; nothing is lost). */
+export const FAILURE = /\b(fail(s|ed|ure)?|too slow|missed)\b/i;
+
+const bad = (s: string) => PRAISE.test(s) || TRAIT.test(s) || FAILURE.test(s);
 
 describe("no praise, no remarks on company, no trait words in anything the player can read", () => {
   it("the patterns", () => {
@@ -51,6 +54,9 @@ describe("no praise, no remarks on company, no trait words in anything the playe
       "Feeling lonely?",
       "Alone again",
       "your personality",
+      "You failed",
+      "Too slow!",
+      "You missed it",
     ])
       expect(bad(s), s).toBe(true);
     for (const s of ["Go on alone", "Want some company?", "Maybe later", "Sure", "kindling", "spot_choice"])

@@ -10,7 +10,7 @@ export type Mode = z.infer<typeof ModeSchema>;
 /** Little Workshop has one mode (workshop PRD §9). */
 export const WorkshopModeSchema = z.literal("W");
 
-/** Lantern Festival has one mode for both days; the day is in the config (festival PRD §9). */
+/** Lantern Night (the festival) has one mode and one session (redesign spec v2.0). */
 export const FestivalModeSchema = z.literal("F");
 
 /** The `mode` of the event envelope: any location's mode. */
@@ -98,49 +98,57 @@ export const FestivalModulesSchema = z
   .strict();
 export type FestivalModules = z.infer<typeof FestivalModulesSchema>;
 
-/** Lantern Festival `research.config.json` (festival PRD §9). One file per day. */
+/**
+ * Lantern Night `research.config.json` (redesign spec v2.0 §7; festival PRD §9 for the rest). One
+ * session: making the lantern (Extraversion), the treasurer's boat (SVO) and lighting the canal
+ * (prosocial deliveries).
+ */
 export const FestivalConfigSchema = z.object({
   mode: FestivalModeSchema,
   studyId: SafeIdSchema,
-  /** Day 1 (Extraversion) or day 2 (Agreeableness); `?day=` overrides it. */
-  day: z.union([z.literal(1), z.literal(2)]),
   consentVersion: z.string().min(1),
   showConsent: z.boolean(),
   idleThresholdMs: z.number().int().positive(),
   seedPolicy: z.enum(["participant", "session"]),
-  /** Day 1 afternoon length in active ms (TO VERIFY after the feasibility pilot; default 600000). */
-  afternoonMs: z.number().int().positive(),
+  /** Phase A, making the lantern: active ms until the treasurer's bell (TO VERIFY; default 540000). */
+  makingMs: z.number().int().positive().default(540_000),
+  /** Phase C, lighting the canal: active ms of deliveries (TO VERIFY; default 300000). */
+  deliveryMs: z.number().int().positive().default(300_000),
+  /** Pieces the lantern needs to float and glow (TO VERIFY; default 4). */
+  piecesRequired: z.number().int().min(1).max(8).default(4),
+  /** Pieces in all, the rest are decorations: one per source (default 8). */
+  piecesMax: z.number().int().min(1).max(8).default(8),
+  /** The float test: the same length whichever way it is done (default 30000). */
+  floatTestMs: z.number().int().positive().default(30_000),
   /**
-   * Day 1: length of the passive watching part of each activity (its closing scene: the lantern
+   * Length of the passive watching part of each activity (its closing scene: the lantern
    * glowing, the boat bobbing, the ducks), in ms. TO VERIFY after the feel playtest; default 30000.
    * Steps stay identical across spots at any value.
    */
   activityWatchMs: z.number().int().min(5_000).max(120_000).default(30_000),
   /**
-   * Day 2: speed of the loaded cargo boat as a share of the day 1 sailing speed (TO VERIFY), set so
-   * that near, canal and far docks take about 20, 35 and 50 s on the day 1 map. Default 0.208.
+   * Speed of the loaded delivery boat as a share of the sailing speed (TO VERIFY), set so that
+   * near, canal and far docks take about 20, 35 and 50 s. Default 0.208.
    */
   cargoSpeedFactor: z.number().positive().max(1).default(0.208),
-  /** Day 2: active time for deliveries between the trading dock and sunset (default 480000). */
-  deliveriesMs: z.number().int().positive().default(480_000),
   /** Group decisions: wait before the group picks (default 6000). */
   groupDecisionWaitMs: z.number().int().positive(),
   /** Radius for "near others" in position samples, as a share of the map width (default 0.15). */
   proximityRadius: z.number().positive().max(1),
-  /** Tokens to money (day 2; TO VERIFY). */
+  /** Tokens to money (TO VERIFY). */
   tokenRate: z.union([z.literal("TO_VERIFY"), z.number().positive()]),
   /** How the rate reads in the bonus summary, e.g. "1 penny per token" (TO VERIFY with `tokenRate`). */
   tokenRateLabel: z.string().min(1).default("TO_VERIFY"),
   modules: FestivalModulesSchema,
   /**
-   * Development only (additive): the afternoon clock runs this many times faster, so a playtest or
+   * Development only (additive): the phase clocks run this many times faster, so a playtest or
    * an e2e test can reach late moments quickly. Set by `?speed=` in debug-capable builds only;
    * 1 in research (check-deploy refuses anything else). Logged with the config.
    */
   timeScale: z.number().positive().max(100).default(1),
   allowedDevices: z.array(DeviceClassSchema).min(1),
   logEndpoint: z.string(),
-  /** Base URL of `GET/PUT /profile/:studyId/:pid` (cosmetic boat design). Empty: no persistence. */
+  /** Base URL of `GET/PUT /profile/:studyId/:pid`. Unused since the one-session redesign (kept for the server). */
   profileEndpoint: z.string(),
   allowedOrigins: z.array(z.string()),
   completionRedirectUrl: z.string(),

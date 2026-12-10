@@ -358,7 +358,7 @@ class SchemaSyncTest(unittest.TestCase):
         src = (ROOT / "packages" / "schema" / "src" / "events.ts").read_text(encoding="utf-8")
         block = src[src.index("PayloadSchemas") : src.index("} as const", src.index("PayloadSchemas"))]
         types = set(re.findall(r"^  ([a-z_]+): ", block, flags=re.M))
-        self.assertEqual(types, set(cm.KNOWN_TYPES))
+        self.assertEqual(types, set(cm.KNOWN_TYPES - cm.LEGACY_FESTIVAL_TYPES))
 
     def test_styles_match_the_shared_schema(self):
         src = (ROOT / "packages" / "schema" / "src" / "manifest.ts").read_text(encoding="utf-8")

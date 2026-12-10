@@ -12,8 +12,8 @@ import { DELIVERED_NOTE_MS, PARADE_MS, PARADE_SIGNATURE, REST_MS, createDeliveri
 import { DELIVERY_MENUS, TRADING_DOCK, cratesShown, menuAt, tripMs, tripSeconds } from "./menus.ts";
 
 function setup(over: Partial<FestivalConfig> = {}, participantId = "p1") {
-  const { session, time, platform, events } = startedSession({ day: 2, ...over }, participantId);
-  session.enterPhase("deliveries");
+  const { session, time, platform, events } = startedSession(over, participantId);
+  session.enterPhase("delivery");
   const d = createDeliveries({
     logger: session.logger,
     now: () => session.now(),
@@ -184,8 +184,8 @@ describe("deliveries", () => {
     expect(st().tokens).toEqual({ self: 0, other: 0 });
   });
 
-  it("sunset after deliveriesMs of active time: a crate aboard is delivered and counted, then the parade", () => {
-    const { of, st, play, d, session } = setup({ deliveriesMs: 60_000 });
+  it("sunset after deliveryMs of active time: a crate aboard is delivered and counted, then the parade", () => {
+    const { of, st, play, d, session } = setup({ deliveryMs: 60_000 });
     play(50_000);
     const crate = st().menu!.crates.find((c) => c.distance === "far")!;
     st().choose(crate.crateId);
@@ -205,7 +205,7 @@ describe("deliveries", () => {
   });
 
   it("sunset ends a rest; the parade lasts PARADE_MS and is the same for everyone", () => {
-    const a = setup({ deliveriesMs: 20_000 });
+    const a = setup({ deliveryMs: 20_000 });
     a.st().choose("rest");
     a.time.advance(20_100);
     expect(a.of("delivery_rest_end")[0]!.payload).toMatchObject({ bySunset: true });
@@ -215,7 +215,7 @@ describe("deliveries", () => {
     a.time.advance(1);
     expect(a.st().phase).toBe("done");
     // everyone's parade: the same villager boats at the same places, the player in slot 0
-    const b = setup({ deliveriesMs: 20_000 }, "p2");
+    const b = setup({ deliveryMs: 20_000 }, "p2");
     b.st().endNow();
     b.st().endNow();
     expect(b.st().phase).toBe("done");
@@ -225,7 +225,7 @@ describe("deliveries", () => {
   });
 
   it("the clock runs on active time: idle at the menu, sunset waits", () => {
-    const { st, time } = setup({ deliveriesMs: 30_000 });
+    const { st, time } = setup({ deliveryMs: 30_000 });
     time.advance(120_000); // no input: idle after the threshold
     expect(st().phase).toBe("deliveries");
   });

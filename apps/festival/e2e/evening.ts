@@ -1,14 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { acceptConsent } from "./helpers.ts";
 
-/** Day 2 up to the trading dock: consent, the intro, the token disclosure. */
-export async function startDay2(page: Page) {
-  await acceptConsent(page);
-  await expect(page.getByTestId("intro")).toHaveAttribute("data-day", "2");
-  await page.getByRole("button", { name: "Begin" }).click();
-  await expect(page.getByTestId("disclosure")).toBeVisible();
-  await page.getByTestId("disclosure-continue").click();
-}
+export { toTreasurer } from "./helpers.ts";
 
 /**
  * Fills the six manifests: the option with the most for "self" (keep) or for "other" (give), the
@@ -45,8 +37,8 @@ export async function fillManifests(page: Page, policy: "keep" | "give" | "joint
   }
 }
 
-/** Deliveries at 8× (sunset after 60 s of active play, a 7.5 s parade); trips are never sped up. */
-export const DAY2_SPEED = 8;
+/** Deliveries at 8× (the canal is lit after 37.5 s of active play, a 7.5 s parade); trips are never sped up. */
+export const EVENING_SPEED = 8;
 
 const attr = (page: Page, testId: string, name: string) =>
   page
@@ -138,10 +130,18 @@ export async function playDeliveries(page: Page, policy: DeliveryPolicy): Promis
   throw new Error("the deliveries did not end");
 }
 
-/** Debug builds: sunset now, skip the parade, Continue. */
+/** Debug builds: end phase C now, skip the parade, Continue. */
 export async function skipDeliveries(page: Page) {
   await page.getByTestId("end-deliveries").click();
   await expect(page.getByTestId("parade")).toBeVisible();
   await page.getByTestId("end-deliveries").click();
   await page.getByTestId("parade-done").click();
+}
+
+/** Debug builds: from the token disclosure to the end screen (keep, phase C and the parade skipped). */
+export async function finishEvening(page: Page) {
+  await page.getByTestId("disclosure-continue").click();
+  await fillManifests(page, "keep");
+  await skipDeliveries(page);
+  await page.getByTestId("finish").click();
 }

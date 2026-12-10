@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { startDay2, fillManifests } from "./day2.ts";
-import { acceptConsent, endAfternoon, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
+import { fillManifests, finishEvening, toTreasurer } from "./evening.ts";
+import { acceptConsent, endMaking, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -9,7 +9,7 @@ test("F7: reduced motion stops every page animation; the map says where the boat
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { study } = await openFestival(page, testInfo, { day: 1, debug: true });
+  const { study } = await openFestival(page, testInfo, { debug: true });
   await acceptConsent(page);
   await page.getByRole("button", { name: "Begin" }).click();
   await page.getByTestId("ready").click();
@@ -34,7 +34,8 @@ test("F7: reduced motion stops every page animation; the map says where the boat
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
 
   await page.getByTestId("back-to-boat").click();
-  await endAfternoon(page);
+  await endMaking(page);
+  await finishEvening(page);
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
   expect(events.find((e) => e.type === "session_start")!.payload).toMatchObject({ sound: { all: true } });
@@ -45,11 +46,11 @@ test("F7: reduced motion stops every page animation; the map says where the boat
   expect(events.some((e) => /music/i.test(e.type))).toBe(false);
 });
 
-test("F7: day 2 has the sound toggle and names the trading dock for screen readers", async ({ page }, testInfo) => {
-  await openFestival(page, testInfo, { day: 2, debug: true });
-  await startDay2(page);
+test("F7: phase C has the sound toggle and names the treasurer's boat for screen readers", async ({ page }, testInfo) => {
+  await openFestival(page, testInfo, { debug: true });
+  await toTreasurer(page);
   await fillManifests(page, "keep");
-  await expect(page.getByTestId("where")).toHaveText("Moored at Trading dock.");
+  await expect(page.getByTestId("where")).toHaveText("Moored at Treasurer's boat.");
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
 });

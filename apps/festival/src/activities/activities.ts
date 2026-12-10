@@ -213,7 +213,7 @@ export function isQuietDock(id: string): id is QuietDockId {
   return (QUIET_DOCK_IDS as readonly string[]).includes(id);
 }
 
-/** The attractions open on day 1 in this build (F4 adds Music, Painting, Railway). */
+/** The attractions open in phase A in this build (F4 adds Music, Painting, Railway). */
 export const OPEN_ACTIVITIES: readonly ActivityId[] = ACTIVITY_DEFS.map((a) => a.id);
 
 export function activityDef(id: SceneId): ActivityDef {

@@ -134,7 +134,7 @@ export function startMusic() {
   loop = setInterval(schedule, 250);
 }
 
-/** Fades the music out (the end of the day). */
+/** Fades the music out (the end of the session). */
 export function stopMusic() {
   if (loop !== null) clearInterval(loop);
   loop = null;

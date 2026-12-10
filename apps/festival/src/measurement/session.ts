@@ -7,8 +7,8 @@ export interface FestivalSessionInit extends Omit<SessionInit<FestivalConfig>, "
 }
 
 /**
- * The Lantern Festival session: the shared MeasurementSession (mode "F", `module: "festival"` and
- * the day in session_start). Game stores get its logger, activity tracker, clock and timers.
+ * The Lantern Night session: the shared MeasurementSession (mode "F", `module: "festival"` in
+ * session_start). Game stores get its logger, activity tracker, clock and timers.
  */
 export class FestivalSession extends MeasurementSession<FestivalConfig> {
   constructor(init: FestivalSessionInit) {
@@ -17,7 +17,6 @@ export class FestivalSession extends MeasurementSession<FestivalConfig> {
       ...rest,
       sessionStart: (seed) => ({
         module: "festival",
-        day: init.config.day,
         seed,
         appVersion,
         config: init.config,

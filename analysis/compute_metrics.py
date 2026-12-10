@@ -103,9 +103,13 @@ FESTIVAL_TYPES = frozenset(
         "group_decision_offer",
         "group_decision_response",
         "group_follow",
-        "gathering_offer",
-        "gathering_response",
-        "finale_offer",
+        "phase_start",
+        "making_end",
+        "lantern_piece",
+        "lantern_complete",
+        "float_test_offer",
+        "float_test_response",
+        "canal_lit",
         "finale_position",
         "quiet_complete",
         "activity_leave",
@@ -117,7 +121,6 @@ FESTIVAL_TYPES = frozenset(
         "delivery_complete",
         "delivery_rest_end",
         "bonus_summary",
-        "day_start",
         "boat_customize",
         "sail_to",
         "dock_arrive",
@@ -162,7 +165,11 @@ KITE_TYPES = frozenset(
     }
 )
 
-KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | KITE_TYPES | frozenset(
+# Two-day festival events (before Lantern Night, 2026-12-10): no longer logged, still read from
+# older logs.
+LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_response", "finale_offer"})
+
+KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | frozenset(
     {
         "session_start",
         "device_info",

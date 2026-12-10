@@ -45,6 +45,7 @@ Report observed and reliability-corrected correlations. A weak but consistent, p
 8. **No deception about people or money.** Scripted world events (weather, a tangled kite) are fiction, clearly part of the game. Anything involving real participants or real money is literally true.
 9. **No feedback that teaches the trait.** No praise for curiosity, tidiness, sociability or generosity; no shame for the opposite.
 10. **Research mode and play mode are separate products.** Research mode: standardized stimuli, fixed observation windows, consented telemetry. Play mode: free, persistent world, no experimental events, no scoring.
+11. **Fun core, neutral choices** (added 2026-12-10 with the Lantern Night and Photo Journey redesigns). Every game has a **fun core: one clear goal and visible progress** toward it. Only the **measured choices** stay neutral: their options give equal progress, equal time cost and **identical feedback**. Progress feedback may be satisfying, as long as it never differs between the options of a measured choice. (Removing every fun element also removed the reason to make choices, so the measured choices carried little signal.) This refines guardrail 2 (§6): goal progress is allowed when every option of each measured choice advances it equally.
 
 ---
 
@@ -54,8 +55,8 @@ Report observed and reliability-corrected correlations. A weak but consistent, p
 | --- | --- | --- | --- | --- |
 | Openness | **Tiny Museum** | Discovering and curating art | Preferences | What attracts your interest? |
 | Conscientiousness | **Little Workshop** | Building wooden toys | Behavioral residue and habits | How do you leave things? |
-| Extraversion | **Lantern Festival, day 1** | Exploring a festival by lantern boat | Seeking company | Do you seek other people? |
-| Agreeableness | **Lantern Festival, day 2** | Sailing, trading, preparing the parade | Trade-offs between self and others | How do you treat others when interests differ? |
+| Extraversion | **Lantern Night, phase A** | Making a lantern at a festival by lantern boat | Seeking company | Do you seek other people? |
+| Agreeableness | **Lantern Night, phases B–C** | Registering the lantern, lighting the canal for the parade | Trade-offs between self and others | How do you treat others when interests differ? |
 | Neuroticism | **Wind Traveller (Kite Island)** | Flying a kite across a changing island | Responses to possible setbacks | How do you respond when things might go wrong? |
 
 Shared look and feel: warm, illustrated, cozy; minimal text; satisfying interactions; desktop keyboard and mouse for research mode.
@@ -79,6 +80,8 @@ Full details live in each location's PRD. These summaries record the agreed desi
 - **Core measure:** the state each workstation is left in: tools returned, tins closed, scraps cleared. Never prompted, rewarded or penalized. Basis: Gosling et al. (2002), organization and neatness of real offices as valid cues of Conscientiousness.
 - **Modules:** commitments to villagers (Dutifulness; accepting ≠ fulfilling), optional sanding (Achievement-Striving), a train set arriving mid-build (Self-Discipline; basis: Academic Diligence Task, Galla et al., 2014), planning aids (Cautiousness, experimental).
 - **Key rule:** tidying gets plain feedback; building gets the satisfying feedback.
+
+> **Redesigned 2026-12-10:** the two festival days are now **one session, Lantern Night** (about 19 minutes; `docs/lantern-night-redesign.md`). Phase A, making a lantern from pieces collected at stalls and quiet spots, carries the Extraversion measures of §5.3 (with a float test in place of the gathering and the finale moved to the parade); phase B (the treasurer's SVO) and phase C (lighting the canal with deliveries) carry the Agreeableness measures of §5.4. The summaries below are the original design; where they differ, the redesign spec decides.
 
 ### 5.3 Lantern Festival, day 1 — Extraversion (PRD to write)
 
@@ -154,6 +157,7 @@ These apply to every location in research mode. Location PRDs add their own.
 7. No lasting damage to anything the player created.
 8. Opportunities are logged as *encountered* before they count; unencountered = missing, not "no".
 9. Every measured choice has a fully legitimate opposite. Opening the museum after 30 seconds, never tidying, spending the festival alone, keeping one's bonus, or flying on without checking the weather are all valid ways to play.
+10. Fun core (principle 11): every game has one clear goal and visible progress; every option of a measured choice gives the same progress, the same time cost and identical feedback. Progress toward the goal is therefore not "tied to a measured behavior" in the sense of guardrail 2.
 
 ---
 
@@ -214,13 +218,14 @@ little-worlds/
 
 Games come before all trait questionnaires, so the questionnaires don't prime play. Kite Island runs alone.
 
+Four sessions (since 2026-12-10: the festival is one session, Lantern Night).
+
 | Session | Content | Est. time |
 | --- | --- | --- |
 | S1 | Consent · Tiny Museum (mode C) · Little Workshop | ≈ 20 min |
-| S2 (2–3 days later) | Lantern Festival day 1 (Extraversion) | ≈ 15 min |
-| S3 (2–3 days later) | Lantern Festival day 2 (Agreeableness) | ≈ 15 min |
-| S4 (2–3 days later) | Wind Traveller (version A or B, randomized between participants) | ≈ 20 min |
-| S5 (same day as S4, after a break, or next day) | All questionnaires (Section 9) · debrief | ≈ 35 min |
+| S2 (2–3 days later) | Lantern Night (Extraversion, then Agreeableness; one session) | ≈ 19 min |
+| S3 (2–3 days later) | Wind Traveller photo journey (version A or B, randomized between participants) | ≈ 17 min |
+| S4 (same day as S3, after a break, or next day) | All questionnaires (Section 9) · debrief | ≈ 35 min |
 | Retest (subsample ≈ 50, two weeks later) | Replay of one randomly assigned location with matched alternative content | ≈ 15 min |
 | Diary (optional subsample) | 7-day everyday-life diary of events and emotions | ≈ 3 min/day |
 
@@ -232,16 +237,16 @@ Durations are estimates (`TO VERIFY` in phase 1). Pay per session plus a complet
 
 | Measure | Purpose | Administered |
 | --- | --- | --- |
-| IPIP-NEO-120 (Johnson, 2014) | Reference for all five traits and 30 facets | S5 |
-| HEXACO-60 | Honesty-Humility and HEXACO Agreeableness for the festival day 2 measures | S5 |
-| SVO Slider Measure (original) | Check against the in-game trading dock | S5, after all games |
-| Brief social-anxiety scale | Separates introversion from social anxiety (festival day 1) | S5 |
-| Preference-for-solitude measure | Separates introversion from enjoyment of autonomy | S5 |
-| Behavioral Indicators of Conscientiousness (Jackson et al., 2010) | Everyday conscientious behavior as a second criterion | S5 |
+| IPIP-NEO-120 (Johnson, 2014) | Reference for all five traits and 30 facets | S4 |
+| HEXACO-60 | Honesty-Humility and HEXACO Agreeableness for the Lantern Night phase B and C measures | S4 |
+| SVO Slider Measure (original) | Check against the in-game treasurer (SVO) | S4, after all games |
+| Brief social-anxiety scale | Separates introversion from social anxiety (Lantern Night phase A) | S4 |
+| Preference-for-solitude measure | Separates introversion from enjoyment of autonomy | S4 |
+| Behavioral Indicators of Conscientiousness (Jackson et al., 2010) | Everyday conscientious behavior as a second criterion | S4 |
 | Session completion and timeliness | Real behavioral criterion (Conscientiousness) | Throughout |
-| Optional paid follow-up task | Real behavioral criterion (Conscientiousness) | After S5 |
-| Careful responding in the questionnaires (attention checks, item non-response) | Real behavioral criterion (Conscientiousness) | S5 |
-| Daily diary (subsample) | Everyday emotional reactivity and recovery (Neuroticism) | 7 days after S4 |
+| Optional paid follow-up task | Real behavioral criterion (Conscientiousness) | After S4 |
+| Careful responding in the questionnaires (attention checks, item non-response) | Real behavioral criterion (Conscientiousness) | S4 |
+| Daily diary (subsample) | Everyday emotional reactivity and recovery (Neuroticism) | 7 days after S3 |
 | Demographics: age, gender, gaming experience, multiplayer familiarity, art experience | Covariates | From the recruitment platform |
 
 Specific scales for social anxiety and solitude preference are `TO VERIFY` (choose short, validated, freely usable versions).
@@ -272,7 +277,7 @@ Specific scales for social anxiety and solitude preference are `TO VERIFY` (choo
 - **Consent:** describes the study as research on how people play and on personality in general terms; explains real-money bonuses, recordings used as Echoes (consent to be recorded is separate and optional), cursor tracking, and the session schedule.
 - **Deception inventory:**
   - Museum, workshop and festival: none.
-  - Festival day 2: allocations and bonuses to real participants are literally true.
+  - Lantern Night phases B and C: allocations and bonuses to real participants are literally true.
   - Kite: weather and interruptions are scripted game events, disclosed in the debrief.
   - The ambiguous organizer message has been removed.
 - **Debrief:** explains each location's purpose, the scripted events, and that no individual personality feedback is given.
@@ -299,6 +304,9 @@ Specific scales for social anxiety and solitude preference are `TO VERIFY` (choo
 | Questionnaires after all games | Prevents priming play |
 | Kite Island in its own session | Prevents emotional carryover in both directions |
 | Research mode separate from play mode | Scientific control and entertainment need different design choices |
+| Fun core: one clear goal and visible progress; only measured choices stay neutral (2026-12-10) | The first playtest found no goal and no fun; with nothing to play for, the measured choices carried little signal |
+| Lantern Festival as one session, Lantern Night (2026-12-10) | Two days made no sense to players; one evening with one goal (the lantern, then the canal lights) holds both traits in about 19 minutes |
+| Study plan of four sessions (2026-12-10) | The festival is one session; the questionnaires follow Wind Traveller |
 
 ---
 

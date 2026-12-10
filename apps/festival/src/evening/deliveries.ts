@@ -23,7 +23,7 @@ export interface DeliveriesDeps {
   watch: () => () => void;
   activeMsBetween: (t0: number, t1: number) => number;
   seed: number;
-  config: Pick<FestivalConfig, "deliveriesMs" | "timeScale" | "cargoSpeedFactor">;
+  config: Pick<FestivalConfig, "deliveryMs" | "timeScale" | "cargoSpeedFactor">;
   enterPhase?: (phase: "parade") => void;
 }
 
@@ -108,7 +108,7 @@ export const PARADE_SIGNATURE = VILLAGERS.map((v, i) => {
  * Day 2's deliveries (PRD §6.4) and the lantern parade (§6.6). The cargo boat carries one crate
  * per trip; each trip starts at the trading dock with a menu from the fixed schedule. Self and
  * other crates sail, unload and read the same. Deliveries run on an active-time clock until sunset
- * (`deliveriesMs`); a crate still aboard then is delivered and counted. Logging happens in actions
+ * (`deliveryMs`); a crate still aboard then is delivered and counted. Logging happens in actions
  * (called from handlers) and in timers they start.
  */
 export function createDeliveries(deps: DeliveriesDeps) {
@@ -191,7 +191,7 @@ export function createDeliveries(deps: DeliveriesDeps) {
     },
 
     daylight() {
-      return Math.min(1, clock.elapsed() / deps.config.deliveriesMs);
+      return Math.min(1, clock.elapsed() / deps.config.deliveryMs);
     },
   }));
 
@@ -282,7 +282,7 @@ export function createDeliveries(deps: DeliveriesDeps) {
     if (clock.running) return;
     logger.log("dock_arrive", { dockId: TRADING_DOCK });
     clock.start();
-    clock.at(deps.config.deliveriesMs, sunset);
+    clock.at(deps.config.deliveryMs, sunset);
     showMenu();
   }
 

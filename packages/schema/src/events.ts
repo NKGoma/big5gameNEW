@@ -36,9 +36,10 @@ import {
   ButtonOrderSchema,
   ConfigurationSchema,
   DockIdSchema,
-  FestivalDaySchema,
+  FestivalStagePhaseSchema,
   OccupantIdSchema,
   OpportunityKindSchema,
+  SocialOrderSchema,
   VillagerIdSchema,
 } from "./festival.ts";
 import {
@@ -63,21 +64,10 @@ export const EVENT_SCHEMA_VERSION = 1 as const;
 export const MUSEUM_PHASES = ["intro", "rating", "museum", "opening", "walkthrough", "end"] as const;
 export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] as const;
 /**
- * Lantern Festival phases. Day 1: intro, customize, afternoon, finale, end. Day 2: intro,
- * disclosure, dock, deliveries, parade, summary, end.
+ * Lantern Night phases (redesign spec v2.0 §1): intro, boat customization, A making the lantern,
+ * B the treasurer's boat, C lighting the canal, the parade, the bonus summary, end.
  */
-export const FESTIVAL_PHASES = [
-  "intro",
-  "customize",
-  "afternoon",
-  "finale",
-  "disclosure",
-  "dock",
-  "deliveries",
-  "parade",
-  "summary",
-  "end",
-] as const;
+export const FESTIVAL_PHASES = ["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"] as const;
 export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "journal", "end"] as const;
 export const PHASES = [
   "intro",
@@ -89,11 +79,9 @@ export const PHASES = [
   "walk",
   "festival",
   "customize",
-  "afternoon",
-  "finale",
-  "disclosure",
-  "dock",
-  "deliveries",
+  "making",
+  "treasurer",
+  "delivery",
   "parade",
   "summary",
   "checkin",
@@ -194,7 +182,6 @@ export const PayloadSchemas = {
     z
       .object({
         module: z.literal("festival"),
-        day: FestivalDaySchema,
         seed: z.number().int().min(0),
         appVersion: z.string(),
         config: FestivalConfigSchema,
@@ -347,17 +334,15 @@ export const PayloadSchemas = {
   /** The ridge piece moved (additive): the first move takes it from its sill shelf ("fetched"). */
   ridge_move: z.object({ stationId: z.literal(3), from: RidgePlaceSchema, to: RidgePlaceSchema.exclude(["sill"]) }).strict(),
 
-  // ---- Lantern Festival (festival PRD §8)
+  // ---- Lantern Night (festival PRD §8, redesign spec v2.0 §8)
   /**
-   * The day begins (after the intro). Additive: `spotOrder`, the left-to-right order of the three
-   * spots in every activity scene for this participant (seeded); `profile`, where the boat design
-   * came from ("customized" on day 1; "loaded" or "default" on day 2).
+   * A phase of the session begins (replaces v1 `day_start`). On "making", `spotOrder`: the
+   * left-to-right order of the three spots in every activity scene for this participant (seeded).
    */
-  day_start: z
+  phase_start: z
     .object({
-      day: FestivalDaySchema,
-      spotOrder: z.array(ConfigurationSchema).length(3),
-      profile: z.enum(["customized", "loaded", "default"]),
+      phase: FestivalStagePhaseSchema,
+      spotOrder: z.array(ConfigurationSchema).length(3).optional(),
     })
     .strict(),
   /** The design the player sailed off with. Additive: time on the screen and the number of changes. */
@@ -369,7 +354,7 @@ export const PayloadSchemas = {
   sail_to: z
     .object({
       destinationId: z.string().min(1).max(64),
-      /** Additive: `auto` when the game sails after a choice (gathering, sunset), not the player. */
+      /** `auto` when the game sails, not the player (the treasurer's bell). */
       source: z.enum(["tap", "keyboard", "auto"]),
       pathLength: z.number().min(0),
       travelMs: Ms,
@@ -444,37 +429,38 @@ export const PayloadSchemas = {
     .strict(),
   /** Whether the player docked at the group's destination within the follow window (OPEN_QUESTIONS). */
   group_follow: z.object({ decisionId: z.number().int().min(1).max(9), followed: z.boolean() }).strict(),
-  /** The lantern bell rings (PRD §5.3, 4:30). `order`: the three answers as shown, left to right. */
-  gathering_offer: z
+  /**
+   * The float test (spec §2.3, 3:15): the lantern bell rings; test the lantern with everyone at
+   * the square or alone at a quiet spot. `buttonOrder`: which answer is on the left.
+   */
+  float_test_offer: z.object({ deferredMs: Ms, where: z.enum(["map", "activity"]), buttonOrder: SocialOrderSchema }).strict(),
+  float_test_response: z.object({ choice: z.enum(["group", "alone"]), latencyMs: Ms, buttonOrder: SocialOrderSchema }).strict(),
+  /**
+   * A lantern piece received on completing an activity (spec §2.2). `pieceIndex`: the piece's
+   * number in the player's lantern (1..8); `isNew` false: the source had given its piece already.
+   */
+  lantern_piece: z
     .object({
-      deferredMs: Ms,
-      where: z.enum(["map", "activity"]),
-      order: z.array(z.enum(["group", "alone", "continued"])).length(3),
+      sourceId: z.union([ActivityIdSchema, QuietDockIdSchema]),
+      sourceType: z.enum(["attraction", "quiet"]),
+      configuration: ConfigurationSchema,
+      pieceIndex: z.number().int().min(1).max(8),
+      isNew: z.boolean(),
     })
     .strict(),
-  gathering_response: z.object({ joined: z.enum(["group", "alone", "continued"]), latencyMs: Ms }).strict(),
-  /** Sunset (PRD §5.3, 10:00): where will the player release their lantern? `order` as shown. */
-  finale_offer: z
-    .object({
-      deferredMs: Ms,
-      where: z.enum(["map", "activity"]),
-      order: z.array(z.enum(["crowd", "quiet"])).length(2),
-    })
-    .strict(),
-  /** Where the lantern was released. `distanceToCrowd`: straight distance to the square, in map widths. */
+  /** The lantern reached the pieces it needs (spec §2.1), or was finished at the bell (`autoCompleted` > 0). */
+  lantern_complete: z.object({ pieces: z.number().int().min(1).max(8), autoCompleted: z.number().int().min(0).max(8) }).strict(),
+  /** The treasurer's bell ends phase A (spec §2.4). `deferredMs`: wait for the activity's next natural pause (≤ 20 s). */
+  making_end: z.object({ deferredMs: Ms, where: z.enum(["map", "activity"]) }).strict(),
+  /** Where the player watches the parade (spec §5); the parade itself is the same either way. */
   finale_position: z
-    .object({
-      position: z.enum(["crowd", "quiet"]),
-      dockId: DockIdSchema,
-      distanceToCrowd: z.number().min(0),
-      latencyMs: Ms,
-    })
+    .object({ position: z.enum(["flotilla", "quiet_bank"]), latencyMs: Ms, buttonOrder: SocialOrderSchema })
     .strict(),
   /** A quiet dock's calm scene played to its end (PRD §4.2, §4.3). */
   quiet_complete: z.object({ dockId: QuietDockIdSchema, durationMs: Ms, activeMs: Ms }).strict(),
   /**
    * An activity or quiet scene left before its end (analysis: time per configuration). `reason`:
-   * the player went back to the boat, floated a lantern at the bell, or the sun set.
+   * the player went back to the boat, the float test began, or the treasurer's bell rang.
    */
   activity_leave: z
     .object({
@@ -484,10 +470,10 @@ export const PayloadSchemas = {
       activeMs: Ms,
       switched: z.boolean(),
       stepIndex: z.number().int().min(0),
-      reason: z.enum(["back", "gathering", "sunset"]),
+      reason: z.enum(["back", "float_test", "bell"]),
     })
     .strict(),
-  // day 2: the trading dock (PRD §6.2, §6.3)
+  // phase B: the treasurer's boat (PRD §6.2, §6.3)
   /** An SVO manifest on screen: `order` 1..6, the options as shown (left to right). */
   svo_item_shown: z
     .object({
@@ -548,9 +534,11 @@ export const PayloadSchemas = {
       auto: z.boolean(),
     })
     .strict(),
-  /** "Rest by the water" ended (30 s; cut short only by sunset). */
+  /** "Rest by the water" ended (30 s; cut short only by the end of the phase). */
   delivery_rest_end: z.object({ menuId: z.number().int().min(1), durationMs: Ms, bySunset: z.boolean() }).strict(),
-  /** The bonus summary at the end of day 2 (PRD §6.6). */
+  /** A delivered box of canal lights lit its dock (spec §4): the same whoever the crate was for. */
+  canal_lit: z.object({ dockId: DockIdSchema, crateId: CrateIdSchema }).strict(),
+  /** The bonus summary at the end of the session (PRD §6.6). */
   bonus_summary: z.object({ selfTokens: z.number().int().min(0), otherTokens: z.number().int().min(0) }).strict(),
   // shared measurement primitives (packages/measurement), introduced by the festival (PRD §7)
   /** An opportunity is available and on screen (≥ 50% visible); rates use these as denominators. */
@@ -717,7 +705,7 @@ export const WORKSHOP_EVENT_TYPES = [
 ] as const satisfies readonly EventType[];
 
 export const FESTIVAL_EVENT_TYPES = [
-  "day_start",
+  "phase_start",
   "boat_customize",
   "sail_to",
   "dock_arrive",
@@ -732,9 +720,11 @@ export const FESTIVAL_EVENT_TYPES = [
   "group_decision_offer",
   "group_decision_response",
   "group_follow",
-  "gathering_offer",
-  "gathering_response",
-  "finale_offer",
+  "float_test_offer",
+  "float_test_response",
+  "lantern_piece",
+  "lantern_complete",
+  "making_end",
   "finale_position",
   "quiet_complete",
   "activity_leave",
@@ -745,6 +735,7 @@ export const FESTIVAL_EVENT_TYPES = [
   "delivery_choice",
   "delivery_complete",
   "delivery_rest_end",
+  "canal_lit",
   "bonus_summary",
 ] as const satisfies readonly EventType[];
 

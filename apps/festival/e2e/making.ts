@@ -1,11 +1,12 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { acceptConsent } from "./helpers.ts";
+import { startMaking } from "./helpers.ts";
+
+export { startMaking };
 
 /**
- * Day 1 at 6× the afternoon clock (invitations at about 15, 55 and 80 s, decisions at 35, 65 and
- * 90 s, the bell at 45 s, sunset at 100 s of play) with 5 s closing scenes (activityWatchMs), so
- * an activity takes about 30–40 s. Activities themselves are never sped up. Whole sessions run at
- * 4× (sunset at 150 s), so a quiet dock fits before the bell.
+ * Phase A at 6× the phase clock (the treasurer's bell at 90 s of play) with 5 s closing scenes
+ * (activityWatchMs), so an activity takes about 30–40 s. Activities themselves are never sped up.
+ * Whole sessions run at 4× (the bell at 135 s).
  */
 export const SPEED = 6;
 export const SESSION_SPEED = 4;
@@ -16,22 +17,13 @@ export interface Policy {
   accept: boolean;
   /** Suggest the left destination and sail after the group. */
   suggest: boolean;
-  gathering: "group" | "alone" | "continued";
-  finale: "crowd" | "quiet";
   spot: "solo" | "companion" | "group";
   /** After the first tap at a group spot: move to the free spot and invite whoever is nearby. */
   invite: boolean;
   /** Docks to visit in order (each played to the end; a scene closed early is played again). */
   goals: string[];
-  /** Debug builds: once every goal is done, end the afternoon and skip the release (debug control). */
+  /** Debug builds: once every goal is done, ring the treasurer's bell (debug control). */
   endWhenDone?: boolean;
-}
-
-export async function startAfternoon(page: Page) {
-  await acceptConsent(page);
-  await page.getByRole("button", { name: "Begin" }).click();
-  await page.getByTestId("ready").click();
-  await expect(page.getByTestId("map")).toHaveAttribute("data-docked", "square");
 }
 
 /** An attribute now, or null if the element is gone (scenes and dialogs close at any moment). */
@@ -45,10 +37,10 @@ const click = (page: Page, testId: string) =>
     .catch(() => false);
 
 /**
- * Plays a whole day 1 afternoon by a fixed policy, answering every moment as it appears, then
- * the sunset release. Returns the release's crowd signature (equal for everyone).
+ * Plays phase A by a fixed policy, answering every moment as it appears, until the treasurer's
+ * bell has rung and the boat has reached the treasurer (the token disclosure is showing).
  */
-export async function playDay(page: Page, policy: Policy): Promise<string> {
+export async function playMaking(page: Page, policy: Policy): Promise<void> {
   const goals = [...policy.goals];
   let invited = false;
   const followed = new Set<string>();
@@ -95,23 +87,8 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
       else await page.waitForTimeout(300); // the group decides
       continue;
     }
-    if (await visible(page, "gathering")) {
-      await click(page, `gathering-${policy.gathering}`);
-      continue;
-    }
-    if (await visible(page, "finale")) {
-      await click(page, `finale-${policy.finale}`);
-      continue;
-    }
-    const release = page.getByTestId("release");
-    if (await release.isVisible()) {
-      const crowd = (await attr(release, "data-crowd")) ?? "";
-      if (policy.endWhenDone) await click(page, "end-afternoon");
-      // the lanterns rise for FINALE_MS (60 s at research speed) before Finish appears
-      await page.getByTestId("finish").click({ timeout: 90_000 });
-      return crowd;
-    }
-    if ((await visible(page, "floating")) || (await attr(page.getByTestId("map"), "data-sailing"))) {
+    if (await visible(page, "disclosure")) return;
+    if ((await visible(page, "bell")) || (await attr(page.getByTestId("map"), "data-sailing"))) {
       await page.waitForTimeout(300);
       continue;
     }
@@ -158,12 +135,12 @@ export async function playDay(page: Page, policy: Policy): Promise<string> {
 
     // on the map
     if (policy.endWhenDone && goals.length === 0) {
-      await click(page, "end-afternoon");
+      await click(page, "end-making");
       continue;
     }
     if (goals.length > 0 && !(await attr(page.getByTestId("map"), "data-sailing"))) {
       if (!(await click(page, `dock-${goals[0]}`))) await page.waitForTimeout(300);
     } else await page.waitForTimeout(300);
   }
-  throw new Error("the day did not end");
+  throw new Error("phase A did not end");
 }

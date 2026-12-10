@@ -8,8 +8,8 @@ import { PARADE_SIGNATURE, type Deliveries } from "./deliveries.ts";
 import { TRADING_DOCK, tripSeconds } from "./menus.ts";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
 
-/** Day 2's dock names: the railway dock is the trading dock. */
-export const DAY2_LABELS: Record<DockId, string> = { ...DOCK_LABELS, [TRADING_DOCK]: COPY.tradingDock };
+/** Evening dock names: the railway dock is the treasurer's boat. */
+export const EVENING_LABELS: Record<DockId, string> = { ...DOCK_LABELS, [TRADING_DOCK]: COPY.tradingDock };
 
 /**
  * Day 2's deliveries on the canal map (PRD §6.4) and the lantern parade (§6.6). The menu is a
@@ -47,12 +47,12 @@ export function DeliveriesView({
   }, [menuKey]);
 
   return (
-    <main className="festival" data-testid="day-2" data-phase={phase}>
+    <main className="festival" data-testid="delivery" data-phase={phase}>
       <MapView
         boat={deliveries.boat}
         design={design}
         docks={MAP_DOCKS}
-        labels={DAY2_LABELS}
+        labels={EVENING_LABELS}
         marked={cargo?.crate.dockId ?? null}
         reducedMotion={reducedMotion}
         hideDocks={phase !== "deliveries" || !!resting}
@@ -88,7 +88,7 @@ export function DeliveriesView({
                   <span className="crate-who">{COPY.crateFor[c.beneficiary]}</span>
                   <span className="crate-tokens">{COPY.crateTokens(c.tokens)}</span>
                   <span className="crate-trip">
-                    {COPY.crateTrip(DAY2_LABELS[c.dockId], COPY.distance[c.distance], tripSeconds(c.dockId, cargoSpeedFactor))}
+                    {COPY.crateTrip(EVENING_LABELS[c.dockId], COPY.distance[c.distance], tripSeconds(c.dockId, cargoSpeedFactor))}
                   </span>
                 </button>
               </li>
@@ -110,7 +110,7 @@ export function DeliveriesView({
       {cargo && phase === "deliveries" && (
         <p className="cargo-strip" data-testid="cargo" data-dock={cargo.crate.dockId} role="status">
           <span className="crate-box crate-box--small" aria-hidden="true" />
-          {COPY.cargoAboard(DAY2_LABELS[cargo.crate.dockId])}
+          {COPY.cargoAboard(EVENING_LABELS[cargo.crate.dockId])}
         </p>
       )}
       {delivered && phase === "deliveries" && (

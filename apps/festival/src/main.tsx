@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { bootSession } from "./bootstrap.ts";
 import { resolveConfig, withHashSwitches } from "./config/loadConfig.ts";
-import { loadProfile } from "./config/profile.ts";
 import "@little-worlds/ui-kit/ui-kit.css";
 import "./styles.css";
 
@@ -23,15 +22,13 @@ async function main(): Promise<void> {
     if (debugAllowed) window.addEventListener("hashchange", () => window.location.reload());
     const { config, participantId, debug } = resolveConfig(rawConfig, search, debugAllowed);
     const consent = parseConsent(rawConsent, config.consentVersion);
-    // day 2 sails the boat designed on day 1 (cosmetic only; PRD §4.1); anything else: the default
-    const savedBoat = config.day === 2 && participantId ? await loadProfile(config, participantId) : null;
     const { session, initialStep } = bootSession({
       config,
       participantId,
       appVersion: __APP_VERSION__,
       validation: import.meta.env.DEV ? "throw" : "warn",
     });
-    root.render(<App data={{ config, session, consent, debug, savedBoat }} initialStep={initialStep} />);
+    root.render(<App data={{ config, session, consent, debug }} initialStep={initialStep} />);
   } catch (err) {
     const message = err instanceof ConfigError ? err.message : String(err);
     console.error(err);

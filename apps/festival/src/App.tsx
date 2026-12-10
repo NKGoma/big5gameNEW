@@ -3,7 +3,7 @@ import { FestivalProvider, type FestivalData } from "./config/AppContext.tsx";
 import { FestivalFlow } from "./flow/FestivalFlow.tsx";
 
 export function App({ data, initialStep }: { data: FestivalData; initialStep: GateStep }) {
-  useNdjsonShortcut(data.session, `lantern-festival-day${data.config.day}`);
+  useNdjsonShortcut(data.session, "lantern-night");
   return (
     <FestivalProvider value={data}>
       {initialStep === "device-blocked" ? <DeviceBlockedScreen /> : <FestivalFlow initialStep={initialStep} />}

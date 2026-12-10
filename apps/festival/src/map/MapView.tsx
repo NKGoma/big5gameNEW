@@ -48,11 +48,11 @@ export function MapView({
   reducedMotion: boolean;
   /** While a scene covers the map, its dock buttons leave the Tab order. */
   hideDocks?: boolean;
-  /** Dock names (day 2 relabels the railway dock as the trading dock). */
+  /** Dock names (after the bell the railway dock is the treasurer's boat). */
   labels?: Record<DockId, string>;
-  /** A dock to show as the destination (day 2: where the crate aboard goes). */
+  /** A dock to show as the destination (phase C: where the crate aboard goes). */
   marked?: DockId | null;
-  /** Overrides where the player's boat is drawn (day 2's parade), read every frame. */
+  /** Overrides where the player's boat is drawn (the parade), read every frame. */
   boatAt?: () => Point | null;
   children?: ReactNode;
 }) {

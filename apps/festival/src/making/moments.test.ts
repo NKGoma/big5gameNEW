@@ -6,20 +6,20 @@ import { buttonOrderFor, spotOrderFor } from "../measurement/counterbalance.ts";
 import { villagersAtDock } from "../villagers/villagers.ts";
 import { OPEN_ACTIVITIES } from "../activities/activities.ts";
 import { DECIDED_MS, GROUP_DECISIONS, decisionSwapFor, groupPickFor, pairFor } from "./decisions.ts";
-import { FINALE_MS, FLOAT_MS, MAX_DEFER_MS } from "./moments.ts";
-import { createAfternoon } from "./store.ts";
+import { MAX_DEFER_MS } from "./moments.ts";
+import { createMaking } from "./store.ts";
+import { TRADING_DOCK } from "../evening/menus.ts";
 
 interface Policy {
   accept?: boolean;
-  gathering?: "group" | "alone" | "continued";
   suggest?: 0 | 1;
-  finale?: "crowd" | "quiet";
 }
 
 function setup(over: Partial<FestivalConfig> = {}, participantId = "p1") {
   const { session, time, platform, events } = startedSession(over, participantId);
-  session.enterPhase("afternoon");
-  const a = createAfternoon({
+  session.enterPhase("making");
+  let ended = 0;
+  const a = createMaking({
     logger: session.logger,
     now: () => session.now(),
     timers: time,
@@ -30,7 +30,7 @@ function setup(over: Partial<FestivalConfig> = {}, participantId = "p1") {
     seed: session.seed,
     spotOrder: spotOrderFor(session.seed),
     buttonOrder: buttonOrderFor(session.seed),
-    enterPhase: (phase) => session.enterPhase(phase),
+    onEnd: () => ended++,
   });
   a.start();
   /** Plays `ms` of session time with input every second (the player stays active). */
@@ -41,13 +41,11 @@ function setup(over: Partial<FestivalConfig> = {}, participantId = "p1") {
     }
   };
   const of = (type: string) => events().filter((e) => e.type === type) as AnyGameEvent[];
-  /** Answers whatever is open: invitations declined unless `accept`, the bell "continued", decisions left to the group. */
+  /** Answers whatever is open: invitations declined unless `accept`, decisions left to the group unless `suggest`. */
   const answer = (p: Policy = {}) => {
     const st = a.store.getState();
     if (st.invitation) st.respond(p.accept ?? false);
-    if (st.gathering) st.answerGathering(p.gathering ?? "continued");
     if (st.decision && !st.decision.destination && p.suggest !== undefined) st.suggest(p.suggest);
-    if (st.finale?.phase === "choose" && p.finale) st.chooseFinale(p.finale);
   };
   /** Like `play`, answering every moment as it appears. */
   const playAnswering = (ms: number, p: Policy = {}) => {
@@ -57,11 +55,11 @@ function setup(over: Partial<FestivalConfig> = {}, participantId = "p1") {
       answer(p);
     }
   };
-  /** Plays (answering) until the afternoon clock reaches `clockMs`. */
+  /** Plays (answering) until the phase clock reaches `clockMs`. */
   const until = (clockMs: number, p: Policy = {}) => {
     for (let g = 0; g < 2_000 && a.store.getState().clockMs < clockMs && !a.store.getState().ended; g++) playAnswering(1_000, p);
   };
-  return { a, s: a.store, session, time, platform, events, play, of, answer, playAnswering, until };
+  return { a, s: a.store, session, time, platform, events, play, of, answer, playAnswering, until, ended: () => ended };
 }
 
 describe("scheduled invitations (PRD §5.3)", () => {
@@ -93,8 +91,6 @@ describe("scheduled invitations (PRD §5.3)", () => {
     s.getState().respond(true);
     expect(of("group_decision_offer")).toHaveLength(1); // 3:30 was due long ago
     time.advance(6_000 + 2_000); // the group decides and heads off
-    expect(s.getState().gathering).not.toBeNull();
-    s.getState().answerGathering("continued");
     expect(of("invitation_offer")).toHaveLength(2);
     s.getState().respond(false);
     expect(of("group_decision_offer")).toHaveLength(2);
@@ -106,14 +102,13 @@ describe("scheduled invitations (PRD §5.3)", () => {
     expect(order).toEqual([
       "invitation_offer",
       "group_decision_offer",
-      "gathering_offer",
       "invitation_offer",
       "group_decision_offer",
       "invitation_offer",
     ]);
   });
 
-  it("the afternoon clock pauses while the player is idle, so a moment never fires unseen", () => {
+  it("the phase clock pauses while the player is idle, so a moment never fires unseen", () => {
     const { s, time, platform, play } = setup({ idleThresholdMs: 5_000 });
     play(80_000);
     time.advance(120_000); // idle: only 5 s count
@@ -198,17 +193,17 @@ describe("scheduled invitations (PRD §5.3)", () => {
     expect(of("companion_leave").map((e) => e.payload)).toEqual([{ villagerId: "bea", by: "player" }]);
   });
 
-  it("the sunset ends the afternoon at 10:00 of active time (after a pause in an activity)", () => {
-    const sunsets: number[] = [];
+  it("the treasurer's bell ends phase A at 9:00 of active time (after a pause in an activity)", () => {
+    const bells: number[] = [];
     const { s, time, until, playAnswering } = setup();
     s.subscribe((st, prev) => {
-      if (st.ended && !prev.ended) sunsets.push(time.t);
+      if (st.ended && !prev.ended) bells.push(time.t);
     });
-    until(599_000);
+    until(539_000);
     expect(s.getState().ended).toBe(false);
-    playAnswering(2_000);
+    playAnswering(MAX_DEFER_MS); // the last decision dialog may still be open: the bell waits for it
     expect(s.getState().ended).toBe(true);
-    expect(sunsets).toHaveLength(1);
+    expect(bells).toHaveLength(1);
   });
 });
 
@@ -249,7 +244,7 @@ describe("contact initiation and spots (PRD §5.2)", () => {
     expect(p.villagersWithinR).toBeGreaterThanOrEqual(0);
   });
 
-  it("every event of a full mixed afternoon is schema-valid", () => {
+  it("every event of a full mixed phase A is schema-valid", () => {
     const { s, play, events } = setup({ timeScale: 10 });
     s.getState().openScene("lanterns");
     s.getState().chooseSpot(CONFIGURATIONS[1]);
@@ -323,7 +318,7 @@ describe("group decisions (PRD §5.3)", () => {
       const dest = s.getState().decision!.destination!;
       time.advance(DECIDED_MS);
       if (follow) a.boat.getState().sailTo({ dock: dest }, "tap");
-      until(300_000, { gathering: "continued" });
+      until(300_000);
       const f = of("group_follow").map((e) => e.payload);
       expect(f).toEqual([{ decisionId: 1, followed: follow }]);
       if (follow)
@@ -344,131 +339,47 @@ describe("group decisions (PRD §5.3)", () => {
   });
 });
 
-describe("the lantern bell (PRD §5.3)", () => {
-  const atBell = (choice: "group" | "alone" | "continued", from: "map" | "activity" = "map") => {
+describe("the treasurer's bell (Lantern Night spec §2.4)", () => {
+  const atBell = (p: Policy = {}) => {
     const t = setup();
-    if (from === "activity") {
-      t.a.boat.getState().sailTo({ dock: "lanterns" }, "tap");
-      t.play(6_000);
-      t.s.getState().chooseSpot("solo");
-    }
-    t.until(269_000);
-    t.play(1_500);
-    const g = t.s.getState().gathering!;
-    expect(g).not.toBeNull();
-    t.s.getState().answerGathering(choice);
+    t.until(540_000, p);
+    t.playAnswering(MAX_DEFER_MS, p);
     return t;
   };
 
-  it("offers three plain choices in a seeded order, logged with the answer and its latency", () => {
-    const orders = new Set<string>();
-    for (const pid of ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"]) {
-      const { s, until, play } = setup({}, pid);
-      until(269_000);
-      play(1_500);
-      orders.add(s.getState().gathering!.order.join(","));
-    }
-    expect(orders.size).toBeGreaterThan(1);
-    const { of } = atBell("continued");
-    expect(of("gathering_offer")[0]!.payload).toMatchObject({ deferredMs: 0, where: "map" });
-    expect(of("gathering_response")[0]!.payload).toMatchObject({ joined: "continued" });
-  });
-
-  it('"Go to the square": the boat sails there by itself, then the lantern floats for 20 s', () => {
-    const { s, a, play, of } = atBell("group", "activity");
-    expect(s.getState().scene).toBeNull();
-    expect(of("sail_to").at(-1)!.payload).toMatchObject({ destinationId: "square", source: "auto" });
-    play(6_000);
-    expect(a.boat.getState().docked).toBe("square");
-    expect(s.getState().floating).toMatchObject({ with: "group" });
-    play(FLOAT_MS);
-    expect(s.getState().floating).toBeNull();
-  });
-
-  it('"Float one here": the same 20 s float where the player is; the boat stays', () => {
-    const { s, a, play, of } = atBell("alone", "activity");
-    expect(s.getState().scene).toBeNull(); // leaving the activity costs the same both ways
-    expect(a.boat.getState().docked).toBe("lanterns");
-    expect(of("sail_to")).toHaveLength(1);
-    expect(s.getState().floating).toMatchObject({ with: "alone" });
-    play(FLOAT_MS);
-    expect(s.getState().floating).toBeNull();
-  });
-
-  it('"Carry on": nothing changes', () => {
-    const { s } = atBell("continued", "activity");
-    expect(s.getState().scene?.run).not.toBeNull();
-    expect(s.getState().floating).toBeNull();
-  });
-});
-
-describe("the sunset finale (PRD §5.1, §5.3)", () => {
-  const atSunset = (p: Policy = {}) => {
-    const t = setup();
-    t.until(600_000, p);
-    t.play(1_000);
-    return t;
-  };
-
-  it("at 10:00 the activity stops, companions leave, the finale phase begins and position samples stop", () => {
+  it("at 9:00 the activity ends at its pause, companions leave, position samples stop and the boat sails to the treasurer", () => {
     const t = setup();
     t.a.boat.getState().sailTo({ dock: "picnic" }, "tap");
     t.play(6_000);
     t.s.getState().chooseSpot("group");
-    t.until(600_000);
-    t.play(1_000);
+    t.until(540_000);
+    t.play(MAX_DEFER_MS);
     expect(t.s.getState().ended).toBe(true);
     expect(t.s.getState().scene).toBeNull();
-    expect(t.s.getState().finale).toMatchObject({ phase: "choose" });
-    expect(t.of("finale_offer")).toHaveLength(1);
-    expect(t.session.currentPhase).toBe("finale");
+    const end = t.of("making_end")[0]!.payload as { deferredMs: number };
+    expect(end.deferredMs).toBeLessThanOrEqual(MAX_DEFER_MS);
+    expect(t.of("sail_to").at(-1)!.payload).toMatchObject({ destinationId: TRADING_DOCK, source: "auto" });
     const samples = t.of("position_sample").length;
     t.play(30_000);
     expect(t.of("position_sample")).toHaveLength(samples);
+    expect(t.a.boat.getState().docked).toBe(TRADING_DOCK);
+    expect(t.ended()).toBe(1);
   });
 
-  it("crowd: sails to the square and releases there (distance 0)", () => {
-    const t = atSunset();
-    t.s.getState().chooseFinale("crowd");
-    t.play(10_000);
-    expect(t.of("finale_position")[0]!.payload).toMatchObject({ position: "crowd", dockId: "square", distanceToCrowd: 0 });
-    expect(t.s.getState().finale?.phase).toBe("release");
-    t.play(FINALE_MS);
-    expect(t.s.getState().finale?.phase).toBe("done");
+  it("already moored at the treasurer's dock: phase A ends at once", () => {
+    const t = setup();
+    t.a.boat.getState().sailTo({ dock: TRADING_DOCK }, "tap");
+    t.play(6_000);
+    t.s.getState().closeScene();
+    t.until(540_000);
+    t.play(MAX_DEFER_MS);
+    expect(t.ended()).toBe(1);
   });
 
-  it("quiet: sails to the nearest quiet dock (alphabetical on a tie) and releases there", () => {
-    const t = atSunset();
-    t.s.getState().chooseFinale("quiet");
-    expect(t.of("sail_to").at(-1)!.payload).toMatchObject({ destinationId: "lily_pond", source: "auto" });
-    t.play(10_000);
-    const p = t.of("finale_position")[0]!.payload as { distanceToCrowd: number };
-    expect(t.of("finale_position")[0]!.payload).toMatchObject({ position: "quiet", dockId: "lily_pond" });
-    expect(p.distanceToCrowd).toBeCloseTo(0.26, 2);
-  });
-
-  it("the release scene is identical whatever the afternoon was: the same crowd, the same lanterns", () => {
-    const solo = atSunset({ accept: false, gathering: "alone" });
-    const social = atSunset({ accept: true, gathering: "group", suggest: 0 });
-    for (const t of [solo, social]) {
-      t.s.getState().chooseFinale("crowd");
-      t.play(10_000);
-    }
-    const scene = (t: typeof solo) => ({
-      others: t.s.getState().others(),
-      lanterns: t.s
-        .getState()
-        .lanterns()
-        .map((l) => [l.id, l.at, l.player]),
-    });
-    expect(scene(solo)).toEqual(scene(social));
-    expect(solo.s.getState().lanterns()).toHaveLength(9);
-  });
-
-  it("every event of a full afternoon and finale is schema-valid", () => {
-    const t = atSunset({ accept: true, gathering: "group", suggest: 1 });
-    t.s.getState().chooseFinale("quiet");
-    t.play(80_000);
+  it("every event of a full phase A is schema-valid", () => {
+    const t = atBell({ accept: true, suggest: 1 });
+    t.play(30_000);
+    expect(t.ended()).toBe(1);
     for (const e of t.events()) expect(GameEventSchema.safeParse(e).success, e.type).toBe(true);
   });
 });

@@ -19,7 +19,7 @@ export const OPEN_DOCKS: readonly DockId[] = ["square", "lanterns", "boat_pond",
 /** The quiet docks (PRD §4.1): as pretty and as long-lasting as attractions, nobody else there. */
 export const QUIET_DOCKS: readonly DockId[] = ["lily_pond", "willow_bend"];
 
-/** Every dock on the day 1 map. */
+/** Every dock on the map. */
 export const MAP_DOCKS: readonly DockId[] = [...OPEN_DOCKS, ...QUIET_DOCKS];
 
 /** The keyboard list of destinations: fixed alphabetical order of the names (PRD §4.2). */

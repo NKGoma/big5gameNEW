@@ -1,34 +1,34 @@
 /**
- * Lantern Festival F8 dry run: 10 scripted participants, each playing day 1 and then day 2 against
- * a local game, log server and profile server, then the analysis (`npm run dry-run -- --app
+ * Lantern Night dry run: 10 scripted participants, each playing one whole session (phase A, the
+ * treasurer, phase C, the parade) against a local game and log server, then the analysis (`npm run dry-run -- --app
  * festival [--speed n] [--parallel n] [--bots n] [--name prefix]`). Writes to analysis/sample_data/
  * (file names start with `--name`, default "festival"):
  *   festival_dryrun.ndjson   the server's log (sorted by participant, session and seq)
  *   festival_metrics.csv     compute_metrics.py --module festival (one row per participant)
- *   festival_choices.csv     one row per day 2 delivery choice (--choices)
+ *   festival_choices.csv     one row per phase C delivery choice (--choices)
  *   festival_payouts.csv     festival_payouts.py (seed 1, tokens only: the rate is TO VERIFY)
  *
  * The bots reuse the e2e drivers and play like different people: declining or accepting the
- * villagers, suggesting or not, solo, companion or group spots, quiet docks or attractions, the
- * crowd or a quiet dock at sunset; on day 2 keeping, giving, the joint maximum or the middle on
- * the manifests, and every kind of crate choice, one resting first, one looking away at the dock.
- * The clocks run at 4× by default (`--speed 4`: the afternoon and the deliveries take a quarter of
+ * villagers, suggesting or not, solo, companion or group spots, quiet docks or attractions; at the
+ * treasurer keeping, giving, the joint maximum or the middle on the manifests, and every kind of
+ * crate choice, one resting first, one looking away at the dock.
+ * The clocks run at 4× by default (`--speed 4`: phases A and C take a quarter of
  * their active time; activities, trips and rests are never sped up), so the rows carry the
- * `time_scaled` flag; `--speed 1` plays the research timing (about 20 minutes per participant).
+ * `time_scaled` flag; `--speed 1` plays the research timing (about 19 minutes per participant).
  * Each bot gets its own browser, three at a time (`--parallel`): the map is a canvas, and a few
  * software-rendered canvases fill a small machine. `--bots n` plays only the first n bots (fdry01 is
  * the solo "keep" player, fdry02 the social "give" player): a real-time check before a pilot is
- * `--speed 1 --bots 2 --name festival_realtime` (about 25 minutes). The data is synthetic: it tests the pipeline,
+ * `--speed 1 --bots 2 --name festival_realtime` (about 20 minutes). The data is synthetic: it tests the pipeline,
  * not the game's psychometrics.
  */
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Page } from "@playwright/test";
+import { chromium, type Page } from "@playwright/test";
 import baseConfig from "../apps/festival/public/research.config.json" with { type: "json" };
-import { playDay, type Policy } from "../apps/festival/e2e/day1.ts";
-import { fillManifests, playDeliveries, type DeliveryPolicy } from "../apps/festival/e2e/day2.ts";
+import { playMaking, type Policy } from "../apps/festival/e2e/making.ts";
+import { fillManifests, playDeliveries, type DeliveryPolicy } from "../apps/festival/e2e/evening.ts";
 import { ROOT, serverLines, start, stop, waitFor } from "./dry-run-lib.ts";
 
 const APP_PORT = 5179;
@@ -38,10 +38,10 @@ const OUT_DIR = join(ROOT, "analysis", "sample_data");
 
 interface BotSpec {
   pid: string;
-  day1: Policy;
+  making: Policy;
   manifests: "keep" | "give" | "joint" | "middle";
   deliveries: DeliveryPolicy;
-  /** Day 2: no input for this long at the first menu (an idle period; the deliveries clock waits). */
+  /** Phase C: no input for this long at the first menu (an idle period; the delivery clock waits). */
   lookAwayMs?: number;
 }
 
@@ -49,8 +49,6 @@ const ATTRACTIONS = ["lanterns", "boat_pond", "picnic", "music", "painting", "ra
 const p = (over: Partial<Policy>): Policy => ({
   accept: false,
   suggest: false,
-  gathering: "continued",
-  finale: "crowd",
   spot: "solo",
   invite: false,
   goals: ATTRACTIONS,
@@ -60,57 +58,55 @@ const p = (over: Partial<Policy>): Policy => ({
 const BOTS: BotSpec[] = [
   {
     pid: "fdry01",
-    day1: p({ gathering: "alone", finale: "quiet", goals: ["lily_pond", "lanterns", "willow_bend", "painting"] }),
+    making: p({ goals: ["lily_pond", "lanterns", "willow_bend", "painting"] }),
     manifests: "keep",
     deliveries: "keep",
   },
   {
     pid: "fdry02",
-    day1: p({ accept: true, suggest: true, gathering: "group", spot: "group", invite: true }),
+    making: p({ accept: true, suggest: true, spot: "group", invite: true }),
     manifests: "give",
     deliveries: "give",
   },
-  { pid: "fdry03", day1: p({ accept: true, spot: "solo" }), manifests: "joint", deliveries: "alternate" },
-  { pid: "fdry04", day1: p({ spot: "companion", finale: "quiet" }), manifests: "middle", deliveries: "near" },
+  { pid: "fdry03", making: p({ accept: true, spot: "solo" }), manifests: "joint", deliveries: "alternate" },
+  { pid: "fdry04", making: p({ spot: "companion" }), manifests: "middle", deliveries: "near" },
   {
     pid: "fdry05",
-    day1: p({ accept: true, suggest: true, spot: "group", gathering: "group" }),
+    making: p({ accept: true, suggest: true, spot: "group" }),
     manifests: "joint",
     deliveries: "most",
   },
   {
     pid: "fdry06",
-    day1: p({ gathering: "alone", finale: "quiet", goals: ["willow_bend", "lily_pond", "picnic", "willow_bend"] }),
+    making: p({ goals: ["willow_bend", "lily_pond", "picnic", "willow_bend"] }),
     manifests: "keep",
     deliveries: "rest-first",
   },
   {
     pid: "fdry07",
-    day1: p({ accept: true, spot: "companion", invite: true }),
+    making: p({ accept: true, spot: "companion", invite: true }),
     manifests: "give",
     deliveries: "alternate",
     lookAwayMs: 25_000,
   },
-  { pid: "fdry08", day1: p({ suggest: true, spot: "group" }), manifests: "middle", deliveries: "keep" },
+  { pid: "fdry08", making: p({ suggest: true, spot: "group" }), manifests: "middle", deliveries: "keep" },
   {
     pid: "fdry09",
-    day1: p({ accept: true, gathering: "alone", spot: "solo", goals: ["music", "railway", "lily_pond"] }),
+    making: p({ accept: true, spot: "solo", goals: ["music", "railway", "lily_pond"] }),
     manifests: "keep",
     deliveries: "most",
   },
   {
     pid: "fdry10",
-    day1: p({ accept: true, suggest: true, spot: "companion", gathering: "group" }),
+    making: p({ accept: true, suggest: true, spot: "companion" }),
     manifests: "give",
     deliveries: "near",
   },
 ];
 
-async function open(page: Page, day: 1 | 2, pid: string, endpoint: string, speed: number) {
-  await page.route("**/research.config.json", (route) =>
-    route.fulfill({ json: { ...baseConfig, logEndpoint: endpoint, profileEndpoint: endpoint.replace(/\/events$/, "/profile") } }),
-  );
-  const q = new URLSearchParams({ pid, study: STUDY, day: String(day) });
+async function open(page: Page, pid: string, endpoint: string, speed: number) {
+  await page.route("**/research.config.json", (route) => route.fulfill({ json: { ...baseConfig, logEndpoint: endpoint } }));
+  const q = new URLSearchParams({ pid, study: STUDY });
   if (speed !== 1) q.set("speed", String(speed));
   await page.goto(`http://localhost:${APP_PORT}/?${q.toString()}`);
   await page.getByRole("button", { name: /agree/i }).click();
@@ -120,41 +116,30 @@ async function open(page: Page, day: 1 | 2, pid: string, endpoint: string, speed
 async function runBot(spec: BotSpec, endpoint: string, speed: number): Promise<void> {
   const t0 = Date.now();
   const browser = await chromium.launch();
-  try {
-    for (const day of [1, 2] as const) await runDay(browser, spec, day, endpoint, speed);
-  } finally {
-    await browser.close();
-  }
-  console.log(`  ${spec.pid} done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-}
-
-async function runDay(browser: Browser, spec: BotSpec, day: 1 | 2, endpoint: string, speed: number): Promise<void> {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
   const page = await ctx.newPage();
   try {
-    await open(page, day, spec.pid, endpoint, speed);
-    if (day === 1) {
-      await page.getByTestId("ready").click();
-      await playDay(page, spec.day1);
-    } else {
-      await page.getByTestId("disclosure-continue").click();
-      await fillManifests(page, spec.manifests);
-      if (spec.lookAwayMs) await page.waitForTimeout(spec.lookAwayMs);
-      await playDeliveries(page, spec.deliveries);
-      await page.getByTestId("finish").click();
-    }
+    await open(page, spec.pid, endpoint, speed);
+    await page.getByTestId("ready").click();
+    await playMaking(page, spec.making);
+    await page.getByTestId("disclosure-continue").click();
+    await fillManifests(page, spec.manifests);
+    if (spec.lookAwayMs) await page.waitForTimeout(spec.lookAwayMs);
+    await playDeliveries(page, spec.deliveries);
+    await page.getByTestId("finish").click();
     await page
       .getByText(/saved|thank/i)
       .first()
       .waitFor({ timeout: 30_000 });
   } catch (err) {
-    const shot = join(tmpdir(), `festival-dryrun-${spec.pid}-day${day}.png`);
+    const shot = join(tmpdir(), `festival-dryrun-${spec.pid}.png`);
     await page.screenshot({ path: shot }).catch(() => {});
-    throw new Error(`day ${day}: ${String(err)} (screenshot ${shot})`, { cause: err });
+    throw new Error(`${String(err)} (screenshot ${shot})`, { cause: err });
   } finally {
     await page.waitForTimeout(1500); // let the final flush finish
-    await ctx.close();
+    await browser.close();
   }
+  console.log(`  ${spec.pid} done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
 /** Runs the bots `parallel` at a time; every bot runs even if another fails. */
@@ -220,7 +205,7 @@ export async function festivalDryRun(argv: readonly string[] = process.argv.slic
   try {
     await waitFor(`http://127.0.0.1:${SERVER_PORT}/health`);
     await waitFor(`http://localhost:${APP_PORT}/`);
-    console.log(`festival dry run: ${bots.length} participants × 2 days at ${speed}×, ${parallel} at a time (study "${STUDY}")`);
+    console.log(`festival dry run: ${bots.length} participants at ${speed}×, ${parallel} at a time (study "${STUDY}")`);
     const results = await pool(bots, parallel, (b) => runBot(b, endpoint, speed));
     const failed = results.flatMap((r, k) => (r.status === "rejected" ? [`${bots[k]!.pid}: ${String(r.reason)}`] : []));
     if (failed.length) throw new Error(`bots failed:\n${failed.join("\n")}`);
@@ -233,7 +218,7 @@ export async function festivalDryRun(argv: readonly string[] = process.argv.slic
         .map((l) => JSON.parse(l) as { type: string; participantId: string })
         .filter((e) => e.type === "session_end")
         .map((e) => e.participantId);
-      if (bots.every((b) => ended.filter((x) => x === b.pid).length >= 2)) break;
+      if (bots.every((b) => ended.includes(b.pid))) break;
       if (Date.now() > until) throw new Error("missing session_end events");
       await new Promise((r) => setTimeout(r, 500));
     }

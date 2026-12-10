@@ -2,7 +2,7 @@ import type { OpportunityTracker } from "@little-worlds/measurement";
 import type { ActivityId, Configuration, VillagerId } from "@little-worlds/schema";
 import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
-import type { Afternoon } from "../afternoon/store.ts";
+import type { Making } from "../making/store.ts";
 import { DOCK_LABELS } from "../canals/docks.ts";
 import { COPY } from "../copy.ts";
 import { useOpportunityRef } from "../measurement/useOpportunity.ts";
@@ -22,19 +22,19 @@ const PLAYER_COLOR = "#3c6e8f";
  * distance from the dock. The activity panel is the same whichever spot the player sits at.
  */
 export function AttractionScene({
-  afternoon,
+  making,
   spotOrder,
   opportunities,
   now,
   reducedMotion,
 }: {
-  afternoon: Afternoon;
+  making: Making;
   spotOrder: readonly Configuration[];
   opportunities: OpportunityTracker;
   now: () => number;
   reducedMotion: boolean;
 }) {
-  const s = afternoon.store;
+  const s = making.store;
   const scene = useStore(s, (st) => st.scene)!;
   useStore(s, (st) => st.clockMs); // re-render for emotes and passers-by
   const companions = useStore(s, (st) => st.companions);
@@ -64,7 +64,7 @@ export function AttractionScene({
         {DOCK_LABELS[scene.dock]}
       </h2>
       {scene.run ? (
-        <RunPanel key={scene.runN} run={scene.run} afternoon={afternoon} reducedMotion={reducedMotion} />
+        <RunPanel key={scene.runN} run={scene.run} making={making} reducedMotion={reducedMotion} />
       ) : (
         <div className="activity-panel" data-testid="activity" data-step="choose-spot">
           <ActivityArt
@@ -82,7 +82,7 @@ export function AttractionScene({
       {scene.kind === "attraction" && (
         <div className="spots" ref={spotsRef} data-testid="spots" data-order={spotOrder.join(",")}>
           {spotOrder.map((c) => (
-            <Spot key={c} configuration={c} afternoon={afternoon} run={scene.run} now={now} />
+            <Spot key={c} configuration={c} making={making} run={scene.run} now={now} />
           ))}
         </div>
       )}
@@ -109,16 +109,16 @@ export function AttractionScene({
 
 function Spot({
   configuration,
-  afternoon,
+  making,
   run,
   now,
 }: {
   configuration: Configuration;
-  afternoon: Afternoon;
+  making: Making;
   run: RunStore | null;
   now: () => number;
 }) {
-  const s = afternoon.store;
+  const s = making.store;
   const scene = s.getState().scene!;
   const companions = s.getState().companions;
   const r = run ? run.getState() : null;
@@ -169,7 +169,7 @@ function Spot({
   );
 }
 
-function RunPanel({ run, afternoon, reducedMotion }: { run: RunStore; afternoon: Afternoon; reducedMotion: boolean }) {
+function RunPanel({ run, making, reducedMotion }: { run: RunStore; making: Making; reducedMotion: boolean }) {
   const st = useStore(run);
   const step = st.step();
   const firstControl = useRef<HTMLButtonElement>(null);
@@ -233,7 +233,7 @@ function RunPanel({ run, afternoon, reducedMotion }: { run: RunStore; afternoon:
             type="button"
             className="btn"
             data-testid="again"
-            onClick={() => afternoon.store.getState().again()}
+            onClick={() => making.store.getState().again()}
           >
             {COPY.again}
           </button>

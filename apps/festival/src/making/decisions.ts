@@ -4,7 +4,7 @@ import raw from "../../data/group-decisions.json";
 
 export type { GroupDecisionDef };
 
-/** The three group decisions of day 1 (PRD §5.3), from `data/group-decisions.json`. */
+/** The three group decisions of phase A (PRD §5.3), from `data/group-decisions.json`. */
 export const GROUP_DECISIONS: readonly GroupDecisionDef[] = GroupDecisionsFileSchema.parse(raw).decisions;
 
 /** How long the group stays at its destination after arriving (afternoon ms). */

@@ -87,7 +87,14 @@ export async function serverEvents(dataDir: string, study: string): Promise<AnyG
   }
   const out: AnyGameEvent[] = [];
   for (const f of files) {
-    for (const line of (await readFile(join(dir, f), "utf8")).split("\n")) if (line.trim()) out.push(JSON.parse(line));
+    for (const line of (await readFile(join(dir, f), "utf8")).split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        out.push(JSON.parse(line) as AnyGameEvent);
+      } catch {
+        // the server is still writing this line: the next poll reads it whole
+      }
+    }
   }
   return out.sort((a, b) => (a.sessionId === b.sessionId ? a.seq - b.seq : a.sessionId < b.sessionId ? -1 : 1));
 }
