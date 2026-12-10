@@ -71,7 +71,7 @@ class PayoutTest(unittest.TestCase):
         self.assertEqual(list(df["participant_id"]), ["solo"])
         self.assertEqual(df.iloc[0]["flags"], "no_other_participant")
         self.assertEqual(df.iloc[0]["received_tokens"], 0)
-        # a second day 2 session of the same participant is not paid again
+        # a second session of the same participant is not paid again
         later = keep_log("solo", session="t", wall="2026-01-02T10:00:00.000Z")
         df = fp.payouts(events + later.events + give_log("other").events, seed=1).set_index("participant_id")
         self.assertEqual(df.loc["solo", "own_tokens"], 117)

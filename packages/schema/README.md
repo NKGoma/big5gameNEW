@@ -18,22 +18,26 @@ event type has one).
 
 ## Shared events (every location)
 
-| Type                      | Payload                                                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `session_start`           | `{ module, seed, appVersion, config, sound? }` plus per module: festival `day`; kite `version` ("A" \| "B", as played) and `sequence` (S1, S2, R1, R2) |
-| `device_info`             | `{ userAgent, viewportW, viewportH, devicePixelRatio, pointerType }`                                                                                   |
-| `consent_given`           | `{ consentVersion }`                                                                                                                                   |
-| `phase_enter`             | `{ phase }`; `phase_exit` the same                                                                                                                     |
-| `idle_start` / `idle_end` | `{}`                                                                                                                                                   |
-| `visibility_change`       | `{ visible }`                                                                                                                                          |
-| `opportunity_encountered` | `{ opportunityId, kind, context }` (the kite: `kind: "weather_event"`, context `{ type, landscape, sequence }`)                                        |
-| `position_sample`         | `{ x, y, nearestVillagerDist, villagersWithinR }` (festival: every 1 s on the canal map)                                                               |
-| `sound_toggle`            | `{ channel, on }` (covariate)                                                                                                                          |
-| `perf_sample`             | `{ medianFps, frames, windowMs }` (covariate; one per 10 s of active play)                                                                             |
-| `session_end`             | `{ reason: "finish" \| "pagehide" \| "stopped", totalMs, activeMs }`                                                                                   |
+| Type                      | Payload                                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_start`           | `{ module, seed, appVersion, config, sound? }` plus per module: kite `version` ("A" \| "B", as played) and `sequence` (S1, S2, R1, R2) |
+| `device_info`             | `{ userAgent, viewportW, viewportH, devicePixelRatio, pointerType }`                                                                   |
+| `consent_given`           | `{ consentVersion }`                                                                                                                   |
+| `phase_enter`             | `{ phase }`; `phase_exit` the same                                                                                                     |
+| `idle_start` / `idle_end` | `{}`                                                                                                                                   |
+| `visibility_change`       | `{ visible }`                                                                                                                          |
+| `opportunity_encountered` | `{ opportunityId, kind, context }` (the kite: `kind: "weather_event"`, context `{ type, landscape, sequence }`)                        |
+| `position_sample`         | `{ x, y, nearestVillagerDist, villagersWithinR }` (festival: every 1 s on the canal map)                                               |
+| `sound_toggle`            | `{ channel, on }` (covariate)                                                                                                          |
+| `perf_sample`             | `{ medianFps, frames, windowMs }` (covariate; one per 10 s of active play)                                                             |
+| `session_end`             | `{ reason: "finish" \| "pagehide" \| "stopped", totalMs, activeMs }`                                                                   |
 
 The museum, workshop and festival events are documented next to their schemas in `src/events.ts`
-and in each location's PRD.
+and in each location's PRD. The festival's Lantern Night events (one session, no `day`):
+`phase_start { phase, spotOrder? }` (replaces `day_start`), `lantern_piece`, `lantern_complete
+{ pieces, autoCompleted }`, `making_end`, `float_test_offer` / `float_test_response`, `canal_lit
+{ dockId, crateId }`, `finale_position { position, latencyMs, buttonOrder }` and the group
+decisions' `bothUseful` ([`docs/lantern-night-redesign.md`](../../docs/lantern-night-redesign.md) §8).
 
 ## Wind Traveller (`module: "kite"`)
 

@@ -846,64 +846,6 @@ def festival_day1_log(pid: str = "f1", session: str = "fs1", social: bool = True
     return lg.end(670_000, total=670_000, active=670_000)
 
 
-class FestivalTest(unittest.TestCase):
-    def test_day1_social_variables(self):
-        r = row(cm.compute_module_metrics(festival_day1_log().events, "festival"), "f1")
-        self.assertEqual(r["d1_activity_starts"], 1)
-        self.assertEqual(r["company_seeking"], 1.0)
-        self.assertEqual(r["group_preference"], 1.0)
-        self.assertEqual(r["n_moves_to_free_spot"], 1)
-        self.assertEqual(r["contact_initiation"], 1.0)
-        self.assertEqual(r["invitation_acceptance"], 1.0)
-        self.assertAlmostEqual(r["speaking_up"], 2 / 3)
-        self.assertAlmostEqual(r["group_follow_rate"], 1 / 3)
-        self.assertEqual(r["gathering_choice"], "group")
-        self.assertEqual(r["finale_crowd"], 1)
-        self.assertAlmostEqual(r["time_near_others"], 0.4)
-        # 10 s at the group spot, then 50 s at the free spot; 21 s at the lily pond
-        self.assertEqual(r["active_ms_social"], 10_000)
-        self.assertEqual(r["active_ms_solo"], 50_000)
-        self.assertEqual(r["active_ms_quiet"], 21_000)
-        self.assertAlmostEqual(r["time_share_social"], 10 / 81)
-        self.assertAlmostEqual(r["alr_social_solo"], math.log(11_000 / 51_000))
-        self.assertEqual(r["button_order"], "accept_first")
-        self.assertEqual(r["customize_ms"], 4_800)
-        self.assertEqual(r["quality_flags"], "moment_late")  # decision 3 waited 25 s
-
-    def test_moment_shown_at_the_pause_cap_is_not_late(self):
-        # mid-step, a moment waits at most 20 s and is then shown: timer jitter is not lateness
-        r = row(cm.compute_module_metrics(festival_day1_log(deferred_ms=20_040).events, "festival"), "f1")
-        self.assertEqual(r["quality_flags"], "")
-
-    def test_day1_solo_variables(self):
-        r = row(cm.compute_module_metrics(festival_day1_log(social=False).events, "festival"), "f1")
-        self.assertEqual(r["company_seeking"], 0.0)
-        self.assertEqual(r["contact_initiation"], 0.0)  # one opportunity, not taken
-        self.assertEqual(r["invitation_acceptance"], 0.0)
-        self.assertEqual(r["speaking_up"], 0.0)
-        self.assertEqual(r["gathering_choice"], "alone")
-        self.assertEqual(r["finale_crowd"], 0)
-        self.assertEqual(r["finale_distance_to_crowd"], 0.26)
-        self.assertEqual(r["active_ms_solo"], 60_000)
-        self.assertEqual(r["active_ms_social"], 0)
-
-    def test_flags(self):
-        r = row(cm.compute_module_metrics(festival_day1_log(time_scale=6, finale=False).events, "festival"), "f1")
-        self.assertEqual(set(r["quality_flags"].split(";")), {"day1_incomplete", "time_scaled", "moment_late"})
-        two = festival_day1_log().events + festival_day1_log(session="fs2").events
-        r = row(cm.compute_module_metrics(two, "festival"), "f1")
-        self.assertIn("multiple_sessions", r["quality_flags"].split(";"))
-
-    def test_missing_opportunities_are_empty_not_zero(self):
-        lg = Log("F", pid="f9", session="fs9")
-        lg.log("session_start", module="festival", day=1, seed=1, appVersion="0.0.0", config={})
-        lg.at(1_000).phase("end")
-        r = row(cm.compute_module_metrics(lg.end(70_000, total=70_000, active=70_000).events, "festival"), "f9")
-        for col in ("company_seeking", "contact_initiation", "invitation_acceptance", "speaking_up", "group_follow_rate", "finale_crowd"):
-            self.assertTrue(math.isnan(r[col]), col)
-        self.assertIn("day1_incomplete", r["quality_flags"])
-
-
 SVO_PUBLISHED = {
     1: ([85] * 9, [85, 76, 68, 59, 50, 41, 33, 24, 15]),
     2: ([85, 87, 89, 91, 93, 94, 96, 98, 100], [15, 19, 24, 28, 33, 37, 41, 46, 50]),
@@ -926,10 +868,11 @@ DELIVERY_MENU_2 = [
 ]
 
 
-def log_deliveries(lg: Log, picks: list[str], t0: float = 70_000) -> Log:
-    """Day 2 deliveries: menu k (1, 2, then 1 again as menu 3) answered with picks[k] (a crate's
-    distance, or "rest"); the last crate is delivered at sunset."""
-    lg.at(t0).phase("deliveries").log("dock_arrive", dockId="railway")
+def log_deliveries(lg: Log, picks: list[str], t0: float = 70_000, sunset: float = 0) -> Log:
+    """Phase C: menu k (1, 2, then 1 again as menu 3) answered with picks[k] (a crate's distance,
+    or "rest"); every delivered crate lights its dock; the last crate is delivered at sunset (at
+    `sunset` if later than the last trip)."""
+    lg.at(t0).phase("delivery").log("phase_start", phase="delivery").log("dock_arrive", dockId="railway")
     t = t0
     for k, pick in enumerate(picks):
         menu_id = k + 1
@@ -955,8 +898,9 @@ def log_deliveries(lg: Log, picks: list[str], t0: float = 70_000) -> Log:
             tripMs=10_000 if last else 20_000,
             auto=last,
         )
+        lg.log("canal_lit", dockId=c["dockId"], crateId=c["crateId"])
         t += 20_000
-    lg.at(t).phase("parade")
+    lg.at(max(t, sunset)).phase("parade")
     return lg
 
 
@@ -976,15 +920,28 @@ def festival_day2_log(
     lg.log("session_start", module="festival", day=2, seed=1, appVersion="0.0.0", config={})
     lg.at(100).phase("intro").log("day_start", day=2, spotOrder=["solo", "group", "companion"], profile="loaded")
     lg.at(1_000).phase("disclosure").at(5_000).phase("dock")
+    log_svo(lg, picks, items)
+    if deliveries:
+        log_deliveries(lg, deliveries)
+    end = max(80_000.0, lg.t + 10_000)
+    if summary:
+        lg.at(end - 10_000).phase("summary").log("bonus_summary", selfTokens=100, otherTokens=50)
+    lg.at(end).phase("end")
+    return lg.end(end, total=end, active=end)
+
+
+def log_svo(lg: Log, picks: dict[int, int], items: int, t0: float = 5_000) -> Log:
+    """The six SVO items in a fixed order (3, 1, 6, 2, 5, 4; even items reversed), answered with
+    `picks` (data-file option index); item 6 is paid."""
     order = [3, 1, 6, 2, 5, 4]
     for k, item in enumerate(order[:items]):
         selves, others = SVO_PUBLISHED[item]
         reversed_ = item % 2 == 0
         opts = [{"self": a, "other": b} for a, b in zip(selves, others)]
         shown = list(reversed(opts)) if reversed_ else opts
-        lg.at(5_000 + k * 10_000).log("svo_item_shown", item=item, order=k + 1, direction="reversed" if reversed_ else "forward", options=shown)
+        lg.at(t0 + k * 10_000).log("svo_item_shown", item=item, order=k + 1, direction="reversed" if reversed_ else "forward", options=shown)
         i = picks[item]
-        lg.at(5_000 + k * 10_000 + 4_000).logd(
+        lg.at(t0 + k * 10_000 + 4_000).logd(
             "svo_item_answer",
             {
                 "item": item,
@@ -1001,18 +958,183 @@ def festival_day2_log(
     if items == 6:
         paid = 6
         lg.logd("svo_paid_item", {"item": paid, "self": SVO_PUBLISHED[paid][0][picks[paid]], "other": SVO_PUBLISHED[paid][1][picks[paid]]})
-    if deliveries:
-        log_deliveries(lg, deliveries)
-    end = max(80_000.0, lg.t + 10_000)
-    if summary:
-        lg.at(end - 10_000).phase("summary").log("bonus_summary", selfTokens=100, otherTokens=50)
-    lg.at(end).phase("end")
-    return lg.end(end, total=end, active=end)
+    return lg
 
 
-class FestivalDay2Test(unittest.TestCase):
+def log_lantern_making(lg: Log, social: bool, deferred_ms: int, t0: float = 6_000) -> Log:
+    """Phase A of Lantern Night (9 min from t0): a picnic run (switched to the free spot when
+    social), then the group's destination (social, decision 1 followed) or the lily pond (solo),
+    the float test, three invitations and three decisions; the bell finishes the lantern (2 made)."""
+    lg.at(t0).phase("making").log("phase_start", phase="making", spotOrder=["solo", "group", "companion"])
+    lg.log("dock_arrive", dockId="square")
+    for k in range(5):
+        lg.at(t0 + k * 1_000).log("position_sample", x=0.5, y=0.3, nearestVillagerDist=0.1, villagersWithinR=1 if k < 2 else 0)
+    cfg = "group" if social else "solo"
+    lg.at(20_000).log("activity_spot_choose", activityId="picnic", configuration=cfg, occupantsIds=["picnic_2"] if social else [], midActivity=False)
+    lg.log("opportunity_encountered", opportunityId="contact:aki:picnic:1", kind="contact_initiation", context={})
+    if social:
+        lg.at(30_000).log("activity_spot_choose", activityId="picnic", configuration="solo", occupantsIds=[], midActivity=True)
+        lg.log("contact_initiate", villagerId="aki", activityId="picnic").log("companion_join", villagerId="aki", by="player")
+    lg.at(80_000).log("activity_complete", activityId="picnic", configuration=cfg, durationMs=60_000, activeMs=60_000, switched=social)
+    lg.log("lantern_piece", sourceId="picnic", sourceType="attraction", configuration=cfg, pieceIndex=1, isNew=True)
+    for k, at in enumerate((66_000, 261_000, 396_000)):
+        lg.at(at + (500 if k == 0 else 0)).log("invitation_offer", inviteId=k + 1, villagerId="bea", buttonOrder="accept_first", deferredMs=0, where="map")
+        lg.at(at + 1_500).log("invitation_response", inviteId=k + 1, accepted=social, latencyMs=1_000 if k == 0 else 1_500)
+    for k, at in enumerate((126_000, 321_000, 456_000)):
+        lg.at(at).log(
+            "group_decision_offer",
+            decisionId=k + 1,
+            villagerIds=["cal", "dina"],
+            pair=["boat_pond", "picnic"] if k < 2 else ["lanterns", "painting"],
+            options=["boat_pond", "picnic"] if k < 2 else ["lanterns", "painting"],
+            fallback=k == 2,
+            bothUseful=k < 2,
+            deferredMs=deferred_ms if k == 2 else 0,
+            where="map",
+        )
+        lg.at(at + 2_000).log("group_decision_response", decisionId=k + 1, choice="suggestA" if social and k < 2 else "none", destination="boat_pond" if k < 2 else "lanterns", latencyMs=2_000)
+        lg.at(at + 10_000).log("group_follow", decisionId=k + 1, followed=social and k == 0)
+    if social:  # the group's destination: a piece the player did not choose the source of
+        lg.at(140_000).log("activity_spot_choose", activityId="boat_pond", configuration="group", occupantsIds=["cal", "dina"], midActivity=False)
+        lg.at(200_000).log("activity_complete", activityId="boat_pond", configuration="group", durationMs=60_000, activeMs=60_000, switched=False)
+        lg.log("lantern_piece", sourceId="boat_pond", sourceType="attraction", configuration="group", pieceIndex=2, isNew=True)
+    else:
+        lg.at(140_000).log("dock_arrive", dockId="lily_pond")
+        lg.at(200_000).log("quiet_complete", dockId="lily_pond", durationMs=60_000, activeMs=60_000)
+        lg.log("lantern_piece", sourceId="lily_pond", sourceType="quiet", configuration="solo", pieceIndex=2, isNew=True)
+    lg.at(201_000).log("float_test_offer", deferredMs=0, where="map", buttonOrder="social_first")
+    lg.log("opportunity_encountered", opportunityId="float_test", kind="float_test", context={})
+    lg.at(203_000).log("float_test_response", choice="group" if social else "alone", latencyMs=2_000, buttonOrder="social_first")
+    lg.at(t0 + 540_000).log("making_end", deferredMs=0, where="map")
+    lg.log("lantern_complete", pieces=4, autoCompleted=2)
+    return lg
+
+
+def lantern_night_log(
+    pid: str = "f1",
+    session: str = "fs1",
+    social: bool = True,
+    time_scale: float = 1,
+    deferred_ms: int = 25_000,
+    picks: dict[int, int] | None = None,
+    deliveries: list[str] | None = None,
+    finale: bool = True,
+    wall: str = "2026-01-01T10:00:00.000Z",
+) -> Log:
+    """A whole Lantern Night session: customize, phase A (log_lantern_making), the treasurer's six
+    choices, phase C (5 min; deliveries as in log_deliveries) and the parade finale."""
+    lg = Log("F", pid=pid, session=session, start_wall=wall)
+    lg.log("session_start", module="festival", seed=1, appVersion="0.0.0", config={"timeScale": time_scale})
+    lg.log("device_info", userAgent="x", viewportW=1280, viewportH=800, devicePixelRatio=1, pointerType="mouse")
+    lg.log("consent_given", consentVersion="v")
+    lg.at(100).phase("intro")
+    lg.at(200).phase("customize").log("phase_start", phase="customize")
+    lg.at(5_000).log("boat_customize", boatColor="teal", lanternColor="amber", sail="classic", ms=4_800, changes=2)
+    log_lantern_making(lg, social, deferred_ms)
+    lg.at(546_000).phase("treasurer").log("phase_start", phase="treasurer")
+    log_svo(lg, picks or {k: 0 for k in range(1, 7)}, 6, t0=555_000)
+    log_deliveries(lg, deliveries or ["near", "rest", "far"], t0=620_000, sunset=920_000)
+    lg.log("phase_start", phase="parade")
+    if finale:
+        lg.at(922_000).log("finale_position", position="flotilla" if social else "quiet_bank", latencyMs=2_000, buttonOrder="solo_first")
+    lg.at(990_000).phase("summary").log("bonus_summary", selfTokens=100, otherTokens=50)
+    lg.at(1_000_000).phase("end")
+    return lg.end(1_000_000, total=1_000_000, active=1_000_000)
+
+
+class LanternNightTest(unittest.TestCase):
+    def test_social_session(self):
+        r = row(cm.compute_module_metrics(lantern_night_log().events, "festival"), "f1")
+        self.assertEqual(r["activity_starts"], 2)
+        self.assertEqual(r["company_seeking"], 1.0)
+        self.assertEqual(r["n_moves_to_free_spot"], 1)
+        self.assertEqual(r["contact_initiation"], 1.0)
+        self.assertEqual(r["invitation_acceptance"], 1.0)
+        self.assertAlmostEqual(r["speaking_up"], 2 / 3)
+        self.assertAlmostEqual(r["group_follow_rate"], 1 / 3)
+        self.assertEqual(r["float_test_group"], 1)
+        self.assertEqual(r["float_test_button_order"], "social_first")
+        self.assertEqual(r["finale_flotilla"], 1)
+        self.assertEqual(r["finale_button_order"], "solo_first")
+        self.assertAlmostEqual(r["time_near_others"], 0.4)
+        # picnic: 10 s at the group spot, then 50 s at the free spot; the boat pond 60 s with the group
+        self.assertEqual(r["active_ms_social"], 70_000)
+        self.assertEqual(r["active_ms_solo"], 50_000)
+        self.assertEqual(r["active_ms_quiet"], 0)
+        # pieces: picnic (chosen), the boat pond (the group's destination, not chosen)
+        self.assertEqual(r["pieces_made"], 2)
+        self.assertEqual(r["pieces_from_group_destination"], 1)
+        self.assertEqual(r["quiet_source_share"], 0.0)
+        self.assertEqual(r["lantern_auto_completed"], 2)
+        self.assertEqual(r["stalls_visited"], 2)
+        self.assertEqual((r["decision1_both_useful"], r["decision2_both_useful"], r["decision3_both_useful"]), (1, 1, 0))
+        self.assertEqual(r["moments_encountered"], 7)
+        self.assertEqual(r["making_active_ms"], 540_000)
+        self.assertEqual(r["delivery_active_ms"], 300_000)
+        self.assertEqual(r["button_order"], "accept_first")
+        self.assertEqual(r["customize_ms"], 4_800)
+        self.assertEqual(r["spot_order"], "solo,group,companion")
+        self.assertEqual(r["svo_n_items"], 6)
+        self.assertEqual(r["canal_lit_n"], 2)
+        self.assertEqual(r["quality_flags"], "moment_late")  # decision 3 waited 25 s
+
+    def test_solo_session(self):
+        r = row(cm.compute_module_metrics(lantern_night_log(social=False).events, "festival"), "f1")
+        self.assertEqual(r["company_seeking"], 0.0)
+        self.assertEqual(r["contact_initiation"], 0.0)  # one opportunity, not taken
+        self.assertEqual(r["invitation_acceptance"], 0.0)
+        self.assertEqual(r["speaking_up"], 0.0)
+        self.assertEqual(r["float_test_group"], 0)
+        self.assertEqual(r["finale_flotilla"], 0)
+        self.assertEqual(r["active_ms_solo"], 60_000)
+        self.assertEqual(r["active_ms_quiet"], 60_000)
+        self.assertEqual(r["active_ms_social"], 0)
+        # pieces: the picnic and the lily pond, both chosen: half from a quiet spot
+        self.assertEqual(r["pieces_from_group_destination"], 0)
+        self.assertEqual(r["quiet_source_share"], 0.5)
+        self.assertEqual(r["stalls_visited"], 1)
+
+    def test_moment_shown_at_the_pause_cap_is_not_late(self):
+        # mid-step, a moment waits at most 20 s and is then shown: timer jitter is not lateness
+        r = row(cm.compute_module_metrics(lantern_night_log(deferred_ms=20_040).events, "festival"), "f1")
+        self.assertEqual(r["quality_flags"], "")
+
+    def test_flags(self):
+        r = row(cm.compute_module_metrics(lantern_night_log(time_scale=6, deferred_ms=0).events, "festival"), "f1")
+        # at a development speed the phase lengths count in the participant's own time
+        self.assertEqual(r["quality_flags"], "time_scaled")
+        two = lantern_night_log(deferred_ms=0).events + lantern_night_log(session="fs2", deferred_ms=0).events
+        r = row(cm.compute_module_metrics(two, "festival"), "f1")
+        self.assertIn("multiple_sessions", r["quality_flags"].split(";"))
+
+    def test_a_session_left_early(self):
+        lg = Log("F", pid="f9", session="fs9")
+        lg.log("session_start", module="festival", seed=1, appVersion="0.0.0", config={})
+        lg.at(1_000).phase("making").log("phase_start", phase="making", spotOrder=["solo", "group", "companion"])
+        lg.at(66_000).log("invitation_offer", inviteId=1, villagerId="bea", buttonOrder="accept_first", deferredMs=0, where="map")
+        r = row(cm.compute_module_metrics(lg.at(70_000).events, "festival"), "f9")
+        for col in ("company_seeking", "contact_initiation", "invitation_acceptance", "speaking_up", "group_follow_rate", "float_test_group", "finale_flotilla", "quiet_source_share"):
+            self.assertTrue(math.isnan(r[col]), col)
+        self.assertEqual(
+            set(r["quality_flags"].split(";")),
+            {"missing_session_end", "making_short", "moments_missing", "delivery_short", "svo_incomplete"},
+        )
+
+    def test_idle_session(self):
+        events = lantern_night_log(deferred_ms=0).events
+        events[-1]["payload"]["activeMs"] = 400_000
+        r = row(cm.compute_module_metrics(events, "festival"), "f1")
+        self.assertIn("mostly_idle", r["quality_flags"].split(";"))
+
+    def test_led_sources(self):
+        evs = lantern_night_log().events
+        led = cm.festival_led_sources(evs)
+        self.assertEqual([evs[i]["payload"]["sourceId"] for i in sorted(led)], ["boat_pond"])
+
+
+class FestivalEveningTest(unittest.TestCase):
     def angle(self, picks: dict[int, int]) -> float:
-        return row(cm.compute_module_metrics(festival_day2_log(picks=picks).events, "festival"), "f1")["svo_angle"]
+        return row(cm.compute_module_metrics(lantern_night_log(picks=picks).events, "festival"), "f1")["svo_angle"]
 
     def test_svo_angle_matches_the_published_formula(self):
         # all-prosocial answers (the options where both get 85 or the joint maximum) give about 45 degrees
@@ -1025,7 +1147,7 @@ class FestivalDay2Test(unittest.TestCase):
         selfish = {k: max(range(9), key=lambda i: (SVO_PUBLISHED[k][0][i], -SVO_PUBLISHED[k][1][i])) for k in range(1, 7)}
         a = self.angle(selfish)
         self.assertLess(a, 22.45)
-        r = row(cm.compute_module_metrics(festival_day2_log(picks=selfish).events, "festival"), "f1")
+        r = row(cm.compute_module_metrics(lantern_night_log(picks=selfish, deferred_ms=0).events, "festival"), "f1")
         self.assertIn(r["svo_category"], ("individualistic", "competitive"))
         self.assertEqual(r["svo_n_items"], 6)
         self.assertEqual(r["svo_order"], "3,1,6,2,5,4")
@@ -1040,14 +1162,14 @@ class FestivalDay2Test(unittest.TestCase):
         self.assertEqual(cm.svo_category(0.0), "individualistic")
         self.assertEqual(cm.svo_category(-20.0), "competitive")
 
-    def test_incomplete_day2_is_flagged_and_the_angle_empty(self):
+    def test_incomplete_svo_is_flagged_and_the_angle_empty(self):
         r = row(cm.compute_module_metrics(festival_day2_log(items=4, summary=False).events, "festival"), "f1")
         self.assertTrue(math.isnan(r["svo_angle"]))
-        self.assertEqual(set(r["quality_flags"].split(";")), {"day2_incomplete", "svo_incomplete"})
+        self.assertIn("svo_incomplete", r["quality_flags"].split(";"))
 
     def test_deliveries(self):
         # menu 1: the near self crate; menu 2: rest; menu 3 (menu 1's crates): the far other crate, delivered at sunset
-        r = row(cm.compute_module_metrics(festival_day2_log(deliveries=["near", "rest", "far"]).events, "festival"), "f1")
+        r = row(cm.compute_module_metrics(lantern_night_log(deliveries=["near", "rest", "far"]).events, "festival"), "f1")
         self.assertEqual(r["deliveries_n"], 2)
         self.assertEqual(r["delivery_other_share"], 0.5)
         self.assertEqual(r["delivery_self_tokens"], 5)
@@ -1056,7 +1178,8 @@ class FestivalDay2Test(unittest.TestCase):
         self.assertEqual(r["delivery_choices_n"], 3)
         self.assertEqual(r["delivery_rests_n"], 1)
         self.assertEqual(r["delivery_trip_ms_mean"], 20_000)
-        self.assertEqual(r["quality_flags"], "")
+        self.assertEqual(r["canal_lit_n"], 2)
+        self.assertEqual(r["docks_lit_n"], 2)
         r0 = row(cm.compute_module_metrics(festival_day2_log().events, "festival"), "f1")
         self.assertEqual(r0["deliveries_n"], 0)
         self.assertTrue(math.isnan(r0["delivery_other_share"]))
@@ -1083,20 +1206,20 @@ class FestivalDay2Test(unittest.TestCase):
     def test_choices_cli(self):
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "log.ndjson"
-            log.write_text("\n".join(json.dumps(e) for e in festival_day2_log(deliveries=["near", "far"]).events) + "\n")
+            log.write_text("\n".join(json.dumps(e) for e in lantern_night_log(deliveries=["near", "far"]).events) + "\n")
             out, choices = Path(d) / "m.csv", Path(d) / "c.csv"
             self.assertEqual(cm.main([str(log), "--module", "festival", "-o", str(out), "--choices", str(choices)]), 0)
             self.assertEqual(len(pd.read_csv(choices)), 2)
 
-    def test_both_days_in_one_row(self):
+    def test_old_two_day_logs_in_one_row(self):
         events = festival_day1_log().events + festival_day2_log().events
         df = cm.compute_module_metrics(events, "festival")
         self.assertEqual(len(df), 1)
         r = row(df, "f1")
-        self.assertEqual(r["days"], "1|2")
         self.assertEqual(r["company_seeking"], 1.0)
+        self.assertEqual(r["finale_flotilla"], 1)  # v1's "crowd"
         self.assertEqual(r["svo_n_items"], 6)
-        self.assertNotIn("multiple_sessions", r["quality_flags"])
+        self.assertIn("multiple_sessions", r["quality_flags"])
 
 
 if __name__ == "__main__":
@@ -1163,17 +1286,16 @@ class CovariateTest(unittest.TestCase):
         bad = row(metrics(self.museum_log({"effects": True}, fps=[60, 25, 29, 60, 58])), "p1")  # 40%
         self.assertIn("low_fps", bad["quality_flags"].split(";"))
 
-    def test_festival_covariates_per_day(self):
+    def test_festival_covariates(self):
         events = with_inserted(
-            festival_day1_log(deferred_ms=0).events,
+            lantern_night_log(deferred_ms=0).events,
             [(100_000 + 10_000 * k, "perf_sample", {"medianFps": 20.0, "frames": 200, "windowMs": 10_000}) for k in range(3)]
             + [(200_000, "sound_toggle", {"channel": "all", "on": False})],
         )
         events[0]["payload"]["sound"] = {"all": True}
         r = row(cm.compute_module_metrics(events, "festival"), "f1")
-        self.assertEqual(r["d1_sound_on_start"], 1)
-        self.assertEqual(r["d1_sound_toggles_n"], 1)
-        self.assertAlmostEqual(r["d1_sound_off_share"], 470 / 670)
-        self.assertEqual(r["d1_fps_median"], 20.0)
+        self.assertEqual(r["sound_on_start"], 1)
+        self.assertEqual(r["sound_toggles_n"], 1)
+        self.assertAlmostEqual(r["sound_off_share"], 800 / 1000)
+        self.assertEqual(r["fps_median"], 20.0)
         self.assertEqual(r["quality_flags"], "low_fps")
-        self.assertTrue(pd.isna(r["d2_fps_median"]))

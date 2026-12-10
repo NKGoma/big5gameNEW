@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lantern Festival: the day 2 allocation ledger and the payout CSV (festival PRD sections 6.2, 10).
+"""Lantern Night: the token ledger and the payout CSV (festival PRD sections 6.2, 10; redesign spec §5).
 
     python3 analysis/festival_payouts.py server/data/<study>/*.ndjson -o payouts.csv --seed 2027 --rate 0.01
 
@@ -11,8 +11,8 @@ algorithm: one cycle, so nobody is their own recipient and everybody receives fr
 allocator). Each bonus = own tokens + tokens received (+ compensation effects when that module
 exists, F9). With --rate, the bonus in money is tokens x rate, rounded to cents.
 
-Only each participant's first day 2 session counts (a reload starts the day again; later
-sessions are listed in `flags`). Which sessions count, the recipient pool and the rate are
+Only each participant's first session counts (a reload starts the session again; later sessions
+are listed in `flags`; of logs from the old two-day festival, only day 2 sessions pay). Which sessions count, the recipient pool and the rate are
 research decisions: TO VERIFY (OPEN_QUESTIONS.md).
 """
 
@@ -50,7 +50,7 @@ COLUMNS = [
 
 
 def ledger(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One entry per participant with a day 2 session: the tokens their choices decided."""
+    """One entry per participant with a paying session: the tokens their choices decided."""
     festival = cm.split_by_module(events).get("festival", [])
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in festival:
@@ -73,7 +73,7 @@ def ledger(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not paid:
             flags.append("no_paid_item")
         if not any(e["type"] == "bonus_summary" for e in evs):
-            flags.append("day2_incomplete")
+            flags.append("session_incomplete")
         svo_self = int(paid[0]["self"]) if paid else 0
         svo_other = int(paid[0]["other"]) if paid else 0
         d_self = sum(int(p["tokens"]) for p in done if p["beneficiary"] == "self")
@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     events = cm.load_events(args.files)
     df = payouts(events, args.seed, args.rate)
-    print(f"{len(df)} participants with a day 2 session", file=sys.stderr)
+    print(f"{len(df)} participants with a paying session", file=sys.stderr)
     if args.output:
         df.to_csv(args.output, index=False)
     else:

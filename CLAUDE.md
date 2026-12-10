@@ -4,12 +4,12 @@ Read [`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) firs
 reference above all location PRDs: research question, design principles, universal guardrails,
 shared architecture and study design. Then read the PRD of the location you are working on.
 
-| Location                     | Trait                       | Spec                                                           | Code            | Status     |
-| ---------------------------- | --------------------------- | -------------------------------------------------------------- | --------------- | ---------- |
-| Tiny Museum                  | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)           | `apps/museum`   | M0–M8 done |
-| Little Workshop              | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)   | `apps/workshop` | M0–M8 done |
-| Lantern Festival (days 1–2)  | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) | `apps/festival` | F0–F8 done |
-| Wind Traveller (Kite Island) | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md)     | `apps/kite`     | K0–K8 done |
+| Location                         | Trait                       | Spec                                                                                                                                | Code            | Status                |
+| -------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------- |
+| Tiny Museum                      | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                                                                                | `apps/museum`   | M0–M8 done            |
+| Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                        | `apps/workshop` | M0–M8 done            |
+| Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md) | `apps/festival` | F0–F8, R-F1–R-F5 done |
+| Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md)                                                                          | `apps/kite`     | K0–K8 done            |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -72,22 +72,23 @@ apps/workshop/           Little Workshop (Vite + React 18, dnd-kit, zustand)
   e2e/                   Playwright tests (desktop)
   deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
-  src/measurement        FestivalSession (module "festival", day), counterbalancing, useOpportunityRef
-  src/config             research.config.json loading (?day=, ?speed=), boat profile GET/PUT
+  src/measurement        FestivalSession (module "festival"), counterbalancing, useOpportunityRef
+  src/config             research.config.json loading (?speed=)
   src/boat               customization and boat art
   src/canals             canal graph (equidistant docks, routes, fixed speed), boat store, docks
   src/map                PixiJS stage and canal map (MapView: docks as buttons over the canvas)
   src/villagers          the 8 villagers and their fixed schedules
   src/activities         attraction steps (same at every spot), activity runs, scenes and art
-  src/afternoon          day 1 afternoon store (clock, moments, companions, samples), dialogs for invitations,
-                         group decisions (data/group-decisions.json), the lantern bell and the sunset finale
-  src/day2               day 2: SVO plan (data/svo-primary.json), trading dock store, disclosure, manifests,
-                         delivery menus (data/delivery-menus.json), deliveries + parade store and view, summary
+  src/lantern            lantern pieces (8 sources), the HUD, the float-test scene
+  src/making             phase A store (clock, moments, companions, samples), dialogs for invitations,
+                         group decisions (data/group-decisions.json), the float test, the treasurer's bell
+  src/evening            phases B and C: SVO plan (data/svo-primary.json), treasurer screens, disclosure,
+                         delivery menus (data/delivery-menus.json), canal lights, the parade finale, summary
   src/ui                 synthesized music and cues (the same everywhere), the sound toggle
-  src/flow               day 1: consent -> intro -> customize -> afternoon (finale and release at the end) -> end;
-                         day 2: consent -> intro -> disclosure -> dock -> deliveries -> parade -> summary -> end
+  src/flow               one session: consent -> intro -> customize -> making (phase A) -> treasurer (B)
+                         -> delivery (C) -> parade -> summary -> end
   e2e/                   Playwright tests (desktop)
-  deploy/                production settings per day (day1/, day2/: research.config.json + consent.json; TO_VERIFY)
+  deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
   src/measurement        KiteSession (module "kite", version A/B, sequence S1/S2), seeded assignment
   src/config             research.config.json loading (?speed=, ?version=, ?sequence=, hash words; debug only)
@@ -103,7 +104,7 @@ apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
   deploy/                production research.config.json + consent.json (version randomized; TO_VERIFY)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas; --module kite with --events, --consent-compare), festival_payouts.py
-                         (day 2 ledger -> payout CSV) + sample data
+                         (token ledger -> payout CSV) + sample data
 scripts/                 shared tooling with --app museum|workshop|festival: e2e runner + helpers (scripts/e2e),
                          check-deploy, dry-run (dry-run-lib, dry-run-workshop, dry-run-festival, dry-run-kite),
                          build-research (workshop, festival, kite); museum only: validate-manifest, make-placeholders; festival only:
@@ -116,7 +117,7 @@ scripts/                 shared tooling with --app museum|workshop|festival: e2e
 npm install
 npm run dev               # museum at http://localhost:5173/?mode=C&debug=1
 npm run dev:workshop      # workshop at http://localhost:5175/?debug=1
-npm run dev:festival      # festival at http://localhost:5177/?day=1&debug=1 (&speed=10 for a fast afternoon)
+npm run dev:festival      # festival at http://localhost:5177/?debug=1 (&speed=10 for fast phases A and C)
 npm run dev:kite          # wind traveller at http://localhost:5183/#debug+speed10 (+B for version B, +S2 for a sequence)
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
@@ -125,16 +126,16 @@ npm run validate-manifest
 npm run test:analysis     # python3 -m unittest discover -s analysis
 npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
                           # -- --app workshop: 10 workshop bots -> workshop_{dryrun.ndjson,metrics.csv}
-                          # -- --app festival [--speed 4] [--parallel 3]: 10 bots x 2 days ->
+                          # -- --app festival [--speed 4] [--parallel 3]: 10 bots, one session each ->
                           #    festival_{dryrun.ndjson,metrics.csv,choices.csv,payouts.csv}
                           # -- --app kite [--realtime]: 10 bots at 4x (4 at 1x, 2 per version) ->
                           #    kite[_realtime]_{dryrun.ndjson,metrics.csv,events.csv,consent.csv}
 npm run festival-data     # regenerate apps/festival/data (SVO items, delivery menus); -- --check to verify
-npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop; -- --app festival: deploy/day1+day2;
+npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop; -- --app festival: apps/festival/deploy;
                           # -- --app kite: apps/kite/deploy)
 npm run build             # both apps -> apps/*/dist (development settings)
 npm run build:research -- --app workshop   # check-deploy on apps/workshop/deploy, then the participant build
-npm run build:research -- --app festival   # both days checked, then apps/festival/dist/day1 and dist/day2
+npm run build:research -- --app festival   # apps/festival/deploy checked, then apps/festival/dist
 npm run build:research -- --app kite       # apps/kite/deploy checked, then apps/kite/dist
 ./scripts/build-pages.sh  # playtest site (all four games + start page, dev settings) -> _site/;
                           # .github/workflows/pages.yml deploys it to GitHub Pages

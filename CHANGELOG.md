@@ -1,5 +1,28 @@
 # Changelog
 
+## Lantern Night R-F5 — analysis and docs
+
+- `compute_metrics.py --module festival`: one row per participant for one Lantern Night session
+  (spec §9). Phase A: the v1 Extraversion variables with `float_test_group` (0/1, in place of the
+  gathering choice) and `finale_flotilla` (the parade finale, in place of the day 1 finale), each
+  with its latency and button order; new `quiet_source_share` (quiet-spot pieces / pieces from
+  sources the player chose; a reverse-keyed Gregariousness candidate). Covariates, never
+  Extraversion indicators: `pieces_made`, `pieces_from_group_destination`, `stalls_visited`,
+  `lantern_auto_completed`, `decision{1..3}_both_useful`, `moments_encountered`. Phases B and C:
+  the Agreeableness variables unchanged (SVO angle, `delivery_other_share`, the choice rows), plus
+  `canal_lit_n` and `docks_lit_n`. Active time per phase (`making_active_ms`,
+  `delivery_active_ms`); covariates without a day prefix.
+- Quality flags: `making_short` (phase A < 7.5 min active), `moments_missing` (fewer than 6 of the
+  7 moments), `delivery_short` (phase C < 4 min active), with `mostly_idle` and
+  `missing_session_end` as before; the day 1 / day 2 flags are gone.
+- Payouts: one paying session per participant; the flag `day2_incomplete` is now
+  `session_incomplete`. Old two-day logs still pay from their day 2 session.
+- Docs: `analysis/README.md` (Lantern Night section), `docs/DEPLOYMENT-festival.md` (one session,
+  one deploy folder, one link, no boat profile), the schema event reference, CLAUDE.md (layout and
+  commands). The GDD's study plan (four sessions) and the fun-core rule were added in R-F1.
+- Dry-run sample data regenerated (`festival_*` in `analysis/sample_data`): 10 bots, one Lantern
+  Night each.
+
 ## Lantern Night R-F4 — the treasurer, canal lights, the parade
 
 - Phase B: the SVO as built, framed as registering the lantern for the parade: title "Parade

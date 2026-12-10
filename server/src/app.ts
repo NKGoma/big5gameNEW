@@ -60,7 +60,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     return reply.code(200).send({ accepted: stored, duplicates, rejected });
   });
 
-  // Festival (PRD §4.1, §10): the cosmetic boat design only, so day 2 sails the boat made on day 1.
+  // Festival (PRD §4.1, §10): the cosmetic boat design only, from the two-day festival (day 2 sailed the
+  // boat made on day 1). Lantern Night is one session and no longer calls it; kept for old builds.
   const profileParams = (p: unknown): { studyId: string; pid: string } | null => {
     const { studyId, pid } = p as { studyId?: string; pid?: string };
     if (!SafeIdSchema.safeParse(studyId).success) return null;

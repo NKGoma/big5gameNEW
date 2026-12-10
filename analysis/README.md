@@ -17,8 +17,8 @@ existed are museum sessions; the number of sessions of the other location is rep
 come from it, so use the manifest the study ran with) and `--complexity-split` (see below).
 
 `sample_data/` holds the output of `npm run dry-run`: 10 scripted bot sessions and their
-metrics table (`workshop_*` for `-- --app workshop`; `festival_*` for `-- --app festival`: 10 bots
-× 2 days, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`;
+metrics table (`workshop_*` for `-- --app workshop`; `festival_*` for `-- --app festival`: 10 bots,
+one Lantern Night session each, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`;
 `kite_*` for `-- --app kite`: 10 bots at 4× with the research settings, the participant table,
 the per-event rows and the cursor opt-in comparison; `kite_realtime_*` for `-- --app kite
 --realtime`: 4 bots at research speed, 2 per version).
@@ -120,7 +120,7 @@ measures. Exclusion rules are the research team's decision.
 ## Covariates (every location)
 
 Not measured behaviors: conditions of the session that can change how someone plays. Every table
-has them (the festival per day, prefixed `d1_` and `d2_`). Sessions logged before these events
+has them. Sessions logged before these events
 existed have them empty (missing, not zero).
 
 | Column              | Definition                                                                                                                                            |
@@ -234,33 +234,36 @@ research team's setting; PRD §12 still says 3), `mostly_idle`, `missing_session
 without station 3's `end` snapshot). The `_mean` columns are unweighted and nothing is combined
 across variables: any weighting or composite is left to the analysis plan.
 
-## Lantern Festival (`--module festival`)
+## Lantern Night (`--module festival`)
 
-One row per participant (day 1 and day 2 sessions together; festival PRD §13). Candidate variables
-only, never combined into one score. A rate whose opportunity never came is empty, not 0.
+One row per participant: Lantern Night is one session (festival PRD §13 with
+`docs/lantern-night-redesign.md` §9; old two-day logs are read the same way, both days together).
+Candidate variables only, never combined into one score. A rate whose opportunity never came is
+empty, not 0.
 
-Day 1 (Extraversion):
+Phase A, making the lantern (Extraversion):
 
-| Column                                                  | Definition                                                                                                                                                                     |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `d1_activity_starts`                                    | Spot choices at an attraction (not moves to the free spot)                                                                                                                     |
-| `company_seeking`                                       | Starts at the companion or group spot ÷ starts                                                                                                                                 |
-| `group_preference`                                      | Starts at the group spot ÷ starts (a group spot is always available)                                                                                                           |
-| `starts_with_companions`                                | Starts with a villager companion at any spot                                                                                                                                   |
-| `n_moves_to_free_spot`                                  | Moves to the free spot mid-activity                                                                                                                                            |
-| `contact_initiation`                                    | Villagers invited ÷ `contact_initiation` opportunities encountered (`n_contact_opportunities`)                                                                                 |
-| `invitation_acceptance`                                 | "Sure" ÷ invitations answered (`n_invitations`); `invitation_latency_ms` is the mean answer time                                                                               |
-| `speaking_up`                                           | Suggestions ÷ group decisions (`n_group_decisions`; experimental)                                                                                                              |
-| `group_follow_rate`                                     | `group_follow` true ÷ group decisions (exploratory)                                                                                                                            |
-| `gathering_choice`                                      | `group`, `alone` or `continued`                                                                                                                                                |
-| `finale_crowd`, `finale_distance_to_crowd`              | 1 if the lantern was released at the square; the straight distance to the square (map widths)                                                                                  |
-| `time_near_others`                                      | Share of position samples (map only, every second of active time) with ≥ 1 villager within `proximityRadius`                                                                   |
-| `active_ms_social`, `active_ms_solo`, `active_ms_quiet` | Active time in attraction runs at the companion or group spot, at the free spot (split where the player moved), and in quiet scenes; finished or left early (`activity_leave`) |
-| `time_share_*`                                          | The same as shares of their sum                                                                                                                                                |
-| `alr_social_solo`, `alr_quiet_solo`                     | ln((social + 1 s) / (solo + 1 s)) and ln((quiet + 1 s) / (solo + 1 s)); the 1 s zero replacement is TO VERIFY                                                                  |
-| Covariates                                              | `button_order`, `spot_order`, `moment_deferred_ms_mean`/`_max`, `activities_visited`, `customize_ms`, `quiet_completed`, `activities_completed`                                |
+| Column                                                  | Definition                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `activity_starts`                                       | Spot choices at an attraction (not moves to the free spot)                                                                                                                                                                                                                                                                                         |
+| `company_seeking`                                       | Starts at the companion or group spot ÷ starts                                                                                                                                                                                                                                                                                                     |
+| `group_preference`                                      | Starts at the group spot ÷ starts (a group spot is always available)                                                                                                                                                                                                                                                                               |
+| `starts_with_companions`                                | Starts with a villager companion at any spot                                                                                                                                                                                                                                                                                                       |
+| `n_moves_to_free_spot`                                  | Moves to the free spot mid-activity                                                                                                                                                                                                                                                                                                                |
+| `contact_initiation`                                    | Villagers invited ÷ `contact_initiation` opportunities encountered (`n_contact_opportunities`)                                                                                                                                                                                                                                                     |
+| `invitation_acceptance`                                 | "Sure" ÷ invitations answered (`n_invitations`); `invitation_latency_ms` is the mean answer time                                                                                                                                                                                                                                                   |
+| `speaking_up`                                           | Suggestions ÷ group decisions (`n_group_decisions`; experimental)                                                                                                                                                                                                                                                                                  |
+| `group_follow_rate`                                     | `group_follow` true ÷ group decisions (exploratory)                                                                                                                                                                                                                                                                                                |
+| `float_test_group`                                      | 1 if the lantern was tested with everyone at the square, 0 alone (replaces v1's gathering); `float_test_latency_ms`, `float_test_button_order`                                                                                                                                                                                                     |
+| `finale_flotilla`                                       | 1 for "Sail in the middle of the flotilla", 0 for "Watch from the quiet bank" (v1's "crowd" counts as 1); `finale_latency_ms`, `finale_button_order`                                                                                                                                                                                               |
+| `quiet_source_share`                                    | New pieces from quiet spots ÷ new pieces from sources the player chose (a stall reached by following a group decision is not chosen); reverse-keyed Gregariousness candidate                                                                                                                                                                       |
+| `time_near_others`                                      | Share of position samples (map only, every second of active time) with ≥ 1 villager within `proximityRadius`                                                                                                                                                                                                                                       |
+| `active_ms_social`, `active_ms_solo`, `active_ms_quiet` | Active time in attraction runs at the companion or group spot, at the free spot (split where the player moved), and in quiet scenes; finished or left early (`activity_leave`)                                                                                                                                                                     |
+| `time_share_*`                                          | The same as shares of their sum                                                                                                                                                                                                                                                                                                                    |
+| `alr_social_solo`, `alr_quiet_solo`                     | ln((social + 1 s) / (solo + 1 s)) and ln((quiet + 1 s) / (solo + 1 s)); the 1 s zero replacement is TO VERIFY                                                                                                                                                                                                                                      |
+| Covariates                                              | `pieces_made`, `pieces_from_group_destination`, `stalls_visited`, `lantern_auto_completed`, `decision<k>_both_useful` (pace and goal focus: **not** Extraversion indicators); `button_order`, `spot_order`, `moments_encountered`, `moment_deferred_ms_mean`/`_max`, `customize_ms`, `quiet_completed`, `activities_completed`, `making_active_ms` |
 
-Day 2 (Agreeableness):
+Phases B and C, the treasurer and lighting the canal (Agreeableness, unchanged):
 
 | Column                                              | Definition                                                                                                                             |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -277,20 +280,24 @@ Day 2 (Agreeableness):
 | `delivery_choices_n`, `delivery_rests_n`            | Menu choices made; of which "Rest by the water"                                                                                        |
 | `deliveries_auto`                                   | Crates delivered at sunset while still aboard                                                                                          |
 | `delivery_latency_ms_mean`, `delivery_trip_ms_mean` | Mean time to choose; mean trip from loading to unloading (sunset deliveries excluded)                                                  |
+| `canal_lit_n`, `docks_lit_n`                        | Boxes of canal lights delivered (`canal_lit`), and the different docks lit (covariates; lighting is the same for self and other)       |
+| `delivery_active_ms`                                | Active time in phase C (covariate)                                                                                                     |
 
-Festival quality flags (for review): `short_session` (a session < 60 s), `mostly_idle`,
-`missing_session_end`, `seq_gap`, `multiple_sessions` (more than one session for the same day),
-`day1_incomplete` (a day 1 session without a lantern release), `day2_incomplete` (a day 2
-session without the bonus summary), `svo_incomplete` (fewer than six SVO answers), `time_scaled` (the afternoon was
-sped up, development only), `moment_late` (a scheduled moment waited more than 21 s: longer than the 20 s a moment may wait
-for a pause between activity steps, so another dialog held it).
+Festival quality flags (for review): `short_session` (a session < 60 s), `mostly_idle` (> 50%
+idle), `missing_session_end`, `seq_gap`, `multiple_sessions`, `making_short` (phase A < 7.5 min
+active), `moments_missing` (fewer than 6 of the 7 scheduled moments encountered: 3 invitations, 3
+decisions, the float test), `delivery_short` (phase C < 4 min active), `svo_incomplete` (fewer than
+six SVO answers), `time_scaled` (the phase clocks were sped up, development only; phase lengths are
+then counted in the player's own time), `moment_late` (a scheduled moment waited more than 21 s:
+longer than the 20 s a moment may wait for a pause between activity steps, so another dialog held
+it), `low_fps`.
 
 Delivery choices (`--module festival --choices choices.csv`): one row per menu choice, for a
 multilevel choice model (PRD §13): `menu_id`, `choice` (a crate id or `rest`), `chosen_position`,
 `latency_ms`, the chosen crate's `beneficiary`, `distance` and `tokens`, and for every crate on the
 menu `<near|canal|far>_beneficiary`, `_tokens` and `_position` (0 = left).
 
-### Lantern Festival payouts
+### Lantern Night payouts
 
 ```bash
 python3 analysis/festival_payouts.py server/data/<study>/*.ndjson --seed 2027 --rate 0.01 -o payouts.csv
@@ -302,7 +309,8 @@ a seeded derangement (one cycle: never self, everybody receives from exactly one
 the seed with the payout. Columns: own tokens (paid manifest and crates for "you"), tokens given,
 `recipient_id`, `received_from`, `received_tokens`, `total_tokens`, `bonus` (tokens × rate, to the
 cent, only with `--rate`) and `flags` (`later_session_ignored:<id>`, `no_paid_item`,
-`day2_incomplete`, `no_other_participant`). Only a participant's first day 2 session counts.
+`session_incomplete` (no bonus summary), `no_other_participant`). Only a participant's first Lantern
+Night session counts (of old two-day logs, the first day 2 session).
 
 ## Wind Traveller (`--module kite`)
 
