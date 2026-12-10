@@ -68,7 +68,7 @@ export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] a
  * B the treasurer's boat, C lighting the canal, the parade, the bonus summary, end.
  */
 export const FESTIVAL_PHASES = ["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"] as const;
-export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "journal", "end"] as const;
+export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "postcard", "end"] as const;
 export const PHASES = [
   "intro",
   "rating",
@@ -88,7 +88,7 @@ export const PHASES = [
   "meadow",
   "coast",
   "summit",
-  "journal",
+  "postcard",
   "end",
 ] as const;
 export const PhaseSchema = z.enum(PHASES);
@@ -578,7 +578,30 @@ export const PayloadSchemas = {
   viewpoint_move: z.object({ from: ViewpointSchema, to: ViewpointSchema }).strict(),
   /** A point chosen in the sky (0..1 across, 0..1 down the sky) and the glide's fixed duration. */
   kite_target: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), glideMs: Ms }).strict(),
-  picture_capture: z.object({ landscape: LandscapeSchema, viewpoint: ViewpointSchema }).strict(),
+  /**
+   * Snap (photo journey spec §3, §8): the subject most inside the viewfinder if at least 60% in
+   * frame (`subjectType` wonder or bonus), else `subjectType: "none"` and nothing is taken.
+   * `inFramePct`: that subject's share in the frame (of the nearest subject for "none").
+   * `covered`: the subject was under the interruption's mist (spec §5.2). `windowContext`: the
+   * event window it fell in. `movementType: "snap"`: a Snap press, never a kite target-choice move.
+   */
+  photo_snap: z
+    .object({
+      subjectId: z.string().regex(/^[a-z_]{1,32}$/),
+      subjectType: z.enum(["wonder", "bonus", "none"]),
+      landscape: LandscapeSchema,
+      inFramePct: z.number().min(0).max(1),
+      isRetake: z.boolean(),
+      windowContext: z.enum(["baseline", "cue", "interruption", "recovery", "none"]),
+      covered: z.boolean(),
+      movementType: z.literal("snap"),
+    })
+    .strict(),
+  /** The album opened during the trip, and closed (spec §8; replaces `journal_view`). */
+  album_open: z.object({ wondersDone: z.number().int().min(0).max(6) }).strict(),
+  album_close: z.object({ openMs: Ms, wondersDone: z.number().int().min(0).max(6) }).strict(),
+  /** The album is sent and grandma's postcard is shown (the same for every player; spec §2). */
+  postcard_shown: Empty,
   /** The weather card opened (the line shown) and closed (the line then, and how long it was open). */
   weather_card_open: z.object({ textId: TextIdSchema }).strict(),
   weather_card_close: z.object({ textId: TextIdSchema, openMs: Ms }).strict(),
@@ -636,8 +659,6 @@ export const PayloadSchemas = {
       pinch: z.boolean().optional(),
     })
     .strict(),
-  /** The journal opened: during the trip (pages so far) or at the end (all three). */
-  journal_view: z.object({ pages: z.number().int().min(1).max(3), pictures: Count, where: z.enum(["trip", "end"]) }).strict(),
   /** The pause menu opened and closed (never a personality signal on its own, PRD §12.6). */
   pause_open: Empty,
   pause_close: z.object({ pausedMs: Ms }).strict(),
@@ -748,7 +769,9 @@ export const KITE_EVENT_TYPES = [
   "landscape_leave",
   "viewpoint_move",
   "kite_target",
-  "picture_capture",
+  "photo_snap",
+  "album_open",
+  "album_close",
   "weather_card_open",
   "weather_card_close",
   "event_cue",
@@ -762,7 +785,7 @@ export const KITE_EVENT_TYPES = [
   "cursor_batch",
   "cursor_consent",
   "pointer_hint",
-  "journal_view",
+  "postcard_shown",
   "pause_open",
   "pause_close",
 ] as const satisfies readonly EventType[];

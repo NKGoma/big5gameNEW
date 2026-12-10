@@ -48,21 +48,20 @@ describe("flying (PRD §5.2–5.3)", () => {
     expect(events().some((e) => e.type === "kite_target")).toBe(false);
   });
 
-  it("viewpoints: a short watched pan, logged once; pictures go to the journal", () => {
-    const { time, flight, events } = setup();
+  it("viewpoints: a short watched pan, logged once; the view eases between them", () => {
+    const { time, flight, events, session } = setup();
     flight.moveTo(2);
     flight.moveTo(1); // ignored while moving
     expect(flight.getState().moving?.to).toBe(2);
-    time.advance(VIEW_MOVE_MS);
+    time.advance(VIEW_MOVE_MS / 2);
+    expect(flight.getState().viewAt(session.now())).toBeCloseTo(1); // halfway from 0 to 2
+    time.advance(VIEW_MOVE_MS / 2);
     expect(flight.getState().viewpoint).toBe(2);
-    flight.picture();
-    flight.picture();
-    expect(flight.getState().pictures).toHaveLength(2);
+    expect(flight.getState().viewAt(session.now())).toBe(2);
     expect(
       events()
         .filter((e) => e.type === "viewpoint_move")
         .map((e) => e.payload),
     ).toEqual([{ from: 0, to: 2 }]);
-    expect(events().filter((e) => e.type === "picture_capture")).toHaveLength(2);
   });
 });

@@ -3,7 +3,7 @@ import { DeviceClassSchema, SafeIdSchema } from "./config.ts";
 
 /**
  * Wind Traveller (Kite Island), Neuroticism (wind traveller PRD). The player designs a kite, flies
- * it from viewpoints on three landscapes, and fills a travel journal; scripted weather events
+ * it from viewpoints on three landscapes, and photographs six wonders for an album; scripted weather events
  * (identical for everyone) supply mild, matched ambiguity.
  */
 

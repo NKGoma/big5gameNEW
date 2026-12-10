@@ -158,7 +158,22 @@ describe("wind traveller payloads (PRD §10)", () => {
     expect(K("landscape_enter", { landscape: "coast" })).toBe(true);
     expect(K("viewpoint_move", { from: 0, to: 2 })).toBe(true);
     expect(K("kite_target", { x: 0.5, y: 0.2, glideMs: 1500 })).toBe(true);
-    expect(K("picture_capture", { landscape: "summit", viewpoint: 1 })).toBe(true);
+    const snap = {
+      subjectId: "lighthouse",
+      subjectType: "wonder",
+      landscape: "coast",
+      inFramePct: 0.82,
+      isRetake: false,
+      windowContext: "cue",
+      covered: false,
+      movementType: "snap",
+    };
+    expect(K("photo_snap", snap)).toBe(true);
+    expect(K("photo_snap", { ...snap, subjectId: "none", subjectType: "none", inFramePct: 0, windowContext: "none" })).toBe(true);
+    expect(K("album_open", { wondersDone: 2 })).toBe(true);
+    expect(K("album_close", { openMs: 3_000, wondersDone: 2 })).toBe(true);
+    expect(K("postcard_shown", {})).toBe(true);
+    expect(K("phase_enter", { phase: "postcard" })).toBe(true);
     expect(K("weather_card_open", { textId: "card_meadow" })).toBe(true);
     expect(K("weather_card_close", { textId: "card_meadow", openMs: 2400 })).toBe(true);
     expect(K("event_cue", { eventId: "e01", type: "SU", landscape: "meadow", sequence: "S1", delayMs: 0 })).toBe(true);
@@ -174,7 +189,6 @@ describe("wind traveller payloads (PRD §10)", () => {
     expect(K("cursor_consent", { given: false })).toBe(true);
     expect(K("pointer_hint", { pointerType: "mouse" })).toBe(true);
     expect(K("pointer_hint", { wheelDeltaMode: 0, pinch: true })).toBe(true);
-    expect(K("journal_view", { pages: 3, pictures: 4, where: "end" })).toBe(true);
     expect(K("pause_open", {})).toBe(true);
     expect(K("pause_close", { pausedMs: 12_000 })).toBe(true);
     expect(K("session_end", { reason: "stopped", totalMs: 1, activeMs: 1 })).toBe(true);
@@ -197,7 +211,21 @@ describe("wind traveller payloads (PRD §10)", () => {
     expect(K("checkin_response", { at: "e03", worry: 6, irritation: 1, skipped: false, latencyMs: 1 })).toBe(false);
     expect(K("checkin_response", { at: "middle", worry: 1, irritation: 1, skipped: false, latencyMs: 1 })).toBe(false);
     expect(K("cursor_batch", { t0: 0, hz: 30, dt: [0, 33], x: [1], y: [1, 2] })).toBe(false);
-    expect(K("journal_view", { pages: 4, pictures: 0, where: "end" })).toBe(false);
+    expect(K("journal_view", { pages: 3, pictures: 0, where: "end" })).toBe(false);
+    expect(K("picture_capture", { landscape: "summit", viewpoint: 1 })).toBe(false);
+    expect(
+      K("photo_snap", {
+        subjectId: "lighthouse",
+        subjectType: "wonder",
+        landscape: "coast",
+        inFramePct: 1.2,
+        isRetake: false,
+        windowContext: "cue",
+        covered: false,
+        movementType: "snap",
+      }),
+    ).toBe(false);
+    expect(K("album_close", { openMs: 3_000, wondersDone: 7 })).toBe(false);
     expect(K("phase_enter", { phase: "afternoon" })).toBe(false);
     expect(ok(env("F", "kite_target", { x: 0.5, y: 0.2, glideMs: 1500 }))).toBe(false);
     expect(ok(env("K", "sail_to", { from: "square", to: "market" }))).toBe(false);

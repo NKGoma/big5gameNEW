@@ -42,15 +42,24 @@ const BOTS: BotSpec[] = [
   {
     pid: "kdry01",
     cursor: true,
-    policy: { input: "mouse", checks: "sometimes", pictures: true, pace: 1200, ...smooth, checkin: "answer" },
+    policy: { photos: "immediately", album: true, input: "mouse", checks: "sometimes", pace: 1200, ...smooth, checkin: "answer" },
   },
-  { pid: "kdry02", cursor: true, policy: { input: "mouse", checks: "constantly", pace: 1000, ...smooth, checkin: "answer" } },
-  { pid: "kdry03", cursor: false, policy: { input: "keyboard", checks: "never", pace: 1200, checkin: "answer" } },
-  { pid: "kdry04", cursor: false, policy: { input: "mouse", checks: "never", pace: 800, checkin: "skip" } },
+  {
+    pid: "kdry02",
+    cursor: true,
+    policy: { photos: "late", input: "mouse", checks: "constantly", pace: 1000, ...smooth, checkin: "answer" },
+  },
+  {
+    pid: "kdry03",
+    cursor: false,
+    policy: { photos: "immediately", input: "keyboard", checks: "never", pace: 1200, checkin: "answer" },
+  },
+  { pid: "kdry04", cursor: false, policy: { photos: "late", input: "mouse", checks: "never", pace: 800, checkin: "skip" } },
   {
     pid: "kdry05",
     cursor: true,
     policy: {
+      photos: "immediately",
       input: "mouse",
       checks: "sometimes",
       pace: 1200,
@@ -59,11 +68,16 @@ const BOTS: BotSpec[] = [
       pauseOnce: { atStep: 20, ms: 8_000 },
     },
   },
-  { pid: "kdry06", cursor: true, policy: { input: "keyboard", checks: "constantly", pace: 1000, checkin: "answer" } },
+  {
+    pid: "kdry06",
+    cursor: true,
+    policy: { photos: "late", input: "keyboard", checks: "constantly", pace: 1000, checkin: "answer" },
+  },
   {
     pid: "kdry07",
     cursor: true,
     policy: {
+      photos: "immediately",
       input: "mouse",
       checks: "sometimes",
       pace: 1200,
@@ -72,13 +86,21 @@ const BOTS: BotSpec[] = [
       idleOnce: { atStep: 15, ms: 50_000 },
     },
   },
-  { pid: "kdry08", cursor: false, policy: { input: "mouse", checks: "never", pace: 1200, checkin: "answer", stopAtStep: 60 } },
+  {
+    pid: "kdry08",
+    cursor: false,
+    policy: { photos: "late", input: "mouse", checks: "never", pace: 1200, checkin: "answer", stopAtStep: 60 },
+  },
   {
     pid: "kdry09",
     cursor: true,
-    policy: { input: "mouse", checks: "constantly", pictures: true, pace: 1500, ...smooth, checkin: "answer" },
+    policy: { photos: "late", album: true, input: "mouse", checks: "constantly", pace: 1500, ...smooth, checkin: "answer" },
   },
-  { pid: "kdry10", cursor: false, policy: { input: "keyboard", checks: "sometimes", pace: 1500, checkin: "skip" } },
+  {
+    pid: "kdry10",
+    cursor: false,
+    policy: { photos: "immediately", input: "keyboard", checks: "sometimes", pace: 1500, checkin: "skip" },
+  },
 ];
 
 /** Real time: 2 bots per version, one of each with cursor consent; people-like pace. */
@@ -87,16 +109,21 @@ const REALTIME_BOTS: BotSpec[] = [
     pid: "krt01",
     version: "A",
     cursor: true,
-    policy: { input: "mouse", checks: "sometimes", pictures: true, pace: 2500, ...smooth },
+    policy: { photos: "immediately", album: true, input: "mouse", checks: "sometimes", pace: 2500, ...smooth },
   },
-  { pid: "krt02", version: "A", cursor: false, policy: { input: "keyboard", checks: "never", pace: 2500 } },
+  { pid: "krt02", version: "A", cursor: false, policy: { photos: "late", input: "keyboard", checks: "never", pace: 2500 } },
   {
     pid: "krt03",
     version: "B",
     cursor: true,
-    policy: { input: "mouse", checks: "constantly", pace: 2500, ...smooth, checkin: "answer" },
+    policy: { photos: "immediately", input: "mouse", checks: "constantly", pace: 2500, ...smooth, checkin: "answer" },
   },
-  { pid: "krt04", version: "B", cursor: false, policy: { input: "mouse", checks: "sometimes", pace: 2500, checkin: "skip" } },
+  {
+    pid: "krt04",
+    version: "B",
+    cursor: false,
+    policy: { photos: "late", input: "mouse", checks: "sometimes", pace: 2500, checkin: "skip" },
+  },
 ];
 
 async function runBot(spec: BotSpec, study: string, endpoint: string, speed: number): Promise<void> {
@@ -131,7 +158,7 @@ async function runBot(spec: BotSpec, study: string, endpoint: string, speed: num
   console.log(`  ${spec.pid} done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 
-/** Version B ends with a check-in after the journal; version A goes straight to the end. */
+/** Version B ends with a check-in after the postcard; version A goes straight to the end. */
 async function finalCheckin(page: Page, p: Policy): Promise<void> {
   const until = Date.now() + 15_000;
   while (Date.now() < until) {

@@ -7,7 +7,8 @@ import type { Landscape } from "@little-worlds/schema";
  * scanned). Wording TO VERIFY by the research team.
  */
 export const COPY = {
-  intro: "The island has wind to spare today. Take your kite wherever you like.",
+  // photo journey spec §1 (TO VERIFY)
+  intro: "Your grandmother flew kites on this island as a girl. She'd love photos of its six wonders.",
   begin: "Begin",
   designTitle: "Your kite",
   designHint: "Choose how your kite looks.",
@@ -21,10 +22,17 @@ export const COPY = {
   viewpoints: "Viewpoints",
   viewpoint: (k: number) => `Viewpoint ${k + 1}`,
   sky: "The sky. Click a point to fly the kite there, or use the arrow keys to choose a point and Enter to fly there.",
-  picture: "Picture",
-  pictureSaved: "Added to the journal.",
-  journal: "Journal",
-  closeJournal: "Close",
+  // the camera and the album (photo journey spec §2–3)
+  snap: "Snap",
+  snapHint: "Press S to take a photo of what is in the frame.",
+  photoAdded: (name: string) => `A photo of ${name} is in the album.`,
+  viewfinder: "The camera's frame, beneath the kite.",
+  inFrame: (name: string) => `In the frame: ${name}.`,
+  album: "Album",
+  albumTitle: "Album for Grandma",
+  closeAlbum: "Close",
+  wondersProgress: (done: number, total: number) => `Wonders ${done}/${total}`,
+  bonusSlot: "a photo of your choice",
   weather: "Weather",
   weatherTitle: "Weather",
   close: "Close",
@@ -40,15 +48,16 @@ export const COPY = {
   } as Record<Landscape, string>,
   travelOn: "Travel on",
   traveling: (to: string) => `Traveling to the ${to.toLowerCase()}…`,
-  journalTitle: "Travel journal",
-  journalPage: (l: string) => l,
-  journalEmpty: "A page of wind and sky.",
+  // the ending: the album is sent, and grandma's postcard (photo journey spec §2; TO VERIFY)
+  albumSent: "You send the album to your grandmother.",
+  postcardTitle: "A postcard",
+  postcard: "Thank you for the pictures. The island looks just like I remember.",
   finish: "Finish",
   kiteAt: (x: number, y: number) =>
     `The kite is ${x < 0.34 ? "to the left" : x > 0.66 ? "to the right" : "in the middle"}, ${y < 0.34 ? "high" : y > 0.66 ? "low" : "halfway up"}.`,
   kiteGliding: "The kite is gliding.",
   kiteResting: "The kite is resting in the air.",
-  checkinTitle: "A quick question",
+  checkinTitle: "One question",
   worry: "Right now, how worried do you feel?",
   irritation: "Right now, how irritated do you feel?",
   scale: ["not at all", "a little", "somewhat", "quite", "very"],

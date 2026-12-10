@@ -7,7 +7,8 @@ import { createStore } from "zustand/vanilla";
  * bed that rises and falls slowly, the same for everyone all the time, and a very quiet pad of two
  * notes. When the wind pauses (an interruption) the wind fades down over two seconds and back up
  * afterwards: never a sudden or loud sound (PRD §12.3). No cue marks a weather event, a check of
- * the weather card, a picture or anything else the player does.
+ * the weather card or anything else the player does, except a photo: a soft shutter click, the
+ * same for every photo in every window (photo journey spec §3).
  *
  * Sound is not a measured behavior. Its state is a covariate (mood): logged in session_start and,
  * when the player changes it, as `sound_toggle` (from the toggle's click handler).
@@ -102,6 +103,32 @@ export function windResting(resting: boolean) {
   if (!ctx || !wind) return;
   wind.gain.cancelScheduledValues(ctx.currentTime);
   wind.gain.setTargetAtTime(resting ? WIND_GAIN * 0.25 : WIND_GAIN, ctx.currentTime, 0.7);
+}
+
+/** A photo was taken: a soft, short shutter click (two quiet filtered-noise ticks), identical every time. */
+export function shutter() {
+  if (!ctx || !master) return;
+  const ac = ctx;
+  const len = Math.round(ac.sampleRate * 0.09);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  const rnd = mulberry32(0x5a4b);
+  const tick = (start: number, ms: number) => {
+    const a = Math.round((start / 1000) * ac.sampleRate);
+    const n = Math.round((ms / 1000) * ac.sampleRate);
+    for (let i = 0; i < n && a + i < len; i++) data[a + i] = (rnd() * 2 - 1) * Math.exp(-i / (n / 4));
+  };
+  tick(0, 18);
+  tick(55, 22);
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const filter = ac.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 2_200;
+  const gain = ac.createGain();
+  gain.gain.value = 0.12;
+  src.connect(filter).connect(gain).connect(master);
+  src.start();
 }
 
 /** Fades everything out (the end). */

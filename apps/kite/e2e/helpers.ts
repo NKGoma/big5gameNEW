@@ -2,6 +2,9 @@ import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { AnyGameEvent, KiteConfig } from "@little-worlds/schema";
 import baseConfig from "../public/research.config.json" with { type: "json" };
 import * as shared from "../../../scripts/e2e/shared.ts";
+import { KEY_STEP } from "../src/flight/sky.ts";
+import { aimFor, keyboardAim } from "../src/camera/camera.ts";
+import { WONDERS, wondersOf } from "../src/camera/subjects.ts";
 
 export { expectCleanLog, ofType } from "../../../scripts/e2e/shared.ts";
 
@@ -52,7 +55,13 @@ export interface Policy {
   checks?: "constantly" | "never" | "sometimes";
   /** Version B check-ins: answer or skip. */
   checkin?: "answer" | "skip";
-  pictures?: boolean;
+  /**
+   * The two wonders of each landscape: photographed as soon as the landscape opens ("immediately"),
+   * only once its time is up ("late", the default), or never (the bot then cannot travel on).
+   */
+  photos?: "immediately" | "late" | "never";
+  /** Now and then open the album and close it again. */
+  album?: boolean;
   /** Wait between steps (ms; default 200). Slower bots look more like people at research speed. */
   pace?: number;
   /** Pointer moves to a sky point in this many steps before the click (default 1: a jump). */
@@ -76,11 +85,74 @@ const tryClick = (page: Page, testId: string) =>
       () => false,
     );
 
-/** Plays from the meadow to the end of the journal (Finish), or until Stop; returns what was seen. */
+/** The wonders of the landscape shown now that are not in the album yet. */
+async function missingWonders(page: Page): Promise<string[]> {
+  const l = (await page.getByTestId("landscape").getAttribute("data-landscape")) as "meadow" | "coast" | "summit" | null;
+  if (!l) return [];
+  const done = ((await page.getByTestId("album").getAttribute("data-wonders")) ?? "").split(" ").filter(Boolean);
+  return wondersOf(l)
+    .map((w) => w.id)
+    .filter((id) => !done.includes(id));
+}
+
+/**
+ * Frames a subject and presses Snap (mouse: the viewpoint button, a click in the sky, the Snap
+ * button; keyboard: Tab to the viewpoint, the arrow keys, Enter, then S). Returns whether a photo
+ * was taken (the Snap button glowed and the shot counter went up).
+ */
+export async function photograph(page: Page, subjectId: string, input: "mouse" | "keyboard" = "mouse"): Promise<boolean> {
+  const subject = WONDERS.find((w) => w.id === subjectId);
+  if (!subject) throw new Error(`unknown subject ${subjectId}`);
+  const aim = aimFor(subject)!;
+  const sky = page.getByTestId("sky");
+  // between landscapes the sky ignores clicks: wait until the next landscape is there
+  await expect(page.getByTestId("traveling")).toHaveCount(0, { timeout: 20_000 });
+  const shots = Number(await page.getByTestId("album").getAttribute("data-shots"));
+  const vp = page.getByTestId(`viewpoint-${aim.viewpoint}`);
+  if ((await vp.getAttribute("aria-pressed")) !== "true") {
+    if (input === "keyboard") {
+      await vp.focus();
+      await page.keyboard.press("Enter");
+    } else await vp.click();
+  }
+  if (input === "keyboard") {
+    const k = keyboardAim(subject)!;
+    await sky.focus();
+    // the marker shows once an arrow is pressed; read where it is, then walk it to the aim
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowDown");
+    const [mx, my] = ((await sky.getAttribute("data-marker")) ?? "0.5,0.45").split(",").map(Number) as [number, number];
+    const right = Math.round((k.kite.x - mx) / KEY_STEP);
+    const down = Math.round((k.kite.y - my) / KEY_STEP);
+    for (let i = 0; i < Math.abs(right); i++) await page.keyboard.press(right > 0 ? "ArrowRight" : "ArrowLeft");
+    for (let i = 0; i < Math.abs(down); i++) await page.keyboard.press(down > 0 ? "ArrowDown" : "ArrowUp");
+    await page.keyboard.press("Enter");
+  } else {
+    const box = (await sky.boundingBox())!;
+    await page.mouse.click(box.x + box.width * aim.kite.x, box.y + box.height * aim.kite.y);
+  }
+  // wait for the glide and the pan to end: Snap glows when this subject is in the frame (the last
+  // one photographed can still be in it as the kite sets off)
+  const ready = await page
+    .getByTestId("snap")
+    .and(page.locator(`[data-subject="${subjectId}"]`))
+    .waitFor({ timeout: 8_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!ready) return false;
+  if (input === "keyboard") await page.keyboard.press("s");
+  else await page.getByTestId("snap").click();
+  return Number(await page.getByTestId("album").getAttribute("data-shots")) > shots;
+}
+
+/** Plays from the meadow to grandma's postcard (Finish), or until Stop; returns what was seen. */
 export async function playTrip(
   page: Page,
   p: Policy = {},
-): Promise<{ landscapes: string[]; journalPages: string | null; stopped?: boolean }> {
+): Promise<{ landscapes: string[]; postcard: string | null; stopped?: boolean }> {
+  const photos = p.photos ?? "late";
   const landscapes: string[] = [];
   const sky = page.getByTestId("sky");
   const until = Date.now() + (p.timeoutMs ?? 40 * 60_000);
@@ -93,10 +165,24 @@ export async function playTrip(
       } else await tryClick(page, "checkin-skip");
       continue;
     }
-    if (await page.getByTestId("journal-end").isVisible()) {
-      const pages = await page.getByTestId("journal-pages").getAttribute("data-pages");
+    if (await page.getByTestId("postcard-screen").isVisible()) {
+      const text = await page.getByTestId("postcard").innerText();
+      // one line per paragraph, however the browser spaces them
+      const lines = text
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .join("\n");
       await page.getByTestId("finish").click();
-      return { landscapes, journalPages: pages };
+      return { landscapes, postcard: lines };
+    }
+    const timeUp = (await page.getByTestId("overtime").isVisible()) || (await page.getByTestId("travel").isVisible());
+    if ((await page.getByTestId("sky").isVisible()) && (photos === "immediately" || (photos === "late" && timeUp))) {
+      const missing = await missingWonders(page);
+      if (missing.length > 0) {
+        await photograph(page, missing[0]!, p.input === "keyboard" ? "keyboard" : "mouse");
+        continue;
+      }
     }
     if (await page.getByTestId("travel-on").isVisible()) {
       await tryClick(page, "travel-on");
@@ -111,7 +197,7 @@ export async function playTrip(
     if (step === p.stopAtStep) {
       await page.getByTestId("pause").click();
       await page.getByTestId("stop").click();
-      return { landscapes, journalPages: null, stopped: true };
+      return { landscapes, postcard: null, stopped: true };
     }
     if (step === p.pauseOnce?.atStep) {
       await page.getByTestId("pause").click();
@@ -132,7 +218,7 @@ export async function playTrip(
     }
     const check = p.checks === "constantly" || (p.checks === "sometimes" && step % 7 === 0);
     if (check && (await tryClick(page, "weather-vane"))) await tryClick(page, "weather-close");
-    if (p.pictures && step % 11 === 0) await tryClick(page, "picture");
+    if (p.album && step % 11 === 3 && (await tryClick(page, "album"))) await tryClick(page, "album-close");
     if (step % 13 === 5) await tryClick(page, `viewpoint-${step % 3}`);
     await page.waitForTimeout(p.pace ?? 200);
   }

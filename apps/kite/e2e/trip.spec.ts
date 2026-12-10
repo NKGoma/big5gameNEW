@@ -4,23 +4,21 @@ import { expectCleanLog, ofType, openKite, playTrip, startTrip, waitForServerEve
 
 test.describe.configure({ timeout: 240_000 });
 
-/** What must be the same for every player: the journal and the ending (guardrail 4), the schedule's order. */
+/** What must be the same for every player: the postcard and the ending (guardrail 4), the schedule's order. */
 function structure(events: AnyGameEvent[]) {
   return {
     landscapes: ofType(events, "landscape_enter").map((e) => e.payload.landscape),
     windows: ofType(events, "window_mark").map((e) => `${e.payload.eventId} ${e.payload.window} ${e.payload.edge}`),
-    journal: ofType(events, "journal_view")
-      .filter((e) => e.payload.where === "end")
-      .map((e) => e.payload.pages),
+    postcard: ofType(events, "postcard_shown").length,
     end: ofType(events, "session_end").map((e) => e.payload.reason),
   };
 }
 
 for (const [version, sequence, policy] of [
-  ["A", "S1", { input: "mouse", checks: "sometimes", pictures: true }],
-  ["A", "S2", { input: "keyboard", checks: "never" }],
-  ["B", "S1", { input: "keyboard", checks: "sometimes", checkin: "answer" }],
-  ["B", "S2", { input: "mouse", checks: "never", checkin: "skip", pictures: true }],
+  ["A", "S1", { input: "mouse", checks: "sometimes", photos: "immediately", album: true }],
+  ["A", "S2", { input: "keyboard", checks: "never", photos: "late" }],
+  ["B", "S1", { input: "keyboard", checks: "sometimes", checkin: "answer", photos: "immediately" }],
+  ["B", "S2", { input: "mouse", checks: "never", checkin: "skip", photos: "late", album: true }],
 ] as const) {
   test(`a whole session: version ${version}, ${sequence}, ${policy.input}`, async ({ page }, testInfo) => {
     const { study } = await openKite(page, testInfo, { version, sequence });
@@ -33,7 +31,10 @@ for (const [version, sequence, policy] of [
       await page.getByTestId("checkin-skip").click();
     }
     await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
-    expect(seen).toEqual({ landscapes: ["meadow", "coast", "summit"], journalPages: "3" });
+    expect(seen).toEqual({
+      landscapes: ["meadow", "coast", "summit"],
+      postcard: "A postcard\nThank you for the pictures. The island looks just like I remember.",
+    });
 
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");
     expectCleanLog(events);
@@ -52,8 +53,39 @@ for (const [version, sequence, policy] of [
     if (policy.input === "mouse") expect(ofType(events, "pointer_hint")[0]!.payload).toEqual({ pointerType: "mouse" });
     expect(ofType(events, "kite_design")).toHaveLength(1);
     expect(ofType(events, "perf_sample").length).toBeGreaterThan(0);
+    // all six wonders in the album; every photo logged with its window, the Snap press as its own movement type
+    const snaps = ofType(events, "photo_snap");
+    expect(new Set(snaps.filter((e) => e.payload.subjectType === "wonder").map((e) => e.payload.subjectId)).size).toBe(6);
+    expect(snaps.every((e) => e.payload.movementType === "snap")).toBe(true);
+    expect(ofType(events, "postcard_shown")).toHaveLength(1);
+    if (policy.album) expect(ofType(events, "album_open").length).toBe(ofType(events, "album_close").length);
   });
 }
+
+test("a bot that snaps at once and one that waits until the end reach the same postcard", async ({ browser }, testInfo) => {
+  test.setTimeout(360_000);
+  const run = async (photos: "immediately" | "late") => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    const { study } = await openKite(page, testInfo, { version: "A", sequence: "S1" });
+    await startTrip(page);
+    const seen = await playTrip(page, { photos, checks: "never" });
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    await ctx.close();
+    return { seen, events };
+  };
+  const early = await run("immediately");
+  const late = await run("late");
+  expect(early.seen).toEqual(late.seen);
+  expect(structure(early.events)).toEqual(structure(late.events));
+  // the early bot photographs in the first window of each landscape, the late one after the last
+  const firstWindow = (events: AnyGameEvent[]) =>
+    ofType(events, "photo_snap")
+      .filter((e) => e.payload.subjectType === "wonder")
+      .map((e) => e.payload.windowContext);
+  expect(firstWindow(early.events).length).toBeGreaterThanOrEqual(6);
+  expect(firstWindow(late.events).length).toBeGreaterThanOrEqual(6);
+});
 
 test("a player who checks constantly and one who never checks get the same session structure", async ({ browser }, testInfo) => {
   test.setTimeout(360_000);

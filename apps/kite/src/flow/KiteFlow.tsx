@@ -1,4 +1,4 @@
-import { DEFAULT_KITE, LANDSCAPES, type KiteDesign, type Landscape } from "@little-worlds/schema";
+import { DEFAULT_KITE, type KiteDesign, type Landscape } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { CursorSampler, OpportunityTracker, trackPointer } from "@little-worlds/measurement";
 import { useCallback, useRef, useState } from "react";
@@ -8,12 +8,12 @@ import { useKite } from "../config/AppContext.tsx";
 import { COPY } from "../copy.ts";
 import { sequence } from "../data.ts";
 import { KiteDesigner } from "../design/KiteDesigner.tsx";
-import type { Picture } from "../flight/flight.ts";
-import { JournalPages } from "../journal/Journal.tsx";
+import type { Photo } from "../camera/album.ts";
+import { AlbumPages } from "../camera/AlbumView.tsx";
 import { LandscapeView } from "../trip/LandscapeView.tsx";
 import { createTrip, type Trip } from "../trip/trip.ts";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
-import { startAmbient, stopAmbient, windResting } from "../ui/audio.ts";
+import { shutter, startAmbient, stopAmbient, windResting } from "../ui/audio.ts";
 import { PauseButton, PauseMenu } from "./Pause.tsx";
 
 type Step =
@@ -23,7 +23,7 @@ type Step =
   | { kind: "design"; since: number }
   | { kind: "checkin-start"; design: KiteDesign; shownAt: number }
   | { kind: "trip"; design: KiteDesign; trip: Trip }
-  | { kind: "journal"; design: KiteDesign; pictures: Picture[] }
+  | { kind: "postcard"; photos: Record<string, Photo> }
   | { kind: "checkin-end"; shownAt: number }
   | { kind: "end" };
 
@@ -32,8 +32,9 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Consent (with the optional cursor checkbox) → Intro (one line) → Kite design → [B: check-in] →
- * Meadow → Coast → Summit → Journal → [B: final check-in] → Thank you (wind traveller PRD §4). The
+ * Consent (with the optional cursor checkbox) → Intro (one line: grandma's six wonders) → Kite
+ * design → [B: check-in] → Meadow → Coast → Summit → the album is sent, grandma's postcard (photo
+ * journey spec §2) → [B: final check-in] → Thank you (wind traveller PRD §4). The
  * Pause button is on every screen after consent; Stop in its menu ends the session normally
  * (`session_end { reason: "stopped" }`, base payment unchanged). Logged in handlers only.
  */
@@ -104,11 +105,12 @@ export function KiteFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       sequence: sequence(session.sequence),
       enterPhase: (phase: Landscape) => session.enterPhase(phase),
       onWindResting: windResting,
-      onDone: (pictures) => {
+      onPhoto: shutter,
+      onDone: (album) => {
         sampler.current?.stop();
-        session.enterPhase("journal");
-        session.logger.log("journal_view", { pages: LANDSCAPES.length, pictures: pictures.length, where: "end" });
-        setStep({ kind: "journal", design, pictures });
+        session.enterPhase("postcard");
+        session.logger.log("postcard_shown", {});
+        setStep({ kind: "postcard", photos: album.store.getState().photos });
       },
     });
     if (cursorConsent.current) {
@@ -244,13 +246,20 @@ export function KiteFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           {pauseLayer}
         </>
       );
-    case "journal":
+    case "postcard":
       return (
         <>
-          <main className="screen kite-journal" data-testid="journal-end">
-            <div className="card journal-card">
-              <h1>{COPY.journalTitle}</h1>
-              <JournalPages pages={[...LANDSCAPES]} pictures={step.pictures} design={step.design} />
+          <main className="screen kite-postcard" data-testid="postcard-screen">
+            <div className="card postcard-card">
+              <p className="album-sent">{COPY.albumSent}</p>
+              <details className="album-sent-pages">
+                <summary>{COPY.albumTitle}</summary>
+                <AlbumPages upTo={null} photos={step.photos} />
+              </details>
+              <section className="postcard" data-testid="postcard" aria-labelledby="postcard-title">
+                <h1 id="postcard-title">{COPY.postcardTitle}</h1>
+                <p className="postcard-text">{COPY.postcard}</p>
+              </section>
               <button
                 type="button"
                 className="btn btn--primary btn--large"

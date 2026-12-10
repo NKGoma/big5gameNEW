@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { WCAG, expectCleanLog, ofType, openKite, startTrip, waitForServerEvent } from "./helpers.ts";
+import { WCAG, expectCleanLog, ofType, openKite, photograph, startTrip, waitForServerEvent } from "./helpers.ts";
 
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
 
@@ -46,14 +46,20 @@ const phases: [string, (page: Page) => Promise<void>][] = [
     },
   ],
   [
-    "journal",
+    "postcard",
     async (page) => {
       await startTrip(page);
-      for (let k = 0; k < 3; k++) {
+      for (const pair of [
+        ["windmill", "ponies"],
+        ["lighthouse", "seal_rocks"],
+        ["stone_arch", "mountain_lake"],
+      ]) {
+        await expect(page.getByTestId("sky")).toBeVisible();
+        for (const id of pair) expect(await photograph(page, id)).toBe(true);
         await page.getByTestId("debug-skip").click();
         await page.getByTestId("travel-on").click();
       }
-      await expect(page.getByTestId("journal-end")).toBeVisible();
+      await expect(page.getByTestId("postcard-screen")).toBeVisible();
     },
   ],
 ];
@@ -105,6 +111,38 @@ test("the sky, the weather card and the pause menu pass axe", async ({ page }, t
   await page.getByTestId("pause").click();
   await expect(page.getByTestId("pause-menu")).toBeVisible();
   await axe(page);
+});
+
+test("the viewfinder, Snap, the polaroid and the album pass axe; S snaps; the album logs open and close", async ({
+  page,
+}, testInfo) => {
+  const { study } = await openKite(page, testInfo, { version: "A", speed: 1 });
+  await startTrip(page);
+  await expect(page.getByTestId("sky")).toBeVisible();
+  // nothing in the frame at the start: Snap is there and does nothing (the press is still logged)
+  await expect(page.getByTestId("snap")).toHaveAttribute("data-ready", "false");
+  await page.getByTestId("snap").click();
+  await expect(page.getByTestId("polaroid")).toHaveCount(0);
+  expect(await photograph(page, "windmill", "keyboard")).toBe(true);
+  await expect(page.getByTestId("polaroid")).toBeVisible();
+  await expect(page.getByTestId("snap-status")).toHaveText("A photo of the old windmill is in the album.");
+  await expect(page.getByTestId("album")).toHaveText(/Wonders 1\/6/);
+  await axe(page);
+  await page.getByTestId("album").click();
+  await expect(page.getByTestId("album-dialog")).toBeVisible();
+  await expect(page.getByTestId("slot-windmill")).toHaveAttribute("data-filled", "true");
+  await expect(page.getByTestId("slot-ponies")).toHaveAttribute("data-filled", "false");
+  await axe(page);
+  await page.keyboard.press("s"); // S does nothing while the album is open
+  await page.getByTestId("album-close").click();
+  const events = await waitForServerEvent(study, (e) => e.type === "album_close");
+  const snaps = ofType(events, "photo_snap").map((e) => [e.payload.subjectType, e.payload.subjectId, e.payload.isRetake]);
+  expect(snaps).toEqual([
+    ["none", "none", false],
+    ["wonder", "windmill", false],
+  ]);
+  expect(ofType(events, "album_open").map((e) => e.payload.wondersDone)).toEqual([1]);
+  expect(ofType(events, "album_close")[0]!.payload.wondersDone).toBe(1);
 });
 
 test("design and check-in screens pass axe; the kite design is logged once", async ({ page }, testInfo) => {

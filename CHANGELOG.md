@@ -1,5 +1,30 @@
 # Changelog
 
+## Wind Traveller: Photo Journey R-K1 — the camera, the album, the postcard
+
+- Story intro: "Your grandmother flew kites on this island as a girl. She'd love photos of its six
+  wonders." (TO VERIFY).
+- The kite carries a camera: a viewfinder beneath the kite (drawn in the scene; it glows while a
+  subject is at least 60% in frame) and a Snap button that is always there, in the same place, and
+  does nothing when nothing is in frame. S works as Snap. Every photo gets the same feedback: a
+  soft shutter click, a polaroid that develops and flies into the album, a polite live-region line.
+- The album for grandma replaces the travel journal: per landscape two wonder slots and three bonus
+  slots; "Wonders n/6" on the album button; retakes keep the latest photo. The six wonders are
+  drawn at the camera's exact boxes (the old windmill and the wild ponies, the lighthouse and the
+  seal rocks, the stone arch and the mountain lake).
+- The ending: the album is sent, and grandma's postcard reads "Thank you for the pictures. The
+  island looks just like I remember." for everyone.
+- Events (`packages/schema`): `photo_snap {subjectId, subjectType, landscape, inFramePct, isRetake,
+windowContext, covered, movementType: "snap"}`, `album_open` / `album_close`, `postcard_shown`;
+  phase `postcard` replaces `journal`; `picture_capture` and `journal_view` are gone (the analysis
+  still reads them in old logs).
+- Copy: "quick" and "before it's too late" are banned words; the check-in title is now "One
+  question".
+- Tests: Snap only at ≥ 60% in frame, identical feedback in every window, retakes, a covered subject,
+  album open/close, keyboard framing of every wonder (unit); e2e: whole sessions per version and
+  sequence (mouse and keyboard, photos at once or late), a snap-at-once and a waiting bot reach the
+  same postcard, axe on the viewfinder, Snap, the polaroid and the album.
+
 ## Lantern Night R-F5 — analysis and docs
 
 - `compute_metrics.py --module festival`: one row per participant for one Lantern Night session

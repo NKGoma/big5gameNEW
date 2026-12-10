@@ -37,6 +37,8 @@ export interface WeatherState {
   glow: { until: number } | null;
   /** The kite hangs (string tangled or wind paused). */
   interruption: { eventId: string; announced: boolean; since: number; until: number } | null;
+  /** The analysis window the landscape is in now (photo snaps log it as `windowContext`). */
+  window: { eventId: string; window: "baseline" | "cue" | "interruption" | "recovery" } | null;
   /** Every window of this landscape has ended. */
   done: boolean;
 }
@@ -75,6 +77,7 @@ export function createWeather(deps: WeatherDeps) {
     cue: null,
     glow: null,
     interruption: null,
+    window: null,
     done: events.length === 0,
   }));
   const set = (p: Partial<WeatherState>) => store.setState(p);
@@ -94,8 +97,14 @@ export function createWeather(deps: WeatherDeps) {
     inputTimer = null;
   };
 
-  const mark = (eventId: string, window: "baseline" | "cue" | "interruption" | "recovery", edge: "start" | "end") =>
+  const mark = (eventId: string, window: "baseline" | "cue" | "interruption" | "recovery", edge: "start" | "end") => {
     logger.log("window_mark", { eventId, window, edge });
+    if (edge === "start") set({ window: { eventId, window } });
+    else {
+      const w = store.getState().window;
+      if (w && w.eventId === eventId && w.window === window) set({ window: null });
+    }
+  };
 
   const caption = (textId: string | null) => {
     if (textId) set({ caption: { textId, until: clock.elapsed() + pres.captionMs } });

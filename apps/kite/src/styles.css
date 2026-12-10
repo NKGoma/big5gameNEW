@@ -9,12 +9,12 @@
   --glass-ink: #23303d;
 }
 
-/* ---------- intro, design, check-in, journal ---------- */
+/* ---------- intro, design, check-in, postcard ---------- */
 
 .kite-intro,
 .kite-design,
 .kite-checkin,
-.kite-journal {
+.kite-postcard {
   background:
     radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.8), transparent 60%), linear-gradient(var(--sky), var(--sky-2));
 }
@@ -348,69 +348,179 @@
   font-size: 1.4rem;
 }
 
-/* ---------- journal ---------- */
+/* ---------- the camera and the album (photo journey spec §2–3) ---------- */
 
-.journal-card {
-  max-width: 860px;
-  display: grid;
-  gap: 16px;
-  justify-items: center;
+.snap {
+  min-width: 96px;
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
-.journal-card h1 {
-  margin: 0;
-  font-family: var(--serif);
+/* it glows while a subject is in the frame; it is always there, in the same place */
+.snap--ready {
+  background: #ffe3a1;
+  box-shadow:
+    0 0 0 2px #e8b04a,
+    0 0 18px rgb(255 211 110 / 0.8);
 }
-.journal-dialog {
+.album-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.album-icon {
+  width: 18px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #a5694a 0 48%, #8a5638 48% 52%, #a5694a 52%);
+}
+
+/* the polaroid: develops, then flies to the album (the same for every photo) */
+.polaroid {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: 15;
+  width: 200px;
+  padding: 10px 10px 4px;
+  background: #fffdf8;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+  animation: polaroid 1.8s ease-in-out both;
+}
+@keyframes polaroid {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-4deg) scale(0.9);
+    filter: brightness(1.8) saturate(0.2);
+  }
+  15% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(-50%, -50%) rotate(-2deg) scale(1);
+    filter: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(50vw - 160px), calc(50vh - 60px)) rotate(6deg) scale(0.25);
+  }
+}
+
+.album-dialog {
   display: grid;
   gap: 12px;
-  justify-items: center;
+  justify-items: end;
   max-height: 70vh;
   overflow: auto;
 }
-.dialog:has(.journal-dialog) {
-  width: min(720px, 100%);
+.dialog:has(.album-dialog) {
+  width: min(760px, 100%);
 }
-.journal-pages {
+.album-pages {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 14px;
   width: 100%;
 }
-.journal-page {
+.album-page {
   padding: 12px;
   border-radius: 10px;
   background: #fbf6ec;
   box-shadow: inset 0 0 0 1px var(--paper-3);
-  text-align: center;
 }
-.journal-page h3 {
+.album-page h3 {
   margin: 0 0 8px;
   font-family: var(--serif);
 }
-.postcard {
+.album-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.photo {
+  margin: 0;
+  padding: 5px 5px 2px;
+  background: #fffdf8;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+  text-align: center;
+}
+.photo svg {
+  display: block;
   width: 100%;
   height: auto;
-  border-radius: 6px;
 }
-.postcard--small {
-  width: 72px;
-}
-.journal-pictures {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-}
-.journal-note {
-  margin: 8px 0 0;
+.photo figcaption {
+  font-size: 0.78rem;
   color: var(--ink-soft);
+  padding: 3px 0;
+}
+.photo--large figcaption {
+  font-size: 0.95rem;
+}
+.photo--empty {
+  background: transparent;
+  box-shadow: none;
+}
+.photo-frame {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border: 2px dashed #c9b89a;
+  border-radius: 3px;
+}
+.album-slot--bonus .photo--empty figcaption {
   font-style: italic;
+}
+
+/* ---------- the ending: the album is sent, grandma's postcard ---------- */
+
+.postcard-card {
+  max-width: 760px;
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.album-sent {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+}
+.album-sent-pages {
+  width: 100%;
+}
+.album-sent-pages summary {
+  cursor: pointer;
+  text-align: center;
+  font-weight: 600;
+}
+.postcard {
+  width: min(460px, 100%);
+  padding: 20px 24px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(45deg, #fff8ea 0 12px, #fdf2de 12px 24px);
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 0.15),
+    inset 0 0 0 6px #fffdf8;
+  transform: rotate(-1.2deg);
+}
+.postcard h1 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+}
+.postcard-text {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  line-height: 1.5;
 }
 
 /* ---------- check-in (version B) ---------- */
@@ -476,8 +586,12 @@
 @media (prefers-reduced-motion: reduce) {
   .caption,
   .travel,
-  .traveling {
+  .traveling,
+  .polaroid {
     animation: none;
+  }
+  .polaroid {
+    transform: translate(-50%, -50%);
   }
   .dusk {
     transition: none;

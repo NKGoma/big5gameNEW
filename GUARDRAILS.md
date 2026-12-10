@@ -241,7 +241,7 @@ the strictest ethics rules of the project: when in doubt, the milder option.**
 ### Ethics and wellbeing (PRD §12, hard)
 
 1. Every setback is minor (≤ 8 s), temporary and automatically reversed.
-2. Nothing the player created (kite, journal) is ever damaged, altered or lost.
+2. Nothing the player created (kite, album photos) is ever damaged, altered or lost. (Photo journey: a wonder hidden by mist always comes back; no photo is ever removed.)
 3. No startling effects: no sudden loud sounds, flashes, shaking or jump scares. Wind sounds rise and fall gently.
 4. No escalation: events never become more frequent or stronger in response to the player's behavior. Sequences are fixed in advance.
 5. No social evaluation, no judgments about the player, no fabricated performance feedback.
@@ -253,9 +253,16 @@ the strictest ethics rules of the project: when in doubt, the milder option.**
 
 1. NU and SU events are matched in presentation; only the meaning of the caption differs.
 2. The weather card never offers advice ("You should…"), reassurance tied to the player's behavior, or praise for calm.
-3. No counters of events, no "storm warnings", no danger language ("danger", "risk", "lose", "broken", "crash", "hurry" are banned words, in the copy scan).
-4. Journal and ending identical in structure for every player.
+3. No counters of events, no "storm warnings", no danger language ("danger", "risk", "lose", "broken", "crash", "hurry" are banned words, in the copy scan; the photo journey adds "quick" and "before it's too late").
+4. Album and ending identical in structure for every player: the same album, the same postcard, whatever was photographed, how fast or how often.
 5. Version B check-ins never appear in version A, never during an event's cue, resolution or interruption.
+
+### Photo journey (docs/photo-journey-redesign.md, from R-K1)
+
+1. Snap gives the same feedback (shutter, polaroid, flight into the album) for every photo, at every moment and in every event window; it does nothing when no subject is at least 60% in frame. There is no timer on photos.
+2. (R-K2) Every event targets a wonder of the current landscape by a fixed rule (the unphotographed one, else the nearest to the camera); NU and SU templates match within 2 words with the longest name. During an interruption a soft mist covers the target for exactly `interruptionMs` and then lifts at once.
+3. (R-K2) When the landscape's time is up, events stop; "Travel on" waits only for the landscape's two wonders, with a gentle line and no time limit.
+4. (R-K3) Ambient people and bonus subjects are stationary: the same density and loops at every moment, never synchronized with or reacting to the weather or the player. Wonders' idle animations are stationary too.
 
 ### Manual checklist (run before closing every milestone)
 
@@ -263,7 +270,8 @@ Play the whole trip at least twice, once checking the weather card constantly an
 the mouse and once with the keyboard only, in version A and version B, then tick:
 
 - [ ] Every interruption lasts 8 s of active time or less, the kite hangs gently and recovers on its own; sky clicks during it do nothing and say nothing (`trip.test.ts`; `interruptionMs` ≤ 8000 in the schema). (§12.1)
-- [ ] The kite design is never changed by anything after "Ready"; the journal gets one page per landscape whatever the player did, and pictures are only ever added. (§12.2, §13.4)
+- [ ] The kite design is never changed by anything after "Ready"; the album shows every landscape's slots whatever the player did, photos are only ever added or replaced by a retake of the same subject, and every player gets the same postcard (`album.test.ts`, e2e). (§12.2, §13.4)
+- [ ] (R-K1) Snap's feedback is the same for every photo in every window; Snap does nothing below 60% in frame; S works as Snap; the viewfinder and the album pass axe (`camera.test.ts`, `album.test.ts`, e2e `pause.spec.ts`). (photo journey §3)
 - [ ] Nothing sudden: clouds fade in over 3 s, the hanging kite droops over 0.7 s and lifts over 1.2 s, the light turns over 6 s; the wind sound dips and returns slowly; no flash, shake or loud sound. With reduced motion, nothing drifts or sways. (§12.3)
 - [ ] The schedule is the same for a player who checks constantly and one who never checks (`trip.test.ts`, e2e `trip.spec.ts`); nothing the player does changes when or how strongly the weather happens. (§12.4)
 - [ ] No text judges the player: no praise, advice or reassurance tied to behavior, no counts of events or checks (copy scan `test/guardrail-copy.test.ts`). (§12.5, §13.2, §13.3; universal 2, 3)
@@ -271,7 +279,7 @@ the mouse and once with the keyboard only, in version A and version B, then tick
 - [ ] The debrief says the weather was written in advance, the same for everyone, and that there is no individual feedback (`public/consent.json`, TO VERIFY by the ethics board). (§12.7)
 - [ ] No mental-health or trait words anywhere (copy scan). (§12.8; universal 5)
 - [ ] NU and SU cues share one presentation (size, fade, caption time, card update, 20 s resolution) and caption lengths within 2 words (`sequences.test.ts`). (§13.1)
-- [ ] The click targets (sky, viewpoints, Picture, Journal, vane, Pause) never move, hide or change size because of the weather. (PRD §9)
+- [ ] The click targets (sky, viewpoints, Snap, Album, vane, Pause) never move, hide or change size because of the weather. (PRD §9)
 - [ ] Version A shows no check-in; version B shows one at the start, one after each recovery window and one at the end, never inside a cue, resolution or interruption (`trip.test.ts`, both sequences); a check-in pauses the clock. (§13.5)
 - [ ] No skill or timing in flying: a glide's duration depends on the distance only; no steering, no crash (`flight.test.ts`). (universal 4)
 - [ ] Every weather event is logged as encountered when it begins (`opportunity_encountered`, kind `weather_event`). (universal 8)
@@ -293,3 +301,4 @@ the mouse and once with the keyboard only, in version A and version B, then tick
 | K6        | Soft wind (seeded noise, slow swells, a gentle dip while the wind rests), drifting clouds and warm light only, reduced motion stops drift and sway, Pause and Stop from every phase (e2e `pause.spec.ts`), axe clean on design, sky, weather card, pause menu and check-in. Feel playtest: after K6 the research team chose to playtest all four games together once the build is complete.                                                                                                                                                                                                                                                                                            |
 | K7        | Analysis only (no game change): per-event rows, participant summaries, quality flags (`events_incomplete`, `mostly_idle` > 30%, `cursor_declined`, `checkin_skipped`, `stopped`, `low_fps`), the cursor opt-in comparison, the model specification (`analysis/README.md`). Pausing and stopping are quality columns, never scored; decliners' cursor columns are empty (`test_kite_metrics.py`). Copy scan and sequence tests unchanged and green.                                                                                                                                                                                                                                     |
 | K8        | Research deployment: `apps/kite/deploy/` (version "randomized", counterbalanced, real time, cursor box, debrief), `check-deploy`/`build:research -- --app kite`; retest sequences R1/R2 (S1/S2 structure, new captions within the 2-word matching rule and through the copy scan, a soft mist cue of the same size and timing; reduced motion stops its drift). Dry runs: 10 bots at 4× (research settings) and 4 at research speed (2 per version): every session complete except the bot that stops early (flagged `stopped`), the same structure for every player; the early-stop bot found Pause hidden under an in-landscape check-in (§12.6), fixed with an e2e test. e2e green. |
+| R-K1      | The camera, the album, the postcard: Snap only with a subject ≥ 60% in frame, identical feedback in every window, retakes, album open/close (`album.test.ts`, `camera.test.ts`); every wonder framable by keyboard; e2e: whole sessions per version and sequence (mouse and keyboard; photos at once or late), a snap-at-once and a waiting bot reach the same postcard, axe on the viewfinder, Snap, polaroid and album; copy scan with "quick" and "before it's too late". All applicable items hold. Targeting, mist on the target and overtime come in R-K2; ambient life in R-K3.                                                                                                 |

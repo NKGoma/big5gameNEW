@@ -1,6 +1,7 @@
 /**
  * Wind Traveller copy scan (wind traveller PRD §12–13): no danger or urgency words (§13.3: "danger",
- * "risk", "lose", "broken", "crash", "hurry", plus storm warnings and countdowns), no advice, praise
+ * "risk", "lose", "broken", "crash", "hurry", plus storm warnings and countdowns; photo journey spec
+ * §5.3 adds "quick" and "before it's too late"), no advice, praise
  * for calm or judgment of the player (§12.5, §13.2), no mental-health language (§12.8), and nothing
  * that hints that personality is measured (universal guardrail 5). Every string literal,
  * template-literal text and JSX text in the app's source and the shared UI kit, and every string in
@@ -16,9 +17,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, "..");
 const repo = join(appRoot, "..", "..");
 
-/** §13.3, with their word forms; storm warnings and countdowns. */
+/** §13.3, with their word forms; storm warnings and countdowns; photo journey spec §5.3: "quick", "before it's too late". */
 export const DANGER =
-  /\b(danger\w*|risk\w*|los(e|es|ing|t)|broken|break(s|ing)?|crash\w*|hurr(y|ies|ied)|quick(ly)?!|storm\w*|warning\w*|alert\w*|emergency|seconds? left|time'?s up|countdown)\b/i;
+  /\b(danger\w*|risk\w*|los(e|es|ing|t)|broken|break(s|ing)?|crash\w*|hurr(y|ies|ied)|quick(ly|er|est)?|storm\w*|warning\w*|alert\w*|emergency|seconds? left|time'?s up|countdown|before it'?s too late|too late)\b/i;
 /** §12.5, §13.2: no advice, reassurance tied to behavior, praise or judgment. */
 export const JUDGE =
   /\b(you should|try to|well done|good job|great job|nice work|excellent|perfect|brave(ly)?|stay calm|calm down|relax|don'?t worry|no need to worry|good (player|flyer)|too (many|often)|again\?)\b/i;
@@ -56,6 +57,9 @@ describe("no danger words, no judgment, no mental-health language in anything th
       "Broken string",
       "the kite crashed",
       "Hurry!",
+      "A quick question",
+      "Be quick",
+      "Snap it before it's too late",
       "Storm warning",
       "10 seconds left",
       "You should wait",
@@ -75,6 +79,8 @@ describe("no danger words, no judgment, no mental-health language in anything th
       "Pause",
       "closer",
       "briskly",
+      "One question",
+      "Thank you for the pictures. The island looks just like I remember.",
     ])
       expect(bad(s), s).toBe(false);
   });

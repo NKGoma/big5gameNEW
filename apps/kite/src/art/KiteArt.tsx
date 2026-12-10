@@ -2,7 +2,7 @@ import type { KiteDesign } from "@little-worlds/schema";
 import { KITE_HEX } from "./colors.ts";
 import { OUTLINES, tailAnchor } from "./shapes.ts";
 
-/** The kite as SVG (designer preview, journal pages). Decorative unless a label is given. */
+/** The kite as SVG (designer preview). Decorative unless a label is given. */
 export function KiteArt({ design, size = 160, label }: { design: KiteDesign; size?: number; label?: string }) {
   const [main, accent] = design.colors.map((c) => KITE_HEX[c]) as [string, string];
   const pts = OUTLINES[design.shape].map(([x, y]) => `${x},${y}`).join(" ");

@@ -3,9 +3,12 @@ import { Application, Container, Graphics } from "pixi.js";
 import { KITE_HEX, hexNumber } from "../art/colors.ts";
 import { OUTLINES, tailAnchor } from "../art/shapes.ts";
 import type { SkyPoint } from "../flight/flight.ts";
+import { PARALLAX, frameBox, type Subject } from "../camera/camera.ts";
+import { subjectsOf } from "../camera/subjects.ts";
+import { SKY_SHARE } from "./geometry.ts";
 
 /** The sky is the upper part of the view; the ground (and the flyer) below it. */
-export const SKY_SHARE = 0.72;
+export { SKY_SHARE };
 
 export interface SceneDeps {
   design: KiteDesign;
@@ -22,6 +25,10 @@ export interface SceneDeps {
     clouds: { amount: number; size: number; visual: "clouds" | "mist" };
     /** A warm, pleasant change in the sky: 0..1. */
     glow: number;
+    /** A subject is in the viewfinder: Snap would take a photo (the frame glows; photo journey spec §3). */
+    framed: boolean;
+    /** Subjects under a soft mist (the interruption's target; photo journey spec §5.2): 0..1 each. */
+    covered: Readonly<Record<string, number>>;
   };
 }
 
@@ -40,9 +47,12 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
   const mist = new Graphics();
   const ground = new Container();
   const string = new Graphics();
+  const subjects = new Container();
+  const veil = new Graphics();
+  const finder = new Graphics();
   const kite = new Container();
   const flyer = new Graphics();
-  app.stage.addChild(sky, glow, ambient, bank, mist, ground, string, kite, flyer);
+  app.stage.addChild(sky, glow, ambient, bank, mist, ground, subjects, veil, finder, string, kite, flyer);
 
   // ambient clouds: three soft ones, always the same
   const puffs = [0.18, 0.55, 0.82].map((x, k) => {
@@ -60,6 +70,7 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
 
   let landscapeDrawn: Landscape | null = null;
   let layers: { g: Graphics; depth: number }[] = [];
+  let drawn: { s: Subject; g: Graphics }[] = [];
   let t = 0;
   let w = 0;
   let h = 0;
@@ -72,6 +83,7 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
       h = app.screen.height;
       landscapeDrawn = f.landscape;
       layers = drawGround(ground, f.landscape, w, h);
+      drawn = drawSubjects(subjects, subjectsOf(f.landscape), w, h);
       const [top, bottom] = SKY[f.landscape];
       sky.clear();
       const steps = 24;
@@ -82,7 +94,24 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
       drawFlyer(flyer, w * 0.5, h * 0.9, h);
     }
     // parallax: the ground layers shift with the viewpoint
-    for (const l of layers) l.g.x = -(f.view - 1) * w * 0.16 * l.depth;
+    for (const l of layers) l.g.x = -(f.view - 1) * w * PARALLAX * l.depth;
+    // the subjects stand on their layers and move with them (camera.ts uses the same shift)
+    veil.clear();
+    for (const d of drawn) {
+      d.g.x = -(f.view - 1) * w * PARALLAX * d.s.depth;
+      const c = f.covered[d.s.id] ?? 0;
+      if (c > 0) {
+        const bx = (d.s.x - (f.view - 1) * PARALLAX * d.s.depth) * w;
+        const pad = 0.025 * w;
+        veil
+          .roundRect(bx - pad, d.s.y * h - pad, d.s.w * w + 2 * pad, d.s.h * h + 2 * pad, pad)
+          .fill({ color: 0xf2eef6, alpha: 0.9 * c });
+      }
+    }
+    // the viewfinder beneath the kite; it glows while a subject is in frame (the same in every window)
+    const fb = frameBox(f.kite);
+    finder.clear();
+    drawFinder(finder, fb.x * w, fb.y * h, fb.w * w, fb.h * h, f.framed);
     glow.clear();
     if (f.glow > 0) glow.rect(0, 0, w, h * SKY_SHARE).fill({ color: 0xffc46b, alpha: 0.2 * f.glow });
 
@@ -133,6 +162,135 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
   };
   app.ticker.add(draw);
   return () => app.ticker.remove(draw);
+}
+
+/** The viewfinder: four corner brackets and a faint pane; warm while a subject is in frame. */
+function drawFinder(g: Graphics, x: number, y: number, fw: number, fh: number, framed: boolean) {
+  const color = framed ? 0xffd36e : 0xffffff;
+  const k = Math.min(fw, fh) * 0.18;
+  g.rect(x, y, fw, fh).fill({ color, alpha: framed ? 0.12 : 0.06 });
+  for (const [cx, cy, dx, dy] of [
+    [x, y, 1, 1],
+    [x + fw, y, -1, 1],
+    [x, y + fh, 1, -1],
+    [x + fw, y + fh, -1, -1],
+  ] as const)
+    g.moveTo(cx + dx * k, cy)
+      .lineTo(cx, cy)
+      .lineTo(cx, cy + dy * k);
+  g.stroke({ width: framed ? 3 : 2, color, alpha: framed ? 0.95 : 0.7 });
+}
+
+/** The landscape's subjects, each drawn inside its box (view units at the middle viewpoint). */
+function drawSubjects(c: Container, list: readonly Subject[], w: number, h: number): { s: Subject; g: Graphics }[] {
+  for (const ch of c.removeChildren()) ch.destroy();
+  return list.map((s) => {
+    const g = new Graphics();
+    drawSubject(g, s.id, s.x * w, s.y * h, s.w * w, s.h * h);
+    c.addChild(g);
+    return { s, g };
+  });
+}
+
+/** One subject in its box (x, y, width, height in pixels). */
+export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: number, bh: number) {
+  const cx = x + bw / 2;
+  switch (id) {
+    case "windmill": {
+      const top = y + bh * 0.42;
+      g.poly([cx - bw * 0.22, y + bh, cx - bw * 0.14, top, cx + bw * 0.14, top, cx + bw * 0.22, y + bh]).fill(0xc9a77c);
+      g.poly([cx - bw * 0.18, top, cx, top - bh * 0.08, cx + bw * 0.18, top]).fill(0x8a5f3a);
+      g.rect(cx - bw * 0.05, y + bh * 0.8, bw * 0.1, bh * 0.2).fill(0x6b4a2e);
+      const hub = { x: cx, y: top - bh * 0.02 };
+      const r = Math.min(bw * 0.5, bh * 0.4);
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 8 + (k * Math.PI) / 2;
+        const ex = hub.x + Math.cos(a) * r;
+        const ey = hub.y + Math.sin(a) * r;
+        const nx = -Math.sin(a) * r * 0.14;
+        const ny = Math.cos(a) * r * 0.14;
+        g.poly([hub.x, hub.y, ex, ey, ex + nx, ey + ny, hub.x + nx * 0.3, hub.y + ny * 0.3]).fill(0xf4efe6);
+      }
+      g.circle(hub.x, hub.y, r * 0.08).fill(0x6b4a2e);
+      return;
+    }
+    case "ponies":
+      for (const [k, px] of [0.28, 0.72].entries()) {
+        const bx = x + bw * px;
+        const by = y + bh * (0.45 + k * 0.05);
+        const color = k === 0 ? 0x8a5f3a : 0xb08a5e;
+        g.ellipse(bx, by, bw * 0.17, bh * 0.22).fill(color);
+        for (const lx of [-0.12, -0.06, 0.06, 0.12]) g.rect(bx + bw * lx, by, bw * 0.025, bh * 0.5).fill(color);
+        g.poly([
+          bx + bw * 0.12,
+          by - bh * 0.1,
+          bx + bw * 0.22,
+          by - bh * 0.45,
+          bx + bw * 0.27,
+          by - bh * 0.3,
+          bx + bw * 0.17,
+          by + bh * 0.05,
+        ]).fill(color);
+      }
+      return;
+    case "lighthouse":
+      g.poly([cx - bw * 0.36, y + bh, cx - bw * 0.24, y + bh * 0.22, cx + bw * 0.24, y + bh * 0.22, cx + bw * 0.36, y + bh]).fill(
+        0xf4efe6,
+      );
+      g.rect(cx - bw * 0.3, y + bh * 0.42, bw * 0.6, bh * 0.1).fill(0xd2614f);
+      g.rect(cx - bw * 0.33, y + bh * 0.7, bw * 0.66, bh * 0.1).fill(0xd2614f);
+      g.rect(cx - bw * 0.2, y + bh * 0.1, bw * 0.4, bh * 0.12).fill(0xffe9a8);
+      g.poly([cx - bw * 0.32, y + bh * 0.1, cx, y, cx + bw * 0.32, y + bh * 0.1]).fill(0xd2614f);
+      return;
+    case "seal_rocks":
+      g.poly([
+        x,
+        y + bh,
+        x + bw * 0.15,
+        y + bh * 0.35,
+        x + bw * 0.4,
+        y + bh * 0.2,
+        x + bw * 0.55,
+        y + bh * 0.55,
+        x + bw * 0.75,
+        y + bh * 0.3,
+        x + bw,
+        y + bh,
+      ]).fill(0x7d7468);
+      g.ellipse(x + bw * 0.3, y + bh * 0.22, bw * 0.08, bh * 0.16).fill(0x5d5a5f);
+      g.ellipse(x + bw * 0.76, y + bh * 0.3, bw * 0.07, bh * 0.15).fill(0x5d5a5f);
+      return;
+    case "stone_arch":
+      g.poly([
+        x,
+        y + bh,
+        x + bw * 0.08,
+        y + bh * 0.3,
+        cx,
+        y,
+        x + bw * 0.92,
+        y + bh * 0.3,
+        x + bw,
+        y + bh,
+        x + bw * 0.74,
+        y + bh,
+        x + bw * 0.7,
+        y + bh * 0.5,
+        cx,
+        y + bh * 0.32,
+        x + bw * 0.3,
+        y + bh * 0.5,
+        x + bw * 0.26,
+        y + bh,
+      ]).fill(0xa08a74);
+      return;
+    case "mountain_lake":
+      g.ellipse(cx, y + bh / 2, bw / 2, bh / 2).fill(0x5fa2c9);
+      g.ellipse(cx - bw * 0.1, y + bh * 0.4, bw * 0.22, bh * 0.12).fill({ color: 0xffffff, alpha: 0.35 });
+      return;
+    default:
+      g.circle(cx, y + bh / 2, Math.min(bw, bh) / 2).fill(0xf2a7c3);
+  }
 }
 
 function cloud(color: number, alpha: number): Graphics {
@@ -255,11 +413,6 @@ function drawGround(c: Container, landscape: Landscape, w: number, h: number): {
         base + h * 0.1,
       ])
       .fill(0xb9a07a);
-    cliff.rect(x0 + wide * 0.78, base - h * 0.2, w * 0.025, h * 0.12).fill(0xf4efe6);
-    cliff.rect(x0 + wide * 0.78, base - h * 0.17, w * 0.025, h * 0.02).fill(0xd2614f);
-    cliff
-      .poly([x0 + wide * 0.776, base - h * 0.2, x0 + wide * 0.7925, base - h * 0.235, x0 + wide * 0.809, base - h * 0.2])
-      .fill(0xd2614f);
     const beach = layer(1);
     beach.rect(x0, base + h * 0.1, wide, h).fill(0xe8d6a8);
     beach.rect(x0, base + h * 0.1, wide, h * 0.015).fill({ color: 0xffffff, alpha: 0.6 });

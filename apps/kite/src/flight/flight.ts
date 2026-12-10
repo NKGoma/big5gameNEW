@@ -6,21 +6,14 @@ import { createStore, type StoreApi } from "zustand/vanilla";
  * Flying the kite (wind traveller PRD §5.2–5.3). The player picks a point in the sky; the kite
  * glides there along a fixed curve whose duration depends only on the distance (no steering, no
  * skill, no crash). A glide is watched: it holds the activity tracker, so watching the kite is
- * never idle. Between viewpoints the view pans for VIEW_MOVE_MS (also watched). Pictures go into
- * the journal. Nothing here depends on the weather except that a hanging kite (an interruption)
+ * never idle. Between viewpoints the view pans for VIEW_MOVE_MS (also watched). Photos are the
+ * camera's (camera/album.ts). Nothing here depends on the weather except that a hanging kite (an interruption)
  * ignores new targets: the weather engine counts those clicks.
  */
 
-/** Sky coordinates: x 0..1 across, y 0..1 down the sky (the sky is the upper part of the view). */
-export interface SkyPoint {
-  x: number;
-  y: number;
-}
+export { KEY_STEP, SKY_MAX, SKY_MIN, START_POINT, clampSky, type SkyPoint } from "./sky.ts";
+import { START_POINT, clampSky, type SkyPoint } from "./sky.ts";
 
-/** Where a target may be: inside the sky, away from its edges. */
-export const SKY_MIN = { x: 0.06, y: 0.08 };
-export const SKY_MAX = { x: 0.94, y: 0.9 };
-export const START_POINT: SkyPoint = { x: 0.5, y: 0.45 };
 /** Moving between viewpoints: a short, calm pan. */
 export const VIEW_MOVE_MS = 1_200;
 
@@ -35,20 +28,6 @@ export function ease(t: number): number {
   return u * u * (3 - 2 * u);
 }
 
-export function clampSky(p: SkyPoint): SkyPoint {
-  return {
-    x: Math.min(SKY_MAX.x, Math.max(SKY_MIN.x, p.x)),
-    y: Math.min(SKY_MAX.y, Math.max(SKY_MIN.y, p.y)),
-  };
-}
-
-export interface Picture {
-  landscape: Landscape;
-  viewpoint: Viewpoint;
-  /** Where the kite was, to draw it on the journal page. */
-  kite: SkyPoint;
-}
-
 export interface FlightState {
   landscape: Landscape;
   viewpoint: Viewpoint;
@@ -57,9 +36,10 @@ export interface FlightState {
   glide: { from: SkyPoint; to: SkyPoint; startedAt: number; ms: number } | null;
   /** Moving to another viewpoint until this session time. */
   moving: { to: Viewpoint; until: number } | null;
-  pictures: Picture[];
   /** The kite's position now (session time). */
   position: (now: number) => SkyPoint;
+  /** The view now: the viewpoint, or between two while the view pans (0..2). */
+  viewAt: (now: number) => number;
 }
 
 export interface FlightDeps {
@@ -71,7 +51,6 @@ export interface FlightDeps {
   /** A sky click while the kite hangs: true if the weather took it (nothing happens). */
   hanging: () => boolean;
   landscape: Landscape;
-  pictures?: Picture[];
 }
 
 export type FlightStore = StoreApi<FlightState> & {
@@ -80,7 +59,6 @@ export type FlightStore = StoreApi<FlightState> & {
   /** The interruption began: the kite stops where it is. */
   hang(): void;
   moveTo(v: Viewpoint): void;
-  picture(): void;
   /** Leaving the landscape: ends any hold. */
   stop(): void;
 };
@@ -97,7 +75,11 @@ export function createFlight(deps: FlightDeps): FlightStore {
     at: START_POINT,
     glide: null,
     moving: null,
-    pictures: deps.pictures ?? [],
+    viewAt: (now) => {
+      const { viewpoint, moving } = get();
+      if (!moving) return viewpoint;
+      return viewpoint + (moving.to - viewpoint) * ease(1 - (moving.until - now) / VIEW_MOVE_MS);
+    },
     position: (now) => {
       const g = get().glide;
       if (!g) return get().at;
@@ -148,13 +130,6 @@ export function createFlight(deps: FlightDeps): FlightStore {
       endMoveHold = null;
       store.setState({ viewpoint: v, moving: null });
     }, VIEW_MOVE_MS);
-  };
-  flight.picture = () => {
-    const s = store.getState();
-    deps.logger.log("picture_capture", { landscape: s.landscape, viewpoint: s.viewpoint });
-    store.setState({
-      pictures: [...s.pictures, { landscape: s.landscape, viewpoint: s.viewpoint, kite: s.position(deps.now()) }],
-    });
   };
   flight.stop = () => {
     endGlide();

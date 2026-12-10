@@ -1,8 +1,11 @@
 import { LANDSCAPES, type KiteConfig, type KiteVersion, type Landscape, type SequenceFile } from "@little-worlds/schema";
 import { ActiveClock, type Logger, type OpportunityTracker, type TimerApi } from "@little-worlds/measurement";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { createFlight, type FlightStore, type Picture } from "../flight/flight.ts";
+import { createFlight, type FlightStore } from "../flight/flight.ts";
 import { createWeather, type Weather } from "../weather/engine.ts";
+import { createAlbum, type Album } from "../camera/album.ts";
+import { subjectsOf } from "../camera/subjects.ts";
+import type { Subject } from "../camera/camera.ts";
 
 /**
  * The journey across the island (wind traveller PRD §4): meadow → coast → summit, in this order.
@@ -40,10 +43,12 @@ export interface TripDeps {
   version: KiteVersion;
   sequence: SequenceFile;
   enterPhase: (phase: Landscape) => void;
-  /** After the summit: the journal. */
-  onDone: (pictures: Picture[]) => void;
+  /** After the summit: the album is sent to grandma. */
+  onDone: (album: Album) => void;
   /** The wind pauses / comes back (sound only). */
   onWindResting?: (resting: boolean) => void;
+  /** A photo was taken (sound only: the same shutter for every photo). */
+  onPhoto?: () => void;
 }
 
 /** The calm transition between landscapes (watched). */
@@ -56,7 +61,7 @@ export function createTrip(deps: TripDeps) {
   let unsub: (() => void) | null = null;
   let travelTimer: unknown = null;
 
-  const makeLandscape = (landscape: Landscape, pictures: Picture[]) => {
+  const makeLandscape = (landscape: Landscape) => {
     const clock = new ActiveClock({
       activeMsBetween: deps.activeMsBetween,
       now: deps.now,
@@ -88,12 +93,12 @@ export function createTrip(deps: TripDeps) {
       watch: deps.watch,
       hanging: () => weather.skyClick(),
       landscape,
-      pictures,
     });
     return { clock, weather, flight };
   };
 
-  const first = makeLandscape(LANDSCAPES[0], []);
+  const album = createAlbum({ logger, now: deps.now, timers: deps.timers });
+  const first = makeLandscape(LANDSCAPES[0]);
   const store: StoreApi<TripState> = createStore<TripState>()(() => ({
     landscape: LANDSCAPES[0],
     stage: "fly",
@@ -141,8 +146,30 @@ export function createTrip(deps: TripDeps) {
     logger.log("landscape_leave", { landscape: s.landscape });
   };
 
+  /** The subjects that cannot be photographed now (R-K2: the target under the interruption's mist). */
+  const hidden = (): Set<string> => new Set<string>();
+
   return {
     store,
+    album,
+    hidden,
+    /** Snap (button or S): a photo of the subject in the viewfinder, if any. */
+    snap(): Subject | null {
+      const s = store.getState();
+      if (s.stage !== "fly" || s.paused || s.checkin) return null;
+      const f = s.flight.getState();
+      const now = deps.now();
+      const got = album.snap({
+        landscape: s.landscape,
+        subjects: subjectsOf(s.landscape),
+        kite: f.position(now),
+        view: f.viewAt(now),
+        hidden: hidden(),
+        windowContext: s.weather.store.getState().window?.window ?? "none",
+      });
+      if (got) deps.onPhoto?.();
+      return got;
+    },
     start() {
       enter(LANDSCAPES[0]);
     },
@@ -152,11 +179,11 @@ export function createTrip(deps: TripDeps) {
       if (!s.travelReady || s.stage !== "fly") return;
       leave();
       const i = LANDSCAPES.indexOf(s.landscape);
-      const pictures = s.flight.getState().pictures;
       const next = LANDSCAPES[i + 1];
       if (!next) {
         deps.setIdleThreshold(config.idleThresholdMs);
-        deps.onDone(pictures);
+        album.stop();
+        deps.onDone(album);
         return;
       }
       const endHold = deps.watch();
@@ -164,7 +191,7 @@ export function createTrip(deps: TripDeps) {
       travelTimer = deps.timers.setTimeout(() => {
         travelTimer = null;
         endHold();
-        store.setState({ landscape: next, stage: "fly", ...makeLandscape(next, pictures) });
+        store.setState({ landscape: next, stage: "fly", ...makeLandscape(next) });
         enter(next);
       }, TRAVEL_MS);
     },
@@ -209,6 +236,7 @@ export function createTrip(deps: TripDeps) {
       s.weather.stop();
       s.flight.stop();
       s.clock.stop();
+      album.stop();
     },
   };
 }

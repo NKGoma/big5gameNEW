@@ -145,7 +145,6 @@ KITE_TYPES = frozenset(
         "landscape_leave",
         "viewpoint_move",
         "kite_target",
-        "picture_capture",
         "weather_card_open",
         "weather_card_close",
         "event_cue",
@@ -159,17 +158,24 @@ KITE_TYPES = frozenset(
         "cursor_batch",
         "cursor_consent",
         "pointer_hint",
-        "journal_view",
         "pause_open",
         "pause_close",
+        # photo journey (docs/photo-journey-redesign.md section 8)
+        "photo_snap",
+        "album_open",
+        "album_close",
+        "postcard_shown",
     }
 )
 
 # Two-day festival events (before Lantern Night, 2026-12-10): no longer logged, still read from
 # older logs.
 LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_response", "finale_offer"})
+# Wind Traveller events from before the photo journey (the travel journal and the Picture button):
+# still read, no longer in the schema
+LEGACY_KITE_TYPES = frozenset({"picture_capture", "journal_view"})
 
-KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | frozenset(
+KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | frozenset(
     {
         "session_start",
         "device_info",

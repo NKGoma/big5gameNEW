@@ -1,8 +1,10 @@
 import type { Landscape } from "@little-worlds/schema";
 import type { SkyPoint } from "../flight/flight.ts";
-import { VIEW_MOVE_MS, ease } from "../flight/flight.ts";
+import { ease } from "../flight/flight.ts";
 import type { TripState } from "./trip.ts";
 import type { CueVisual } from "../weather/engine.ts";
+import { bestInFrame } from "../camera/camera.ts";
+import { subjectsOf } from "../camera/subjects.ts";
 
 /** What the renderer draws at one moment: computed from the trip's state, never logged. */
 export interface SceneFrame {
@@ -13,6 +15,10 @@ export interface SceneFrame {
   /** The cue's change in the sky: how far in (0..1), its size, and how it looks. */
   clouds: { amount: number; size: number; visual: CueVisual };
   glow: number;
+  /** A subject is in the viewfinder (Snap would take a photo). */
+  framed: boolean;
+  /** Subjects under the interruption's mist, 0..1 (photo journey spec §5.2). */
+  covered: Record<string, number>;
 }
 
 /** Cloud bank fade-out after the resolution (landscape clock ms). */
@@ -26,7 +32,7 @@ const GLOW_RAMP_MS = 3_000;
  * Keeps the little memory the picture needs (when the cloud bank or the hang ended) and turns the
  * trip's state into a SceneFrame. All times are the landscape clock's, so pausing freezes the sky.
  */
-export function createFramer() {
+export function createFramer(hidden: () => ReadonlySet<string> = () => new Set()) {
   let lastCue: { size: number; visual: CueVisual; endedAt: number; amount: number } | null = null;
   let lastHang: { endedAt: number } | null = null;
   let seenLandscape: Landscape | null = null;
@@ -42,11 +48,7 @@ export function createFramer() {
     const t = s.clock.elapsed();
     const scale = Math.max(1, s.clock.scale);
 
-    let view: number = f.viewpoint;
-    if (f.moving) {
-      const k = ease(1 - (f.moving.until - now) / VIEW_MOVE_MS);
-      view = f.viewpoint + (f.moving.to - f.viewpoint) * k;
-    }
+    const view = f.viewAt(now);
 
     let clouds: SceneFrame["clouds"] = { amount: 0, size: 0, visual: "clouds" };
     if (w.cue) {
@@ -73,6 +75,11 @@ export function createFramer() {
     let glow = 0;
     if (w.glow && w.glow.until > t) glow = Math.min(1, (w.glow.until - t) / (GLOW_RAMP_MS * scale));
 
-    return { landscape: s.landscape, view, kite: f.position(now), hang: Math.max(0, hang), clouds, glow };
+    const kite = f.position(now);
+    const gone = hidden();
+    const covered: Record<string, number> = {};
+    for (const id of gone) covered[id] = 1;
+    const framed = bestInFrame(subjectsOf(s.landscape), kite, view, gone) !== null;
+    return { landscape: s.landscape, view, kite, hang: Math.max(0, hang), clouds, glow, framed, covered };
   };
 }

@@ -4,8 +4,11 @@ import { useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, t
 import { useStore } from "zustand";
 import { COPY } from "../copy.ts";
 import { text } from "../data.ts";
-import { START_POINT, clampSky, type SkyPoint } from "../flight/flight.ts";
-import { JournalPages, journalPagesUpTo } from "../journal/Journal.tsx";
+import { KEY_STEP, START_POINT, clampSky, type SkyPoint } from "../flight/flight.ts";
+import { AlbumButton, AlbumPages, Polaroid } from "../camera/AlbumView.tsx";
+import { wondersDone } from "../camera/album.ts";
+import { bestInFrame } from "../camera/camera.ts";
+import { WONDERS, WONDER_COUNT, subjectName, subjectsOf } from "../camera/subjects.ts";
 import { drawScene, SKY_SHARE } from "../landscape/drawScene.ts";
 import { PixiStage } from "./PixiStage.tsx";
 import { createFramer } from "./sceneFrame.ts";
@@ -13,8 +16,6 @@ import type { Trip } from "./trip.ts";
 import { WeatherVane } from "./WeatherVane.tsx";
 import { Dialog } from "@little-worlds/ui-kit";
 
-/** Arrow keys move the keyboard target marker this far (a share of the sky). */
-const KEY_STEP = 0.05;
 /** The overlay (captions, travel prompt) re-reads the clock this often. */
 const OVERLAY_TICK_MS = 250;
 
@@ -32,9 +33,9 @@ export interface LandscapeViewProps {
 }
 
 /**
- * One landscape of the island (wind traveller PRD §4–5): the sky to fly the kite in, the three
- * viewpoints, the Picture and Journal buttons, the weather vane, captions, and "Travel on" when the
- * landscape's time is up. The click-target interface stays the same before, during and after every
+ * One landscape of the island (wind traveller PRD §4–5, photo journey spec §3): the sky to fly the
+ * kite in, the three viewpoints, Snap (or S) and the album, the weather vane, captions, and
+ * "Travel on" when the landscape's time is up. The click-target interface stays the same before, during and after every
  * event (§9): nothing here moves, hides or changes size because of the weather. Logged only in
  * handlers (through the trip's stores and `log`).
  */
@@ -54,17 +55,30 @@ export function LandscapeView({
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const [marker, setMarker] = useState<SkyPoint>(START_POINT);
   const [keyboard, setKeyboard] = useState(false);
-  const [journalOpen, setJournalOpen] = useState(false);
-  const [saved, setSaved] = useState(0);
+  const albumState = useStore(trip.album.store);
   const stageRef = useRef<HTMLDivElement>(null);
   const skyRef = useRef<HTMLDivElement>(null);
-  const framer = useMemo(() => createFramer(), []);
+  const framer = useMemo(() => createFramer(() => trip.hidden()), [trip]);
   const closeCard = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const h = window.setInterval(tick, OVERLAY_TICK_MS);
     return () => window.clearInterval(h);
   }, []);
+  // S = Snap anywhere on the landscape screen (not while typing or while a dialog is open)
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "s" && e.key !== "S") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const el = e.target as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      e.preventDefault();
+      trip.snap();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [trip]);
   useEffect(() => {
     onStageElement?.(stageRef.current);
     return () => onStageElement?.(null);
@@ -117,11 +131,10 @@ export function LandscapeView({
 
   const onWheel = (e: WheelEvent<HTMLDivElement>) => onPointerHint?.({ wheelDeltaMode: e.deltaMode, pinch: e.ctrlKey });
 
-  const openJournal = () => {
-    const pages = journalPagesUpTo(s.landscape);
-    log("journal_view", { pages: pages.length, pictures: flightState.pictures.length, where: "trip" });
-    setJournalOpen(true);
-  };
+  // Snap glows when a subject is at least 60% in the viewfinder (it is always there, and simply
+  // does nothing otherwise)
+  const nowMs = now();
+  const framed = bestInFrame(subjectsOf(s.landscape), flightState.position(nowMs), flightState.viewAt(nowMs), trip.hidden());
 
   const status = resting ? COPY.kiteResting : gliding ? COPY.kiteGliding : COPY.kiteAt(flightState.at.x, flightState.at.y);
 
@@ -144,6 +157,7 @@ export function LandscapeView({
           aria-describedby="kite-status"
           data-testid="sky"
           data-resting={resting}
+          data-marker={`${marker.x},${marker.y}`}
           onPointerDown={onSkyPointer}
           onKeyDown={onSkyKey}
           onBlur={() => setKeyboard(false)}
@@ -189,26 +203,30 @@ export function LandscapeView({
         <div className="landscape-actions">
           <button
             type="button"
-            className="btn"
-            data-testid="picture"
-            onClick={() => {
-              s.flight.picture();
-              setSaved((n) => n + 1);
-            }}
+            className={`btn snap${framed ? " snap--ready" : ""}`}
+            data-testid="snap"
+            data-ready={!!framed}
+            data-subject={framed?.subject.id ?? ""}
+            aria-keyshortcuts="S"
+            onClick={() => trip.snap()}
           >
-            {COPY.picture}
+            {COPY.snap}
           </button>
-          <button type="button" className="btn" data-testid="journal" onClick={openJournal}>
-            {COPY.journal}
-          </button>
+          <AlbumButton
+            done={wondersDone(albumState.photos)}
+            total={WONDER_COUNT}
+            wonders={WONDERS.filter((w) => albumState.photos[w.id]).map((w) => w.id)}
+            shots={albumState.shots}
+            onOpen={() => trip.album.openAlbum()}
+          />
           {debug && s.stage === "fly" && !s.travelReady && (
             <button type="button" className="btn btn--quiet debug-skip" data-testid="debug-skip" onClick={() => trip.debugSkip()}>
               {COPY.debugSkip}
             </button>
           )}
         </div>
-        <p className="visually-hidden" aria-live="polite">
-          {saved > 0 ? `${COPY.pictureSaved} (${saved})` : ""}
+        <p className="visually-hidden" aria-live="polite" data-testid="snap-status">
+          {albumState.polaroid ? COPY.photoAdded(subjectName(albumState.polaroid.subjectId)) : ""}
         </p>
       </nav>
 
@@ -234,13 +252,16 @@ export function LandscapeView({
         </div>
       )}
 
-      {journalOpen && (
-        <Dialog title={COPY.journalTitle} onCancel={() => setJournalOpen(false)}>
-          <div className="journal-dialog" data-testid="journal-dialog">
-            <button type="button" className="btn btn--quiet" data-testid="journal-close" onClick={() => setJournalOpen(false)}>
-              {COPY.closeJournal}
+      {albumState.polaroid && (
+        <Polaroid subjectId={albumState.polaroid.subjectId} landscape={s.landscape} n={albumState.polaroid.n} />
+      )}
+      {albumState.album && (
+        <Dialog title={COPY.albumTitle} onCancel={() => trip.album.closeAlbum()}>
+          <div className="album-dialog" data-testid="album-dialog">
+            <button type="button" className="btn btn--quiet" data-testid="album-close" onClick={() => trip.album.closeAlbum()}>
+              {COPY.close}
             </button>
-            <JournalPages pages={journalPagesUpTo(s.landscape)} pictures={flightState.pictures} design={design} />
+            <AlbumPages upTo={s.landscape} photos={albumState.photos} />
           </div>
         </Dialog>
       )}

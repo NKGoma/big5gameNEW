@@ -1,7 +1,7 @@
 import type { KiteDesign } from "@little-worlds/schema";
 
 /**
- * Kite outlines in a 100 × 100 box centred on (0, 0), shared by the SVG (designer, journal) and the
+ * Kite outlines in a 100 × 100 box centred on (0, 0), shared by the SVG (designer) and the
  * canvas (the landscapes), so the kite looks the same everywhere.
  */
 export const OUTLINES: Record<KiteDesign["shape"], [number, number][]> = {
