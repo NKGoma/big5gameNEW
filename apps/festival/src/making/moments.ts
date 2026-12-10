@@ -2,20 +2,27 @@ import type { VillagerId } from "@little-worlds/schema";
 
 /**
  * The scheduled invitations of phase A (Lantern Night spec §2.3; PRD §5.3), by phase clock time
- * (active time). Group decisions come from `data/group-decisions.json`; the treasurer's bell is at
- * `config.makingMs`. Lines are TO VERIFY.
+ * (active time): 1:00, 4:15 and 6:30. Group decisions (2:00, 5:15, 7:30) come from
+ * `data/group-decisions.json`; the float test is at 3:15; the treasurer's bell at `config.makingMs`.
+ * Lines are TO VERIFY.
  */
 export const INVITATIONS: readonly { inviteId: number; atMs: number; villagerId: VillagerId }[] = [
-  { inviteId: 1, atMs: 90_000, villagerId: "bea" },
-  { inviteId: 2, atMs: 330_000, villagerId: "emil" },
-  { inviteId: 3, atMs: 480_000, villagerId: "gio" },
+  { inviteId: 1, atMs: 60_000, villagerId: "bea" },
+  { inviteId: 2, atMs: 255_000, villagerId: "emil" },
+  { inviteId: 3, atMs: 390_000, villagerId: "gio" },
 ];
+
+/** The float test (spec §2.3): the lantern bell rings at 3:15 of the phase clock. */
+export const FLOAT_TEST_AT_MS = 195_000;
 
 /** A moment that falls during an activity waits for its next natural pause, at most this long. */
 export const MAX_DEFER_MS = 20_000;
 
 export type Moment =
-  { kind: "invitation"; inviteId: number; villagerId: VillagerId } | { kind: "decision"; decisionId: number } | { kind: "bell" };
+  | { kind: "invitation"; inviteId: number; villagerId: VillagerId }
+  | { kind: "decision"; decisionId: number }
+  | { kind: "float_test" }
+  | { kind: "bell" };
 
 export interface MomentQueueDeps {
   /** Session time. */

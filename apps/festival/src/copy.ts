@@ -31,6 +31,12 @@ export const COPY = {
   pieceGot: (name: string) => `${name} for your lantern.`,
   pieceAlready: "You already have this piece.",
   lanternHelp: "The lantern makers help you finish.",
+  /** The float test (spec §2.3): both answers take the same time and give the same stamp. TO VERIFY. */
+  floatTestLine: "The lantern bell rings: everyone tests their lantern on the water.",
+  floatGroup: "Test it with everyone at the square",
+  floatAlone: "Test it on my own at a quiet spot",
+  floating: "Your lantern is on the water.",
+  floatStamp: "Lantern floats",
   /** The treasurer's bell ends phase A (spec §2.4); the boat sails there by itself. TO VERIFY. */
   bell: "The treasurer's bell rings. Your boat sails to the treasurer's boat.",
   endMakingDebug: "Ring the treasurer's bell (debug)",

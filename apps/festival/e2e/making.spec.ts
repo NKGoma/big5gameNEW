@@ -16,6 +16,7 @@ const SOLO: Policy = {
   spot: "solo",
   invite: false,
   goals: ["lily_pond", "lanterns"],
+  float: "alone",
 };
 const SOCIAL: Policy = {
   accept: true,
@@ -23,6 +24,7 @@ const SOCIAL: Policy = {
   spot: "group",
   invite: true,
   goals: ["picnic"],
+  float: "group",
 };
 
 /** A whole session: phase A by the policy, then the treasurer (keep), phase C and the parade. */
@@ -67,6 +69,7 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
       ...payloads(ev, "activity_leave").map((p) => p.sceneId),
     ];
     expect(quiet).toContain("lily_pond");
+    expect(payloads(ev, "float_test_response").map((p) => p.choice)).toEqual(["alone"]);
     // pieces only from quiet spots and solo spots
     for (const p of payloads(ev, "lantern_piece")) expect(p.configuration).toBe("solo");
   }
@@ -81,6 +84,7 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
     expect(payloads(ev, "group_follow")).toHaveLength(3);
     expect(payloads(ev, "activity_spot_choose")[0]).toMatchObject({ configuration: "group", midActivity: false });
     expect(payloads(ev, "companion_join").some((j) => j.by === "villager")).toBe(true);
+    expect(payloads(ev, "float_test_response").map((p) => p.choice)).toEqual(["group"]);
   }
   for (const ev of [solo.events, social.events]) {
     // both finish with a complete lantern (made, or finished by the lantern makers at the bell)
@@ -90,7 +94,13 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
     const made = payloads(ev, "lantern_piece").filter((p) => p.isNew).length;
     expect((complete[0]!.autoCompleted as number) + Math.min(made, 4)).toBe(4);
     const kinds = new Set(payloads(ev, "opportunity_encountered").map((p) => p.kind));
-    for (const k of ["invitation", "group_decision"]) expect(kinds.has(k), k).toBe(true);
+    for (const k of ["invitation", "group_decision", "float_test"]) expect(kinds.has(k), k).toBe(true);
+    // the float test: offered once, answered once, the same stamp whatever the answer
+    expect(payloads(ev, "float_test_offer")).toHaveLength(1);
+    const floatResponse = payloads(ev, "float_test_response")[0]!;
+    expect(floatResponse.buttonOrder).toBe(payloads(ev, "float_test_offer")[0]!.buttonOrder);
+    // group decisions offer two stalls that still lack their piece, unless the fallback was needed
+    for (const o of payloads(ev, "group_decision_offer")) expect(typeof o.bothUseful).toBe("boolean");
     expect(payloads(ev, "phase_start").map((p) => p.phase)).toEqual(["customize", "making", "treasurer", "delivery", "parade"]);
     // the bell: the boat sailed itself to the treasurer's boat
     expect(payloads(ev, "making_end")).toHaveLength(1);
@@ -166,6 +176,39 @@ test("F3: a group decision, a quiet scene and the bell have no WCAG A/AA violati
   await page.getByTestId("end-making").click();
   await expect(page.getByTestId("bell")).toBeVisible();
   await axe();
+});
+
+test("R-F3: the float test by keyboard; the dialog and the floating scene have no WCAG A/AA violations", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const { study } = await openFestival(page, testInfo, { speed: SPEED, config: E2E_CONFIG, debug: true });
+  await startMaking(page);
+  const axe = async () => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+  for (let guard = 0; guard < 400 && !(await page.getByTestId("float-test").isVisible()); guard++) {
+    await page.mouse.move(5 + (guard % 7), 5);
+    if (await page.getByTestId("invitation").isVisible()) await page.getByTestId("invite-decline").click();
+    await page.waitForTimeout(300); // decisions are left to the group
+  }
+  const dialog = page.getByTestId("float-test");
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("#float-test-text")).toBeFocused();
+  await axe();
+  // Tab from the question reaches the left answer, which is the participant's counterbalanced order
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("floating")).toBeVisible();
+  await axe();
+  await expect(page.getByTestId("floating")).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByTestId("lantern-hud")).toHaveAttribute("data-floated", "true");
+  await expect(page.getByTestId("float-stamp")).toBeVisible();
+  await endMaking(page);
+  await finishEvening(page);
+  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  const offer = payloads(events, "float_test_offer")[0]!;
+  const response = payloads(events, "float_test_response")[0]!;
+  expect(response.choice).toBe(offer.buttonOrder === "social_first" ? "group" : "alone");
+  expect(payloads(events, "opportunity_encountered").some((p) => p.kind === "float_test")).toBe(true);
 });
 
 test("F2: the scene, the activity with a passer-by, and the invitation have no WCAG A/AA violations", async ({

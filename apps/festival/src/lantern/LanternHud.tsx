@@ -13,11 +13,14 @@ export function LanternHud({
   required,
   color,
   reducedMotion,
+  floated = false,
 }: {
   count: number;
   required: number;
   color: string;
   reducedMotion: boolean;
+  /** The float test is done: the same stamp whichever way it was done. */
+  floated?: boolean;
 }) {
   const [glowing, setGlowing] = useState(false);
   const shown = useRef(count);
@@ -43,11 +46,17 @@ export function LanternHud({
       data-testid="lantern-hud"
       data-pieces={count}
       data-complete={complete}
+      data-floated={floated}
       aria-label={COPY.lanternTitle}
     >
       <LanternArt count={count} required={required} color={color} />
       <p className="lantern-hud-caption" role="status">
         <span className="lantern-hud-title">{COPY.lanternTitle}</span> {caption}
+        {floated && (
+          <span className="lantern-stamp" data-testid="float-stamp">
+            {COPY.floatStamp}
+          </span>
+        )}
       </p>
     </aside>
   );

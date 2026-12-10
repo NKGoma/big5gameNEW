@@ -22,6 +22,8 @@ export interface Policy {
   invite: boolean;
   /** Docks to visit in order (each played to the end; a scene closed early is played again). */
   goals: string[];
+  /** The float test at 3:15 (default: alone). */
+  float?: "group" | "alone";
   /** Debug builds: once every goal is done, ring the treasurer's bell (debug control). */
   endWhenDone?: boolean;
 }
@@ -85,6 +87,14 @@ export async function playMaking(page: Page, policy: Policy): Promise<void> {
         goals.unshift(decided); // follow the group
       } else if (!decided && policy.suggest) await click(page, "suggest-0");
       else await page.waitForTimeout(300); // the group decides
+      continue;
+    }
+    if (await visible(page, "float-test")) {
+      await click(page, policy.float === "group" ? "float-group" : "float-alone");
+      continue;
+    }
+    if (await visible(page, "floating")) {
+      await page.waitForTimeout(300); // the lantern floats for 30 s whatever was chosen
       continue;
     }
     if (await visible(page, "disclosure")) return;

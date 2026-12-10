@@ -404,8 +404,9 @@ export const PayloadSchemas = {
   invitation_response: z.object({ inviteId: z.number().int().min(1).max(9), accepted: z.boolean(), latencyMs: Ms }).strict(),
   /**
    * Two villagers can't decide where to go next (PRD §5.3). `options`: the two attractions as shown,
-   * left to right; `pair` is the data file's order (suggestA = pair[0]). `fallback`: the player was
-   * at one of the usual pair, so the decision's fallback pair is used.
+   * left to right; `pair` is the order chosen (suggestA = pair[0]): the first two stalls of the
+   * decision's priority list that the player is not at and has no piece from (Lantern Night spec
+   * §2.3). `fallback`: fewer than two such stalls were left, so a fallback pair is used.
    */
   group_decision_offer: z
     .object({
@@ -414,6 +415,8 @@ export const PayloadSchemas = {
       pair: z.array(ActivityIdSchema).length(2),
       options: z.array(ActivityIdSchema).length(2),
       fallback: z.boolean(),
+      /** Both stalls give a piece the player lacks (Lantern Night spec §2.3); false when the fallback pair was used. */
+      bothUseful: z.boolean(),
       deferredMs: Ms,
       where: z.enum(["map", "activity"]),
     })

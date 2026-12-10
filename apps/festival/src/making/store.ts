@@ -1,4 +1,12 @@
-import type { ActivityId, ButtonOrder, Configuration, DockId, FestivalConfig, VillagerId } from "@little-worlds/schema";
+import type {
+  ActivityId,
+  ButtonOrder,
+  Configuration,
+  DockId,
+  FestivalConfig,
+  SocialOrder,
+  VillagerId,
+} from "@little-worlds/schema";
 import { TRADING_DOCK } from "../evening/menus.ts";
 import { ActiveClock, type Logger, type OpportunityTracker } from "@little-worlds/measurement";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -8,7 +16,8 @@ import { createBoatStore, type BoatStore } from "../canals/boat.ts";
 import { dist, type Point } from "../canals/graph.ts";
 import { VILLAGERS, detourArrival, villagerPlace, villagersAtDock, type Detour } from "../villagers/villagers.ts";
 import { DECIDED_MS, GROUP_DECISIONS, GROUP_STAY_MS, askersFor, decisionSwapFor, groupPickFor, pairFor } from "./decisions.ts";
-import { INVITATIONS, createMomentQueue, type Moment } from "./moments.ts";
+import { FLOAT_TEST_AT_MS, INVITATIONS, createMomentQueue, type Moment } from "./moments.ts";
+import { socialOrderFor } from "../measurement/counterbalance.ts";
 import { missingAtBell, sourceType } from "../lantern/pieces.ts";
 
 export interface MakingDeps {
@@ -26,7 +35,7 @@ export interface MakingDeps {
   opportunities: OpportunityTracker;
   config: Pick<
     FestivalConfig,
-    "makingMs" | "timeScale" | "proximityRadius" | "activityWatchMs" | "groupDecisionWaitMs" | "piecesRequired"
+    "makingMs" | "timeScale" | "proximityRadius" | "activityWatchMs" | "groupDecisionWaitMs" | "piecesRequired" | "floatTestMs"
   >;
   seed: number;
   spotOrder: readonly Configuration[];
@@ -81,6 +90,13 @@ export interface PieceNote {
   n: number;
 }
 
+/** The float test's question (spec §2.3), open until answered. */
+export interface OpenFloatTest {
+  where: Where;
+  shownAt: number;
+  order: SocialOrder;
+}
+
 export interface MakingState {
   /** Phase A clock (active ms × timeScale), refreshed 4 times a second for the view. */
   clockMs: number;
@@ -100,6 +116,12 @@ export interface MakingState {
   pieceNote: PieceNote | null;
   /** Pieces the lantern makers added at the bell (spec §2.4); 0 if the lantern was complete. */
   autoCompleted: number;
+  /** The float test's question, while open. */
+  floatTest: OpenFloatTest | null;
+  /** The lantern on the water: the same hold (`floatTestMs`) for both answers, where the boat is. */
+  floating: { with: "group" | "alone" } | null;
+  /** The float test is done: the HUD shows the "Lantern floats" stamp (the same for both answers). */
+  floated: boolean;
   /** Sky: 0 at the start of phase A, 1 at the bell (evening falls; no clock on screen). */
   daylight(): number;
   /** Named villagers moored at the scene's dock who can be invited now (solo, mid-activity). */
@@ -114,6 +136,8 @@ export interface MakingState {
   inviteNearby(id: VillagerId): void;
   goOnAlone(): void;
   respond(accepted: boolean): void;
+  /** The float test: with everyone at the square, or alone at a quiet spot (no travel either way). */
+  answerFloatTest(choice: "group" | "alone"): void;
   /** Group decision: suggest one of the two (index into `options` as shown). */
   suggest(optionIndex: 0 | 1): void;
   /** Debug only: ring the treasurer's bell now. */
@@ -140,6 +164,9 @@ export function createMaking(deps: MakingDeps) {
   // position samples: every 1 s of active time on the map, never sped up
   const sampleClock = new ActiveClock({ activeMsBetween: deps.activeMsBetween, now: deps.now, timers: deps.timers });
   const swapDecisions = decisionSwapFor(deps.seed);
+  const floatOrder = socialOrderFor(deps.seed, "float_test");
+  let floatTimer: unknown = null;
+  let floatWatch: (() => void) | null = null;
   let farewellTimer: unknown = null;
   let uiTimer: unknown = null;
   let decisionTimer: unknown = null;
@@ -161,7 +188,7 @@ export function createMaking(deps: MakingDeps) {
     midStep: () => store.getState().scene?.run?.getState().inStep() ?? false,
     blocked: () => {
       const s = store.getState();
-      return !!(s.invitation || s.decision || s.ended);
+      return !!(s.invitation || s.decision || s.floatTest || s.floating || s.ended);
     },
     show: (m, deferredMs) => showMoment(m, deferredMs),
   });
@@ -194,9 +221,14 @@ export function createMaking(deps: MakingDeps) {
     const s = store.getState();
     if (s.ended) return;
     if (m.kind === "bell") return bell(deferredMs);
+    if (m.kind === "float_test") {
+      logger.log("float_test_offer", { deferredMs, where: where(), buttonOrder: floatOrder });
+      store.setState({ floatTest: { where: where(), shownAt: deps.now(), order: floatOrder }, farewell: null });
+      return;
+    }
     if (m.kind === "decision") {
       const def = GROUP_DECISIONS.find((d) => d.decisionId === m.decisionId)!;
-      const { pair, fallback } = pairFor(def, currentAttraction());
+      const { pair, fallback, bothUseful } = pairFor(def, currentAttraction(), s.pieces);
       const villagerIds = askersFor(
         def,
         companionIds(),
@@ -209,6 +241,7 @@ export function createMaking(deps: MakingDeps) {
         pair,
         options,
         fallback,
+        bothUseful,
         deferredMs,
         where: where(),
       });
@@ -290,6 +323,10 @@ export function createMaking(deps: MakingDeps) {
     deps.timers.clearInterval(uiTimer);
     if (decisionTimer !== null) deps.timers.clearTimeout(decisionTimer); // debug end only: the queue waits otherwise
     decisionTimer = null;
+    if (floatTimer !== null) deps.timers.clearTimeout(floatTimer);
+    floatTimer = null;
+    floatWatch?.();
+    floatWatch = null;
     // no failure (spec §2.4): the lantern makers add the missing pieces
     const missing = missingAtBell(s.pieces.length, deps.config.piecesRequired);
     if (missing > 0) logger.log("lantern_complete", { pieces: deps.config.piecesRequired, autoCompleted: missing });
@@ -301,6 +338,8 @@ export function createMaking(deps: MakingDeps) {
       scene: null,
       invitation: null,
       decision: null,
+      floatTest: null,
+      floating: null,
       farewell: null,
       detours: {},
     });
@@ -379,6 +418,9 @@ export function createMaking(deps: MakingDeps) {
     pieces: [],
     pieceNote: null,
     autoCompleted: 0,
+    floatTest: null,
+    floating: null,
+    floated: false,
 
     daylight: () => Math.min(1, get().clockMs / deps.config.makingMs),
 
@@ -413,7 +455,7 @@ export function createMaking(deps: MakingDeps) {
     },
 
     openScene(dock) {
-      if (get().ended || !(isOpenActivity(dock) || isQuietDock(dock))) return;
+      if (get().ended || get().floating || !(isOpenActivity(dock) || isQuietDock(dock))) return;
       const prev = get().scene;
       if (prev?.dock === dock) return;
       set({ pieceNote: null });
@@ -507,6 +549,23 @@ export function createMaking(deps: MakingDeps) {
       queue.pause();
     },
 
+    answerFloatTest(choice) {
+      const ft = get().floatTest;
+      if (!ft) return;
+      logger.log("float_test_response", { choice, latencyMs: Math.round(deps.now() - ft.shownAt), buttonOrder: ft.order });
+      // both answers cost the same: the activity (if any) ends, the boat stays, the scene opens in place
+      get().scene?.run?.getState().abandon("float_test");
+      set({ floatTest: null, floating: { with: choice }, scene: null });
+      floatWatch = deps.watch(); // watching the lantern on the water: no input needed to stay active
+      floatTimer = deps.timers.setTimeout(() => {
+        floatTimer = null;
+        floatWatch?.();
+        floatWatch = null;
+        set({ floating: null, floated: true });
+        queue.pause();
+      }, deps.config.floatTestMs);
+    },
+
     suggest(i) {
       const d = get().decision;
       if (!d || d.destination) return;
@@ -529,6 +588,7 @@ export function createMaking(deps: MakingDeps) {
         m: { kind: "invitation", inviteId: inv.inviteId, villagerId: inv.villagerId } as Moment,
       })),
       ...GROUP_DECISIONS.map((d) => ({ atMs: d.atMs, m: { kind: "decision", decisionId: d.decisionId } as Moment })),
+      { atMs: FLOAT_TEST_AT_MS, m: { kind: "float_test" } },
       { atMs: deps.config.makingMs, m: { kind: "bell" } },
     ];
     for (const { atMs, m } of moments.sort((a, b) => a.atMs - b.atMs)) clock.at(atMs, () => queue.due(m));

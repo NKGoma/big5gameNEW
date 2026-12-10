@@ -81,7 +81,12 @@ export type OpportunityKind = z.infer<typeof OpportunityKindSchema>;
 
 const AttractionPair = z.tuple([ActivityIdSchema, ActivityIdSchema]).refine(([a, b]) => a !== b, "two different attractions");
 
-/** `apps/festival/data/group-decisions.json` (PRD §5.3; TO VERIFY with the research team). */
+/**
+ * `apps/festival/data/group-decisions.json` (PRD §5.3; Lantern Night spec §2.3; TO VERIFY with the
+ * research team). `priority`: all six attractions in the order they are offered; the two first
+ * whose piece the player lacks (never the current one) are suggested, else the first fallback
+ * pair without the current one (`bothUseful: false`).
+ */
 export const GroupDecisionsFileSchema = z
   .object({
     note: z.string(),
@@ -92,8 +97,11 @@ export const GroupDecisionsFileSchema = z
             decisionId: z.number().int().min(1).max(9),
             atMs: z.number().int().positive(),
             villagers: z.tuple([VillagerIdSchema, VillagerIdSchema]),
-            pair: AttractionPair,
-            fallbacks: z.array(AttractionPair).min(1),
+            priority: z
+              .array(ActivityIdSchema)
+              .length(6)
+              .refine((xs) => new Set(xs).size === 6, "each attraction once"),
+            fallbacks: z.array(AttractionPair).min(2),
           })
           .strict(),
       )

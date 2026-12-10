@@ -52,6 +52,7 @@ const p = (over: Partial<Policy>): Policy => ({
   spot: "solo",
   invite: false,
   goals: ATTRACTIONS,
+  float: over.accept ? "group" : "alone", // the float test follows the bot's social leaning
   ...over,
 });
 
@@ -89,10 +90,10 @@ const BOTS: BotSpec[] = [
     deliveries: "alternate",
     lookAwayMs: 25_000,
   },
-  { pid: "fdry08", making: p({ suggest: true, spot: "group" }), manifests: "middle", deliveries: "keep" },
+  { pid: "fdry08", making: p({ suggest: true, spot: "group", float: "group" }), manifests: "middle", deliveries: "keep" },
   {
     pid: "fdry09",
-    making: p({ accept: true, spot: "solo", goals: ["music", "railway", "lily_pond"] }),
+    making: p({ accept: true, spot: "solo", goals: ["music", "railway", "lily_pond"], float: "alone" }),
     manifests: "keep",
     deliveries: "most",
   },

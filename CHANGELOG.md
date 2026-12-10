@@ -1,5 +1,23 @@
 # Changelog
 
+## Lantern Night R-F3 — moments, the float test, useful decisions
+
+- Moments retimed in phase A's active time: invitations at 1:00, 4:15 and 6:30, group decisions at
+  2:00, 5:15 and 7:30, the float test at 3:15.
+- The float test: "Test it with everyone at the square" or "Test it on my own at a quiet spot", in
+  a seeded order, no third answer. Both open a 30 s scene in place (no travel) and give the same
+  "Lantern floats" stamp under the lantern. Logged as `float_test_offer` / `float_test_response`
+  and `opportunity_encountered` kind `float_test`.
+- Group decisions offer the first two stalls (by each decision's priority list) that the player is
+  not at and has no piece from; otherwise a fallback pair, logged `bothUseful: false`.
+- Focus: a moment's dialog keeps the keyboard focus when it opens just as a scene opens or an
+  activity step changes; when it closes, the focus returns to the scene (found by the solo/social
+  e2e once invitation 1 moved to 1:00).
+- Tests: moment times, one dialog at a time, the float test's equal outcomes (time, active time,
+  stamp, no travel, activity left), its counterbalanced order, `pairFor` over every state; e2e:
+  the solo session tests alone and the social one with everyone, the float test by keyboard and axe
+  on its dialog and scene. Dry-run bots answer the float test.
+
 ## Lantern Night R-F2 — the lantern goal
 
 - The lantern needs 4 pieces; 8 sources (six stalls, two quiet spots) each give their own piece

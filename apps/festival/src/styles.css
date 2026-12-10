@@ -746,3 +746,51 @@ button.spot-btn:hover {
     transition: none;
   }
 }
+
+/* ---------- the float test (Lantern Night spec §2.3) ---------- */
+.float-scene {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 7;
+  width: min(560px, 92vw);
+  padding: 14px;
+  border-radius: 16px;
+  background: rgb(255 250 242 / 0.96);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
+  text-align: center;
+}
+.float-scene-art {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.float-scene .intro-line {
+  margin: 10px 0 0;
+}
+.float-bob {
+  animation: float-bob 3s ease-in-out infinite alternate;
+}
+@keyframes float-bob {
+  from {
+    translate: 0 3px;
+  }
+  to {
+    translate: 0 -3px;
+  }
+}
+.lantern-stamp {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border: 1.5px solid #8a6a3e;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #6b4f24;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-bob {
+    animation: none;
+  }
+}

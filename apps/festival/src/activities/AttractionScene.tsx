@@ -43,10 +43,22 @@ export function AttractionScene({
   const heading = useRef<HTMLHeadingElement>(null);
   const choosing = scene.kind === "attraction" && scene.run === null;
 
+  // A moment's dialog keeps the focus while it is open (it may open just as the scene does). When
+  // it closes, focus comes back to the scene: its name while choosing a spot, else the activity
+  // (RunPanel). `pending`: the scene's name has not had the focus since it opened.
+  const momentOpen = useStore(s, (m) => !!(m.invitation || m.decision || m.floatTest));
+  const pending = useRef("");
+  const key = `${scene.dock}:${scene.choiceN}`;
   // focus starts on the scene's name: no spot is preselected, Enter chooses nothing
   useEffect(() => {
-    heading.current?.focus();
-  }, [scene.dock, scene.choiceN]);
+    if (momentOpen) {
+      pending.current = key;
+      return;
+    }
+    if (pending.current === key || choosing || !scene.run) heading.current?.focus();
+    pending.current = "";
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on opening, a new choice, or a dialog closed
+  }, [key, momentOpen]);
 
   const spotsRef = useOpportunityRef(
     opportunities,
@@ -176,9 +188,10 @@ function RunPanel({ run, making, reducedMotion }: { run: RunStore; making: Makin
   const note = useStore(making.store, (m) => (m.pieceNote && m.pieceNote.source === st.plan.activityId ? m.pieceNote : null));
   const firstControl = useRef<HTMLButtonElement>(null);
   // keep keyboard focus on the activity when a new step needs input
+  const momentOpen = useStore(making.store, (m) => !!(m.invitation || m.decision || m.floatTest));
   useEffect(() => {
-    if (step && step.kind !== "watch") firstControl.current?.focus();
-  }, [st.stepIndex, st.done, step]);
+    if (!momentOpen && step && step.kind !== "watch") firstControl.current?.focus();
+  }, [st.stepIndex, st.done, step, momentOpen]);
   return (
     <div className="activity-panel" data-testid="activity" data-step={step?.id ?? "done"} data-done={st.done}>
       <ActivityArt

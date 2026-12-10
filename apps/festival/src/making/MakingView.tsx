@@ -8,7 +8,8 @@ import { MapView } from "../map/MapView.tsx";
 import { Figure } from "../villagers/Figure.tsx";
 import { villager } from "../villagers/villagers.ts";
 import { InvitationDialog } from "./InvitationDialog.tsx";
-import { DecisionDialog } from "./MomentDialogs.tsx";
+import { DecisionDialog, FloatTestDialog } from "./MomentDialogs.tsx";
+import { FloatScene } from "../lantern/FloatScene.tsx";
 import type { Making } from "./store.ts";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
 import { LanternHud } from "../lantern/LanternHud.tsx";
@@ -50,6 +51,9 @@ export function MakingView({
   const ended = useStore(s, (st) => st.ended);
   const pieces = useStore(s, (st) => st.pieces.length + st.autoCompleted);
   const helped = useStore(s, (st) => st.autoCompleted > 0);
+  const floatTest = useStore(s, (st) => st.floatTest);
+  const floating = useStore(s, (st) => st.floating);
+  const floated = useStore(s, (st) => st.floated);
 
   return (
     <main className="festival" data-testid="making" style={{ ["--daylight" as string]: daylight }}>
@@ -58,11 +62,11 @@ export function MakingView({
         design={design}
         docks={MAP_DOCKS}
         reducedMotion={reducedMotion}
-        hideDocks={scene !== null || ended}
+        hideDocks={scene !== null || ended || floating !== null}
         others={() => s.getState().others()}
         daylight={() => s.getState().daylight()}
         onDock={(dock, source) => {
-          if (s.getState().ended) return; // the bell rang: the boat sails to the treasurer by itself
+          if (s.getState().ended || s.getState().floating) return; // the bell rang (the boat sails by itself), or the lantern floats
           const b = making.boat.getState();
           if (b.docked === dock && !b.voyage) s.getState().openScene(dock);
           else b.sailTo({ dock }, source);
@@ -75,6 +79,15 @@ export function MakingView({
             spotOrder={spotOrder}
             opportunities={opportunities}
             now={now}
+            reducedMotion={reducedMotion}
+          />
+        )}
+        {floating && (
+          <FloatScene
+            withWhom={floating.with}
+            pieces={pieces}
+            required={piecesRequired}
+            color={LANTERN_HEX[design.lanternColor]}
             reducedMotion={reducedMotion}
           />
         )}
@@ -95,8 +108,9 @@ export function MakingView({
         required={piecesRequired}
         color={LANTERN_HEX[design.lanternColor]}
         reducedMotion={reducedMotion}
+        floated={floated}
       />
-      {companions.length > 0 && !invitation && !ended && (
+      {companions.length > 0 && !invitation && !ended && !floating && (
         <div className="companions" data-testid="companions">
           {companions.map((c) => (
             <Figure key={c.villagerId} color={villager(c.villagerId).color} testId={`with-${c.villagerId}`} />
@@ -126,6 +140,13 @@ export function MakingView({
           decision={decision}
           opportunities={opportunities}
           onSuggest={(i) => s.getState().suggest(i)}
+        />
+      )}
+      {floatTest && (
+        <FloatTestDialog
+          floatTest={floatTest}
+          opportunities={opportunities}
+          onAnswer={(choice) => s.getState().answerFloatTest(choice)}
         />
       )}
       <div className="sound-corner">
