@@ -22,6 +22,11 @@
 - Docs: `analysis/README.md` (kite section), `docs/DEPLOYMENT-kite.md` (the smoke test photographs
   the six wonders and reads the postcard), the GDD's S4 row (photo journey), CLAUDE.md (status,
   layout).
+- Fixes found by the dry run: `landscape_overtime.overtimeMs` is exactly 0 when both wonders are in
+  at time-up (it could read 1 ms); the dry-run bots' one-shot pause, idle and stop now fire at the
+  first flying step at or after their step (the stopping bot had played to the end).
+- Dry-run sample data regenerated (`kite_*` in `analysis/sample_data`): 10 bots at 4×, nine reach
+  grandma's postcard, one stops early; 0 malformed events.
 
 ## Wind Traveller: Photo Journey R-K3 — a living island
 
