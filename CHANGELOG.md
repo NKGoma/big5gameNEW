@@ -1,5 +1,23 @@
 # Changelog
 
+## Wind Traveller: Photo Journey R-K3 — a living island
+
+- Other people (spec §4): 3–4 other kite flyers with their kites, two walkers and a picnic in every
+  landscape. They are a pure function of the landscape and the ticker time on fixed loops
+  (`landscape/ambient.ts`): the same figures and density at every moment, never knowing about the
+  weather, the events or the player. Kites, flyers and the picnic keep clear of the player's kite
+  and flyer at every viewpoint, and everyone stands above the button bar. Reduced motion: they
+  stand still.
+- Bonus subjects: three per landscape (a fish-shaped kite, a dog with a ball, the beehives; a red
+  sailboat, a dragon kite, a sandcastle; a box kite, the mountain goats, the mountain hut), always
+  there; photos of them fill the album's bonus slots. None takes a wonder's frame (a test checks).
+- The wonders' idle animations, each on its own loop: the windmill's sails turn, a pony grazes, the
+  lighthouse's lamp glows, the seals bob, a bird circles the arch, the lake shimmers.
+- Tests: stationarity (the same figures at every moment, every loop repeats exactly, the idle loops
+  too; the module cannot see the weather or the player), 3–5 flyers per landscape, every bonus
+  subject framable without taking a wonder's frame, clearances; e2e: a bonus photo fills a bonus
+  slot and is logged `subjectType: "bonus"`.
+
 ## Wind Traveller: Photo Journey R-K2 — wonders as the weather's targets, mist, overtime
 
 - Every weather event is about one wonder (spec §5.1): the landscape's wonder not yet photographed

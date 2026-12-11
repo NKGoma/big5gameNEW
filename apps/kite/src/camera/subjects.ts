@@ -26,9 +26,38 @@ export const WONDER_NAMES: Record<string, string> = {
   mountain_lake: "the mountain lake",
 };
 
+/**
+ * Bonus subjects (spec §4): three per landscape, always there, never appearing or leaving with the
+ * weather. Photographs of them fill the album's bonus slots (optional). Names TO VERIFY.
+ */
+export const BONUS: readonly Subject[] = [
+  { id: "fish_kite", type: "bonus", landscape: "meadow", x: 0.52, y: 0.14, w: 0.08, h: 0.05, depth: 0.05 },
+  { id: "dog", type: "bonus", landscape: "meadow", x: 0.4, y: 0.84, w: 0.07, h: 0.05, depth: 1 },
+  { id: "beehives", type: "bonus", landscape: "meadow", x: 0.92, y: 0.68, w: 0.06, h: 0.05, depth: 0.6 },
+  { id: "sailboat", type: "bonus", landscape: "coast", x: 0.46, y: 0.64, w: 0.06, h: 0.08, depth: 0.2 },
+  { id: "dragon_kite", type: "bonus", landscape: "coast", x: 0.3, y: 0.12, w: 0.09, h: 0.06, depth: 0.05 },
+  { id: "sandcastle", type: "bonus", landscape: "coast", x: 0.7, y: 0.86, w: 0.07, h: 0.05, depth: 1 },
+  { id: "box_kite", type: "bonus", landscape: "summit", x: 0.8, y: 0.14, w: 0.06, h: 0.07, depth: 0.05 },
+  { id: "goats", type: "bonus", landscape: "summit", x: 0.38, y: 0.84, w: 0.1, h: 0.05, depth: 1 },
+  { id: "hut", type: "bonus", landscape: "summit", x: 0.86, y: 0.64, w: 0.07, h: 0.08, depth: 0.55 },
+];
+
+export const BONUS_NAMES: Record<string, string> = {
+  fish_kite: "a fish-shaped kite",
+  dog: "a dog with a ball",
+  beehives: "the beehives",
+  sailboat: "a red sailboat",
+  dragon_kite: "a dragon kite",
+  sandcastle: "a sandcastle",
+  box_kite: "a box kite",
+  goats: "the mountain goats",
+  hut: "the mountain hut",
+};
+
 export const wondersOf = (l: Landscape): Subject[] => WONDERS.filter((s) => s.landscape === l);
 
-export const subjectsOf = (l: Landscape): Subject[] => wondersOf(l);
+/** Everything the camera can photograph in a landscape: its two wonders and its three bonus subjects. */
+export const subjectsOf = (l: Landscape): Subject[] => [...wondersOf(l), ...BONUS.filter((s) => s.landscape === l)];
 
 export const WONDER_COUNT = WONDERS.length;
 
@@ -36,4 +65,4 @@ export const WONDER_COUNT = WONDERS.length;
 export const BONUS_SLOTS = 3;
 
 /** A subject's name as the player reads it. */
-export const subjectName = (id: string): string => WONDER_NAMES[id] ?? id.replace(/_/g, " ");
+export const subjectName = (id: string): string => WONDER_NAMES[id] ?? BONUS_NAMES[id] ?? id.replace(/_/g, " ");

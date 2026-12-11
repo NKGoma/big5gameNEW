@@ -133,6 +133,93 @@ export function SubjectArt({ id }: { id: string }) {
           <ellipse cx="60" cy="72" rx="40" ry="8" fill="#5fa2c9" />
         </g>
       );
+    // bonus subjects (spec §4)
+    case "fish_kite":
+      return (
+        <g>
+          <ellipse cx="56" cy="44" rx="22" ry="12" fill="#f08a5d" />
+          <path d="M76 44 L92 32 L92 56 Z" fill="#f6c16b" />
+          <circle cx="44" cy="41" r="3" fill="#3b3a4a" />
+          <path d="M56 56 Q50 70 60 84" stroke="#3b3a4a" strokeWidth="1" fill="none" />
+        </g>
+      );
+    case "dragon_kite":
+      return (
+        <g>
+          <path d="M24 44 L40 26 L56 44 L40 62 Z" fill="#5bb98c" />
+          {[64, 74, 84, 94].map((x, k) => (
+            <circle key={x} cx={x} cy={44 + (k % 2 ? 6 : -6)} r="5" fill="#d2614f" />
+          ))}
+        </g>
+      );
+    case "box_kite":
+      return (
+        <g>
+          <rect x="46" y="22" width="28" height="14" fill="#6c8fd6" />
+          <rect x="46" y="50" width="28" height="14" fill="#6c8fd6" />
+          <rect x="58" y="22" width="4" height="42" fill="#3b3a4a" />
+        </g>
+      );
+    case "dog":
+      return (
+        <g fill="#c58b52">
+          <ellipse cx="54" cy="58" rx="16" ry="9" />
+          <circle cx="72" cy="48" r="8" />
+          <rect x="44" y="62" width="4" height="12" />
+          <rect x="60" y="62" width="4" height="12" />
+          <circle cx="86" cy="72" r="5" fill="#e5484d" />
+        </g>
+      );
+    case "beehives":
+      return (
+        <g>
+          {[34, 66].map((x) => (
+            <g key={x}>
+              <rect x={x} y="44" width="22" height="30" rx="5" fill="#e9c46a" />
+              <rect x={x} y="56" width="22" height="4" fill="#b98b2f" />
+            </g>
+          ))}
+        </g>
+      );
+    case "sailboat":
+      return (
+        <g>
+          <path d="M34 66 L86 66 L78 78 L42 78 Z" fill="#7a4b2a" />
+          <path d="M60 22 L60 62 L84 62 Z" fill="#e5484d" />
+          <rect x="58" y="22" width="2" height="44" fill="#3b3a4a" />
+        </g>
+      );
+    case "sandcastle":
+      return (
+        <g fill="#d9b777">
+          <rect x="38" y="52" width="44" height="24" />
+          {[38, 56, 74].map((x) => (
+            <rect key={x} x={x} y="40" width="8" height="14" />
+          ))}
+          <path d="M60 24 L60 40 L70 30 Z" fill="#e5484d" />
+        </g>
+      );
+    case "goats":
+      return (
+        <g>
+          {[44, 76].map((x, k) => (
+            <g key={x} fill={k ? "#f4efe6" : "#dcd3c3"}>
+              <ellipse cx={x} cy="58" rx="10" ry="7" />
+              <circle cx={x + 10} cy="49" r="5" />
+              <rect x={x - 6} y="62" width="2" height="12" fill="#6b6156" />
+              <rect x={x + 4} y="62" width="2" height="12" fill="#6b6156" />
+            </g>
+          ))}
+        </g>
+      );
+    case "hut":
+      return (
+        <g>
+          <rect x="40" y="48" width="40" height="28" fill="#8a5f3a" />
+          <path d="M34 50 L60 28 L86 50 Z" fill="#5d4a3a" />
+          <rect x="55" y="60" width="10" height="16" fill="#3b2d22" />
+        </g>
+      );
     default:
       return <circle cx="60" cy="50" r="14" fill="#f2a7c3" />;
   }

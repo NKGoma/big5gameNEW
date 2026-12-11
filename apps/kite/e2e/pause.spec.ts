@@ -139,12 +139,22 @@ test("the viewfinder, Snap, the polaroid and the album pass axe; S snaps; the al
   await axe(page);
   await page.keyboard.press("s"); // S does nothing while the album is open
   await page.getByTestId("album-close").click();
+  // a bonus subject (spec §4) fills a bonus slot and is not a wonder
+  await expect.poll(() => photograph(page, "fish_kite"), { timeout: 30_000 }).toBe(true);
+  await expect(page.getByTestId("album")).toHaveText(/Wonders 1\/6/);
   const events = await waitForServerEvent(study, (e) => e.type === "album_close");
-  const snaps = ofType(events, "photo_snap").map((e) => [e.payload.subjectType, e.payload.subjectId, e.payload.isRetake]);
+  const snaps = ofType(events, "photo_snap")
+    .filter((e) => e.payload.subjectType !== "bonus")
+    .map((e) => [e.payload.subjectType, e.payload.subjectId, e.payload.isRetake]);
   expect(snaps).toEqual([
     ["none", "none", false],
     ["wonder", "windmill", false],
   ]);
+  await page.getByTestId("album").click();
+  await expect(page.locator('.album-slot--bonus[data-filled="true"]')).toHaveCount(1);
+  await page.getByTestId("album-close").click();
+  const all = await waitForServerEvent(study, (e) => e.type === "photo_snap" && e.payload.subjectId === "fish_kite");
+  expect(ofType(all, "photo_snap").at(-1)!.payload).toMatchObject({ subjectType: "bonus", landscape: "meadow" });
   expect(ofType(events, "album_open").map((e) => e.payload.wondersDone)).toEqual([1]);
   expect(ofType(events, "album_close")[0]!.payload.wondersDone).toBe(1);
 });

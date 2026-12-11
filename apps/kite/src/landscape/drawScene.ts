@@ -5,6 +5,7 @@ import { OUTLINES, tailAnchor } from "../art/shapes.ts";
 import type { SkyPoint } from "../flight/flight.ts";
 import { PARALLAX, frameBox, type Subject } from "../camera/camera.ts";
 import { subjectsOf } from "../camera/subjects.ts";
+import { ambientAt, idlePhase, type Figure } from "./ambient.ts";
 import { SKY_SHARE } from "./geometry.ts";
 
 /** The sky is the upper part of the view; the ground (and the flyer) below it. */
@@ -48,6 +49,7 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
   const bank = new Container();
   const mist = new Graphics();
   const ground = new Container();
+  const people = new Graphics();
   const string = new Graphics();
   const subjects = new Container();
   const veil = new Graphics();
@@ -55,7 +57,7 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
   const finder = new Graphics();
   const kite = new Container();
   const flyer = new Graphics();
-  app.stage.addChild(sky, glow, ambient, bank, mist, ground, subjects, light, veil, finder, string, kite, flyer);
+  app.stage.addChild(sky, glow, ambient, bank, mist, ground, people, subjects, light, veil, finder, string, kite, flyer);
 
   // ambient clouds: three soft ones, always the same
   const puffs = [0.18, 0.55, 0.82].map((x, k) => {
@@ -73,7 +75,7 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
 
   let landscapeDrawn: Landscape | null = null;
   let layers: { g: Graphics; depth: number }[] = [];
-  let drawn: { s: Subject; g: Graphics }[] = [];
+  let drawn: { s: Subject; g: Graphics; phase: number }[] = [];
   let t = 0;
   let w = 0;
   let h = 0;
@@ -103,6 +105,13 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
     light.clear();
     for (const d of drawn) {
       d.g.x = -(f.view - 1) * w * PARALLAX * d.s.depth;
+      // the wonders' idle animations: redrawn on their fixed loops (ambient.ts)
+      const phase = idlePhase(d.s.id, t, deps.reducedMotion);
+      if (phase > 0 || d.phase !== phase) {
+        d.g.clear();
+        drawSubject(d.g, d.s.id, d.s.x * w, d.s.y * h, d.s.w * w, d.s.h * h, phase);
+        d.phase = phase;
+      }
       if (f.spotlight && f.spotlight.id === d.s.id) {
         const bx = (d.s.x - (f.view - 1) * PARALLAX * d.s.depth) * w;
         const pad = 0.02 * w;
@@ -119,6 +128,10 @@ export function drawScene(app: Application, deps: SceneDeps): () => void {
           .fill({ color: 0xf2eef6, alpha: 0.9 * c });
       }
     }
+    // the island's other people: the same figures on the same loops at every moment (ambient.ts)
+    people.clear();
+    for (const fig of ambientAt(f.landscape, t, deps.reducedMotion))
+      drawFigure(people, fig, w, h, (f.view - 1) * PARALLAX * fig.depth);
     // the viewfinder beneath the kite; it glows while a subject is in frame (the same in every window)
     const fb = frameBox(f.kite);
     finder.clear();
@@ -193,19 +206,25 @@ function drawFinder(g: Graphics, x: number, y: number, fw: number, fh: number, f
 }
 
 /** The landscape's subjects, each drawn inside its box (view units at the middle viewpoint). */
-function drawSubjects(c: Container, list: readonly Subject[], w: number, h: number): { s: Subject; g: Graphics }[] {
+function drawSubjects(
+  c: Container,
+  list: readonly Subject[],
+  w: number,
+  h: number,
+): { s: Subject; g: Graphics; phase: number }[] {
   for (const ch of c.removeChildren()) ch.destroy();
   return list.map((s) => {
     const g = new Graphics();
     drawSubject(g, s.id, s.x * w, s.y * h, s.w * w, s.h * h);
     c.addChild(g);
-    return { s, g };
+    return { s, g, phase: 0 };
   });
 }
 
-/** One subject in its box (x, y, width, height in pixels). */
-export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: number, bh: number) {
+/** One subject inside its box (pixels); `phase` (0..1) is a wonder's idle animation (0: at rest). */
+export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: number, bh: number, phase = 0) {
   const cx = x + bw / 2;
+  const turn = phase * 2 * Math.PI;
   switch (id) {
     case "windmill": {
       const top = y + bh * 0.42;
@@ -215,7 +234,7 @@ export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: n
       const hub = { x: cx, y: top - bh * 0.02 };
       const r = Math.min(bw * 0.5, bh * 0.4);
       for (let k = 0; k < 4; k++) {
-        const a = Math.PI / 8 + (k * Math.PI) / 2;
+        const a = Math.PI / 8 + (k * Math.PI) / 2 + turn;
         const ex = hub.x + Math.cos(a) * r;
         const ey = hub.y + Math.sin(a) * r;
         const nx = -Math.sin(a) * r * 0.14;
@@ -230,15 +249,16 @@ export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: n
         const bx = x + bw * px;
         const by = y + bh * (0.45 + k * 0.05);
         const color = k === 0 ? 0x8a5f3a : 0xb08a5e;
+        const dip = k === 1 ? Math.max(0, Math.sin(turn)) * bh * 0.35 : 0;
         g.ellipse(bx, by, bw * 0.17, bh * 0.22).fill(color);
         for (const lx of [-0.12, -0.06, 0.06, 0.12]) g.rect(bx + bw * lx, by, bw * 0.025, bh * 0.5).fill(color);
         g.poly([
           bx + bw * 0.12,
           by - bh * 0.1,
           bx + bw * 0.22,
-          by - bh * 0.45,
+          by - bh * 0.45 + dip,
           bx + bw * 0.27,
-          by - bh * 0.3,
+          by - bh * 0.3 + dip,
           bx + bw * 0.17,
           by + bh * 0.05,
         ]).fill(color);
@@ -251,6 +271,7 @@ export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: n
       g.rect(cx - bw * 0.3, y + bh * 0.42, bw * 0.6, bh * 0.1).fill(0xd2614f);
       g.rect(cx - bw * 0.33, y + bh * 0.7, bw * 0.66, bh * 0.1).fill(0xd2614f);
       g.rect(cx - bw * 0.2, y + bh * 0.1, bw * 0.4, bh * 0.12).fill(0xffe9a8);
+      if (phase > 0) g.circle(cx, y + bh * 0.16, bw * 0.5).fill({ color: 0xffe9a8, alpha: 0.18 * (0.5 + 0.5 * Math.sin(turn)) });
       g.poly([cx - bw * 0.32, y + bh * 0.1, cx, y, cx + bw * 0.32, y + bh * 0.1]).fill(0xd2614f);
       return;
     case "seal_rocks":
@@ -268,8 +289,8 @@ export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: n
         x + bw,
         y + bh,
       ]).fill(0x7d7468);
-      g.ellipse(x + bw * 0.3, y + bh * 0.22, bw * 0.08, bh * 0.16).fill(0x5d5a5f);
-      g.ellipse(x + bw * 0.76, y + bh * 0.3, bw * 0.07, bh * 0.15).fill(0x5d5a5f);
+      g.ellipse(x + bw * 0.3, y + bh * (0.22 - 0.04 * Math.sin(turn)), bw * 0.08, bh * 0.16).fill(0x5d5a5f);
+      g.ellipse(x + bw * 0.76, y + bh * (0.3 - 0.04 * Math.sin(turn + 2)), bw * 0.07, bh * 0.15).fill(0x5d5a5f);
       return;
     case "stone_arch":
       g.poly([
@@ -294,14 +315,126 @@ export function drawSubject(g: Graphics, id: string, x: number, y: number, bw: n
         x + bw * 0.26,
         y + bh,
       ]).fill(0xa08a74);
+      if (phase > 0) {
+        const bx = cx + Math.cos(turn) * bw * 0.45;
+        const by = y - bh * 0.15 + Math.sin(turn) * bh * 0.08;
+        g.moveTo(bx - bw * 0.05, by - bh * 0.03)
+          .lineTo(bx, by)
+          .lineTo(bx + bw * 0.05, by - bh * 0.03)
+          .stroke({ width: Math.max(1, bw * 0.012), color: 0x3b3a4a, alpha: 0.7 });
+      }
       return;
     case "mountain_lake":
       g.ellipse(cx, y + bh / 2, bw / 2, bh / 2).fill(0x5fa2c9);
-      g.ellipse(cx - bw * 0.1, y + bh * 0.4, bw * 0.22, bh * 0.12).fill({ color: 0xffffff, alpha: 0.35 });
+      g.ellipse(cx - bw * 0.1 + Math.sin(turn) * bw * 0.08, y + bh * 0.4, bw * 0.22, bh * 0.12).fill({
+        color: 0xffffff,
+        alpha: 0.3 + 0.08 * Math.sin(turn * 2),
+      });
+      return;
+    case "fish_kite": {
+      g.ellipse(cx, y + bh * 0.5, bw * 0.38, bh * 0.4).fill(0xf08a5d);
+      g.poly([x + bw * 0.88, y + bh * 0.5, x + bw, y + bh * 0.1, x + bw, y + bh * 0.9]).fill(0xf6c16b);
+      g.circle(x + bw * 0.28, y + bh * 0.42, bh * 0.07).fill(0x3b3a4a);
+      return;
+    }
+    case "dragon_kite": {
+      g.poly([x, y + bh * 0.5, x + bw * 0.3, y, x + bw * 0.6, y + bh * 0.5, x + bw * 0.3, y + bh]).fill(0x5bb98c);
+      for (let k = 0; k < 4; k++)
+        g.circle(x + bw * (0.66 + k * 0.09), y + bh * (0.5 + (k % 2 ? 0.15 : -0.15)), bh * 0.12).fill(0xd2614f);
+      return;
+    }
+    case "box_kite":
+      g.rect(x, y, bw, bh * 0.4).fill(0x6c8fd6);
+      g.rect(x, y + bh * 0.6, bw, bh * 0.4).fill(0x6c8fd6);
+      g.rect(x + bw * 0.45, y, bw * 0.1, bh).fill(0x3b3a4a);
+      return;
+    case "dog":
+      g.ellipse(x + bw * 0.4, y + bh * 0.5, bw * 0.28, bh * 0.25).fill(0xc58b52);
+      g.circle(x + bw * 0.72, y + bh * 0.3, bh * 0.22).fill(0xc58b52);
+      for (const lx of [0.2, 0.5]) g.rect(x + bw * lx, y + bh * 0.6, bw * 0.06, bh * 0.4).fill(0xc58b52);
+      g.circle(x + bw * 0.95, y + bh * 0.85, bh * 0.14).fill(0xe5484d);
+      return;
+    case "beehives":
+      for (const k of [0, 1]) {
+        const bx = x + bw * (0.05 + k * 0.5);
+        g.roundRect(bx, y + bh * 0.2, bw * 0.4, bh * 0.8, bh * 0.15).fill(0xe9c46a);
+        g.rect(bx, y + bh * 0.5, bw * 0.4, bh * 0.08).fill(0xb98b2f);
+      }
+      return;
+    case "sailboat":
+      g.poly([x + bw * 0.1, y + bh * 0.75, x + bw * 0.9, y + bh * 0.75, x + bw * 0.75, y + bh, x + bw * 0.25, y + bh]).fill(
+        0x7a4b2a,
+      );
+      g.poly([cx, y, cx, y + bh * 0.7, x + bw * 0.95, y + bh * 0.7]).fill(0xe5484d);
+      return;
+    case "sandcastle":
+      g.rect(x, y + bh * 0.4, bw, bh * 0.6).fill(0xd9b777);
+      for (const k of [0, 1, 2]) g.rect(x + bw * (k * 0.4), y, bw * 0.2, bh * 0.45).fill(0xd9b777);
+      g.poly([cx, y - bh * 0.5, cx, y, cx + bw * 0.2, y - bh * 0.3]).fill(0xe5484d);
+      return;
+    case "goats":
+      for (const k of [0, 1]) {
+        const gx = x + bw * (0.25 + k * 0.5);
+        g.ellipse(gx, y + bh * 0.45, bw * 0.17, bh * 0.25).fill(k ? 0xf4efe6 : 0xdcd3c3);
+        for (const lx of [-0.1, 0.1]) g.rect(gx + bw * lx, y + bh * 0.55, bw * 0.03, bh * 0.45).fill(0x6b6156);
+        g.circle(gx + bw * 0.17, y + bh * 0.2, bh * 0.16).fill(k ? 0xf4efe6 : 0xdcd3c3);
+      }
+      return;
+    case "hut":
+      g.rect(x + bw * 0.1, y + bh * 0.4, bw * 0.8, bh * 0.6).fill(0x8a5f3a);
+      g.poly([x, y + bh * 0.45, cx, y, x + bw, y + bh * 0.45]).fill(0x5d4a3a);
+      g.rect(cx - bw * 0.1, y + bh * 0.65, bw * 0.2, bh * 0.35).fill(0x3b2d22);
       return;
     default:
       g.circle(cx, y + bh / 2, Math.min(bw, bh) / 2).fill(0xf2a7c3);
   }
+}
+
+const KITE_COLORS = [0xe5484d, 0xf6c16b, 0x5bb98c, 0x6c8fd6];
+
+/** One of the island's other people (or their kite), small and in the distance; never logged. */
+function drawFigure(g: Graphics, f: Figure, w: number, h: number, shift: number) {
+  const x = (f.x - shift) * w;
+  const y = f.y * h;
+  const s = (h / 800) * (0.6 + 0.45 * f.depth);
+  switch (f.kind) {
+    case "kite": {
+      // the string from the flyer's hand, then the kite
+      const a = f.anchor!;
+      const ax = (a.x - shift) * w;
+      const ay = a.y * h;
+      g.moveTo(ax, ay)
+        .quadraticCurveTo((ax + x) / 2, Math.max(ay, y) - 0.04 * h, x, y + 10 * s)
+        .stroke({ width: 1, color: 0x3b3a4a, alpha: 0.35 });
+      g.poly([x, y - 10 * s, x + 7 * s, y, x, y + 10 * s, x - 7 * s, y]).fill(KITE_COLORS[(f.color ?? 0) % KITE_COLORS.length]!);
+      return;
+    }
+    case "flyer":
+      person(g, x, y, s, 0, 0x4f6d8f, false);
+      return;
+    case "walker":
+      person(g, x, y, s, f.phase, 0x8a6f9e, true, f.right);
+      return;
+    case "picnic":
+      g.roundRect(x - 26 * s, y - 4 * s, 52 * s, 10 * s, 3 * s).fill(0xd96c6c);
+      g.rect(x + 8 * s, y - 12 * s, 12 * s, 9 * s).fill(0xb98b52);
+      seated(g, x - 14 * s, y, s, 0x6b8f71);
+      seated(g, x + 2 * s, y, s, 0xc79a4a);
+      return;
+  }
+}
+
+function person(g: Graphics, x: number, y: number, s: number, phase: number, color: number, walking: boolean, right = true) {
+  const step = walking ? Math.sin(phase * 2 * Math.PI) * 4 * s : 0;
+  g.rect(x - 3 * s + step, y - 14 * s, 2.5 * s, 14 * s).fill(0x3e4a5c);
+  g.rect(x + 0.5 * s - step, y - 14 * s, 2.5 * s, 14 * s).fill(0x3e4a5c);
+  g.roundRect(x - 5 * s, y - 30 * s, 10 * s, 17 * s, 3 * s).fill(color);
+  g.circle(x + (right ? 1 : -1) * s, y - 35 * s, 4.5 * s).fill(0x5b4636);
+}
+
+function seated(g: Graphics, x: number, y: number, s: number, color: number) {
+  g.roundRect(x - 5 * s, y - 20 * s, 10 * s, 15 * s, 3 * s).fill(color);
+  g.circle(x, y - 25 * s, 4.5 * s).fill(0x5b4636);
 }
 
 function cloud(color: number, alpha: number): Graphics {

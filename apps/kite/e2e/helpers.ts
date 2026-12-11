@@ -4,7 +4,7 @@ import baseConfig from "../public/research.config.json" with { type: "json" };
 import * as shared from "../../../scripts/e2e/shared.ts";
 import { KEY_STEP } from "../src/flight/sky.ts";
 import { aimFor, keyboardAim } from "../src/camera/camera.ts";
-import { WONDERS, wondersOf } from "../src/camera/subjects.ts";
+import { BONUS, WONDERS, wondersOf } from "../src/camera/subjects.ts";
 
 export { expectCleanLog, ofType } from "../../../scripts/e2e/shared.ts";
 
@@ -110,7 +110,7 @@ export async function photograph(page: Page, subjectId: string, input: "mouse" |
 
 /** Brings a wonder into the viewfinder (its viewpoint, then the kite); true once Snap would take it. */
 export async function frame(page: Page, subjectId: string, input: "mouse" | "keyboard" = "mouse"): Promise<boolean> {
-  const subject = WONDERS.find((w) => w.id === subjectId);
+  const subject = [...WONDERS, ...BONUS].find((w) => w.id === subjectId);
   if (!subject) throw new Error(`unknown subject ${subjectId}`);
   const aim = aimFor(subject)!;
   const sky = page.getByTestId("sky");
@@ -180,6 +180,11 @@ export async function playTrip(
       await page.getByTestId("finish").click();
       return { landscapes, postcard: lines };
     }
+    // note the landscape first: a bot can spend a whole (sped-up) landscape photographing
+    if (await sky.isVisible()) {
+      const here = await page.getByTestId("landscape").getAttribute("data-landscape");
+      if (here && landscapes.at(-1) !== here) landscapes.push(here);
+    }
     const timeUp = (await page.getByTestId("overtime").isVisible()) || (await page.getByTestId("travel").isVisible());
     if ((await page.getByTestId("sky").isVisible()) && (photos === "immediately" || (photos === "late" && timeUp))) {
       const missing = await missingWonders(page);
@@ -196,8 +201,6 @@ export async function playTrip(
       await page.waitForTimeout(150);
       continue;
     }
-    const l = await page.getByTestId("landscape").getAttribute("data-landscape");
-    if (l && landscapes.at(-1) !== l) landscapes.push(l);
     if (step === p.stopAtStep) {
       await page.getByTestId("pause").click();
       await page.getByTestId("stop").click();
