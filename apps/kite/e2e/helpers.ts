@@ -104,7 +104,16 @@ export async function photograph(page: Page, subjectId: string, input: "mouse" |
   const shots = Number(await page.getByTestId("album").getAttribute("data-shots"));
   if (!(await frame(page, subjectId, input))) return false;
   if (input === "keyboard") await page.keyboard.press("s");
-  else await page.getByTestId("snap").click();
+  else if (
+    !(await page
+      .getByTestId("snap")
+      .click({ timeout: 5_000 })
+      .then(
+        () => true,
+        () => false,
+      ))
+  )
+    return false;
   return Number(await page.getByTestId("album").getAttribute("data-shots")) > shots;
 }
 
@@ -116,12 +125,20 @@ export async function frame(page: Page, subjectId: string, input: "mouse" | "key
   const sky = page.getByTestId("sky");
   // between landscapes the sky ignores clicks: wait until the next landscape is there
   await expect(page.getByTestId("traveling")).toHaveCount(0, { timeout: 20_000 });
+  // a version B check-in can open at any moment: give up this attempt, the caller answers it
+  if (await page.getByTestId("checkin").isVisible()) return false;
   const vp = page.getByTestId(`viewpoint-${aim.viewpoint}`);
   if ((await vp.getAttribute("aria-pressed")) !== "true") {
     if (input === "keyboard") {
       await vp.focus();
       await page.keyboard.press("Enter");
-    } else await vp.click();
+    } else if (
+      !(await vp.click({ timeout: 5_000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return false;
   }
   if (input === "keyboard") {
     const k = keyboardAim(subject)!;

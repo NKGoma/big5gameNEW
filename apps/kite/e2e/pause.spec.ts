@@ -57,7 +57,11 @@ const phases: [string, (page: Page) => Promise<void>][] = [
         await expect(page.getByTestId("sky")).toBeVisible();
         // an interruption can hide the wonder (or hold the kite) for a moment: try again, as a player would
         for (const id of pair) await expect.poll(() => photograph(page, id), { timeout: 60_000 }).toBe(true);
-        await page.getByTestId("debug-skip").click();
+        // the landscape's time may already be up (then "Travel on" is there and the skip is gone)
+        await page
+          .getByTestId("debug-skip")
+          .click({ timeout: 2_000 })
+          .catch(() => {});
         await page.getByTestId("travel-on").click();
       }
       await expect(page.getByTestId("postcard-screen")).toBeVisible();
