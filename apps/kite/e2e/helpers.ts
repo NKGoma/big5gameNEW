@@ -158,6 +158,8 @@ export async function playTrip(
 ): Promise<{ landscapes: string[]; postcard: string | null; stopped?: boolean }> {
   const photos = p.photos ?? "late";
   const landscapes: string[] = [];
+  let paused = false;
+  let idled = false;
   const sky = page.getByTestId("sky");
   const until = Date.now() + (p.timeoutMs ?? 40 * 60_000);
   for (let step = 0; Date.now() < until; step++) {
@@ -201,17 +203,23 @@ export async function playTrip(
       await page.waitForTimeout(150);
       continue;
     }
-    if (step === p.stopAtStep) {
+    // one-shot actions fire at the first flying step at or after their step (photographing,
+    // travelling and check-ins skip steps)
+    if (p.stopAtStep !== undefined && step >= p.stopAtStep) {
       await page.getByTestId("pause").click();
       await page.getByTestId("stop").click();
       return { landscapes, postcard: null, stopped: true };
     }
-    if (step === p.pauseOnce?.atStep) {
+    if (p.pauseOnce && !paused && step >= p.pauseOnce.atStep) {
+      paused = true;
       await page.getByTestId("pause").click();
       await page.waitForTimeout(p.pauseOnce.ms);
       await page.getByTestId("resume").click();
     }
-    if (step === p.idleOnce?.atStep) await page.waitForTimeout(p.idleOnce.ms);
+    if (p.idleOnce && !idled && step >= p.idleOnce.atStep) {
+      idled = true;
+      await page.waitForTimeout(p.idleOnce.ms);
+    }
     if (p.input === "keyboard") {
       await sky.focus();
       await page.keyboard.press(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][step % 4]!);

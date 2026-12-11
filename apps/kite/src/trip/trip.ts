@@ -146,16 +146,17 @@ export function createTrip(deps: TripDeps) {
   const checkTravel = (force = false) => {
     const s = store.getState();
     if (s.stage !== "fly" || s.travelReady) return;
+    const now = s.clock.elapsed(); // read once: no overtime when the wonders are in at time-up
     let timeUp = s.timeUp;
     if (!timeUp) {
-      if (!force && !(s.clock.elapsed() >= config.landscapeMs && s.weather.store.getState().done)) return;
-      timeUp = { at: s.clock.elapsed(), missing: missingHere(s.landscape) };
+      if (!force && !(now >= config.landscapeMs && s.weather.store.getState().done)) return;
+      timeUp = { at: now, missing: missingHere(s.landscape) };
       store.setState({ timeUp });
     }
     if (missingHere(s.landscape) > 0) return;
     logger.log("landscape_overtime", {
       landscape: s.landscape,
-      overtimeMs: Math.max(0, Math.round(s.clock.elapsed() - timeUp.at)),
+      overtimeMs: Math.max(0, Math.round(now - timeUp.at)),
       missing: timeUp.missing,
     });
     store.setState({ travelReady: true });
