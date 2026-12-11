@@ -1,5 +1,28 @@
 # Changelog
 
+## Wind Traveller: Photo Journey R-K4 — analysis, docs, playable build
+
+- `compute_metrics.py --module kite`, per-event rows (spec §7): `target`, `target_photographed`
+  (from the cue, or from `interruption_start` for a BI); **protective snapping**
+  (`protective_snap`, `protective_snap_latency_ms`: a photo of the still-missing target during its
+  SU or NU cue; only defined when the target was missing, so empty otherwise); **re-checking**
+  (`album_opens_recovery`, `target_retakes_recovery` in the recovery window); **snap attempts
+  during BI** (`int_snap_attempts`, `int_covered_snaps`). `int_switches` now counts album opens as
+  well as weather-card opens. Pointer movements that end on Snap (`photo_snap.movementType`
+  "snap") are left out of the kite target-choice movements. The SU−NU contrasts and the
+  interruption means include the new measures.
+- Participant rows: `photo_snap_n`, `album_open_n`, `photos_n`, `snaps_empty_n`, `retakes_n`,
+  `wonders_done`, `bonus_done`, `album_open_ms`, `overtime_ms`, `overtime_landscapes_n`,
+  `wonders_missing_at_time_up`, `postcard_shown`; `picture_capture_n` and `journal_views_trip` are
+  gone with the journal. Model covariates in the README: `overtime_ms`, `photos_n`, `retakes_n`,
+  per event `target_photographed`; `protective_snap` as a binomial GLMM on missing-target events.
+- Tests: `PhotoJourneyTest` in `analysis/test_kite_metrics.py` (target and protective snapping,
+  photographed targets giving empty cells, re-checking in recovery only, snap attempts during an
+  interruption, the participant row and contrasts, Snap presses left out of the cursor movements).
+- Docs: `analysis/README.md` (kite section), `docs/DEPLOYMENT-kite.md` (the smoke test photographs
+  the six wonders and reads the postcard), the GDD's S4 row (photo journey), CLAUDE.md (status,
+  layout).
+
 ## Wind Traveller: Photo Journey R-K3 — a living island
 
 - Other people (spec §4): 3–4 other kite flyers with their kites, two walkers and a picnic in every

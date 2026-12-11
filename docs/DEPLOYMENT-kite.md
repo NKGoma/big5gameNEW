@@ -83,14 +83,16 @@ every 5 s; events are batched about every 5 s, so 300 requests per minute per IP
 ## 4. Smoke test
 
 1. Open the link with a test pid on a desktop browser, tick the cursor box, design a kite, fly
-   through the meadow, the coast and the summit (about 18 minutes), look at the journal, Finish.
+   through the meadow, the coast and the summit photographing the two wonders of each (about 18
+   minutes; "Travel on" waits for them), read grandma's postcard, Finish.
    Note the version shown: version B has short check-ins after the design, after weather changes
    and at the end.
 2. Open it again with another pid, leave the box unticked, and Stop from the pause menu during the
    meadow: the end screen and debrief appear as after a normal end.
 3. `DATA_DIR/<studyId>/` has both sessions: `session_start` with `module: "kite"`, `version` and
-   `sequence`; `cursor_consent` true / false; `cursor_batch` only in the first; `session_end` with
-   `finish` and `stopped`.
+   `sequence`; `cursor_consent` true / false; `cursor_batch` only in the first; in the first, six
+   `photo_snap` with `subjectType: "wonder"`, three `landscape_overtime` and `postcard_shown`;
+   `session_end` with `finish` and `stopped`.
 4. Run the analysis (below) on the smoke data: two rows; the second flagged `stopped`,
    `events_incomplete` and `cursor_declined`. Remove smoke-test pids before the real analysis.
 

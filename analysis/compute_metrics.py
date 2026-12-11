@@ -1587,6 +1587,8 @@ KITE_EVENT_COLUMNS = (
     "announced",
     "delay_ms",
     "completed",
+    "target",
+    "target_photographed",
     *(f"{w}_ms" for w in KITE_WINDOWS),
     *(f"checks_{w}" for w in KITE_WINDOWS),
     *(f"card_open_ms_{w}" for w in KITE_WINDOWS),
@@ -1605,6 +1607,12 @@ KITE_EVENT_COLUMNS = (
     "int_input_rate",
     "int_switches",
     "recovery_latency_ms",
+    "protective_snap",
+    "protective_snap_latency_ms",
+    "album_opens_recovery",
+    "target_retakes_recovery",
+    "int_snap_attempts",
+    "int_covered_snaps",
     *(f"cursor_{x}_{w}" for w in ("baseline", "recovery") for x in ("moves", *CURSOR_FEATURES)),
     "worry",
     "irritation",
@@ -1745,6 +1753,10 @@ def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any
     resolve = {e["payload"]["eventId"]: e["payload"]["outcome"] for e in by_type["event_resolve"]}
     int_start = {e["payload"]["eventId"]: e["payload"] for e in by_type["interruption_start"]}
     cue = {e["payload"]["eventId"]: e["payload"] for e in by_type["event_cue"]}
+    snaps = [(float(e["t"]), e["payload"]) for e in by_type["photo_snap"]]
+    taken = [(t, p) for t, p in snaps if p["subjectType"] != "none"]
+    snap_ts = [t for t, _ in snaps]
+    album_opens = [float(e["t"]) for e in by_type["album_open"]]
     inputs: Counter[str] = Counter()
     for e in by_type["interruption_input"]:
         inputs[e["payload"]["eventId"]] += int(e["payload"]["count"])
@@ -1781,6 +1793,11 @@ def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any
             "delay_ms": delay,
             "completed": int(span(eid, "recovery") is not None),
         }
+        # the event's target wonder (photo journey spec §5.1): from the cue, or from a BI's interruption
+        about = cue.get(eid) or int_start.get(eid) or {}
+        target = about.get("target")
+        r["target"] = target
+        r["target_photographed"] = int(bool(about["targetPhotographed"])) if "targetPhotographed" in about else nan()
         sp = {w: span(eid, w) for w in KITE_WINDOWS}
         for w in KITE_WINDOWS:
             r[f"{w}_ms"] = ks.clock_ms(*sp[w]) if sp[w] else nan()
@@ -1813,12 +1830,30 @@ def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any
             r["int_input_rate"] = inputs[eid] / secs if secs > 0 else nan()
             away = [float(e["t"]) for e in by_type["viewpoint_move"] + by_type["weather_card_open"]]
             away += [float(e["t"]) for e in by_type["journal_view"] if e["payload"].get("where") == "trip"]
+            away += album_opens
             r["int_switches"] = count(away, sp["interruption"])
             leave = next((t for t in leaves if t >= b), s.end_t)
             nxt = next((t for t in targets if b <= t <= leave), None)
             r["recovery_latency_ms"] = ks.clock_ms(b, nxt) if nxt is not None else nan()
         else:
             r["int_inputs"] = r["int_input_rate"] = r["int_switches"] = r["recovery_latency_ms"] = nan()
+        # Protective snapping (spec §7): for an NU or SU event whose target was not yet in the album
+        # when the cue began, whether the player photographed it during the cue window (and how long
+        # into it, landscape clock). NaN when the target was already in the album, or without a cue.
+        r["protective_snap"] = r["protective_snap_latency_ms"] = nan()
+        if sp["cue"] and target and r["target_photographed"] == 0:
+            a, b = sp["cue"]
+            hit = next((t for t, p in taken if p["subjectId"] == target and a <= t < b), None)
+            r["protective_snap"] = float(hit is not None)
+            r["protective_snap_latency_ms"] = ks.clock_ms(a, hit) if hit is not None else nan()
+        # Re-checking (spec §7): album opens, and retakes of the target, in the recovery window
+        r["album_opens_recovery"] = count(album_opens, sp["recovery"])
+        r["target_retakes_recovery"] = count(
+            [t for t, p in taken if p["subjectId"] == target and p["isRetake"]], sp["recovery"]
+        )
+        # Snap attempts during an interruption (spec §7): every press, and those on the misted target
+        r["int_snap_attempts"] = count(snap_ts, sp["interruption"])
+        r["int_covered_snaps"] = count([t for t, p in snaps if p.get("covered")], sp["interruption"])
         # cursor dynamics in matched windows: target-choice movements (end of one glide to the
         # next click in the sky) whose click falls in the window; empty without cursor consent
         for w in ("baseline", "recovery"):
@@ -1832,6 +1867,9 @@ def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any
                 if not (a <= click < b) or prev_end >= click or ks.is_paused_in(prev_end, click):
                     continue
                 if any(prev_t < lv <= click for lv in leaves):
+                    continue
+                # a Snap press is not a target-choice movement (photo_snap movementType "snap")
+                if any(prev_end <= st <= click for st in snap_ts):
                     continue
                 f = cursor_movement(samples, prev_end, click)
                 if f:
@@ -1881,6 +1919,9 @@ KITE_TYPE_MEANS = (
     "target_rate_recovery",
     "pace_change",
     "viewpoint_moves_recovery",
+    "protective_snap",
+    "album_opens_recovery",
+    "target_retakes_recovery",
     "worry",
     "irritation",
 )
@@ -1889,10 +1930,20 @@ KITE_SU_NU_CONTRASTS = (
     "checks_recovery",
     "cue_longest_no_target_ms",
     "flight_rate_change",
+    "protective_snap",
+    "album_opens_recovery",
+    "target_retakes_recovery",
     "worry",
     "irritation",
 )
-KITE_INTERRUPTION_MEANS = ("int_inputs", "int_input_rate", "int_switches", "recovery_latency_ms")
+KITE_INTERRUPTION_MEANS = (
+    "int_inputs",
+    "int_input_rate",
+    "int_switches",
+    "recovery_latency_ms",
+    "int_snap_attempts",
+    "int_covered_snaps",
+)
 
 
 def kite_row(events: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1946,9 +1997,22 @@ def kite_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     announced_done = int(((ev["completed"] == 1) & (ev["announced"] == 1)).sum()) if len(ev) else 0
     row["windows_completed"] = windows_done
     row["events_completed"] = windows_done + announced_done
-    for name in ("kite_target", "weather_card_open", "viewpoint_move", "picture_capture"):
+    for name in ("kite_target", "weather_card_open", "viewpoint_move", "photo_snap", "album_open"):
         row[f"{name}_n"] = sum(1 for e in all_events if e["type"] == name)
-    row["journal_views_trip"] = sum(1 for e in all_events if e["type"] == "journal_view" and e["payload"].get("where") == "trip")
+    # the album (photo journey spec §3, §7): covariates, never outcomes on their own
+    shots = [e["payload"] for e in all_events if e["type"] == "photo_snap"]
+    got = [p for p in shots if p["subjectType"] != "none"]
+    row["photos_n"] = len(got)
+    row["snaps_empty_n"] = len(shots) - len(got)
+    row["retakes_n"] = sum(1 for p in got if p["isRetake"])
+    row["wonders_done"] = len({p["subjectId"] for p in got if p["subjectType"] == "wonder"})
+    row["bonus_done"] = len({p["subjectId"] for p in got if p["subjectType"] == "bonus"})
+    row["album_open_ms"] = sum(float(e["payload"]["openMs"]) for e in all_events if e["type"] == "album_close")
+    over = [e["payload"] for e in all_events if e["type"] == "landscape_overtime"]
+    row["overtime_ms"] = sum(float(p["overtimeMs"]) for p in over) if over else nan()
+    row["overtime_landscapes_n"] = sum(1 for p in over if p["missing"] > 0)
+    row["wonders_missing_at_time_up"] = sum(int(p["missing"]) for p in over) if over else nan()
+    row["postcard_shown"] = int(any(e["type"] == "postcard_shown" for e in all_events))
 
     done = ev[ev["completed"] == 1] if len(ev) else ev
     for t in KITE_TYPES_ORDER:

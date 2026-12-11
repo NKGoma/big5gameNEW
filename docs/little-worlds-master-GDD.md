@@ -118,7 +118,7 @@ Full details live in each location's PRD. These summaries record the agreed desi
 
 ### 5.5 Wind Traveller (Kite Island) — Neuroticism (PRD to write)
 
-- **Play:** design a kite and travel across three landscapes (meadow, coast, summit), flying it from beautiful spots and filling an illustrated travel journal. No failure state, no permanent damage, no difficult controls.
+- **Play:** design a kite and travel across three landscapes (meadow, coast, summit), flying it from beautiful spots and photographing six wonders of the island for grandma's album (photo journey redesign, `docs/photo-journey-redesign.md`; it replaced the travel journal). No failure state, no permanent damage, no difficult controls.
 - **Environmental event system:** the world changes naturally. Per session:
   - 8 uncertainty events in matched pairs: 4 neutral (will the sunset change color?) and 4 possible setback (might the wind briefly interrupt flight?). Identical presentation, information access and duration.
   - 4 brief, automatically resolving interruptions (a pause in the wind, a tangled string).

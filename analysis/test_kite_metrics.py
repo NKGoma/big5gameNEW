@@ -36,32 +36,52 @@ class KiteLog:
         self.add(a, "window_mark", eventId=eid, window=w, edge="start")
         return self.add(b, "window_mark", eventId=eid, window=w, edge="end")
 
-    def nu_su(self, eid: str, type_: str, outcome: str, t: float, landscape: str = "meadow", interrupt: bool = False) -> "KiteLog":
+    def nu_su(self, eid: str, type_: str, outcome: str, t: float, landscape: str = "meadow", interrupt: bool = False, target: str = "windmill", photographed: bool = False) -> "KiteLog":
         """Baseline [t, t+30 s), cue [t+30, t+50), (interruption [t+50, t+58)), recovery 45 s."""
         self.window(eid, "baseline", t, t + 30_000)
         self.add(t + 30_000, "opportunity_encountered", opportunityId=f"weather:{eid}", kind="weather_event", context={"type": type_, "landscape": landscape, "sequence": "S1"})
-        self.add(t + 30_000, "event_cue", eventId=eid, type=type_, landscape=landscape, sequence="S1", delayMs=0)
+        self.add(t + 30_000, "event_cue", eventId=eid, type=type_, landscape=landscape, sequence="S1", delayMs=0, target=target, targetPhotographed=photographed)
         self.window(eid, "cue", t + 30_000, t + 50_000)
         self.add(t + 50_000, "event_resolve", eventId=eid, outcome=outcome)
         r0 = t + 50_000
         if interrupt:
-            self.add(r0, "interruption_start", eventId=eid, announced=True, delayMs=0)
+            self.add(r0, "interruption_start", eventId=eid, announced=True, delayMs=0, target=target, targetPhotographed=photographed)
             self.window(eid, "interruption", r0, r0 + 8_000)
             self.add(r0 + 8_000, "interruption_end", eventId=eid, announced=True)
             r0 += 8_000
         return self.window(eid, "recovery", r0, r0 + 45_000)
 
-    def bi(self, eid: str, t: float, landscape: str = "meadow") -> "KiteLog":
+    def bi(self, eid: str, t: float, landscape: str = "meadow", target: str = "windmill", photographed: bool = False) -> "KiteLog":
         """Baseline [t, t+30 s), interruption [t+30, t+38), recovery 45 s."""
         self.window(eid, "baseline", t, t + 30_000)
         self.add(t + 30_000, "opportunity_encountered", opportunityId=f"weather:{eid}", kind="weather_event", context={"type": "BI", "landscape": landscape, "sequence": "S1"})
-        self.add(t + 30_000, "interruption_start", eventId=eid, announced=False, delayMs=0)
+        self.add(t + 30_000, "interruption_start", eventId=eid, announced=False, delayMs=0, target=target, targetPhotographed=photographed)
         self.window(eid, "interruption", t + 30_000, t + 38_000)
         self.add(t + 38_000, "interruption_end", eventId=eid, announced=False)
         return self.window(eid, "recovery", t + 38_000, t + 83_000)
 
     def target(self, t: float, glide: int = 1_000) -> "KiteLog":
         return self.add(t, "kite_target", x=0.5, y=0.5, glideMs=glide)
+
+    def snap(self, t: float, subject: str | None, retake: bool = False, covered: bool = False, kind: str = "wonder") -> "KiteLog":
+        """A Snap press: a photo of `subject`, or nothing (None; `covered` for the misted target)."""
+        taken = subject is not None and not covered
+        return self.add(
+            t,
+            "photo_snap",
+            subjectId=subject if subject and covered else (subject or "none"),
+            subjectType=kind if taken else "none",
+            landscape="meadow",
+            inFramePct=1 if subject else 0.2,
+            isRetake=retake,
+            windowContext="none",
+            covered=covered,
+            movementType="snap",
+        )
+
+    def album(self, t: float, ms: float, done: int = 0) -> "KiteLog":
+        self.add(t, "album_open", wondersDone=done)
+        return self.add(t + ms, "album_close", openMs=int(ms), wondersDone=done)
 
     def card(self, t: float, ms: float) -> "KiteLog":
         self.add(t, "weather_card_open", textId="card_a")
@@ -414,6 +434,100 @@ class KiteConsentComparisonTest(unittest.TestCase):
             self.assertIn("design_active_ms", set(pd.read_csv(cmpf)["variable"]))
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 cm.main([str(log), "--module", "festival", "--events", str(ev)])
+
+
+class PhotoJourneyTest(unittest.TestCase):
+    """The photo journey's measures (photo journey spec §7)."""
+
+    def test_target_and_protective_snapping(self):
+        lg = KiteLog()
+        lg.add(10_000, "landscape_enter", landscape="meadow")
+        # e01 (SU): target missing; photographed 5 s into the cue [40, 60)
+        lg.nu_su("e01", "SU", "calm", 10_000, target="windmill")
+        lg.snap(45_000, "windmill")
+        # e02 (NU): target missing; photographed only in its recovery: not protective
+        lg.nu_su("e02", "NU", "none", 105_000, target="ponies")
+        lg.snap(160_000, "ponies")
+        # e03 (SU): the target was already in the album: no protective-snapping value
+        lg.nu_su("e03", "SU", "calm", 200_000, target="windmill", photographed=True)
+        lg.snap(235_000, "windmill", retake=True)
+        lg.end(300_000)
+        ev = rows(lg)
+        self.assertEqual(ev.loc["e01", "target"], "windmill")
+        self.assertEqual(ev.loc["e01", "target_photographed"], 0)
+        self.assertEqual(ev.loc["e01", "protective_snap"], 1)
+        self.assertEqual(ev.loc["e01", "protective_snap_latency_ms"], 5_000)
+        self.assertEqual(ev.loc["e02", "protective_snap"], 0)
+        self.assertTrue(math.isnan(ev.loc["e02", "protective_snap_latency_ms"]))
+        self.assertEqual(ev.loc["e03", "target_photographed"], 1)
+        self.assertTrue(math.isnan(ev.loc["e03", "protective_snap"]))
+
+    def test_rechecking_in_recovery(self):
+        lg = KiteLog()
+        lg.add(10_000, "landscape_enter", landscape="meadow")
+        lg.nu_su("e01", "SU", "calm", 10_000, target="windmill", photographed=True)  # recovery [60, 105)
+        lg.album(30_000, 2_000)  # baseline: not counted
+        lg.album(62_000, 3_000)
+        lg.album(80_000, 1_000)
+        lg.snap(70_000, "windmill", retake=True)
+        lg.snap(75_000, "ponies", retake=True)  # not the target
+        lg.snap(90_000, "windmill", retake=True)
+        lg.end(120_000)
+        ev = rows(lg)
+        self.assertEqual(ev.loc["e01", "album_opens_recovery"], 2)
+        self.assertEqual(ev.loc["e01", "target_retakes_recovery"], 2)
+
+    def test_snap_attempts_during_an_interruption(self):
+        lg = KiteLog()
+        lg.add(10_000, "landscape_enter", landscape="meadow")
+        lg.bi("e01", 10_000, target="ponies")  # interruption [40, 48)
+        lg.snap(41_000, "ponies", covered=True)
+        lg.snap(42_000, "ponies", covered=True)
+        lg.snap(44_000, "windmill")  # another subject can still be photographed
+        lg.snap(50_000, "ponies")  # after the mist
+        lg.album(45_000, 1_000)
+        lg.end(120_000)
+        ev = rows(lg)
+        self.assertEqual(ev.loc["e01", "target"], "ponies")
+        self.assertEqual(ev.loc["e01", "int_snap_attempts"], 3)
+        self.assertEqual(ev.loc["e01", "int_covered_snaps"], 2)
+        self.assertEqual(ev.loc["e01", "int_switches"], 1)
+        self.assertTrue(math.isnan(ev.loc["e01", "protective_snap"]))
+
+    def test_participant_row_album_overtime_and_contrasts(self):
+        lg = full_log()
+        lg.snap(20_000, "windmill")
+        lg.snap(25_000, "windmill", retake=True)
+        lg.snap(26_000, "dog", kind="bonus")
+        lg.snap(27_000, None)
+        lg.album(28_000, 4_000, done=1)
+        lg.add(900_000, "landscape_overtime", landscape="meadow", overtimeMs=12_000, missing=1)
+        lg.add(950_000, "postcard_shown")
+        row = cm.kite_row(lg.events())
+        self.assertEqual(row["photo_snap_n"], 4)
+        self.assertEqual(row["photos_n"], 3)
+        self.assertEqual(row["snaps_empty_n"], 1)
+        self.assertEqual(row["retakes_n"], 1)
+        self.assertEqual(row["wonders_done"], 1)
+        self.assertEqual(row["bonus_done"], 1)
+        self.assertEqual(row["album_open_n"], 1)
+        self.assertEqual(row["album_open_ms"], 4_000)
+        self.assertEqual(row["overtime_ms"], 12_000)
+        self.assertEqual(row["overtime_landscapes_n"], 1)
+        self.assertEqual(row["wonders_missing_at_time_up"], 1)
+        self.assertEqual(row["postcard_shown"], 1)
+        for v in ("protective_snap", "album_opens_recovery", "target_retakes_recovery"):
+            self.assertIn(f"su_minus_nu_{v}", row)
+        self.assertIn("int_all_snap_attempts_mean", row)
+
+    def test_a_snap_press_is_not_a_cursor_movement(self):
+        lg = cursor_log(True)
+        plain = rows(lg)
+        lg.snap(67_000, "windmill")  # inside the recovery movement 66 -> 68 s
+        ev = rows(lg)
+        self.assertEqual(plain.loc["e01", "cursor_moves_recovery"], 1)
+        self.assertEqual(ev.loc["e01", "cursor_moves_recovery"], 0)
+        self.assertEqual(ev.loc["e01", "cursor_moves_baseline"], 1)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Tiny Museum                      | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                                                                                | `apps/museum`   | M0–M8 done            |
 | Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                        | `apps/workshop` | M0–M8 done            |
 | Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md) | `apps/festival` | F0–F8, R-F1–R-F5 done |
-| Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md)                                                                          | `apps/kite`     | K0–K8 done            |
+| Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)     | `apps/kite`     | K0–K8, R-K1–R-K4 done |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -92,14 +92,19 @@ apps/festival/           Lantern Festival (Vite + React 18, PixiJS 8, zustand)
 apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
   src/measurement        KiteSession (module "kite", version A/B, sequence S1/S2), seeded assignment
   src/config             research.config.json loading (?speed=, ?version=, ?sequence=, hash words; debug only)
-  src/weather            event engine (windows, cues, interruptions, the weather card's line)
-  src/flight             point-and-click and keyboard flying, viewpoints, pictures
-  src/trip               the journey (one active-time clock per landscape), LandscapeView, weather vane
-  src/landscape          PixiJS scene (sky, landscapes, kite, clouds); never logs
-  src/design, journal, checkin   kite design, travel journal, version B check-in
+  src/weather            event engine (windows, cues, interruptions, each event's target wonder, the card's line)
+  src/flight             point-and-click and keyboard flying, viewpoints (sky.ts: sky constants, no measurement import)
+  src/camera             photo journey: viewfinder geometry, the six wonders and bonus subjects, Snap and the album
+                         (album.ts logs photo_snap / album_open / album_close), event targeting and caption templates
+  src/trip               the journey (one active-time clock per landscape, overtime until both wonders are in),
+                         LandscapeView (Snap, album, overtime line), weather vane
+  src/landscape          PixiJS scene (sky, landscapes, kite, clouds, subjects, viewfinder, mist); ambient.ts: other
+                         people and the wonders' idle loops (pure functions of the time); never logs
+  src/design, checkin    kite design, version B check-in
   src/flow               consent (+ cursor box) -> intro -> design -> [B check-in] -> meadow -> coast -> summit
-                         -> journal -> [B check-in] -> end; Pause/Stop on every screen
-  data/                  weather-events.json (captions, card lines), sequences/S1, S2 (main), R1, R2 (retest; TO VERIFY)
+                         -> grandma's postcard -> [B check-in] -> end; Pause/Stop on every screen
+  data/                  weather-events.json (caption and card templates naming {wonder}), sequences/S1, S2 (main),
+                         R1, R2 (retest; TO VERIFY)
   e2e/                   Playwright tests (desktop); helpers.ts drives the dry-run bots too
   deploy/                production research.config.json + consent.json (version randomized; TO_VERIFY)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
