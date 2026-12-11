@@ -25,6 +25,8 @@
 - Fixes found by the dry run: `landscape_overtime.overtimeMs` is exactly 0 when both wonders are in
   at time-up (it could read 1 ms); the dry-run bots' one-shot pause, idle and stop now fire at the
   first flying step at or after their step (the stopping bot had played to the end).
+- e2e: a bot framing a wonder gives way to a version B check-in that opens meanwhile (the trip
+  loop answers it); the postcard Stop test skips ahead only while the landscape's time is not up.
 - Dry-run sample data regenerated (`kite_*` in `analysis/sample_data`): 10 bots at 4×, nine reach
   grandma's postcard, one stops early; 0 malformed events.
 
