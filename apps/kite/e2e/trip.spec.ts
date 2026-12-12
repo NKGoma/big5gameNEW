@@ -112,6 +112,13 @@ test("a player who checks constantly and one who never checks get the same sessi
   const constantly = await run("constantly");
   const never = await run("never");
   expect(structure(constantly)).toEqual(structure(never));
-  expect(ofType(constantly, "weather_card_open").length).toBeGreaterThan(10);
+  // the checking bot checked in every landscape (how often depends on the machine and the clock speed)
+  const checkedIn = new Set<string>();
+  let here = "";
+  for (const e of constantly) {
+    if (e.type === "landscape_enter") here = e.payload.landscape;
+    if (e.type === "weather_card_open" && here) checkedIn.add(here);
+  }
+  expect([...checkedIn].sort()).toEqual(["coast", "meadow", "summit"]);
   expect(ofType(never, "weather_card_open")).toHaveLength(0);
 });
