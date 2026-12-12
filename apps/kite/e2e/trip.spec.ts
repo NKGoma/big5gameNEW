@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
+import { ciTimeout } from "../../../scripts/e2e/shared.ts";
 import {
   SESSION_SPEED,
   expectCleanLog,
@@ -11,7 +12,7 @@ import {
   type Policy,
 } from "./helpers.ts";
 
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: ciTimeout(240_000) });
 
 /** What must be the same for every player: the postcard and the ending (guardrail 4), the schedule's order. */
 function structure(events: AnyGameEvent[]) {
@@ -72,7 +73,7 @@ for (const [version, sequence, policy] of [
 }
 
 test("a bot that snaps at once and one that waits until the end reach the same postcard", async ({ browser }, testInfo) => {
-  test.setTimeout(360_000);
+  test.setTimeout(ciTimeout(360_000));
   const run = async (photos: "immediately" | "late") => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
@@ -97,7 +98,7 @@ test("a bot that snaps at once and one that waits until the end reach the same p
 });
 
 test("a player who checks constantly and one who never checks get the same session structure", async ({ browser }, testInfo) => {
-  test.setTimeout(360_000);
+  test.setTimeout(ciTimeout(360_000));
   const run = async (checks: "constantly" | "never") => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();

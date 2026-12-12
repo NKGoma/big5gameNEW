@@ -206,6 +206,10 @@ export async function playTrip(
       const here = await page.getByTestId("landscape").getAttribute("data-landscape");
       if (here && landscapes.at(-1) !== here) landscapes.push(here);
     }
+    // "constantly": a look at the weather on every pass, also the passes that photograph (a fast
+    // clock can end a landscape while the bot is still taking its photos)
+    if (p.checks === "constantly" && (await sky.isVisible()) && (await tryClick(page, "weather-vane")))
+      await tryClick(page, "weather-close");
     const timeUp = (await page.getByTestId("overtime").isVisible()) || (await page.getByTestId("travel").isVisible());
     if ((await page.getByTestId("sky").isVisible()) && (photos === "immediately" || (photos === "late" && timeUp))) {
       const missing = await missingWonders(page);
@@ -250,7 +254,7 @@ export async function playTrip(
       if ((p.moveSteps ?? 1) > 1) await page.mouse.move(x, y, { steps: p.moveSteps });
       await page.mouse.click(x, y);
     }
-    const check = p.checks === "constantly" || (p.checks === "sometimes" && step % 7 === 0);
+    const check = p.checks === "sometimes" && step % 7 === 0; // "constantly" checked above
     if (check && (await tryClick(page, "weather-vane"))) await tryClick(page, "weather-close");
     if (p.album && step % 11 === 3 && (await tryClick(page, "album"))) await tryClick(page, "album-close");
     if (step % 13 === 5) await tryClick(page, `viewpoint-${step % 3}`);
