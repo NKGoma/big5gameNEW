@@ -68,9 +68,10 @@ export async function playDeliveries(
   for (let guard = 0; guard < 20_000; guard++) {
     await page.mouse.move(5 + (guard % 7), 5); // stay active
     if (await page.getByTestId("finale").isVisible()) {
+      // a slow machine needs more than a second to see the button stable and click it
       await page
         .getByTestId(`finale-${finale}`)
-        .click({ timeout: 1_000 })
+        .click({ timeout: 5_000 })
         .catch(() => {});
       continue;
     }
