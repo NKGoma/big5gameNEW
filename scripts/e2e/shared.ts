@@ -79,11 +79,13 @@ export function playwrightConfig(
 }
 
 /**
- * CI-only speed-up for the festival's and the kite's full-session e2e tests. GitHub's runners are
- * several times slower than a laptop, and a whole session's real duration is mostly game time, so
+ * CI-only speed-up for the kite's full-session e2e tests. GitHub's runners render the WebGL scene
+ * in software at a few frames per second, and a kite session's real duration is mostly game time, so
  * on CI (`CI` set) those tests run the game clock `E2E_SPEEDUP` times faster (default 2 on CI, 1
- * elsewhere; `E2E_SPEEDUP=1` turns it off on CI). Only the `?speed=` of those e2e tests changes:
- * local e2e runs, the dry runs (accelerated or real time) and the research builds never do.
+ * elsewhere; `E2E_SPEEDUP=1` turns it off on CI). The festival does not use it: its activities and
+ * boat trips are real time at any clock speed, so a faster phase clock only left them less time.
+ * Only the `?speed=` of those e2e tests changes: local e2e runs, the dry runs (accelerated or real
+ * time) and the research builds never do.
  */
 export const E2E_SPEEDUP = (() => {
   const raw = process.env.E2E_SPEEDUP ?? (process.env.CI ? "2" : "1");
@@ -100,7 +102,17 @@ export const sessionSpeed = (local: number): number => Math.min(100, local * E2E
  * festival's activities and boat trips, never sped up) a faster clock cannot shorten: there a faster
  * phase clock would only leave less time to finish them.
  */
-export const ciTimeout = (ms: number): number => (process.env.CI ? ms * 2 : ms);
+export const ciTimeout = (ms: number, factor = 2): number => (process.env.CI ? ms * factor : ms);
+
+/**
+ * Two sessions of one test: side by side locally, one after the other on CI, where two pages
+ * rendering WebGL in software at once starve each other (a few frames per second each).
+ */
+export async function sideBySide<A, B>(a: () => Promise<A>, b: () => Promise<B>): Promise<[A, B]> {
+  if (!process.env.CI) return Promise.all([a(), b()]);
+  const first = await a();
+  return [first, await b()];
+}
 
 export const DESKTOP = { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } };
 export const MOBILE = { name: "mobile", use: { ...devices["Pixel 7"] } };

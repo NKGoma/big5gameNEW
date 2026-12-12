@@ -3,7 +3,7 @@ import { expect, test, type Browser, type TestInfo } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
 import { fillManifests, finishEvening, playDeliveries } from "./evening.ts";
 import { E2E_CONFIG, SESSION_SPEED, SPEED, playMaking, startMaking, type Policy } from "./making.ts";
-import { ciTimeout } from "../../../scripts/e2e/shared.ts";
+import { ciTimeout, sideBySide } from "../../../scripts/e2e/shared.ts";
 import { acceptConsent, endMaking, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -46,11 +46,11 @@ async function session(browser: Browser, testInfo: TestInfo, name: string, polic
 }
 
 test("R-F1: a fully solo and a fully social session, side by side, end with identical parades", async ({ browser }, testInfo) => {
-  test.setTimeout(ciTimeout(480_000)); // the boat trips are real time at any clock speed
-  const [solo, social] = await Promise.all([
-    session(browser, testInfo, "solo", SOLO, "quiet_bank"),
-    session(browser, testInfo, "social", SOCIAL, "flotilla"),
-  ]);
+  test.setTimeout(ciTimeout(480_000, 4)); // CI: one session after the other, at a few frames per second
+  const [solo, social] = await sideBySide(
+    () => session(browser, testInfo, "solo", SOLO, "quiet_bank"),
+    () => session(browser, testInfo, "social", SOCIAL, "flotilla"),
+  );
   expect(solo.crowd).not.toBe("");
   expect(solo.crowd).toBe(social.crowd);
 
