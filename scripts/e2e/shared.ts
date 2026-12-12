@@ -32,13 +32,22 @@ export function e2eEnv(app: AppName) {
   };
 }
 
-/** Playwright config for one app: its dev server and a log server writing to a temporary folder. */
-export function playwrightConfig(app: AppName, projects: PlaywrightTestConfig["projects"]): PlaywrightTestConfig {
+/**
+ * Playwright config for one app: its dev server and a log server writing to a temporary folder.
+ * `ciWorkers`: the number of workers on CI (the apps that render with WebGL get one: a CI runner
+ * has no GPU, and pages rendering side by side starve each other); local runs keep the default.
+ */
+export function playwrightConfig(
+  app: AppName,
+  projects: PlaywrightTestConfig["projects"],
+  opts: { ciWorkers?: number } = {},
+): PlaywrightTestConfig {
   const env = e2eEnv(app);
   return {
     testDir: "./e2e",
     timeout: 90_000,
     fullyParallel: true,
+    ...(process.env.CI && opts.ciWorkers ? { workers: opts.ciWorkers } : {}),
     retries: process.env.CI ? 1 : 0,
     reporter: process.env.CI ? "github" : "list",
     outputDir: join(REPO_ROOT, "test-results", app),

@@ -21,9 +21,15 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # one job per app, side by side: a failure in one app does not hide the others
   e2e:
     runs-on: ubuntu-latest
     needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [museum, workshop, festival, kite]
+    name: e2e (${{ matrix.app }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,7 +38,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --app ${{ matrix.app }}
+      # diagnostic: the frame rate the WebGL games got on this runner (never fails the job)
+      - name: Frame rate of the e2e sessions
+        if: always() && (matrix.app == 'festival' || matrix.app == 'kite')
+        run: npx tsx scripts/e2e/fps-summary.ts ${{ matrix.app }} || true
 
   analysis:
     runs-on: ubuntu-latest
