@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { readPage, testId } from "../../../scripts/e2e/shared.ts";
 import { startMaking } from "./helpers.ts";
 
 export { startMaking };
@@ -65,48 +66,53 @@ interface Seen {
   stepChoose: boolean;
 }
 
-/**
- * Everything the bot needs on a pass, read in one round trip: on a runner that renders the map in
- * software at a few frames per second, every separate query waits for the busy renderer. "Shown" is
- * Playwright's notion of visible (a non-empty box, not `visibility: hidden`), of the first match.
- */
-const look = (page: Page): Promise<Seen> =>
-  page.locator("body").evaluate((body) => {
-    // the document through the element: this folder compiles without the DOM library
-    const doc = body.ownerDocument;
-    const q = (selector: string) => doc.querySelector(selector);
-    const el = (id: string) => q(`[data-testid="${id}"]`);
-    const shownEl = (e: ReturnType<typeof q>) => {
-      if (!e) return false;
-      const box = e.getBoundingClientRect();
-      return box.width > 0 && box.height > 0 && doc.defaultView?.getComputedStyle(e).visibility !== "hidden";
-    };
-    const shown = (id: string) => shownEl(el(id));
-    const decision = el("decision");
-    const scenes = doc.querySelectorAll('[data-testid^="scene-"]');
-    // one scene at a time (two would be ambiguous: read as none, as a strict locator would)
-    const scene = scenes.length === 1 ? scenes[0]! : null;
-    const activity = el("activity");
-    return {
-      invitation: shown("invitation"),
-      decision: shownEl(decision)
-        ? { options: decision!.getAttribute("data-options") ?? "", decided: decision!.getAttribute("data-decided") }
-        : null,
-      floatTest: shown("float-test"),
-      floating: shown("floating"),
-      disclosure: shown("disclosure"),
-      bell: shown("bell"),
-      sailing: el("map")?.getAttribute("data-sailing") ?? null,
-      scene: scene ? (scene.getAttribute("data-testid") ?? "").slice("scene-".length) : null,
-      sceneShown: shownEl(scene),
-      done: activity?.getAttribute("data-done") === "true",
-      step: activity?.getAttribute("data-step") ?? null,
-      choose: { solo: shown("choose-solo"), companion: shown("choose-companion"), group: shown("choose-group") },
-      moveSolo: shown("move-solo"),
-      tap: shown("step-tap"),
-      stepChoose: shownEl(q('[data-testid^="step-choose-"]')),
-    };
+/** Everything the bot needs on a pass, in one round trip (`readPage`). */
+async function look(page: Page): Promise<Seen> {
+  const r = await readPage(page, {
+    shown: {
+      invitation: testId("invitation"),
+      decision: testId("decision"),
+      floatTest: testId("float-test"),
+      floating: testId("floating"),
+      disclosure: testId("disclosure"),
+      bell: testId("bell"),
+      scene: '[data-testid^="scene-"]',
+      solo: testId("choose-solo"),
+      companion: testId("choose-companion"),
+      group: testId("choose-group"),
+      moveSolo: testId("move-solo"),
+      tap: testId("step-tap"),
+      stepChoose: '[data-testid^="step-choose-"]',
+    },
+    attr: {
+      options: [testId("decision"), "data-options"],
+      decided: [testId("decision"), "data-decided"],
+      sailing: [testId("map"), "data-sailing"],
+      // one scene at a time (several would be ambiguous: read as none, as a strict locator would)
+      scene: ['[data-testid^="scene-"]', "data-testid"],
+      done: [testId("activity"), "data-done"],
+      step: [testId("activity"), "data-step"],
+    },
   });
+  const { shown, attr } = r;
+  return {
+    invitation: shown.invitation!,
+    decision: shown.decision ? { options: attr.options ?? "", decided: attr.decided ?? null } : null,
+    floatTest: shown.floatTest!,
+    floating: shown.floating!,
+    disclosure: shown.disclosure!,
+    bell: shown.bell!,
+    sailing: attr.sailing ?? null,
+    scene: attr.scene ? attr.scene.slice("scene-".length) : null,
+    sceneShown: shown.scene!,
+    done: attr.done === "true",
+    step: attr.step ?? null,
+    choose: { solo: shown.solo!, companion: shown.companion!, group: shown.group! },
+    moveSolo: shown.moveSolo!,
+    tap: shown.tap!,
+    stepChoose: shown.stepChoose!,
+  };
+}
 
 /**
  * Plays phase A by a fixed policy, answering every moment as it appears, until the treasurer's

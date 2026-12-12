@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
+import { readPage, testId } from "../../../scripts/e2e/shared.ts";
+
 export { toTreasurer } from "./helpers.ts";
 
 /**
@@ -63,41 +65,34 @@ interface Seen {
   cargo: string | null;
 }
 
-/**
- * Everything the bot needs on a pass, read in one round trip: on a runner that renders the map in
- * software at a few frames per second, every separate query waits for the busy renderer (and the
- * menu can close between two of them). "Shown" is Playwright's visible: a non-empty box, not
- * `visibility: hidden`.
- */
-const look = (page: Page): Promise<Seen> =>
-  page.locator("body").evaluate((body) => {
-    // the document through the element: this folder compiles without the DOM library
-    const doc = body.ownerDocument;
-    const el = (id: string) => doc.querySelector(`[data-testid="${id}"]`);
-    const shown = (id: string) => {
-      const e = el(id);
-      if (!e) return false;
-      const box = e.getBoundingClientRect();
-      return box.width > 0 && box.height > 0 && doc.defaultView?.getComputedStyle(e).visibility !== "hidden";
-    };
-    const parade = el("parade");
-    return {
-      finale: shown("finale"),
-      parade: shown("parade")
-        ? { phase: parade!.getAttribute("data-phase"), signature: parade!.getAttribute("data-parade") }
-        : null,
-      menu: shown("menu"),
-      rest: shown("rest"),
-      crates: [...doc.querySelectorAll('[data-testid^="crate-"]')].map((c) => ({
-        beneficiary: c.getAttribute("data-beneficiary"),
-        distance: c.getAttribute("data-distance"),
-        tokens: c.getAttribute("data-tokens"),
-      })),
-      sailing: el("map")?.getAttribute("data-sailing") ?? null,
-      docked: el("map")?.getAttribute("data-docked") ?? null,
-      cargo: el("cargo")?.getAttribute("data-dock") ?? null,
-    };
+/** Everything the bot needs on a pass, in one round trip (`readPage`; the menu can close any time). */
+async function look(page: Page): Promise<Seen> {
+  const { shown, attr, each } = await readPage(page, {
+    shown: { finale: testId("finale"), parade: testId("parade"), menu: testId("menu"), rest: testId("rest") },
+    attr: {
+      phase: [testId("parade"), "data-phase"],
+      signature: [testId("parade"), "data-parade"],
+      sailing: [testId("map"), "data-sailing"],
+      docked: [testId("map"), "data-docked"],
+      cargo: [testId("cargo"), "data-dock"],
+    },
+    each: { crates: ['[data-testid^="crate-"]', ["data-beneficiary", "data-distance", "data-tokens"]] },
   });
+  return {
+    finale: shown.finale!,
+    parade: shown.parade ? { phase: attr.phase ?? null, signature: attr.signature ?? null } : null,
+    menu: shown.menu!,
+    rest: shown.rest!,
+    crates: each.crates!.map((c) => ({
+      beneficiary: c["data-beneficiary"] ?? null,
+      distance: c["data-distance"] ?? null,
+      tokens: c["data-tokens"] ?? null,
+    })),
+    sailing: attr.sailing ?? null,
+    docked: attr.docked ?? null,
+    cargo: attr.cargo ?? null,
+  };
+}
 
 export type DeliveryPolicy = "keep" | "give" | "alternate" | "near" | "most" | "rest-first";
 

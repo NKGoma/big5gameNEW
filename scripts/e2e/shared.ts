@@ -118,6 +118,59 @@ export async function sideBySide<A, B>(a: () => Promise<A>, b: () => Promise<B>)
   return [first, await b()];
 }
 
+/** What `readPage` reads: each key names one answer. */
+export interface PageQuery {
+  /** Whether the first match of a selector is visible (Playwright's notion: a box, not hidden). */
+  shown?: Record<string, string>;
+  /** An attribute of the only match of a selector ([selector, attribute]); null if none or several. */
+  attr?: Record<string, readonly [string, string]>;
+  /** Attributes of every match of a selector, in document order ([selector, attributes]). */
+  each?: Record<string, readonly [string, readonly string[]]>;
+}
+
+export interface PageRead {
+  shown: Record<string, boolean>;
+  attr: Record<string, string | null>;
+  each: Record<string, Record<string, string | null>[]>;
+}
+
+/**
+ * Reads everything a bot looks at in one round trip. On a runner that renders WebGL in software
+ * at a few frames per second, every separate query waits for the busy renderer, and a dialog can
+ * close between two of them. Plain loops only: tsx (the dry runs) wraps named functions in a
+ * `__name` helper that does not exist in the page.
+ */
+export function readPage(page: Page, query: PageQuery): Promise<PageRead> {
+  return page.locator("body").evaluate((body, q) => {
+    // the document through the element: the e2e folders compile without the DOM library
+    const doc = body.ownerDocument;
+    const out: PageRead = { shown: {}, attr: {}, each: {} };
+    for (const [key, selector] of Object.entries(q.shown ?? {})) {
+      const e = doc.querySelector(selector);
+      const box = e?.getBoundingClientRect();
+      out.shown[key] =
+        !!e && !!box && box.width > 0 && box.height > 0 && doc.defaultView?.getComputedStyle(e).visibility !== "hidden";
+    }
+    for (const [key, [selector, name]] of Object.entries(q.attr ?? {})) {
+      const all = doc.querySelectorAll(selector);
+      out.attr[key] = all.length === 1 ? all[0]!.getAttribute(name) : null;
+    }
+    for (const [key, [selector, names]] of Object.entries(q.each ?? {})) {
+      const rows: Record<string, string | null>[] = [];
+      for (const e of doc.querySelectorAll(selector)) {
+        const row: Record<string, string | null> = {};
+        for (const name of names) row[name] = e.getAttribute(name);
+        rows.push(row);
+      }
+      out.each[key] = rows;
+    }
+    return out;
+  }, query);
+}
+
+/** `[data-testid="id"]`. */
+export const testId = (id: string) => `[data-testid="${id}"]`;
+
 export const DESKTOP = { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } };
 export const MOBILE = { name: "mobile", use: { ...devices["Pixel 7"] } };
 

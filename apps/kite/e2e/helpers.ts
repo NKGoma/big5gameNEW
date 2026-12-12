@@ -102,35 +102,35 @@ interface Seen {
   wonders: string[];
 }
 
-/**
- * Everything the bot needs on a pass, read in one round trip: on a runner that renders the scene
- * in software at a few frames per second, every separate query waits for the busy renderer.
- * "Shown" is Playwright's notion of visible: a non-empty box, not `visibility: hidden`.
- */
-const look = (page: Page): Promise<Seen> =>
-  page.locator("body").evaluate((body) => {
-    // the document through the element: this folder compiles without the DOM library
-    const doc = body.ownerDocument;
-    const el = (id: string) => doc.querySelector(`[data-testid="${id}"]`);
-    const shown = (id: string) => {
-      const e = el(id);
-      if (!e) return false;
-      const box = e.getBoundingClientRect();
-      return box.width > 0 && box.height > 0 && doc.defaultView?.getComputedStyle(e).visibility !== "hidden";
-    };
-    return {
-      checkin: shown("checkin"),
-      albumOpen: shown("album-dialog"),
-      cardOpen: shown("weather-close"),
-      postcard: shown("postcard-screen"),
-      sky: shown("sky"),
-      overtime: shown("overtime"),
-      travel: shown("travel"),
-      travelOn: shown("travel-on"),
-      landscape: (el("landscape")?.getAttribute("data-landscape") ?? null) as Seen["landscape"],
-      wonders: (el("album")?.getAttribute("data-wonders") ?? "").split(" ").filter(Boolean),
-    };
+/** Everything the bot needs on a pass, in one round trip (`shared.readPage`). */
+async function look(page: Page): Promise<Seen> {
+  const t = shared.testId;
+  const { shown, attr } = await shared.readPage(page, {
+    shown: {
+      checkin: t("checkin"),
+      albumOpen: t("album-dialog"),
+      cardOpen: t("weather-close"),
+      postcard: t("postcard-screen"),
+      sky: t("sky"),
+      overtime: t("overtime"),
+      travel: t("travel"),
+      travelOn: t("travel-on"),
+    },
+    attr: { landscape: [t("landscape"), "data-landscape"], wonders: [t("album"), "data-wonders"] },
   });
+  return {
+    checkin: shown.checkin!,
+    albumOpen: shown.albumOpen!,
+    cardOpen: shown.cardOpen!,
+    postcard: shown.postcard!,
+    sky: shown.sky!,
+    overtime: shown.overtime!,
+    travel: shown.travel!,
+    travelOn: shown.travelOn!,
+    landscape: (attr.landscape ?? null) as Seen["landscape"],
+    wonders: (attr.wonders ?? "").split(" ").filter(Boolean),
+  };
+}
 
 /** The wonders of the landscape shown now that are not in the album yet. */
 const missingWonders = (s: Seen): string[] =>
