@@ -1,0 +1,20 @@
+{
+  "mode": "W",
+  "studyId": "dev",
+  "consentVersion": "TO_VERIFY",
+  "showConsent": true,
+  "idleThresholdMs": 15000,
+  "seedPolicy": "participant",
+  "modules": {
+    "commitments": true,
+    "sanding": true,
+    "trainSet": true,
+    "planningAids": false
+  },
+  "disciplineWindowMs": 180000,
+  "sandingGlow": "faint",
+  "allowedDevices": ["desktop"],
+  "logEndpoint": "",
+  "allowedOrigins": [],
+  "completionRedirectUrl": ""
+}

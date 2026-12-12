@@ -1,0 +1,1271 @@
+/* Little Workshop — warm wood, sawdust, soft daylight. Tokens, buttons and the shared screens come
+   from @little-worlds/ui-kit/ui-kit.css (imported first in main.tsx).
+   Feedback asymmetry (PRD §5.7): only building gets motion (.toy-body.is-built, .sawdust). Every
+   placement (hook, bench, floor, bin, shelf) and every tin toggle is plain and identical. */
+
+:root {
+  --wall: #e9dcc6;
+  --wall-2: #e2d3ba;
+  --plank: #b07f50;
+  --plank-dark: #8c6239;
+  --peg: #d7bf98;
+}
+
+/* ---------- intro ---------- */
+
+.screen--workshop-intro {
+  background:
+    radial-gradient(ellipse at 50% 20%, rgb(255 244 214 / 0.8), transparent 60%),
+    repeating-linear-gradient(90deg, var(--wall) 0 64px, var(--wall-2) 64px 66px);
+}
+.intro {
+  max-width: 560px;
+  text-align: center;
+}
+.intro-line {
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.45;
+  margin: 0 0 32px;
+}
+
+/* ---------- station layout ---------- */
+
+.workshop {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background: #3d2c1f;
+}
+.workshop-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px clamp(10px, 2vw, 18px);
+  background: linear-gradient(#fbf7f0, #efe6d6);
+  box-shadow: 0 1px 0 rgb(42 36 29 / 0.12);
+}
+.workshop-bar-spacer {
+  flex: 1;
+}
+.scene-wrap {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.scene {
+  position: relative;
+  width: min(100vw, calc((100dvh - 64px) * 1.6));
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 53% 18%, rgb(255 246 220 / 0.85), transparent 45%),
+    repeating-linear-gradient(90deg, var(--wall) 0 6.5%, var(--wall-2) 6.5% 6.7%);
+}
+.window {
+  position: absolute;
+  border: 1.2cqw solid #9b7049;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(160deg, #cfe6f2, #f6efd9 70%);
+  box-shadow: inset 0 0 0 0.35cqw #b48a5f;
+}
+.window::before,
+.window::after {
+  content: "";
+  position: absolute;
+  background: #9b7049;
+}
+.window::before {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 0.5cqw;
+  transform: translateX(-50%);
+}
+.window::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 0.5cqw;
+}
+.window-light {
+  position: absolute;
+  left: -40%;
+  top: 100%;
+  width: 180%;
+  height: 160%;
+  background: linear-gradient(rgb(255 240 200 / 0.35), transparent);
+  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.floor-boards {
+  position: absolute;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 0.25%, transparent 0.25% 14%),
+    linear-gradient(var(--plank), var(--plank-dark));
+  box-shadow: inset 0 0.5cqw 0 rgb(0 0 0 / 0.12);
+}
+
+.zone {
+  position: absolute;
+}
+.zone--scene {
+  z-index: 0;
+}
+.zone--sweep {
+  z-index: 2;
+  touch-action: none;
+}
+.pegboard {
+  z-index: 1;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, rgb(90 64 38 / 0.35) 0.22cqw, transparent 0.3cqw) 0 0 / 2cqw 2cqw,
+    linear-gradient(#dcc49c, var(--peg));
+  box-shadow:
+    inset 0 0 0 0.4cqw #c3a77c,
+    0 0.4cqw 1cqw rgb(60 40 20 / 0.18);
+}
+/* Plain, identical hooks: no outlines, silhouettes or labels (guardrail 6). */
+.hook {
+  position: absolute;
+  width: 1cqw;
+  height: 1cqw;
+  border-radius: 50%;
+  background: #8b9096;
+  box-shadow: 0 0.15cqw 0 #61656a;
+  transform: translate(-50%, -50%);
+}
+.shelf {
+  position: absolute;
+  z-index: 1;
+  border-radius: 2px;
+  background: linear-gradient(#a7774c, #8a5d37);
+  box-shadow: 0 0.6cqw 0.8cqw rgb(60 40 20 / 0.2);
+}
+/* the tins' own cubby: an open wooden box on the wall (nothing else rests in it) */
+.cubby {
+  position: absolute;
+  z-index: 1;
+  border: 0.7cqw solid #9b7049;
+  border-top-width: 0.5cqw;
+  border-radius: 3px;
+  background: linear-gradient(#cdb08a, #bf9f76);
+  box-shadow:
+    inset 0 0.6cqw 0.8cqw rgb(60 40 20 / 0.25),
+    0 0.6cqw 0.8cqw rgb(60 40 20 / 0.2);
+}
+.bench {
+  position: absolute;
+  z-index: 1;
+  top: 64%;
+  bottom: 16%;
+  pointer-events: none;
+}
+.bench-top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 22%;
+  border-radius: 3px;
+  background: linear-gradient(#c99a6b, #a7774c);
+  box-shadow: 0 0.4cqw 0 #85592f;
+}
+.bench-leg {
+  position: absolute;
+  top: 22%;
+  bottom: 0;
+  width: 3%;
+  background: linear-gradient(90deg, #8a5d37, #a7774c);
+}
+.bench-leg--l {
+  left: 6%;
+}
+.bench-leg--r {
+  right: 6%;
+}
+.bin {
+  z-index: 3;
+}
+.bin svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bin-pile {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.bin-scrap {
+  position: absolute;
+  width: 36%;
+}
+
+/* ---------- toy ---------- */
+
+.toy {
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.toy-body {
+  position: relative;
+  width: 100%;
+}
+.toy-body svg {
+  display: block;
+  width: 100%;
+}
+.toy.is-current .toy-body svg {
+  filter: drop-shadow(0 0 0.8cqw rgb(255 222 150 / 0.95));
+}
+.toy-body.is-built {
+  animation: build-bounce 380ms var(--ease);
+}
+@keyframes build-bounce {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.06, 0.95);
+  }
+  70% {
+    transform: scale(0.98, 1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+.sawdust {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  pointer-events: none;
+}
+.sawdust span {
+  position: absolute;
+  width: 0.7cqw;
+  height: 0.7cqw;
+  border-radius: 50%;
+  background: var(--puff, #e9c999);
+  opacity: 0;
+  animation: sawdust 400ms ease-out both;
+  --a: calc(var(--i) * 45deg);
+}
+/* the puff takes the look of the step's tool: sawdust, warm sparks, metal glints, paint */
+.sawdust[data-tool="hammer"] {
+  --puff: #f3c35a;
+}
+.sawdust[data-tool="screwdriver"],
+.sawdust[data-tool="clamp"] {
+  --puff: #c9d2da;
+}
+.sawdust[data-tool="brush"] {
+  --puff: #f0a59a;
+}
+.sawdust[data-tool="brush"] span:nth-child(odd) {
+  --puff: #8fb7de;
+}
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 8px 10px;
+}
+@keyframes sawdust {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(7cqw);
+  }
+}
+.step-badge {
+  position: absolute;
+  display: flex;
+  gap: 0.4cqw;
+  align-items: center;
+  padding: 0.5cqw 0.8cqw;
+  border-radius: 999px;
+  background: rgb(255 253 249 / 0.95);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.step-badge--toy {
+  right: -16%;
+  bottom: 30%;
+}
+.badge-tool {
+  display: block;
+  width: 5.5cqw;
+}
+/* a requested item's next step: the toy's badge, sized to the small item and standing above it */
+.item-badge-spot {
+  position: absolute;
+  left: 50%;
+}
+.step-badge--item {
+  bottom: 0;
+  left: 0;
+  padding: 0.5cqw 0.6cqw;
+  transform: translateX(-50%);
+}
+.step-badge--item .badge-tool {
+  width: 3.6cqw;
+}
+.badge-tool svg {
+  display: block;
+  width: 100%;
+}
+.badge-tin {
+  display: block;
+  width: 1.8cqw;
+  height: 2cqw;
+  border-radius: 0.3cqw 0.3cqw 0.6cqw 0.6cqw;
+  background: #9aa3a9;
+  box-shadow: inset 0 0.45cqw 0 #c3c9cd;
+}
+.badge-tin--paint {
+  background: #d9d4c7;
+}
+
+/* ---------- items: tools, scraps, tins ---------- */
+
+.item {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  line-height: 0;
+  transform: translate(-50%, -50%);
+}
+.item svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.item:focus-visible {
+  outline-offset: 0;
+  border-radius: 6px;
+}
+.tool--flat {
+  width: 11%;
+  aspect-ratio: 3 / 1;
+}
+.tool--upright {
+  width: calc(11% / 3);
+  aspect-ratio: 1 / 3;
+  transform: translate(-50%, -8%);
+}
+/* scraps lie on top of tools (z 6–11, StationScreen): small, and never on a tool's grab area (settle.ts) */
+.scrap {
+  z-index: 12;
+  width: 4%;
+  aspect-ratio: 34 / 20;
+  padding: 0.3cqw;
+}
+/* the ridge piece (planning aids, station 3): the size of a scrap, lying on top like one */
+.ridge {
+  z-index: 12;
+  width: 4%;
+  aspect-ratio: 44 / 22;
+  padding: 0.2cqw;
+}
+.badge-ridge {
+  display: block;
+  width: 2.4cqw;
+  line-height: 0;
+}
+.badge-ridge svg {
+  width: 100%;
+}
+.tin {
+  z-index: 5;
+  width: 7.5%;
+  aspect-ratio: 80 / 70;
+  cursor: pointer;
+  transform: translate(-50%, -100%);
+}
+/* lifted: the item travels with the pointer (DragOverlay); same for every item and place */
+.item.is-lifted {
+  opacity: 0.25;
+}
+.ghost {
+  width: 100%;
+  height: 100%;
+  cursor: grabbing;
+  transform: scale(1.04);
+  transition: transform 120ms var(--ease);
+}
+.ghost svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the soft pulse on the first tool at station 1 and on a tin a step needs (building cues only) */
+.is-pulsing {
+  animation: soft-pulse 2.2s ease-in-out infinite;
+}
+@keyframes soft-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgb(255 214 140 / 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 0.9cqw rgb(255 214 140 / 1));
+  }
+}
+
+/* sanding (PRD §7.2): the sanding block glows once when a toy is finished, the same at every
+   station; "faint" (default) or "strong" (config sandingGlow, open question 3) */
+.sanding-cue--faint {
+  animation: sanding-cue-faint 1.8s ease-in-out 1;
+}
+.sanding-cue--strong {
+  animation: sanding-cue-strong 1.8s ease-in-out 1;
+}
+@keyframes sanding-cue-faint {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgb(255 214 140 / 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 0.5cqw rgb(255 214 140 / 0.6));
+  }
+}
+@keyframes sanding-cue-strong {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 rgb(255 214 140 / 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 1cqw rgb(255 214 140 / 1));
+  }
+}
+/* the finished toy gets slightly smoother with every stroke, then stays the same (about 30) */
+.toy-body svg {
+  filter: brightness(calc(1 + var(--smooth, 0) * 0.06)) saturate(calc(1 + var(--smooth, 0) * 0.16))
+    contrast(calc(1 - var(--smooth, 0) * 0.06));
+}
+/* the sanding block held over the toy with the keyboard */
+.kb-sanding {
+  position: absolute;
+  z-index: 18;
+  width: 11%;
+  translate: -50% -50%;
+  outline: none;
+}
+.kb-sanding:focus-visible {
+  outline: 2px dotted #8a6a45;
+  outline-offset: 3px;
+}
+
+/* ---------- train set (PRD §7.4) ---------- */
+
+.trainset-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: ui-fade-in 400ms var(--ease) both;
+}
+/* the delivery: shown once at station 2, then it fades by itself */
+.trainset-arrival {
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff7e6;
+  box-shadow: 0 1px 4px rgb(42 36 29 / 0.18);
+  font-weight: 600;
+  animation: trainset-arrival 6s ease both;
+}
+@keyframes trainset-arrival {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  8%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.trainset {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: #e9dcc6;
+  outline: none;
+  animation: ui-fade-in 250ms var(--ease) both;
+}
+.trainset-bar {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  padding: 10px clamp(10px, 2vw, 18px);
+  background: linear-gradient(#fbf7f0, #efe6d6);
+  box-shadow: 0 1px 0 rgb(42 36 29 / 0.12);
+}
+.trainset-table {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: linear-gradient(#e9dcc6 0 70%, #b07f50 70%);
+}
+.trainset-layout {
+  width: min(92vw, calc((100dvh - 200px) * 1.9));
+  height: auto;
+  filter: drop-shadow(0 10px 14px rgb(42 36 29 / 0.25));
+}
+.trainset-controls {
+  display: flex;
+  gap: 12px;
+}
+.trainset-control[aria-pressed="true"] {
+  background: #f3e2c2;
+}
+.track {
+  opacity: 0.75;
+}
+.track.is-set {
+  opacity: 1;
+}
+.toot {
+  animation: toot 900ms ease-out both;
+}
+.toot.is-idle {
+  display: none;
+}
+@keyframes toot {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -14px) scale(1.4);
+  }
+}
+
+@keyframes build-glow-still {
+  0% {
+    filter: brightness(1.1) drop-shadow(0 0 1cqw rgb(255 214 140 / 0.9));
+  }
+  100% {
+    filter: none;
+  }
+}
+
+/* ---------- planning aids (PRD §7.3, experimental) ---------- */
+
+.aid {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(42 36 29 / 0.35);
+  outline: none;
+  animation: ui-fade-in 200ms var(--ease) both;
+}
+.aid-sheet {
+  max-width: min(960px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px 28px;
+  border-radius: 14px;
+  background: #fffdf8;
+  box-shadow: 0 12px 30px rgb(42 36 29 / 0.3);
+}
+/* the checklist is deliberately plain: text only */
+.aid--checklist .aid-sheet {
+  width: min(520px, 94vw);
+}
+.aid-title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+.aid-list {
+  margin: 0 0 18px;
+  padding-left: 1.4em;
+  line-height: 1.7;
+}
+/* the blueprint draws the same plan on blue paper */
+.aid--blueprint .aid-sheet {
+  background: #2f5d8a;
+  color: #f4efe4;
+}
+.blueprint {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.blueprint-step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px dashed rgb(244 239 228 / 0.6);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.blueprint-num {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-weight: 700;
+}
+.blueprint-art {
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 96px;
+}
+.blueprint-art svg {
+  width: 100%;
+  max-height: 96px;
+}
+.blueprint-art--ridge svg {
+  width: 55%;
+}
+.blueprint-tool {
+  width: 56px;
+  height: 22px;
+}
+.blueprint-tool svg {
+  width: 100%;
+  height: 100%;
+}
+.aid-close {
+  display: block;
+  margin-left: auto;
+}
+
+/* ---------- paint picker ---------- */
+
+.paint-picker {
+  position: absolute;
+  z-index: 20;
+  left: 56%;
+  top: 30%;
+  display: grid;
+  gap: 0.8cqw;
+  padding: 1cqw 1.2cqw;
+  border-radius: var(--radius);
+  background: #fffdf9;
+  box-shadow: var(--shadow-lift);
+}
+.paint-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+}
+.paint-part {
+  min-width: 4.5em;
+  font-weight: 600;
+  font-size: clamp(0.8rem, 1.3cqw, 1rem);
+}
+.swatch {
+  width: max(36px, 3.4cqw);
+  height: max(36px, 3.4cqw);
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  background: var(--swatch);
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 0.15),
+    0 1px 2px rgb(0 0 0 / 0.2);
+}
+.swatch.is-on {
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 0.15),
+    0 0 0 3px #fffdf9,
+    0 0 0 5px var(--ink);
+}
+
+/* ---------- move menu (keyboard / click alternative to dragging) ---------- */
+
+.move-menu {
+  position: absolute;
+  z-index: 30;
+  min-width: 140px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fffdf9;
+  box-shadow: var(--shadow-lift);
+}
+.move-menu-title {
+  margin: 4px 8px 6px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.move-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.move-menu-item:hover,
+.move-menu-item:focus-visible {
+  background: var(--paper-2);
+}
+
+/* ---------- Test animation ---------- */
+
+.test-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  animation: ui-fade-in 300ms var(--ease) both;
+}
+.test-sky {
+  position: absolute;
+  inset: 0 0 40%;
+  background: linear-gradient(#bfe0f0, #f4efdc);
+}
+.test-ground {
+  position: absolute;
+  inset: 60% 0 0;
+}
+/* the pond */
+.test-scene--sailboat .test-ground {
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.15) 0 3%, transparent 3% 9%), linear-gradient(#6aa7c4, #3f7fa0);
+}
+/* the track: grass, then rails on sleepers */
+.test-scene--locomotive .test-ground {
+  background:
+    linear-gradient(transparent 0 7%, #6f6a62 7% 9%, transparent 9% 15%, #6f6a62 15% 17%, transparent 17%),
+    repeating-linear-gradient(90deg, #8a6440 0 1.2%, transparent 1.2% 4%) 0 6% / 100% 12% no-repeat,
+    linear-gradient(#8fb36b, #6f9550);
+}
+/* the garden: grass and a tree on the right */
+.test-scene--birdhouse .test-ground {
+  background: linear-gradient(#9cc47a, #7aa65c);
+}
+.test-branch {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 62%;
+  height: 100%;
+  background:
+    linear-gradient(#7a5536, #6a4a2f) 88% 0 / 7% 100% no-repeat,
+    linear-gradient(-4deg, transparent 46%, #7a5536 46% 50%, transparent 50%) 0 10% / 100% 22% no-repeat;
+}
+.test-toy {
+  position: absolute;
+  left: 0;
+  bottom: 34%;
+  width: min(30vw, 340px);
+  animation:
+    sail-across 6.5s ease-in-out both,
+    bob 1.4s ease-in-out infinite;
+}
+.test-scene--locomotive .test-toy {
+  bottom: 36%;
+  width: min(28vw, 320px);
+  animation:
+    sail-across 6.5s linear both,
+    rattle 0.35s steps(2) infinite;
+}
+.test-scene--birdhouse .test-toy {
+  left: 46%;
+  top: 8%;
+  bottom: auto;
+  width: min(18vw, 220px);
+  transform-origin: 50% 0;
+  animation:
+    hang-in 1.6s var(--ease) both,
+    swing 3.2s ease-in-out 1.6s infinite;
+}
+.test-puffs {
+  position: absolute;
+  left: 0;
+  bottom: 52%;
+  width: min(28vw, 320px);
+  animation: sail-across 6.5s linear both;
+}
+.test-puffs span {
+  position: absolute;
+  left: 70%;
+  bottom: 0;
+  width: 3vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
+  animation: puff 1.5s ease-out calc(var(--i) * 0.5s) infinite;
+}
+.test-bird {
+  position: absolute;
+  width: 4vw;
+  min-width: 34px;
+  top: 30%;
+  left: -10%;
+  animation: fly-in 3.4s ease-out calc(1.4s + var(--i) * 0.9s) both;
+}
+.test-toy svg {
+  display: block;
+  width: 100%;
+}
+@keyframes sail-across {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 105%;
+  }
+}
+@keyframes rattle {
+  to {
+    transform: translateY(-2px);
+  }
+}
+@keyframes hang-in {
+  from {
+    transform: translateY(-120%);
+  }
+}
+@keyframes swing {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes puff {
+  from {
+    opacity: 0.9;
+    transform: translateY(0) scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8vh) scale(1.6);
+  }
+}
+@keyframes fly-in {
+  to {
+    left: calc(52% + var(--i) * 7%);
+    top: calc(30% + var(--i) * 4%);
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+/* ---------- the walk between stations (one long room, a short pan) ---------- */
+
+.room {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.room-strip {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  animation: walk-pan 2.4s ease-in-out both;
+}
+.room-panel {
+  width: 50%;
+  height: 100%;
+  display: grid;
+}
+.scene-frozen {
+  display: grid;
+  min-height: 0;
+}
+@keyframes walk-pan {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- festival finale ---------- */
+
+.festival {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: #2f2640;
+  animation: ui-fade-in 600ms var(--ease) both;
+}
+.festival-scene {
+  position: absolute;
+  inset: 0;
+}
+.festival-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#2f3d6b, #7b6a8f 45%, #f0b37e 75%, #f6d29b);
+}
+.festival-lights {
+  position: absolute;
+  left: 0;
+  top: 4%;
+  width: 100%;
+  height: 16%;
+  overflow: visible;
+}
+.bulb {
+  animation: twinkle 2.4s ease-in-out calc(var(--i) * -0.37s) infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.festival-ground {
+  position: absolute;
+  inset: 62% 0 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 220 160 / 0.35), transparent 60%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 46px), linear-gradient(#b7a27e, #9c8763);
+}
+.festival-pond {
+  position: absolute;
+  left: 4%;
+  top: 70%;
+  width: 28%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 35%, #8cc3dc, #3f7fa0 70%);
+  box-shadow: 0 0 0 0.6vw #8d7a58;
+}
+.festival-track {
+  position: absolute;
+  left: 36%;
+  top: 80%;
+  width: 30%;
+  height: 3%;
+  background:
+    repeating-linear-gradient(90deg, #7a5536 0 6px, transparent 6px 18px) 0 50% / 100% 100%,
+    linear-gradient(transparent 20%, #5c5853 20% 32%, transparent 32% 68%, #5c5853 68% 80%, transparent 80%);
+}
+.festival-tree {
+  position: absolute;
+  right: 1%;
+  bottom: 10%;
+  width: 30%;
+  height: 76%;
+}
+.festival-toy {
+  position: absolute;
+}
+.festival-toy svg {
+  display: block;
+  width: 100%;
+}
+.festival-toy--boat {
+  left: 9%;
+  top: 60%;
+  width: 16%;
+  animation: bob 1.6s ease-in-out infinite;
+}
+.festival-toy--train {
+  left: 36%;
+  top: 68.5%;
+  width: 14%;
+  animation: shuttle 7s ease-in-out infinite alternate;
+}
+.festival-toy--house {
+  right: 17%;
+  top: 41%;
+  width: 9%;
+  transform-origin: 50% 0;
+  animation: swing 3.2s ease-in-out infinite;
+}
+@keyframes shuttle {
+  to {
+    transform: translateX(110%);
+  }
+}
+.festival-bird {
+  position: absolute;
+  width: 3vw;
+  min-width: 26px;
+  right: calc(10% + var(--i) * 9%);
+  top: calc(36% - var(--i) * 4%);
+  animation: hop 1.8s ease-in-out calc(var(--i) * 0.6s) infinite;
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.villager {
+  position: absolute;
+  bottom: 9%;
+  transform-origin: 50% 100%;
+  animation: cheer 1.4s ease-in-out var(--d) infinite;
+}
+@keyframes cheer {
+  50% {
+    transform: translateY(-6%);
+  }
+}
+.festival-finish {
+  position: absolute;
+  right: clamp(14px, 3vw, 32px);
+  bottom: clamp(14px, 3vw, 32px);
+  animation: ui-fade-up 400ms var(--ease) both;
+}
+
+/* ---------- commitments: request shelf, items, offer dialog (PRD §7.1) ---------- */
+
+/* a plain shelf like the tool shelf; items stand on it in fixed places */
+.request-shelf {
+  position: absolute;
+  z-index: 1;
+  border-radius: 2px;
+  background: linear-gradient(#a7774c, #8a5d37);
+  box-shadow: 0 0.6cqw 0.8cqw rgb(60 40 20 / 0.2);
+}
+.request-item {
+  z-index: 2;
+}
+.request-item-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.item-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.offer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(30 24 18 / 0.35);
+  animation: ui-fade-in 150ms var(--ease) both;
+}
+.offer {
+  display: flex;
+  gap: 20px;
+  align-items: flex-end;
+  width: min(600px, 100%);
+  padding: 24px;
+  border-radius: var(--radius);
+  background: #fffdf9;
+  box-shadow: var(--shadow-lift);
+  outline: none;
+  animation: ui-fade-up 220ms var(--ease) both;
+}
+.offer-villager {
+  flex: none;
+  width: 72px;
+  height: 144px;
+}
+.offer-body {
+  flex: 1;
+}
+.offer-text {
+  margin: 0 0 18px;
+  font-size: 1.2rem;
+  line-height: 1.45;
+}
+/* the question takes the focus when the dialog opens: a quiet ring, so neither answer stands out */
+.offer-text:focus {
+  outline: none;
+}
+.offer-text:focus-visible {
+  outline: 2px dotted #8a6a45;
+  outline-offset: 4px;
+}
+/* both answers look exactly alike: same style, same width, neither highlighted */
+.offer-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.offer-answer {
+  width: 100%;
+  white-space: nowrap;
+}
+
+/* festival: a villager who asked for an item holds it once it is handed over */
+.villager {
+  aspect-ratio: 40 / 80;
+}
+.villager > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.festival-item {
+  position: absolute;
+  bottom: 88%;
+  left: 50%;
+  width: 120%;
+  aspect-ratio: 70 / 100;
+  transform: translateX(-50%);
+  animation: hand-over 600ms var(--ease) calc(1.2s + var(--i) * 0.8s) both;
+}
+@keyframes hand-over {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 30%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festival-item,
+  .offer,
+  .offer-backdrop {
+    animation: none;
+  }
+  .room-strip {
+    animation: none;
+    transform: translateX(-50%);
+  }
+  .bulb,
+  .festival-toy,
+  .festival-bird,
+  .villager {
+    animation: none;
+  }
+  .sawdust span {
+    animation: none;
+  }
+  /* building still answers, without movement: a brief warm glow on the toy (sound unchanged) */
+  .toy-body.is-built {
+    animation: build-glow-still 360ms steps(1) both;
+  }
+  .is-pulsing {
+    animation: none;
+    filter: drop-shadow(0 0 0.7cqw rgb(255 214 140 / 1));
+  }
+  .trainset-arrival {
+    animation: trainset-arrival-still 6s steps(1) both;
+  }
+  .toot {
+    animation: toot-still 900ms steps(1) both;
+  }
+  /* the one-time sanding cue: shown and gone without moving */
+  .sanding-cue--faint {
+    animation: sanding-cue-faint-still 1.8s steps(1) 1;
+  }
+  .sanding-cue--strong {
+    animation: sanding-cue-strong-still 1.8s steps(1) 1;
+  }
+  .test-toy,
+  .test-scene--locomotive .test-toy,
+  .test-scene--birdhouse .test-toy {
+    left: 35%;
+    animation: ui-fade-in 600ms both;
+  }
+  .test-scene--birdhouse .test-toy {
+    left: 46%;
+  }
+  .test-puffs {
+    display: none;
+  }
+  .test-bird {
+    left: calc(52% + var(--i) * 7%);
+    animation: ui-fade-in 600ms both;
+  }
+  .ghost {
+    transition: none;
+  }
+}
+
+@keyframes sanding-cue-faint-still {
+  0% {
+    filter: drop-shadow(0 0 0.5cqw rgb(255 214 140 / 0.6));
+  }
+  100% {
+    filter: none;
+  }
+}
+@keyframes sanding-cue-strong-still {
+  0% {
+    filter: drop-shadow(0 0 1cqw rgb(255 214 140 / 1));
+  }
+  100% {
+    filter: none;
+  }
+}
+@keyframes trainset-arrival-still {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes toot-still {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,605 @@
+/* Wind Traveller — open sky, soft light, nothing sudden (wind traveller PRD §12.3). Tokens,
+   buttons and the shared screens come from @little-worlds/ui-kit/ui-kit.css (imported first).
+   The interface around the sky stays the same before, during and after every event (§9). */
+
+:root {
+  --sky: #9fcdee;
+  --sky-2: #e3f1f6;
+  --glass: rgb(255 255 255 / 0.86);
+  --glass-ink: #23303d;
+}
+
+/* ---------- intro, design, check-in, postcard ---------- */
+
+.kite-intro,
+.kite-design,
+.kite-checkin,
+.kite-postcard {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.8), transparent 60%), linear-gradient(var(--sky), var(--sky-2));
+}
+.intro {
+  max-width: 560px;
+  text-align: center;
+}
+.intro-line {
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.45;
+  margin: 0 0 32px;
+}
+
+.kite-design {
+  display: grid;
+  gap: 16px;
+  align-content: center;
+  justify-items: center;
+}
+.design-title {
+  margin: 0;
+  font-family: var(--serif);
+}
+.design-hint {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.design-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(280px, 520px);
+  gap: 28px;
+  align-items: center;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+}
+.design-preview {
+  display: grid;
+  place-items: center;
+}
+.design-options {
+  display: grid;
+  gap: 12px;
+}
+.design-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.design-group legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.design-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.design-choice {
+  position: relative;
+}
+.design-choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.choice-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+.design-choice input:checked + .choice-face {
+  border-color: var(--glass-ink);
+}
+.design-choice input:focus-visible + .choice-face {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.design-choice--swatch .choice-face {
+  padding: 4px;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+@media (max-width: 760px) {
+  .design-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- corner controls (every screen after consent) ---------- */
+
+/* above the version B check-in (50), below the pause menu dialog (60): Pause and Stop stay
+   reachable during a check-in (PRD §12.6) */
+.corner-controls {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 55;
+  display: flex;
+  gap: 8px;
+}
+.pause-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pause-menu {
+  display: grid;
+  gap: 10px;
+}
+.pause-hint {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- a landscape ---------- */
+
+.landscape {
+  position: relative;
+  height: 100dvh;
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(var(--sky), var(--sky-2));
+}
+.landscape--coast {
+  background: linear-gradient(#7db7e0, #e4f1f4);
+}
+.landscape--summit {
+  background: linear-gradient(#6f9fd2, #dde6f2);
+}
+.stage {
+  position: absolute;
+  inset: 0;
+}
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+}
+/* the light turning when the landscape's time is up: slow, warm, never a flash */
+.dusk {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgb(255 190 120 / 0.28), rgb(255 160 110 / 0.12) 60%, transparent);
+  opacity: 0;
+  transition: opacity 6s ease;
+}
+.landscape--dusk .dusk {
+  opacity: 1;
+}
+.sky {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  cursor: crosshair;
+  outline: none;
+  touch-action: manipulation;
+}
+.sky:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--focus);
+}
+.sky-marker {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  border: 3px solid var(--focus);
+  background: rgb(255 255 255 / 0.4);
+  pointer-events: none;
+}
+
+.landscape-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  z-index: 10;
+}
+.landscape-name {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--glass-ink);
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+/* the weather station: the same corner, size and look all session (PRD §5.4) */
+.vane {
+  position: relative;
+}
+.vane-button {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: var(--glass);
+  color: var(--glass-ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+.vane-button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.weather-card {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  width: min(300px, 80vw);
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: #fffdf9;
+  box-shadow: var(--shadow-lift);
+}
+.weather-card-title {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.weather-card-line {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.captions {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 90vw);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+  z-index: 5;
+}
+.caption {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--glass-ink);
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  text-align: center;
+  animation: kite-fade 1.2s ease both;
+}
+
+.landscape-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  z-index: 10;
+}
+.viewpoints,
+.landscape-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.viewpoint[aria-pressed="true"] {
+  background: var(--glass-ink);
+  color: #fff;
+}
+.debug-skip {
+  font-size: 0.85rem;
+}
+
+.travel {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 14px 20px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  z-index: 12;
+  animation: kite-fade 2s ease both;
+}
+.travel-hint {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.1rem;
+}
+.traveling {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(240 230 215 / 0.75);
+  z-index: 20;
+  animation: kite-fade 1.2s ease both;
+}
+.traveling p {
+  font-family: var(--serif);
+  font-size: 1.4rem;
+}
+
+/* ---------- the camera and the album (photo journey spec §2–3) ---------- */
+
+.snap {
+  min-width: 96px;
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+/* it glows while a subject is in the frame; it is always there, in the same place */
+.snap--ready {
+  background: #ffe3a1;
+  box-shadow:
+    0 0 0 2px #e8b04a,
+    0 0 18px rgb(255 211 110 / 0.8);
+}
+.album-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.album-icon {
+  width: 18px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #a5694a 0 48%, #8a5638 48% 52%, #a5694a 52%);
+}
+
+/* the polaroid: develops, then flies to the album (the same for every photo) */
+.polaroid {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: 15;
+  width: 200px;
+  padding: 10px 10px 4px;
+  background: #fffdf8;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+  animation: polaroid 1.8s ease-in-out both;
+}
+@keyframes polaroid {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-4deg) scale(0.9);
+    filter: brightness(1.8) saturate(0.2);
+  }
+  15% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(-50%, -50%) rotate(-2deg) scale(1);
+    filter: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(50vw - 160px), calc(50vh - 60px)) rotate(6deg) scale(0.25);
+  }
+}
+
+.album-dialog {
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+  max-height: 70vh;
+  overflow: auto;
+}
+.dialog:has(.album-dialog) {
+  width: min(760px, 100%);
+}
+.album-pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+.album-page {
+  padding: 12px;
+  border-radius: 10px;
+  background: #fbf6ec;
+  box-shadow: inset 0 0 0 1px var(--paper-3);
+}
+.album-page h3 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+}
+.album-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.photo {
+  margin: 0;
+  padding: 5px 5px 2px;
+  background: #fffdf8;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+  text-align: center;
+}
+.photo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.photo figcaption {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  padding: 3px 0;
+}
+.photo--large figcaption {
+  font-size: 0.95rem;
+}
+.photo--empty {
+  background: transparent;
+  box-shadow: none;
+}
+.photo-frame {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border: 2px dashed #c9b89a;
+  border-radius: 3px;
+}
+.album-slot--bonus .photo--empty figcaption {
+  font-style: italic;
+}
+
+/* ---------- the ending: the album is sent, grandma's postcard ---------- */
+
+.postcard-card {
+  max-width: 760px;
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.album-sent {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+}
+.album-sent-pages {
+  width: 100%;
+}
+.album-sent-pages summary {
+  cursor: pointer;
+  text-align: center;
+  font-weight: 600;
+}
+.postcard {
+  width: min(460px, 100%);
+  padding: 20px 24px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(45deg, #fff8ea 0 12px, #fdf2de 12px 24px);
+  box-shadow:
+    0 6px 18px rgb(0 0 0 / 0.15),
+    inset 0 0 0 6px #fffdf8;
+  transform: rotate(-1.2deg);
+}
+.postcard h1 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+}
+.postcard-text {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+/* ---------- check-in (version B) ---------- */
+
+.checkin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(30 40 50 / 0.25);
+}
+.kite-checkin .checkin-backdrop {
+  position: static;
+  background: none;
+}
+.checkin {
+  max-width: 600px;
+}
+.checkin h2 {
+  margin-top: 0;
+}
+.checkin-item {
+  border: 0;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.checkin-item legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.checkin-scale {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.checkin-point {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: #f4f1ea;
+  text-align: center;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.checkin-point:has(input:checked) {
+  background: #dce9f5;
+  box-shadow: inset 0 0 0 2px var(--glass-ink);
+}
+
+@keyframes kite-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caption,
+  .travel,
+  .traveling,
+  .polaroid {
+    animation: none;
+  }
+  .polaroid {
+    transform: translate(-50%, -50%);
+  }
+  .dusk {
+    transition: none;
+  }
+}
+
+/* development only: the event console sits above the bottom bar, clear of the Pause button */
+.debug {
+  top: auto;
+  bottom: 64px;
+}

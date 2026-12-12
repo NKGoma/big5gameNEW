@@ -1,0 +1,818 @@
+/* Lantern Festival — warm evening, water, paper lanterns. Tokens, buttons and the shared screens
+   come from @little-worlds/ui-kit/ui-kit.css (imported first in main.tsx).
+   Social and solo spots are equally inviting (PRD §11): same lighting, framing and distance. */
+
+:root {
+  --water: #2f6f86;
+  --water-2: #3f8aa0;
+  --dusk: #f4c98f;
+  --lantern: #ffcf70;
+}
+
+.screen--festival-intro {
+  background: radial-gradient(ellipse at 50% 15%, rgb(255 222 160 / 0.9), transparent 60%), linear-gradient(#fbe7c6, #f2c99a);
+}
+.intro {
+  max-width: 560px;
+  text-align: center;
+}
+.intro-line {
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  line-height: 1.45;
+  margin: 0 0 32px;
+}
+
+.festival {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: linear-gradient(var(--water-2), var(--water));
+}
+.festival-stage {
+  position: absolute;
+  inset: 0;
+}
+.festival-overlay {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.festival-overlay--above-hud {
+  position: fixed;
+  bottom: 128px;
+  z-index: 6;
+}
+.festival-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.85);
+}
+
+/* ---------- customization ---------- */
+
+.screen--customize {
+  background: radial-gradient(ellipse at 50% 10%, rgb(255 230 180 / 0.9), transparent 60%), linear-gradient(#f9e4c2, #e9c39a);
+}
+.customize {
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) minmax(280px, 460px);
+  gap: 32px;
+  align-items: center;
+}
+.customize-boat {
+  width: 100%;
+}
+.customize-choices {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.choice legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 104px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid rgb(60 45 34 / 0.18);
+  background: #fffaf2;
+  font: inherit;
+  cursor: pointer;
+}
+.swatch.is-on {
+  border-color: #3c2d22;
+}
+.swatch:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.swatch-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 0.2);
+}
+
+/* ---------- canal map ---------- */
+
+.festival {
+  display: grid;
+  place-items: center;
+  background: #8fbf7d;
+}
+.map-frame {
+  position: relative;
+  width: min(100vw, 160dvh);
+  aspect-ratio: 1 / 0.625;
+}
+.map-stage {
+  position: absolute;
+  inset: 0;
+}
+.map-docks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.map-dock {
+  position: absolute;
+  transform: translate(-50%, -150%);
+}
+.dock-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(60 45 34 / 0.25);
+  background: rgb(255 250 242 / 0.92);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dock-btn.is-here {
+  border-color: #3c2d22;
+}
+.dock-btn:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+
+.day2-boat {
+  width: min(320px, 70vw);
+}
+
+/* ---------- attraction scenes ---------- */
+
+.scene {
+  position: absolute;
+  inset: 3% 8%;
+  display: grid;
+  grid-template-rows: auto auto auto auto auto;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 20px;
+  overflow: auto;
+  border-radius: 18px;
+  background:
+    linear-gradient(
+      rgb(255 154 77 / calc(0.04 + var(--daylight, 0) * 0.22)),
+      rgb(255 154 77 / calc(0.04 + var(--daylight, 0) * 0.22))
+    ),
+    linear-gradient(#fbf2e2, #f1e2c6);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+}
+.scene-title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.scene-title:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 4px;
+}
+.activity-panel {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 236px;
+}
+.activity-art {
+  width: min(380px, 60vw);
+  height: auto;
+}
+.activity-controls {
+  min-height: 46px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tap-dots {
+  margin-left: 8px;
+  letter-spacing: 2px;
+  opacity: 0.8;
+}
+.spots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  width: min(720px, 100%);
+}
+.spot {
+  position: relative;
+}
+.spot-mat {
+  position: absolute;
+  inset: auto 6% 6px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(183 142 96 / 0.35);
+}
+.spot-btn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 112px;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: rgb(255 250 240 / 0.55);
+  font: inherit;
+  cursor: pointer;
+}
+button.spot-btn:hover {
+  border-color: rgb(60 45 34 / 0.25);
+}
+.spot-btn:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.spot-btn--static {
+  cursor: default;
+}
+.spot.is-here .spot-btn {
+  border-color: rgb(60 45 34 / 0.35);
+}
+.spot-people {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+}
+.figure {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 60px;
+}
+.figure svg {
+  width: 100%;
+  height: 100%;
+}
+.emote {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #fffaf2;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.scene-path {
+  display: flex;
+  gap: 16px;
+  min-height: 70px;
+  align-items: flex-end;
+}
+.nearby {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgb(60 45 34 / 0.25);
+  border-radius: 12px;
+  background: rgb(255 250 242 / 0.9);
+  font: inherit;
+  cursor: pointer;
+}
+.nearby:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.nearby-label {
+  padding-bottom: 6px;
+}
+.scene-actions {
+  display: flex;
+  gap: 10px;
+}
+.duck {
+  animation: duck-swim 6s ease-in-out infinite alternate;
+}
+@keyframes duck-swim {
+  from {
+    transform: translateX(-12px);
+  }
+  to {
+    transform: translateX(12px);
+  }
+}
+.glow {
+  animation: glow 2.4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes note-drift {
+  from {
+    transform: translateY(4px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(-10px);
+    opacity: 1;
+  }
+}
+.note-drift {
+  animation: note-drift 2.4s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-drift,
+  .duck,
+  .glow {
+    animation: none;
+  }
+}
+
+/* ---------- companions, invitations ---------- */
+
+.companions {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgb(255 250 242 / 0.92);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+}
+.farewell {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgb(255 250 242 / 0.92);
+}
+.invite-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(40 30 20 / 0.25);
+}
+.invite {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 22px 28px;
+  border-radius: 18px;
+  background: #fffaf2;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
+}
+.invite-figure {
+  width: 64px;
+  height: 96px;
+}
+.invite-name {
+  margin: 0;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.invite-text {
+  margin: 4px 0 14px;
+  font-size: 1.25rem;
+}
+.invite-text:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 4px;
+}
+.invite-answers {
+  display: flex;
+  gap: 12px;
+}
+.invite-answer {
+  min-width: 130px;
+}
+
+/* ---------- moments: group decisions, the lantern bell, the release ---------- */
+
+.invite-figures {
+  display: flex;
+  gap: 4px;
+}
+.invite-answers {
+  flex-wrap: wrap;
+}
+.float-overlay,
+.release {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: rgb(255 250 242 / 0.94);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.25);
+}
+.float-overlay .intro-line,
+.release .intro-line {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.float-lantern {
+  width: 22px;
+  height: 30px;
+  border-radius: 8px;
+  background: #ffcf70;
+  box-shadow: 0 0 18px 6px rgb(255 207 112 / 0.6);
+  animation: float-up 4s ease-in-out infinite alternate;
+}
+@keyframes float-up {
+  from {
+    transform: translateY(6px);
+  }
+  to {
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-lantern {
+    animation: none;
+  }
+}
+
+/* ---------- day 2: disclosure, the trading dock, the summary ---------- */
+
+.disclosure {
+  max-width: 640px;
+}
+.dock {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#f4dfb8, #e9c58f 60%, #6fa3b8);
+}
+.dock-panel {
+  width: min(920px, 94vw);
+  padding: 24px 28px;
+  border-radius: 18px;
+  background: #fffaf2;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.dock-place {
+  margin: 0;
+  opacity: 0.75;
+}
+.dock-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.dock-title:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 4px;
+}
+.dock-hint {
+  margin: 0;
+}
+.dock-legend {
+  display: flex;
+  gap: 18px;
+}
+.legend::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+.legend--self::before,
+.crate--self {
+  background: #3c6e8f;
+}
+.legend--other::before,
+.crate--other {
+  background: #b9855c;
+}
+.manifest {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.manifest-option {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: #f4ecdd;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+.manifest-option.is-selected {
+  border-color: #2a241d;
+  background: #fff;
+}
+.manifest-option:focus-within {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.crates {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+}
+.crate {
+  width: 16px;
+  border-radius: 3px 3px 0 0;
+}
+.manifest-values {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.value--self {
+  color: #2c5470;
+  font-weight: 600;
+}
+.value--other {
+  color: #7d5532;
+  font-weight: 600;
+}
+
+/* ---------- day 2 deliveries ---------- */
+
+.dock-btn.is-marked {
+  border: 2px solid #3c2d22;
+  box-shadow: 0 0 0 4px rgb(255 207 112 / 0.75);
+}
+.cargo-menu {
+  position: fixed;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 250px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgb(255 250 242 / 0.95);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.22);
+}
+.cargo-menu-title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.cargo-menu-title:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.cargo-menu-hint {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+.cargo-crates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+/* every crate looks the same, whoever it is for */
+.cargo-crate {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(60 45 34 / 0.3);
+  background: #fffaf2;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cargo-crate:hover {
+  background: #fff3df;
+}
+.cargo-crate:focus-visible {
+  outline: 3px solid #2f6f86;
+  outline-offset: 2px;
+}
+.crate-box {
+  grid-row: span 2;
+  align-self: center;
+  width: 22px;
+  height: 18px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #b07a46 0 6px, #9c6a3a 6px 7px);
+  border: 1px solid #6e4a2a;
+}
+.crate-box--small {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.crate-who {
+  font-weight: 600;
+}
+.crate-tokens {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.crate-trip {
+  grid-column: 2 / -1;
+  font-size: 0.85rem;
+}
+.cargo-crate--rest {
+  grid-template-columns: 1fr;
+}
+.cargo-crate--rest .crate-trip {
+  grid-column: 1;
+}
+.cargo-strip,
+.delivered-note {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgb(255 250 242 / 0.94);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+}
+.delivered-note {
+  top: 56px;
+}
+
+/* ---------- sound ---------- */
+
+.sound-corner {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+}
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 8px 10px;
+}
+
+/* reduced motion: nothing in the festival's page moves (the map has its own still versions) */
+@media (prefers-reduced-motion: reduce) {
+  .festival *,
+  .festival *::before,
+  .festival *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- the lantern HUD (Lantern Night spec §2.1) ---------- */
+.lantern-hud {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 8px 12px;
+  background: rgba(255, 251, 240, 0.94);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(40, 30, 10, 0.18);
+  transition: box-shadow 400ms ease;
+}
+.lantern-hud--glow {
+  box-shadow:
+    0 0 0 4px rgba(255, 211, 110, 0.6),
+    0 0 24px rgba(255, 196, 80, 0.8);
+}
+.lantern-art {
+  width: 64px;
+  height: 80px;
+  flex: none;
+}
+.lantern-hud-caption {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: #3a2f20;
+}
+.lantern-hud-title {
+  display: block;
+  font-weight: 600;
+}
+.piece-note {
+  margin: 6px 0 0;
+  font-weight: 600;
+  color: #5a4520;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lantern-hud {
+    transition: none;
+  }
+}
+
+/* ---------- the float test (Lantern Night spec §2.3) ---------- */
+.float-scene {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 7;
+  width: min(560px, 92vw);
+  padding: 14px;
+  border-radius: 16px;
+  background: rgb(255 250 242 / 0.96);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
+  text-align: center;
+}
+.float-scene-art {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.float-scene .intro-line {
+  margin: 10px 0 0;
+}
+.float-bob {
+  animation: float-bob 3s ease-in-out infinite alternate;
+}
+@keyframes float-bob {
+  from {
+    translate: 0 3px;
+  }
+  to {
+    translate: 0 -3px;
+  }
+}
+.lantern-stamp {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border: 1.5px solid #8a6a3e;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #6b4f24;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-bob {
+    animation: none;
+  }
+}
+
+/* ---------- Lantern Night phases B and C (R-F4) ---------- */
+.dock-count {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #5b5566;
+}
+.cargo-menu-intro {
+  margin: 0 0 6px;
+  font-style: italic;
+}
+.parade-lantern {
+  display: inline-block;
+  width: 40px;
+  flex: none;
+}
+.parade-lantern .lantern-art {
+  width: 40px;
+  height: 50px;
+}
