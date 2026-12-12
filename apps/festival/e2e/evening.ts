@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { sessionSpeed } from "../../../scripts/e2e/shared.ts";
 
 export { toTreasurer } from "./helpers.ts";
 
@@ -37,8 +38,11 @@ export async function fillManifests(page: Page, policy: "keep" | "give" | "joint
   }
 }
 
-/** Deliveries at 8× (the canal is lit after 37.5 s of active play, a 7.5 s parade); trips are never sped up. */
-export const EVENING_SPEED = 8;
+/**
+ * Deliveries at 8× (the canal is lit after 37.5 s of active play, a 7.5 s parade); trips are never sped up.
+ * Faster on CI (`E2E_SPEEDUP` in scripts/e2e/shared.ts).
+ */
+export const EVENING_SPEED = sessionSpeed(8);
 
 const attr = (page: Page, testId: string, name: string) =>
   page

@@ -13,6 +13,8 @@ export const DATA_DIR = env.dataDir;
 export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 /** The e2e clock: 20× (a whole trip in about a minute). Research builds always run at 1×. */
 export const SPEED = 20;
+/** The full-session tests' clock: SPEED locally, faster on CI (`E2E_SPEEDUP` in scripts/e2e/shared.ts). */
+export const SESSION_SPEED = shared.sessionSpeed(SPEED);
 
 /** Opens Wind Traveller with research.config.json patched to log on the e2e server. */
 export async function openKite(

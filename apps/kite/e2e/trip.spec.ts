@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
-import { expectCleanLog, ofType, openKite, playTrip, startTrip, waitForServerEvent, type Policy } from "./helpers.ts";
+import {
+  SESSION_SPEED,
+  expectCleanLog,
+  ofType,
+  openKite,
+  playTrip,
+  startTrip,
+  waitForServerEvent,
+  type Policy,
+} from "./helpers.ts";
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -21,7 +30,7 @@ for (const [version, sequence, policy] of [
   ["B", "S2", { input: "mouse", checks: "never", checkin: "skip", photos: "late", album: true }],
 ] as const) {
   test(`a whole session: version ${version}, ${sequence}, ${policy.input}`, async ({ page }, testInfo) => {
-    const { study } = await openKite(page, testInfo, { version, sequence });
+    const { study } = await openKite(page, testInfo, { version, sequence, speed: SESSION_SPEED });
     // cursor recording: consented in one mouse session (A, S1), declined in the other (B, S2)
     const cursor = version === "A" && sequence === "S1";
     await startTrip(page, { cursor });
@@ -67,7 +76,7 @@ test("a bot that snaps at once and one that waits until the end reach the same p
   const run = async (photos: "immediately" | "late") => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
-    const { study } = await openKite(page, testInfo, { version: "A", sequence: "S1" });
+    const { study } = await openKite(page, testInfo, { version: "A", sequence: "S1", speed: SESSION_SPEED });
     await startTrip(page);
     const seen = await playTrip(page, { photos, checks: "never" });
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");
@@ -92,7 +101,7 @@ test("a player who checks constantly and one who never checks get the same sessi
   const run = async (checks: "constantly" | "never") => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
-    const { study } = await openKite(page, testInfo, { version: "A", sequence: "S2" });
+    const { study } = await openKite(page, testInfo, { version: "A", sequence: "S2", speed: SESSION_SPEED });
     await startTrip(page);
     await playTrip(page, { checks });
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");

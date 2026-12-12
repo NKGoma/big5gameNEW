@@ -69,6 +69,23 @@ export function playwrightConfig(app: AppName, projects: PlaywrightTestConfig["p
   };
 }
 
+/**
+ * CI-only speed-up for the festival's and the kite's full-session e2e tests. GitHub's runners are
+ * several times slower than a laptop, and a whole session's real duration is mostly game time, so
+ * on CI (`CI` set) those tests run the game clock `E2E_SPEEDUP` times faster (default 2 on CI, 1
+ * elsewhere; `E2E_SPEEDUP=1` turns it off on CI). Only the `?speed=` of those e2e tests changes:
+ * local e2e runs, the dry runs (accelerated or real time) and the research builds never do.
+ */
+export const E2E_SPEEDUP = (() => {
+  const raw = process.env.E2E_SPEEDUP ?? (process.env.CI ? "2" : "1");
+  const n = Number(raw);
+  if (!(n >= 1)) throw new Error(`E2E_SPEEDUP must be a number ≥ 1 (got "${raw}")`);
+  return n;
+})();
+
+/** A full-session test's clock speed: the local speed, times the CI speed-up (the apps accept ≤ 100). */
+export const sessionSpeed = (local: number): number => Math.min(100, local * E2E_SPEEDUP);
+
 export const DESKTOP = { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } };
 export const MOBILE = { name: "mobile", use: { ...devices["Pixel 7"] } };
 

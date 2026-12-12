@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { sessionSpeed } from "../../../scripts/e2e/shared.ts";
 import { startMaking } from "./helpers.ts";
 
 export { startMaking };
@@ -9,7 +10,8 @@ export { startMaking };
  * Whole sessions run at 4× (the bell at 135 s).
  */
 export const SPEED = 6;
-export const SESSION_SPEED = 4;
+/** Whole sessions: 4× locally, faster on CI (`E2E_SPEEDUP` in scripts/e2e/shared.ts). */
+export const SESSION_SPEED = sessionSpeed(4);
 /** Short closing scenes; a longer decision wait, so a busy test machine still gets to suggest. */
 export const E2E_CONFIG = { activityWatchMs: 5_000, groupDecisionWaitMs: 15_000 };
 
