@@ -15,15 +15,21 @@
   faster phase clock on CI only left them less time (the 16× evening ended before one delivery).
   Its two side-by-side tests run their sessions one after the other on CI (`sideBySide`), with
   longer CI timeouts. Local e2e runs, dry runs and research builds are unchanged.
-- Every query costs a frame there, so the bots read the page once per pass (one `evaluate`
-  returning everything they look at: the kite's trip bot, the festival's phase A and deliveries
-  bots) and their optional clicks wait up to 3 s (1 s was too short to see a button stable at a few
+- Every query costs a frame there, so the bots read the page once per pass (`readPage` in
+  `scripts/e2e/shared.ts`: one `evaluate` returning everything they look at, written with plain
+  loops because tsx, which runs the dry runs, wraps named functions in a helper the page lacks;
+  used by the kite's trip bot and the festival's phase A and deliveries bots, which the dry runs
+  share) and their optional clicks wait up to 3 s (1 s was too short to see a button stable at a few
   frames per second; the finale 5 s). On CI the WebGL apps' default test and assertion timeouts are
   longer (`ciSlowdown`: festival 3×, kite 2×), as are the festival tests' own timeouts (`ciTimeout`).
 - Bot fixes found on the way: the delivery bot no longer waits forever on a crate when the menu
   closes; the kite bot closes a dialog left open by a failed click (an idle bot stopped the
   active-time clock); the "checks constantly" bot checks on every pass and its test asserts a check
   in every landscape instead of a fixed count; F4 stays at real time.
+- Result on GitHub's runners: festival 20/20 in 23 min (it used to fail after nearly 2 hours),
+  kite 17/17 in about 12 min, museum and workshop unchanged. Locally with `CI=1` on two cores the
+  festival also passes 20/20. Short accelerated dry runs of both games check the shared bots; the
+  real-time sample data is not regenerated (after the playtest, decided).
 
 ## Wind Traveller after R-K4 — decisions: captions, protective snapping, "storm"
 
