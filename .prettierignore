@@ -1,0 +1,17 @@
+node_modules
+dist
+_site
+package-lock.json
+apps/museum/public/artworks
+server/data
+analysis/sample_data
+test-results
+playwright-report
+# specs are kept verbatim
+docs/little-worlds-master-GDD.md
+docs/tiny-museum-PRD.md
+docs/little-workshop-PRD.md
+docs/lantern-festival-PRD.md
+docs/wind-traveller-PRD.md
+docs/lantern-night-redesign.md
+docs/photo-journey-redesign.md
