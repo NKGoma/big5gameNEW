@@ -78,10 +78,11 @@ export interface Policy {
   timeoutMs?: number;
 }
 
+// 3 s: a runner rendering at a few frames per second needs more than a second to see a button stable
 const tryClick = (page: Page, testId: string) =>
   page
     .getByTestId(testId)
-    .click({ timeout: 1_000 })
+    .click({ timeout: 3_000 })
     .then(
       () => true,
       () => false,
@@ -90,6 +91,8 @@ const tryClick = (page: Page, testId: string) =>
 /** What the trip bot looks at on each pass. */
 interface Seen {
   checkin: boolean;
+  albumOpen: boolean;
+  cardOpen: boolean;
   postcard: boolean;
   sky: boolean;
   overtime: boolean;
@@ -117,6 +120,8 @@ const look = (page: Page): Promise<Seen> =>
     };
     return {
       checkin: shown("checkin"),
+      albumOpen: shown("album-dialog"),
+      cardOpen: shown("weather-close"),
       postcard: shown("postcard-screen"),
       sky: shown("sky"),
       overtime: shown("overtime"),
@@ -227,6 +232,16 @@ export async function playTrip(
         await page.getByTestId("irritation-1").check({ force: true });
         await tryClick(page, "checkin-continue");
       } else await tryClick(page, "checkin-skip");
+      continue;
+    }
+    // an album or weather card left open (a close that failed on a slow machine) is closed first:
+    // the bot never plays behind a dialog, and an idle bot would stop the landscape clock
+    if (seen.albumOpen) {
+      await tryClick(page, "album-close");
+      continue;
+    }
+    if (seen.cardOpen) {
+      await tryClick(page, "weather-close");
       continue;
     }
     if (seen.postcard) {
