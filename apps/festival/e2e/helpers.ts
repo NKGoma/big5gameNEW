@@ -45,9 +45,9 @@ export async function startMaking(page: Page) {
 export async function endMaking(page: Page) {
   await page
     .getByTestId("end-making")
-    .click({ timeout: 2_000 })
+    .click({ timeout: shared.ciTimeout(2_000, 3) })
     .catch(() => {}); // already rung
-  await page.getByTestId("disclosure").waitFor({ timeout: 20_000 });
+  await page.getByTestId("disclosure").waitFor({ timeout: shared.ciTimeout(20_000, 3) });
 }
 
 /** Debug builds: from the start to the first manifest (phase A ended by the debug control). */

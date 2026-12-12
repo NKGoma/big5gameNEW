@@ -36,16 +36,20 @@ export function e2eEnv(app: AppName) {
  * Playwright config for one app: its dev server and a log server writing to a temporary folder.
  * `ciWorkers`: the number of workers on CI (the apps that render with WebGL get one: a CI runner
  * has no GPU, and pages rendering side by side starve each other); local runs keep the default.
+ * `ciSlowdown`: on CI, the default test and assertion timeouts are this many times longer (the
+ * WebGL apps: every query and click waits for a renderer drawing a few frames per second).
  */
 export function playwrightConfig(
   app: AppName,
   projects: PlaywrightTestConfig["projects"],
-  opts: { ciWorkers?: number } = {},
+  opts: { ciWorkers?: number; ciSlowdown?: number } = {},
 ): PlaywrightTestConfig {
   const env = e2eEnv(app);
+  const slow = process.env.CI ? (opts.ciSlowdown ?? 1) : 1;
   return {
     testDir: "./e2e",
-    timeout: 90_000,
+    timeout: 90_000 * slow,
+    expect: { timeout: 5_000 * slow },
     fullyParallel: true,
     ...(process.env.CI && opts.ciWorkers ? { workers: opts.ciWorkers } : {}),
     retries: process.env.CI ? 1 : 0,
@@ -98,9 +102,9 @@ export const E2E_SPEEDUP = (() => {
 export const sessionSpeed = (local: number): number => Math.min(100, local * E2E_SPEEDUP);
 
 /**
- * A test timeout, doubled on CI, for the few full-session tests whose real-time parts (the
- * festival's activities and boat trips, never sped up) a faster clock cannot shorten: there a faster
- * phase clock would only leave less time to finish them.
+ * A test's own timeout, `factor` times longer on CI (default 2): the WebGL apps' tests, whose
+ * queries and clicks wait for a renderer drawing a few frames per second there, and the festival's
+ * real-time parts (activities and boat trips, never sped up), which a faster clock cannot shorten.
  */
 export const ciTimeout = (ms: number, factor = 2): number => (process.env.CI ? ms * factor : ms);
 

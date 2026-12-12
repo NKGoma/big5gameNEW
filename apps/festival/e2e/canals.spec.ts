@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { ciTimeout } from "../../../scripts/e2e/shared.ts";
 import { fillManifests, skipDeliveries } from "./evening.ts";
 import { acceptConsent, endMaking, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
 
@@ -26,22 +27,22 @@ test("F1: customize the boat, then sail by click, by keyboard and by tapping the
   // pointer: a click on a dock sails there; the scene opens on arrival
   await page.getByTestId("dock-lanterns").click();
   await expect(map).toHaveAttribute("data-sailing", "lanterns");
-  await expect(page.getByTestId("scene-lanterns")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("scene-lanterns")).toBeVisible({ timeout: ciTimeout(10_000, 3) });
   await expect(map).toHaveAttribute("data-docked", "lanterns");
   await page.getByRole("button", { name: "Back to the boat" }).click();
 
   // keyboard: Enter on a focused dock
   await page.getByTestId("dock-picnic").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("scene-picnic")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("scene-picnic")).toBeVisible({ timeout: ciTimeout(15_000, 3) });
   await page.getByRole("button", { name: "Back to the boat" }).click();
 
   // the water: a tap near the canal from the square to the lily pond (map x 0.56, y 0.31)
   const box = (await map.boundingBox())!;
   await page.mouse.click(box.x + 0.56 * box.width, box.y + (0.31 / 0.625) * box.height);
   await expect(map).toHaveAttribute("data-sailing", "canal");
-  await expect(map).toHaveAttribute("data-docked", "", { timeout: 15_000 });
-  await expect(map).toHaveAttribute("data-sailing", "", { timeout: 15_000 });
+  await expect(map).toHaveAttribute("data-docked", "", { timeout: ciTimeout(15_000, 3) });
+  await expect(map).toHaveAttribute("data-sailing", "", { timeout: ciTimeout(15_000, 3) });
 
   await endMaking(page);
   await page.getByTestId("disclosure-continue").click();

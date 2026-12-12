@@ -124,7 +124,7 @@ test("R-F1: a fully solo and a fully social session, side by side, end with iden
 });
 
 test("F2: keyboard only: destinations, spots, the activity and the invitation", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(ciTimeout(120_000, 3));
   const { study } = await openFestival(page, testInfo, { speed: SPEED, debug: true });
   await acceptConsent(page);
   await page.keyboard.press("Enter"); // Begin has the focus
@@ -135,13 +135,13 @@ test("F2: keyboard only: destinations, spots, the activity and the invitation", 
     if (await page.getByTestId("dock-lanterns").evaluate((el) => el.ownerDocument.activeElement === el)) break;
   }
   await page.keyboard.press("Enter");
-  await expect(page.locator("#scene-title")).toBeFocused({ timeout: 10_000 });
+  await expect(page.locator("#scene-title")).toBeFocused({ timeout: ciTimeout(10_000, 3) });
   await page.keyboard.press("Tab"); // the first spot in this participant's order
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("step-tap")).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
   // the invitation arrives at the next pause; focus on the question, then Tab to an answer
-  await expect(page.getByTestId("invitation")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("invitation")).toBeVisible({ timeout: ciTimeout(30_000, 3) });
   await expect(page.locator("#invite-text")).toBeFocused();
   await page.keyboard.press("Enter"); // Enter on the question answers nothing
   await expect(page.getByTestId("invitation")).toBeVisible();
@@ -161,7 +161,7 @@ test("F2: keyboard only: destinations, spots, the activity and the invitation", 
 });
 
 test("F3: a group decision, a quiet scene and the bell have no WCAG A/AA violations", async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(ciTimeout(150_000, 3));
   await openFestival(page, testInfo, { speed: SPEED, config: E2E_CONFIG, debug: true });
   await startMaking(page);
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
@@ -180,7 +180,7 @@ test("F3: a group decision, a quiet scene and the bell have no WCAG A/AA violati
     await page.waitForTimeout(300);
   }
   await page.getByTestId("dock-lily_pond").click();
-  await expect(page.getByTestId("scene-lily_pond")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("scene-lily_pond")).toBeVisible({ timeout: ciTimeout(15_000, 3) });
   await axe();
   for (let i = 0; i < 20 && (await page.getByTestId("invitation").isVisible()); i++)
     await page.getByTestId("invite-decline").click();
@@ -192,7 +192,7 @@ test("F3: a group decision, a quiet scene and the bell have no WCAG A/AA violati
 test("R-F3: the float test by keyboard; the dialog and the floating scene have no WCAG A/AA violations", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(ciTimeout(150_000, 3));
   const { study } = await openFestival(page, testInfo, { speed: SPEED, config: E2E_CONFIG, debug: true });
   await startMaking(page);
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
@@ -210,7 +210,7 @@ test("R-F3: the float test by keyboard; the dialog and the floating scene have n
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("floating")).toBeVisible();
   await axe();
-  await expect(page.getByTestId("floating")).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByTestId("floating")).toBeHidden({ timeout: ciTimeout(30_000, 3) });
   await expect(page.getByTestId("lantern-hud")).toHaveAttribute("data-floated", "true");
   await expect(page.getByTestId("float-stamp")).toBeVisible();
   await endMaking(page);
@@ -225,16 +225,16 @@ test("R-F3: the float test by keyboard; the dialog and the floating scene have n
 test("F2: the scene, the activity with a passer-by, and the invitation have no WCAG A/AA violations", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(ciTimeout(120_000, 3));
   await openFestival(page, testInfo, { speed: SPEED });
   await startMaking(page);
   await page.getByTestId("dock-lanterns").click();
-  await expect(page.getByTestId("spots")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("spots")).toBeVisible({ timeout: ciTimeout(10_000, 3) });
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   await page.getByTestId("choose-solo").click();
   await expect(page.locator('[data-testid="invite-aki"]')).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-  await expect(page.getByTestId("invitation")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("invitation")).toBeVisible({ timeout: ciTimeout(30_000, 3) });
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   await page.getByTestId("invite-accept").click();
   await expect(page.getByTestId("companions")).toBeVisible();

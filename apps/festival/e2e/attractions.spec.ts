@@ -33,12 +33,12 @@ test("F4: Music, Painting and the Miniature railway play to the end at the compa
 });
 
 test("F4: every attraction scene has no WCAG A/AA violations", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(ciTimeout(120_000, 3));
   await openFestival(page, testInfo, { config: E2E_CONFIG });
   await startMaking(page);
   for (const dock of ["music", "painting", "railway"]) {
     await page.getByTestId(`dock-${dock}`).click();
-    await expect(page.getByTestId(`scene-${dock}`)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId(`scene-${dock}`)).toBeVisible({ timeout: ciTimeout(15_000, 3) });
     await page.getByTestId("choose-solo").click();
     await expect(page.getByTestId("step-tap")).toBeVisible();
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations, dock).toEqual([]);
@@ -49,13 +49,13 @@ test("F4: every attraction scene has no WCAG A/AA violations", async ({ page }, 
 test('R-F2: a quiet spot gives its piece once: the note, the HUD, then "You already have this piece."', async ({
   page,
 }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(ciTimeout(240_000, 3));
   const { study } = await openFestival(page, testInfo, { config: E2E_CONFIG, debug: true });
   await startMaking(page);
   const hud = page.getByTestId("lantern-hud");
   await expect(hud).toHaveAttribute("data-pieces", "0");
   await page.getByTestId("dock-lily_pond").click();
-  await expect(page.getByTestId("scene-lily_pond")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("scene-lily_pond")).toBeVisible({ timeout: ciTimeout(15_000, 3) });
   const playThrough = async () => {
     for (let g = 0; g < 400; g++) {
       await page.mouse.move(5 + (g % 7), 5);
@@ -63,8 +63,8 @@ test('R-F2: a quiet spot gives its piece once: the note, the HUD, then "You alre
       if ((await page.getByTestId("activity").getAttribute("data-done")) === "true") return;
       const tap = page.getByTestId("step-tap");
       const choose = page.locator('[data-testid^="step-choose-"]').first();
-      if (await tap.isVisible()) await tap.click({ timeout: 1_000 }).catch(() => {});
-      else if (await choose.isVisible()) await choose.click({ timeout: 1_000 }).catch(() => {});
+      if (await tap.isVisible()) await tap.click({ timeout: ciTimeout(1_000, 3) }).catch(() => {});
+      else if (await choose.isVisible()) await choose.click({ timeout: ciTimeout(1_000, 3) }).catch(() => {});
       else await page.waitForTimeout(300);
     }
     throw new Error("the quiet activity did not end");

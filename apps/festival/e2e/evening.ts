@@ -43,11 +43,61 @@ export async function fillManifests(page: Page, policy: "keep" | "give" | "joint
  */
 export const EVENING_SPEED = 8;
 
-const attr = (page: Page, testId: string, name: string) =>
+/** Optional clicks: true if done (3 s: a runner rendering in software needs over a second). */
+const click = (page: Page, testId: string, timeout = 3_000) =>
   page
     .getByTestId(testId)
-    .getAttribute(name, { timeout: 500 })
-    .catch(() => null);
+    .click({ timeout })
+    .then(() => true)
+    .catch(() => false);
+
+/** What the deliveries bot looks at on each pass. */
+interface Seen {
+  finale: boolean;
+  parade: { phase: string | null; signature: string | null } | null;
+  menu: boolean;
+  rest: boolean;
+  crates: { beneficiary: string | null; distance: string | null; tokens: string | null }[];
+  sailing: string | null;
+  docked: string | null;
+  cargo: string | null;
+}
+
+/**
+ * Everything the bot needs on a pass, read in one round trip: on a runner that renders the map in
+ * software at a few frames per second, every separate query waits for the busy renderer (and the
+ * menu can close between two of them). "Shown" is Playwright's visible: a non-empty box, not
+ * `visibility: hidden`.
+ */
+const look = (page: Page): Promise<Seen> =>
+  page.locator("body").evaluate((body) => {
+    // the document through the element: this folder compiles without the DOM library
+    const doc = body.ownerDocument;
+    const el = (id: string) => doc.querySelector(`[data-testid="${id}"]`);
+    const shown = (id: string) => {
+      const e = el(id);
+      if (!e) return false;
+      const box = e.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && doc.defaultView?.getComputedStyle(e).visibility !== "hidden";
+    };
+    const parade = el("parade");
+    return {
+      finale: shown("finale"),
+      parade: shown("parade")
+        ? { phase: parade!.getAttribute("data-phase"), signature: parade!.getAttribute("data-parade") }
+        : null,
+      menu: shown("menu"),
+      rest: shown("rest"),
+      crates: [...doc.querySelectorAll('[data-testid^="crate-"]')].map((c) => ({
+        beneficiary: c.getAttribute("data-beneficiary"),
+        distance: c.getAttribute("data-distance"),
+        tokens: c.getAttribute("data-tokens"),
+      })),
+      sailing: el("map")?.getAttribute("data-sailing") ?? null,
+      docked: el("map")?.getAttribute("data-docked") ?? null,
+      cargo: el("cargo")?.getAttribute("data-dock") ?? null,
+    };
+  });
 
 export type DeliveryPolicy = "keep" | "give" | "alternate" | "near" | "most" | "rest-first";
 
@@ -66,36 +116,22 @@ export async function playDeliveries(
   let choices = 0;
   for (let guard = 0; guard < 20_000; guard++) {
     await page.mouse.move(5 + (guard % 7), 5); // stay active
-    if (await page.getByTestId("finale").isVisible()) {
-      // a slow machine needs more than a second to see the button stable and click it
-      await page
-        .getByTestId(`finale-${finale}`)
-        .click({ timeout: 5_000 })
-        .catch(() => {});
+    const s = await look(page);
+    if (s.finale) {
+      await click(page, `finale-${finale}`, 5_000);
       continue;
     }
-    const parade = page.getByTestId("parade");
-    if (await parade.isVisible()) {
-      if ((await attr(page, "parade", "data-phase")) === "done") {
-        const signature = (await attr(page, "parade", "data-parade")) ?? "";
+    if (s.parade) {
+      if (s.parade.phase === "done") {
         await page.getByTestId("parade-done").click();
-        return signature;
+        return s.parade.signature ?? "";
       }
       await page.waitForTimeout(300);
       continue;
     }
-    if (await page.getByTestId("menu").isVisible()) {
+    if (s.menu) {
       if (policy === "rest-first" && choices === 0) {
-        if (
-          await page
-            .getByTestId("rest")
-            .click({ timeout: 1_000 })
-            .then(
-              () => true,
-              () => false,
-            )
-        )
-          choices++;
+        if (s.rest && (await click(page, "rest"))) choices++;
         continue;
       }
       const want =
@@ -108,44 +144,20 @@ export async function playDeliveries(
                 ? "other"
                 : "self"
               : null;
-      const crates = page.locator('[data-testid^="crate-"]');
-      const n = await crates.count();
-      // the menu can close at any moment (sunset): a crate that is gone reads as null, never waits
-      const crateAttr = (k: number, name: string) =>
-        crates
-          .nth(k)
-          .getAttribute(name, { timeout: 500 })
-          .catch(() => null);
       let best = -1;
       let bestScore = -Infinity;
-      for (let k = 0; k < n; k++) {
-        const who = await crateAttr(k, "data-beneficiary");
-        if (who === null || (want && who !== want)) continue;
-        const r = rank[(await crateAttr(k, "data-distance")) ?? "far"]!;
-        const score = policy === "most" ? Number(await crateAttr(k, "data-tokens")) * 10 - r : -r;
+      s.crates.forEach((c, k) => {
+        if (c.beneficiary === null || (want && c.beneficiary !== want)) return;
+        const r = rank[c.distance ?? "far"]!;
+        const score = policy === "most" ? Number(c.tokens) * 10 - r : -r;
         if (score > bestScore) [best, bestScore] = [k, score];
-      }
-      if (best < 0) continue;
-      if (
-        await page
-          .getByTestId(`crate-${best}`)
-          .click({ timeout: 1_000 })
-          .then(
-            () => true,
-            () => false,
-          )
-      )
-        choices++;
+      });
+      if (best >= 0 && (await click(page, `crate-${best}`))) choices++;
       continue;
     }
-    const sailing = await attr(page, "map", "data-sailing");
-    if (!sailing) {
-      const target = (await attr(page, "cargo", "data-dock")) ?? "railway";
-      if ((await attr(page, "map", "data-docked")) !== target)
-        await page
-          .getByTestId(`dock-${target}`)
-          .click({ timeout: 1_000 })
-          .catch(() => {});
+    if (!s.sailing) {
+      const target = s.cargo ?? "railway";
+      if (s.docked !== target) await click(page, `dock-${target}`);
     }
     await page.waitForTimeout(300);
   }

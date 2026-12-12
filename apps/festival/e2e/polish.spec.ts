@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { ciTimeout } from "../../../scripts/e2e/shared.ts";
 import { fillManifests, finishEvening, toTreasurer } from "./evening.ts";
 import { acceptConsent, endMaking, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
 
@@ -18,7 +19,7 @@ test("F7: reduced motion stops every page animation; the map says where the boat
   // the boat pond's scene has a swimming duck and a glow; nothing moves with reduced motion
   await page.getByTestId("dock-boat_pond").click();
   await expect(page.getByTestId("where")).toHaveText("Sailing to Boat pond.");
-  await expect(page.getByTestId("scene-boat_pond")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("scene-boat_pond")).toBeVisible({ timeout: ciTimeout(20_000, 3) });
   const moving = await page
     .locator(".festival *")
     .evaluateAll((els) => els.filter((el) => el.ownerDocument.defaultView!.getComputedStyle(el).animationName !== "none").length);

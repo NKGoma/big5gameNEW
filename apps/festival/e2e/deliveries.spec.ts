@@ -112,7 +112,7 @@ test('F6: a "keep everything" and a "give everything" evening, side by side: ide
 });
 
 test("F6: keyboard only: a crate, the marked dock, back to the treasurer's boat, rest, sunset", async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(ciTimeout(150_000, 3));
   const { study } = await openFestival(page, testInfo, { debug: true });
   await toTreasurer(page);
   await fillManifests(page, "keep");
@@ -137,10 +137,10 @@ test("F6: keyboard only: a crate, the marked dock, back to the treasurer's boat,
   await tabTo(`[data-testid="dock-${dock}"]`);
   await expect(page.getByTestId(`dock-${dock}`)).toHaveAttribute("data-marked", "true");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("delivered")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("delivered")).toBeVisible({ timeout: ciTimeout(30_000, 3) });
   await tabTo('[data-testid="dock-railway"]');
   await page.keyboard.press("Enter");
-  await expect(page.locator("#menu-title")).toBeFocused({ timeout: 30_000 });
+  await expect(page.locator("#menu-title")).toBeFocused({ timeout: ciTimeout(30_000, 3) });
   await tabTo('[data-testid="rest"]');
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("resting")).toBeVisible();
