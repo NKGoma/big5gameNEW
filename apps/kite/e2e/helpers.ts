@@ -87,15 +87,53 @@ const tryClick = (page: Page, testId: string) =>
       () => false,
     );
 
-/** The wonders of the landscape shown now that are not in the album yet. */
-async function missingWonders(page: Page): Promise<string[]> {
-  const l = (await page.getByTestId("landscape").getAttribute("data-landscape")) as "meadow" | "coast" | "summit" | null;
-  if (!l) return [];
-  const done = ((await page.getByTestId("album").getAttribute("data-wonders")) ?? "").split(" ").filter(Boolean);
-  return wondersOf(l)
-    .map((w) => w.id)
-    .filter((id) => !done.includes(id));
+/** What the trip bot looks at on each pass. */
+interface Seen {
+  checkin: boolean;
+  postcard: boolean;
+  sky: boolean;
+  overtime: boolean;
+  travel: boolean;
+  travelOn: boolean;
+  landscape: "meadow" | "coast" | "summit" | null;
+  wonders: string[];
 }
+
+/**
+ * Everything the bot needs on a pass, read in one round trip: on a runner that renders the scene
+ * in software at a few frames per second, every separate query waits for the busy renderer.
+ * "Shown" is Playwright's notion of visible: a non-empty box, not `visibility: hidden`.
+ */
+const look = (page: Page): Promise<Seen> =>
+  page.locator("body").evaluate((body) => {
+    // the document through the element: this folder compiles without the DOM library
+    const doc = body.ownerDocument;
+    const el = (id: string) => doc.querySelector(`[data-testid="${id}"]`);
+    const shown = (id: string) => {
+      const e = el(id);
+      if (!e) return false;
+      const box = e.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && doc.defaultView?.getComputedStyle(e).visibility !== "hidden";
+    };
+    return {
+      checkin: shown("checkin"),
+      postcard: shown("postcard-screen"),
+      sky: shown("sky"),
+      overtime: shown("overtime"),
+      travel: shown("travel"),
+      travelOn: shown("travel-on"),
+      landscape: (el("landscape")?.getAttribute("data-landscape") ?? null) as Seen["landscape"],
+      wonders: (el("album")?.getAttribute("data-wonders") ?? "").split(" ").filter(Boolean),
+    };
+  });
+
+/** The wonders of the landscape shown now that are not in the album yet. */
+const missingWonders = (s: Seen): string[] =>
+  s.landscape
+    ? wondersOf(s.landscape)
+        .map((w) => w.id)
+        .filter((id) => !s.wonders.includes(id))
+    : [];
 
 /**
  * Frames a subject and presses Snap (mouse: the viewpoint button, a click in the sky, the Snap
@@ -182,7 +220,8 @@ export async function playTrip(
   const sky = page.getByTestId("sky");
   const until = Date.now() + (p.timeoutMs ?? 40 * 60_000);
   for (let step = 0; Date.now() < until; step++) {
-    if (await page.getByTestId("checkin").isVisible()) {
+    const seen = await look(page);
+    if (seen.checkin) {
       if (p.checkin === "answer") {
         await page.getByTestId("worry-2").check({ force: true });
         await page.getByTestId("irritation-1").check({ force: true });
@@ -190,7 +229,7 @@ export async function playTrip(
       } else await tryClick(page, "checkin-skip");
       continue;
     }
-    if (await page.getByTestId("postcard-screen").isVisible()) {
+    if (seen.postcard) {
       const text = await page.getByTestId("postcard").innerText();
       // one line per paragraph, however the browser spaces them
       const lines = text
@@ -202,27 +241,23 @@ export async function playTrip(
       return { landscapes, postcard: lines };
     }
     // note the landscape first: a bot can spend a whole (sped-up) landscape photographing
-    if (await sky.isVisible()) {
-      const here = await page.getByTestId("landscape").getAttribute("data-landscape");
-      if (here && landscapes.at(-1) !== here) landscapes.push(here);
-    }
+    if (seen.sky && seen.landscape && landscapes.at(-1) !== seen.landscape) landscapes.push(seen.landscape);
     // "constantly": a look at the weather on every pass, also the passes that photograph (a fast
     // clock can end a landscape while the bot is still taking its photos)
-    if (p.checks === "constantly" && (await sky.isVisible()) && (await tryClick(page, "weather-vane")))
-      await tryClick(page, "weather-close");
-    const timeUp = (await page.getByTestId("overtime").isVisible()) || (await page.getByTestId("travel").isVisible());
-    if ((await page.getByTestId("sky").isVisible()) && (photos === "immediately" || (photos === "late" && timeUp))) {
-      const missing = await missingWonders(page);
+    if (p.checks === "constantly" && seen.sky && (await tryClick(page, "weather-vane"))) await tryClick(page, "weather-close");
+    const timeUp = seen.overtime || seen.travel;
+    if (seen.sky && (photos === "immediately" || (photos === "late" && timeUp))) {
+      const missing = missingWonders(seen);
       if (missing.length > 0) {
         await photograph(page, missing[0]!, p.input === "keyboard" ? "keyboard" : "mouse");
         continue;
       }
     }
-    if (await page.getByTestId("travel-on").isVisible()) {
+    if (seen.travelOn) {
       await tryClick(page, "travel-on");
       continue;
     }
-    if (!(await sky.isVisible())) {
+    if (!seen.sky) {
       await page.waitForTimeout(150);
       continue;
     }
