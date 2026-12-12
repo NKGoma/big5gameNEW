@@ -1,5 +1,16 @@
 # Changelog
 
+## Wind Traveller after R-K4 — decisions: captions, protective snapping, "storm"
+
+- Captions: "for a moment" stays in both the NU and the SU templates (decided).
+- Protective snapping counts photos of the still-missing target inside the cue window only
+  (decided). New exploratory per-event columns `after_cue_snap` and `after_cue_snap_latency_ms`: for
+  a target still missing when the cue ended, whether it was photographed before the event's
+  recovery window ended. Never part of `protective_snap`; README updated; analysis test added.
+- "Storm" in any form is a banned word (decided). It appeared in no game copy. The kite copy scan
+  already matched `storm\w*`; it now tests "storm" on its own and also scans `apps/kite/deploy`
+  (the production consent and debrief). GUARDRAILS names it.
+
 ## Wind Traveller: Photo Journey R-K4 — analysis, docs, playable build
 
 - `compute_metrics.py --module kite`, per-event rows (spec §7): `target`, `target_photographed`

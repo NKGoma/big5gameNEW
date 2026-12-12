@@ -462,6 +462,32 @@ class PhotoJourneyTest(unittest.TestCase):
         self.assertEqual(ev.loc["e03", "target_photographed"], 1)
         self.assertTrue(math.isnan(ev.loc["e03", "protective_snap"]))
 
+    def test_after_cue_snapping_is_exploratory_and_separate(self):
+        lg = KiteLog()
+        lg.add(10_000, "landscape_enter", landscape="meadow")
+        # e01 (SU): photographed in the cue: protective, so no after-cue value
+        lg.nu_su("e01", "SU", "calm", 10_000, target="windmill")
+        lg.snap(45_000, "windmill")
+        # e02 (NU): cue [135, 155), recovery [155, 200): photographed 5 s after the cue
+        lg.nu_su("e02", "NU", "none", 105_000, target="ponies")
+        lg.snap(160_000, "ponies")
+        # e03 (SU into an interruption): cue [240, 260), interruption [260, 268), recovery [268, 313);
+        # the target only after the recovery window: 0
+        lg.nu_su("e03", "SU", "interruption", 210_000, target="lighthouse", interrupt=True)
+        lg.snap(320_000, "lighthouse")
+        # e04 (NU): already photographed: no value
+        lg.nu_su("e04", "NU", "pleasant", 330_000, target="ponies", photographed=True)
+        lg.end(420_000)
+        ev = rows(lg)
+        self.assertTrue(math.isnan(ev.loc["e01", "after_cue_snap"]))
+        self.assertEqual(ev.loc["e02", "protective_snap"], 0)
+        self.assertEqual(ev.loc["e02", "after_cue_snap"], 1)
+        self.assertEqual(ev.loc["e02", "after_cue_snap_latency_ms"], 5_000)
+        self.assertEqual(ev.loc["e03", "protective_snap"], 0)
+        self.assertEqual(ev.loc["e03", "after_cue_snap"], 0)
+        self.assertTrue(math.isnan(ev.loc["e03", "after_cue_snap_latency_ms"]))
+        self.assertTrue(math.isnan(ev.loc["e04", "after_cue_snap"]))
+
     def test_rechecking_in_recovery(self):
         lg = KiteLog()
         lg.add(10_000, "landscape_enter", landscape="meadow")

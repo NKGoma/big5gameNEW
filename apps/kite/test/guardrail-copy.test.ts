@@ -20,7 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, "..");
 const repo = join(appRoot, "..", "..");
 
-/** §13.3, with their word forms; storm warnings and countdowns; photo journey spec §5.3: "quick", "before it's too late". */
+/** §13.3, with their word forms; "storm" in any form (decided at the playtest) and countdowns; photo journey spec §5.3: "quick", "before it's too late". */
 export const DANGER =
   /\b(danger\w*|risk\w*|los(e|es|ing|t)|broken|break(s|ing)?|crash\w*|hurr(y|ies|ied)|quick(ly|er|est)?|storm\w*|warning\w*|alert\w*|emergency|seconds? left|time'?s up|countdown|before it'?s too late|too late)\b/i;
 /** §12.5, §13.2: no advice, reassurance tied to behavior, praise or judgment. */
@@ -64,6 +64,9 @@ describe("no danger words, no judgment, no mental-health language in anything th
       "Be quick",
       "Snap it before it's too late",
       "Storm warning",
+      "a storm",
+      "Stormy skies",
+      "storms over the coast",
       "10 seconds left",
       "You should wait",
       "Well done for staying calm",
@@ -112,14 +115,14 @@ describe("no danger words, no judgment, no mental-health language in anything th
     expect(hits).toEqual([]);
   });
 
-  it("apps/kite/public and data JSON (consent, debrief, weather lines, sequences)", () => {
+  it("apps/kite/public, deploy and data JSON (consent, debrief, weather lines, sequences)", () => {
     const hits: string[] = [];
     const walk = (dir: string): string[] =>
       readdirSync(dir).flatMap((n) => {
         const p = join(dir, n);
         return statSync(p).isDirectory() ? walk(p) : n.endsWith(".json") ? [p] : [];
       });
-    for (const f of [...walk(join(appRoot, "public")), ...walk(join(appRoot, "data"))])
+    for (const f of [...walk(join(appRoot, "public")), ...walk(join(appRoot, "deploy")), ...walk(join(appRoot, "data"))])
       hits.push(
         ...jsonStrings(JSON.parse(readFileSync(f, "utf8")))
           .filter(bad)

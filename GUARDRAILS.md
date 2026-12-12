@@ -253,7 +253,7 @@ the strictest ethics rules of the project: when in doubt, the milder option.**
 
 1. NU and SU events are matched in presentation; only the meaning of the caption differs.
 2. The weather card never offers advice ("You should…"), reassurance tied to the player's behavior, or praise for calm.
-3. No counters of events, no "storm warnings", no danger language ("danger", "risk", "lose", "broken", "crash", "hurry" are banned words, in the copy scan; the photo journey adds "quick" and "before it's too late").
+3. No counters of events, no "storm warnings", no danger language ("danger", "risk", "lose", "broken", "crash", "hurry" are banned words, in the copy scan; the photo journey adds "quick" and "before it's too late"; "storm" in any form is banned too, decided at the playtest).
 4. Album and ending identical in structure for every player: the same album, the same postcard, whatever was photographed, how fast or how often.
 5. Version B check-ins never appear in version A, never during an event's cue, resolution or interruption.
 

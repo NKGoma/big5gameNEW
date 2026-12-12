@@ -1609,6 +1609,8 @@ KITE_EVENT_COLUMNS = (
     "recovery_latency_ms",
     "protective_snap",
     "protective_snap_latency_ms",
+    "after_cue_snap",
+    "after_cue_snap_latency_ms",
     "album_opens_recovery",
     "target_retakes_recovery",
     "int_snap_attempts",
@@ -1846,6 +1848,15 @@ def kite_event_rows(ks: KiteSession, consent: bool | None) -> list[dict[str, Any
             hit = next((t for t, p in taken if p["subjectId"] == target and a <= t < b), None)
             r["protective_snap"] = float(hit is not None)
             r["protective_snap_latency_ms"] = ks.clock_ms(a, hit) if hit is not None else nan()
+        # Exploratory (decided at the playtest; not the confirmatory measure, which counts the cue window
+        # only): for a target still missing when the cue window ended, whether it was photographed
+        # after the cue, before the event's recovery window ended; latency from the cue's end.
+        r["after_cue_snap"] = r["after_cue_snap_latency_ms"] = nan()
+        if r["protective_snap"] == 0 and sp["recovery"]:
+            b, end = sp["cue"][1], sp["recovery"][1]
+            hit = next((t for t, p in taken if p["subjectId"] == target and b <= t < end), None)
+            r["after_cue_snap"] = float(hit is not None)
+            r["after_cue_snap_latency_ms"] = ks.clock_ms(b, hit) if hit is not None else nan()
         # Re-checking (spec §7): album opens, and retakes of the target, in the recovery window
         r["album_opens_recovery"] = count(album_opens, sp["recovery"])
         r["target_retakes_recovery"] = count(
