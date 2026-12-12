@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { sessionSpeed } from "../../../scripts/e2e/shared.ts";
+import { ciTimeout } from "../../../scripts/e2e/shared.ts";
 import { finishEvening } from "./evening.ts";
 import { E2E_CONFIG, playMaking, startMaking } from "./making.ts";
 import { endMaking, expectCleanLog, ofType, openFestival, waitForServerEvent } from "./helpers.ts";
@@ -8,8 +8,10 @@ import { endMaking, expectCleanLog, ofType, openFestival, waitForServerEvent } f
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 test("F4: Music, Painting and the Miniature railway play to the end at the companion spot", async ({ page }, testInfo) => {
-  test.setTimeout(400_000); // real time locally: no rush; the debug control rings the bell after the third
-  const { study } = await openFestival(page, testInfo, { config: E2E_CONFIG, debug: true, speed: sessionSpeed(1) });
+  // real time, also on CI: activities and trips are never sped up, so a faster phase clock would
+  // only ring the bell before the third is done; the debug control rings it after the third
+  test.setTimeout(ciTimeout(400_000));
+  const { study } = await openFestival(page, testInfo, { config: E2E_CONFIG, debug: true });
   await startMaking(page);
   await playMaking(page, {
     accept: false,

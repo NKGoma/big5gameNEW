@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
 import { EVENING_SPEED, fillManifests, playDeliveries, toTreasurer } from "./evening.ts";
+import { ciTimeout } from "../../../scripts/e2e/shared.ts";
 import { DATA_DIR, expectCleanLog, openFestival, waitForServerEvent } from "./helpers.ts";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -57,7 +58,7 @@ function payoutCsv(study: string): Record<string, Record<string, string>> {
 test('F6: a "keep everything" and a "give everything" evening, side by side: identical parades, correct payouts', async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(300_000);
+  test.setTimeout(ciTimeout(300_000)); // the boat trips are real time at any clock speed
   const study = `e2e_festival_evening_${Date.now().toString(36)}`;
   const [keep, give] = await Promise.all([session(browser, testInfo, study, "keep"), session(browser, testInfo, study, "give")]);
   expect(keep.parade).not.toBe("");

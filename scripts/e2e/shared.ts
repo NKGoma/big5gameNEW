@@ -86,6 +86,13 @@ export const E2E_SPEEDUP = (() => {
 /** A full-session test's clock speed: the local speed, times the CI speed-up (the apps accept ≤ 100). */
 export const sessionSpeed = (local: number): number => Math.min(100, local * E2E_SPEEDUP);
 
+/**
+ * A test timeout, doubled on CI, for the few full-session tests whose real-time parts (the
+ * festival's activities and boat trips, never sped up) a faster clock cannot shorten: there a faster
+ * phase clock would only leave less time to finish them.
+ */
+export const ciTimeout = (ms: number): number => (process.env.CI ? ms * 2 : ms);
+
 export const DESKTOP = { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } };
 export const MOBILE = { name: "mobile", use: { ...devices["Pixel 7"] } };
 

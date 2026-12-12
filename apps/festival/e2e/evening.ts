@@ -110,15 +110,22 @@ export async function playDeliveries(
               : null;
       const crates = page.locator('[data-testid^="crate-"]');
       const n = await crates.count();
+      // the menu can close at any moment (sunset): a crate that is gone reads as null, never waits
+      const crateAttr = (k: number, name: string) =>
+        crates
+          .nth(k)
+          .getAttribute(name, { timeout: 500 })
+          .catch(() => null);
       let best = -1;
       let bestScore = -Infinity;
       for (let k = 0; k < n; k++) {
-        const c = crates.nth(k);
-        if (want && (await c.getAttribute("data-beneficiary")) !== want) continue;
-        const r = rank[(await c.getAttribute("data-distance")) ?? "far"]!;
-        const score = policy === "most" ? Number(await c.getAttribute("data-tokens")) * 10 - r : -r;
+        const who = await crateAttr(k, "data-beneficiary");
+        if (who === null || (want && who !== want)) continue;
+        const r = rank[(await crateAttr(k, "data-distance")) ?? "far"]!;
+        const score = policy === "most" ? Number(await crateAttr(k, "data-tokens")) * 10 - r : -r;
         if (score > bestScore) [best, bestScore] = [k, score];
       }
+      if (best < 0) continue;
       if (
         await page
           .getByTestId(`crate-${best}`)
