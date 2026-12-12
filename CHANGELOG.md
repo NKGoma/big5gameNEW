@@ -1,5 +1,24 @@
 # Changelog
 
+## CI — the e2e job on GitHub's runners (WebGL without a GPU)
+
+- Cause: the runner has no GPU, so the festival and the kite render their WebGL scenes in software
+  at 5–12 fps, and two workers' pages side by side starved each other (even short tests timed out
+  waiting for a stable element). Museum and workshop (plain DOM) were never affected.
+- `.github/workflows/ci.yml`: one e2e job per app (matrix, no fail-fast); a diagnostic step prints
+  the frame rate the WebGL games got (`scripts/e2e/fps-summary.ts`); the festival job installs the
+  analysis requirements (the evening test runs the payout script, which needs pandas).
+- Festival and kite use one Playwright worker on CI (`playwrightConfig(..., { ciWorkers: 1 })`).
+- CI-only speed setting (decided): `E2E_SPEEDUP` (default 2 when `CI` is set, 1 elsewhere) runs the
+  kite's full-session tests 2× faster on CI, with doubled CI timeouts (`ciTimeout`). The festival
+  keeps its local speeds: its activities and boat trips are real time at any clock speed, so a
+  faster phase clock on CI only left them less time (the 16× evening ended before one delivery).
+  Its two side-by-side tests run their sessions one after the other on CI (`sideBySide`), with
+  longer CI timeouts. Local e2e runs, dry runs and research builds are unchanged.
+- Bot fixes found on the way: the delivery bot no longer waits forever on a crate when the menu
+  closes; the finale click waits up to 5 s; the kite's "checks constantly" bot checks on every pass
+  and its test asserts a check in every landscape instead of a fixed count; F4 stays at real time.
+
 ## Wind Traveller after R-K4 — decisions: captions, protective snapping, "storm"
 
 - Captions: "for a moment" stays in both the NU and the SU templates (decided).

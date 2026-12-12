@@ -127,6 +127,7 @@ npm run dev:kite          # wind traveller at http://localhost:5183/#debug+speed
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
 npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for one
+                          # CI: one job per app; festival and kite one worker, the kite's trips at 2× (E2E_SPEEDUP)
 npm run validate-manifest
 npm run test:analysis     # python3 -m unittest discover -s analysis
 npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryrun.ndjson,metrics.csv}
