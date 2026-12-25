@@ -33,6 +33,8 @@ export const CAR = {
   grip: 7.5,
   cornerGrip: 4.2,
   handbrakeGrip: 1.7,
+  /** The share of the sideways speed that a handbrake slide gives back along the nose. */
+  slideKept: 0.6,
   bounce: 0.35,
 } as const;
 
@@ -51,12 +53,14 @@ export interface Car {
   throttle: number;
   /** Sideways speed over the ground: tire sound, marks and smoke. */
   slide: number;
+  /** In, or coming out of, a handbrake turn. */
+  drifting: boolean;
   /** Not on asphalt: on the pavement. */
   onCurb: boolean;
 }
 
 export function newCar(x: number, y: number, heading: number): Car {
-  return { x, y, heading, vx: 0, vy: 0, steer: 0, boost: 0, straightS: 0, throttle: 0, slide: 0, onCurb: false };
+  return { x, y, heading, vx: 0, vy: 0, steer: 0, boost: 0, straightS: 0, throttle: 0, slide: 0, drifting: false, onCurb: false };
 }
 
 export const speedOf = (c: Car) => Math.hypot(c.vx, c.vy);
@@ -86,8 +90,14 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false): CarStep
 
   // steering: the wheels take a moment to turn; the faster, the wider the turn
   const want = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-  c.steer += (want - c.steer) * Math.min(1, dt * (want === 0 ? 14 : 9));
-  const v = Math.abs(f);
+  // with the handbrake the cab keeps turning on its slide, else it turns with its rolling speed
+  const v = i.handbrake ? Math.hypot(c.vx, c.vy) : Math.abs(f);
+  if (want === 0 || want * c.steer < 0) c.steer += (want - c.steer) * Math.min(1, dt * 16);
+  else {
+    // a tap is a small correction, holding the key turns in: the wheel goes the first part slowly at speed
+    const ramp = 7 - 3.6 * Math.min(1, v / CAR.topSpeed) * (1 - Math.abs(c.steer));
+    c.steer += Math.sign(want - c.steer) * Math.min(Math.abs(want - c.steer), ramp * dt);
+  }
   const bite = Math.min(1, v / 130) * (1 - 0.34 * Math.min(1, v / (CAR.topSpeed + CAR.boostSpeed)));
   const spin = i.handbrake ? 1.45 : 1;
   c.heading += c.steer * CAR.turnRate * bite * spin * Math.sign(f || 1) * dt;
@@ -98,16 +108,17 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false): CarStep
     const along = Math.abs(turnTo(c.heading, road.angle)) < Math.PI / 2 ? road.angle : road.angle + Math.PI;
     const off = turnTo(c.heading, along);
     const atEnd = road.s < 130 || road.s > road.edge.length - 130; // not in the middle of a crossing
-    if (Math.abs(off) < 0.42 && !atEnd) c.heading += off * Math.min(1, dt * 3.2);
+    if (Math.abs(off) < 0.5 && !atEnd) c.heading += off * Math.min(1, dt * 4.5);
   }
   fx = Math.cos(c.heading);
   fy = Math.sin(c.heading);
   f = c.vx * fx + c.vy * fy;
   side = -c.vx * fy + c.vy * fx;
 
-  // the boost: straight on, foot down
-  if (i.up && Math.abs(c.steer) < 0.12 && f > CAR.topSpeed * 0.8 && !i.handbrake) c.straightS += dt;
-  else c.straightS = 0;
+  // the boost: straight on, foot down; small corrections only slow it, a real turn ends it
+  if (!i.up || i.handbrake || f < CAR.topSpeed * 0.72 || Math.abs(c.steer) > 0.75) c.straightS = 0;
+  else if (Math.abs(c.steer) < 0.35) c.straightS += dt;
+  c.straightS = Math.min(c.straightS, CAR.boostAfterS + 1);
   const boostTo = c.straightS > CAR.boostAfterS ? 1 : 0;
   c.boost += (boostTo - c.boost) * Math.min(1, dt * (boostTo ? 1.6 : 2.6));
 
@@ -122,12 +133,17 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false): CarStep
     else f += (-CAR.reverseSpeed - f) * Math.min(1, dt * 3);
   } else f -= Math.sign(f) * Math.min(Math.abs(f), CAR.roll * dt);
   if (f > top) f -= (f - top) * Math.min(1, dt * 2.4);
-  if (i.handbrake) f -= Math.sign(f) * Math.min(Math.abs(f), CAR.accel * 0.75 * dt);
+  if (i.handbrake) f -= Math.sign(f) * Math.min(Math.abs(f), CAR.accel * 0.55 * dt);
   c.throttle += ((i.up || i.down ? 1 : 0) - c.throttle) * Math.min(1, dt * 7);
 
   const corner = Math.min(1, Math.abs(c.steer) * Math.max(0, (v - 210) / 200));
   const grip = i.handbrake ? CAR.handbrakeGrip : CAR.grip + (CAR.cornerGrip - CAR.grip) * corner;
+  const before = side;
   side *= Math.exp(-grip * dt * (hold ? 1.6 : 1));
+  // after a handbrake turn the tires bite and carry part of the slide into the new direction
+  if (i.handbrake) c.drifting = true;
+  else if (Math.abs(before) < 30) c.drifting = false;
+  if (c.drifting && !hold && f > 0) f = Math.min(Math.max(f, top), f + (Math.abs(before) - Math.abs(side)) * CAR.slideKept);
   c.slide = side;
   c.vx = f * fx - side * fy;
   c.vy = f * fy + side * fx;

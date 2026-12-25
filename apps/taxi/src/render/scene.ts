@@ -28,8 +28,8 @@ import { CAMERA_HEIGHT, createSolids } from "./solidsMesh.ts";
 import type { SceneView } from "./view.ts";
 
 /** How much of the street the screen shows, top to bottom, standing still; a little more at speed. */
-const VIEW_HEIGHT = 820;
-const VIEW_HEIGHT_FAST = 1040;
+const VIEW_HEIGHT = 740;
+const VIEW_HEIGHT_FAST = 970;
 
 const LIGHT = [
   [0, 0xffeccb],

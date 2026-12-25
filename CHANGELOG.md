@@ -1,5 +1,19 @@
 # Changelog
 
+## First Shift T7 — polish, bots, playtest build
+
+- Driving: a tap at speed is now a small correction (2.6° instead of 5.5° for 60 ms) and a held key
+  turns a corner as before; stronger lane keeping when the wheel is released; small corrections no
+  longer end the straight-road boost. A handbrake turn used to stop the cab before 90°; it now takes
+  0.6 s and keeps its speed. Camera closer to the cab.
+- Contrast of the small ribbons raised (axe).
+- Playwright: a bot that never takes the open option and one that always does end with the same
+  earnings, end card and debrief, and the researcher summary shows 0 and 1; a whole session with the
+  keyboard alone, with an axe scan of every menu; real keys, a real music file, no researcher view
+  without `debug=1`.
+- Two bots at research speed (`npm run dry-run -- --app taxi --realtime`).
+- First Shift is on the playtest site and its start page.
+
 ## First Shift T6 — researcher view and analysis
 
 - With `debug=1`: every choice as it happens with its facet and code ("Route F4: other route → Adv 1"),

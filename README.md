@@ -6,10 +6,11 @@ each built around a different way personality shows in behavior. See
 [`GUARDRAILS.md`](GUARDRAILS.md) for the hard rules, and [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md)
 for decisions awaiting the research team.
 
-| Location        | Trait             | Spec                                                         | Code                                             |
-| --------------- | ----------------- | ------------------------------------------------------------ | ------------------------------------------------ |
-| Tiny Museum     | Openness          | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)         | `apps/museum` (complete)                         |
-| Little Workshop | Conscientiousness | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md) | `apps/workshop` (M3: full session + commitments) |
+| Location        | Trait                | Spec                                                                   | Code                                             |
+| --------------- | -------------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
+| Tiny Museum     | Openness             | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                   | `apps/museum` (complete)                         |
+| First Shift     | Openness (prototype) | [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi` (complete)                           |
+| Little Workshop | Conscientiousness    | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)           | `apps/workshop` (M3: full session + commitments) |
 
 All apps share one measurement layer (`packages/schema`, `packages/measurement`), the shared
 screens in `packages/ui-kit` (consent, debrief) and one log server (`server/`).

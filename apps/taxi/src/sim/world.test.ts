@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { WALL, nearestRoad } from "../city/geometry.ts";
 import { DINER, FARES, START, drivePath, placeAt, routePath, type Path } from "../city/plan.ts";
 import { createPilot } from "../debug/pilot.ts";
-import { CAR, NO_INPUT, STEP_S, forwardSpeed, speedOf, type Input } from "./car.ts";
+import { CAR, NO_INPUT, STEP_S, forwardSpeed, newCar, speedOf, stepCar, type Input } from "./car.ts";
 import { TRAFFIC_SPEED } from "./traffic.ts";
 import { createStepper, createWorld, stepWorld, stopped, type World } from "./world.ts";
 
@@ -75,6 +75,27 @@ describe("driving", () => {
     expect(Math.abs(c.car.slide)).toBeGreaterThan(Math.max(60, plain));
     run(c, 1.5);
     expect(Math.abs(c.car.slide)).toBeLessThan(10);
+  });
+
+  it("a tap is a small correction, holding the key a full corner, the handbrake a tight one that keeps its speed", () => {
+    // far from any street: no walls and no lane keeping
+    const at = (keys: (t: number) => Partial<Input>, seconds: number) => {
+      const c = newCar(-9e5, -9e5, 0);
+      c.vx = CAR.topSpeed;
+      let quarter = Infinity;
+      for (let t = 0; t < seconds; t += STEP_S) {
+        stepCar(c, { ...NO_INPUT, ...keys(t) }, STEP_S);
+        if (c.heading >= Math.PI / 2) quarter = Math.min(quarter, t);
+      }
+      return { c, quarter };
+    };
+    const tap = at((t) => ({ up: true, right: t < 0.06 }), 0.6);
+    expect(tap.c.heading).toBeGreaterThan(0.02);
+    expect(tap.c.heading).toBeLessThan(0.07);
+    expect(at(() => ({ up: true, right: true }), 1.2).quarter).toBeLessThan(1);
+    const drift = at((t) => ({ right: t < 0.6, handbrake: t < 0.6, up: t >= 0.6 }), 1.4);
+    expect(drift.quarter).toBeLessThan(0.7);
+    expect(speedOf(drift.c)).toBeGreaterThan(300);
   });
 
   it("the same drive at any frame rate", () => {
