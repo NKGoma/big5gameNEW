@@ -705,6 +705,16 @@ made where the PRD is silent (PRD §0.4: the option that changes player behavior
 | `phase_start` exists already | The festival logs an event of the same name. It is now shared by the two locations; the mode decides which phases and fields are valid (`EventSchema`). Festival data validates as before. |
 | Presets and highlights       | "Today's pick", the queued song and the main GPS line are nudges by design. They are seeded, balanced within each session, logged, and exported per choice so models can include them.     |
 
+### First Shift T7
+
+| Point                 | Choice and reason                                                                                                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Length                | Two robot drivers at research speed needed 9.6 and 9.9 minutes, about 32 s per fare. The PRD expects about 15 minutes and 45–75 s of driving. A person reads, brakes and takes wrong turns, so will need longer; if the playtest stays well under 15 minutes, the pickups can move further away. **TO VERIFY** in the playtest. |
+| Frame rate            | Every test here rendered without a graphics card (a few frames per second, flagged `low_fps`). The frame rate on a normal laptop is not measured yet; the researcher summary shows it.                                                                                                                                          |
+| Fun                   | How the driving feels to a person is not tested. The numbers behind it (tap 2.6°, corner 0.9 s, handbrake turn 0.6 s) are in `src/sim/car.ts`.                                                                                                                                                                                  |
+| Playtest site         | The `github-pages` environment of the repository does not allow deployments from `claude/taxi-openness`; the build itself passes.                                                                                                                                                                                               |
+| Art and music sources | All original, so the look and the loudness match by construction. The PRD's CC0 sites were opened at the end of T7; whether real recordings should replace the rendered music is a decision for the pre-rating.                                                                                                                 |
+
 ### First Shift T6
 
 | Point                                                                            | Choice and reason                                                                                                                                                                                                         |
