@@ -33,17 +33,24 @@ export function CityStage({
     let drawnAt = 0;
     let pending = 0;
     let slow = 0; // the frame time, smoothed
+    let drew = false; // the frame before this one drew the city
+    let cost = 0; // how long such a frame takes, in ms, smoothed
     const loop = (t: number) => {
       const dt = last === 0 ? 0 : Math.min(0.25, (t - last) / 1000);
+      if (drew) cost += (t - last - cost) * 0.3;
+      drew = false;
       last = t;
       if (draw) {
         slow += (dt - slow) * 0.1;
         game.tick(dt);
         frame.current(dt);
         pending += dt;
-        // behind a menu the city needs fewer frames; a slow computer gives them to the menu
-        if (game.driving() || t - drawnAt > (slow > 0.05 ? 450 : 30)) {
+        // behind a menu the city needs fewer frames; a slow computer gives most of its time to the menu,
+        // however long one drawing of the city takes there
+        const rest = slow > 0.05 || cost > 100 ? Math.min(5000, Math.max(450, cost * 6)) : 30;
+        if (game.driving() || t - drawnAt > rest) {
           draw(pending);
+          drew = true;
           pending = 0;
           drawnAt = t;
         }

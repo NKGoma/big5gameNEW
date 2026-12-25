@@ -12,7 +12,11 @@
   keyboard alone, with an axe scan of every menu; real keys, a real music file, no researcher view
   without `debug=1`.
 - Two bots at research speed (`npm run dry-run -- --app taxi --realtime`).
-- First Shift is on the playtest site and its start page.
+- Behind a menu, a computer without a graphics card now rests between drawings of the city in proportion
+  to what one costs. It used to draw without a pause there, which made menus slow (and the keyboard
+  test time out on slow CI machines).
+- First Shift is in the playtest site's build and on its start page. The site itself does not deploy from
+  this branch until the `github-pages` environment allows it.
 
 ## First Shift T6 — researcher view and analysis
 
