@@ -705,6 +705,20 @@ made where the PRD is silent (PRD §0.4: the option that changes player behavior
 | `phase_start` exists already | The festival logs an event of the same name. It is now shared by the two locations; the mode decides which phases and fields are valid (`EventSchema`). Festival data validates as before. |
 | Presets and highlights       | "Today's pick", the queued song and the main GPS line are nudges by design. They are seeded, balanced within each session, logged, and exported per choice so models can include them.     |
 
+### First Shift T4 and T5
+
+| Point                             | Choice and reason                                                                                                                                                                                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "A regular left two puzzle boxes" | "regular" is banned on prompts (PRD §5.2), so the prompt says "Someone left two puzzle boxes on the counter. Want to try one?" **TO VERIFY**.                                                                                                         |
+| Box labels                        | "Box with two dials" and "Box with four dials": what is in the picture, no category.                                                                                                                                                                  |
+| Time of the boxes                 | PRD §4.4 gives the intricate box more steps, so solving it takes longer; PRD §5.1 asks for the same time. Both open after 60 s at most and both can be put down at any time; `puzzle_end.ms` is logged. **TO VERIFY** whether the difference matters. |
+| Known dish                        | Stays the first dish all shift, also after another one was eaten: every break offers one dish not tried yet.                                                                                                                                          |
+| Appeal of the dishes              | Pancakes, soup and omelet may simply be liked more or less than eggs on toast. Dish names are the same for everyone; a pre-rating is needed (**TO VERIFY**).                                                                                          |
+| "Today's pick"                    | Always on one of the two dishes: the not-yet-tried one or the known one, balanced.                                                                                                                                                                    |
+| Jukebox buttons                   | "Keep" sits under the queued song and "Change" under the other: one click each.                                                                                                                                                                       |
+| Newspaper                         | One page is open at a time, so that the time per page can be measured. "Read this one" is under both pages from the start; the closed page shows its headline.                                                                                        |
+| Cab names                         | "Cab 12" and "Cab 27", so that no label describes the look. The dashboard figures are named ("Fuzzy dice", "Little dragon").                                                                                                                          |
+
 ### First Shift T3
 
 | Point              | Choice and reason                                                                                                                                                                                                                                                                                                                                                                                         |

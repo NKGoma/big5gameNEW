@@ -1,3 +1,4 @@
+import type { DashItem } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAudio } from "../audio/audio.ts";
@@ -5,16 +6,19 @@ import { createRadio } from "../audio/radio.ts";
 import { useTaxi } from "../config/AppContext.tsx";
 import { COPY } from "../copy.ts";
 import { exposeDriver } from "../debug/expose.ts";
-import { createGame } from "../game.ts";
+import { createBreak, type DinerBreak } from "../diner/break.ts";
+import { Diner } from "../diner/Diner.tsx";
+import { createGame, type Game } from "../game.ts";
 import { CityStage } from "../hud/CityStage.tsx";
 import { Dashboard } from "../hud/Dashboard.tsx";
 import { Hud } from "../hud/Hud.tsx";
 import { attachDrivingKeys } from "../hud/keys.ts";
+import { CarLot } from "../lot/CarLot.tsx";
 import type { Scene } from "../render/scene.ts";
 import { SoundControl } from "../ui/SoundControl.tsx";
 import { createSoundLog } from "../ui/sound.ts";
 
-type Step = "consent" | "declined" | "soundcheck" | "intro" | "shift" | "end";
+type Step = "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "end";
 
 /** Consent → sound check → intro line → the shift → debrief (PRD §3). Logged in handlers only. */
 export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
@@ -23,7 +27,8 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
   const finish = useFinish();
   const scene = useRef<Scene | null>(null);
   const minimap = useRef<(() => void) | null>(null);
-  const [breakNo, setBreakNo] = useState<number | null>(null);
+  const [atDiner, setAtDiner] = useState<DinerBreak | null>(null);
+  const [dash, setDash] = useState<DashItem | null>(null);
   const [audio] = useState(() => createAudio(import.meta.env.BASE_URL));
   const [soundLog] = useState(() =>
     createSoundLog({ logger: session.logger, timers: session.clockTimers, audible: audio.audible }),
@@ -33,7 +38,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     audio.attachRadio(r);
     return r;
   });
-  const [game] = useState(() =>
+  const [game] = useState((): Game =>
     createGame(session, config, {
       door: audio.door,
       chime: audio.chime,
@@ -43,7 +48,21 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       },
       onBreak: (n) => {
         radio.air(false);
-        setBreakNo(n);
+        const b = createBreak({
+          n,
+          seed: session.seed,
+          logger: session.logger,
+          opportunities: session.opportunities,
+          activity: session.activity,
+          now: () => session.now(),
+          timers: session.clockTimers,
+          balance: game.balance,
+          puzzleMaxMs: config.puzzleMaxMs,
+          timeScale: config.timeScale,
+          sounds: audio,
+        });
+        b.open();
+        setAtDiner(b);
       },
       onDone: () => {
         soundLog.stop();
@@ -116,9 +135,8 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         onScene={onScene}
       />
       <Hud game={game} onDraw={onDraw}>
-        <Dashboard radio={radio} item={null} />
+        <Dashboard radio={radio} item={dash} />
       </Hud>
-      <SoundControl log={soundLog} />
       {step === "intro" && (
         <div className="overlay" data-testid="intro">
           <div className="card center">
@@ -128,9 +146,10 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
               type="button"
               className="btn btn--primary btn--large"
               onClick={() => {
-                setStep("shift");
-                radio.start();
-                game.shift.start();
+                session.enterPhase("car_lot");
+                session.logger.log("phase_start", { phase: "car_lot", index: 1 });
+                session.opportunities.encounter({ opportunityId: "cab:1", kind: "cab", context: {} });
+                setStep("lot");
               }}
             >
               {COPY.begin}
@@ -138,23 +157,34 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           </div>
         </div>
       )}
-      {breakNo !== null && (
-        <div className="overlay" data-testid="diner">
-          <div className="card center">
-            <button
-              type="button"
-              className="btn btn--primary btn--large"
-              onClick={() => {
-                setBreakNo(null);
-                game.shift.leaveDiner();
-                if (game.driving()) radio.air(true);
-              }}
-            >
-              {COPY.backToWork}
-            </button>
-          </div>
-        </div>
+      {step === "lot" && (
+        <CarLot
+          session={session}
+          sides={game.balance.sides}
+          onCab={(cab) => {
+            audio.tick();
+            game.view.cab = cab;
+          }}
+          onDash={(item) => {
+            audio.tick();
+            setDash(item);
+            setStep("shift");
+            radio.start();
+            game.shift.start();
+          }}
+        />
       )}
+      {atDiner && (
+        <Diner
+          at={atDiner}
+          onLeave={() => {
+            setAtDiner(null);
+            game.shift.leaveDiner();
+            if (game.driving()) radio.air(true);
+          }}
+        />
+      )}
+      <SoundControl log={soundLog} />
     </main>
   );
 }

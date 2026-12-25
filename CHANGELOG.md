@@ -1,5 +1,18 @@
 # Changelog
 
+## First Shift T4 and T5 — the diner and the car lot
+
+- The Blue Kettle: breakfast on the house in break 1, then dish → jukebox → newspaper → puzzle box.
+  One table of waiting times for all options (`src/diner/feedback.ts`); a test runs both options of
+  every choice and compares screens, sounds and times.
+- Puzzle boxes with two or four dials and one rule; both open by themselves after 60 s, and either
+  can be put down at any time.
+- The car lot: two cabs and two dashboard figures, drawn with the same size and detail, nothing
+  selected at first. The chosen cab is the one on the street; the figure wobbles on the dashboard.
+- Copy scan (`test/guardrail-copy.test.ts`): banned words on options and prompts, praise and
+  judgement anywhere, passengers who might comment on a choice.
+- The city behind a menu draws fewer frames, so menus stay quick on slow computers.
+
 ## First Shift T3 — radio and sound
 
 - The radio: seven stations by name, keys 1–7 or a click, start station counterbalanced. Stations keep

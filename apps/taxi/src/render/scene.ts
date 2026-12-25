@@ -131,13 +131,18 @@ export function createScene(app: Application, city: City, world: World, view: Sc
   };
 
   // ---- the cab ---------------------------------------------------------------------------------
-  const art = cabArt(view.cab);
+  let painted = view.cab;
+  const paint = () => {
+    const art = cabArt(view.cab);
+    return [bake(art.body, 4), bake(art.cabin!, 4)] as const;
+  };
+  const [bodyTex, cabinTex] = paint();
   const cabNode = {
     shadow: new Sprite(boxShadow),
     beam: new Sprite(lightBeam),
     glow: [new Sprite(brakeGlow), new Sprite(brakeGlow)],
-    body: new Sprite(bake(art.body, 4)),
-    cabin: new Sprite(bake(art.cabin!, 4)),
+    body: new Sprite(bodyTex),
+    cabin: new Sprite(cabinTex),
   };
 
   // ---- traffic and people ----------------------------------------------------------------------
@@ -405,6 +410,10 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       s.position.set(x + (x - cam.x) * (lift(z) - 1), y + (y - cam.y) * (lift(z) - 1));
 
     // ---- the cab
+    if (painted !== view.cab) {
+      painted = view.cab;
+      [cabNode.body.texture, cabNode.cabin.texture] = paint();
+    }
     {
       const angle = c.heading;
       const kick = -c.slide * 0.0004;
