@@ -2,7 +2,7 @@
 
 Zod schemas and types shared by the apps, the log server, the scripts and (by name) the analysis:
 the event envelope and every event payload (`src/events.ts`), the research configuration of each
-location (`src/config.ts`, `src/festival.ts`, `src/kite.ts`), the artwork manifest
+location (`src/config.ts`, `src/festival.ts`, `src/kite.ts`, `src/taxi.ts`), the artwork manifest
 (`src/manifest.ts`) and the festival and kite data files.
 
 Every event is one NDJSON line with the envelope `{ v, studyId, participantId, sessionId, mode, seq,
@@ -11,10 +11,10 @@ validates each line with `EventSchema` and refuses anything else. Payloads are `
 that is not listed here is refused, not ignored.
 
 Adding an event type: add its payload to `PayloadSchemas`, its name to the module's list
-(`SHARED_EVENT_TYPES`, `WORKSHOP_EVENT_TYPES`, `FESTIVAL_EVENT_TYPES`, `KITE_EVENT_TYPES`; museum
+(`SHARED_EVENT_TYPES`, `WORKSHOP_EVENT_TYPES`, `FESTIVAL_EVENT_TYPES`, `KITE_EVENT_TYPES`, `TAXI_EVENT_TYPES`; museum
 events are the rest), a test in `src/events.test.ts`, the type to `KNOWN_TYPES` in
-`analysis/compute_metrics.py`, and, for the kite, a row below (a unit test checks that every kite
-event type has one).
+`analysis/compute_metrics.py`, and, for the kite and the taxi, a row below (a unit test checks that every
+kite and taxi event type has one).
 
 ## Shared events (every location)
 
@@ -76,3 +76,34 @@ Window order per event, in landscape clock time (active time, paused during the 
 check-ins): `baseline` → `cue` (cue to resolution; NU and SU) → `interruption` (SU into an
 interruption, or an unannounced interruption on its own) → `recovery`. The 12 events of PRD §6.1
 are 10 windows: the 2 announced interruptions sit inside their SU windows (approved after K6).
+
+## First Shift (`module: "taxi"`)
+
+First shift PRD §7 ([`docs/first-shift-openness-PRD.md`](../../docs/first-shift-openness-PRD.md)). Additions to
+the PRD's table are marked **added**. `position` is the side of the chosen option, `latencyMs` runs from
+the moment the choice was on screen. `session_start` carries `startStation`. `phase_start` is shared
+with the festival: the mode decides which phases are allowed (`EventSchema` refuses the rest).
+
+| Type              | Payload                                                                                                                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `phase_start`     | `{ phase: "car_lot" \| "fare" \| "break" \| "end", index }`; `index`: the fare or break number                                                                                                                                                                                               |
+| `cab_choice`      | `{ choice: "plain" \| "mural", position, latencyMs }`                                                                                                                                                                                                                                        |
+| `dash_choice`     | `{ choice: "dice" \| "dragon", position, latencyMs }`                                                                                                                                                                                                                                        |
+| `radio_start`     | `{ station }`                                                                                                                                                                                                                                                                                |
+| `radio_change`    | `{ from, to, source: "key" \| "click" }`                                                                                                                                                                                                                                                     |
+| `radio_air`       | **Added:** `{ on, station }`: the car radio is heard (driving) or silent (in the diner); radio time counts only while it is on                                                                                                                                                               |
+| `sound_state`     | `{ muted, volume, audible }`, on every change and every 10 s; `audible` is `null` without an audio output                                                                                                                                                                                    |
+| `fare_start`      | `{ fare, pickupId, destinationId }`: the passenger is aboard                                                                                                                                                                                                                                 |
+| `fare_end`        | `{ fare, pickupId, destinationId, durationMs, approachMs, newStreetShare }`. **Added:** `approachMs` (the drive to the pickup), `newStreetShare` (how much of the fare's not-yet-driven street was driven; `null` on fare 1)                                                                 |
+| `route_offer`     | `{ fare, knownRouteId, newRouteId, highlighted, scenic, straightAhead, knownLength, newLength, knownDriven, newUntouched }`. **Added:** everything after `scenic` (which route needs no turn at the fork, the lengths, and whether the map still held what the choice assumes after detours) |
+| `route_choice`    | `{ fare, choice: "known" \| "new" \| "other", latencyMs }`: the first street entered after the fork                                                                                                                                                                                          |
+| `dish_offer`      | `{ break, knownDish, newDish, highlighted, newPosition }`                                                                                                                                                                                                                                    |
+| `dish_choice`     | `{ break, knownDish, newDish, highlighted, choice, position, latencyMs }`                                                                                                                                                                                                                    |
+| `jukebox_offer`   | `{ break, tracks: { conventional, complex }, preset, complexPosition }`                                                                                                                                                                                                                      |
+| `jukebox_choice`  | `{ break, tracks, preset, choice, changed, position, latencyMs }`                                                                                                                                                                                                                            |
+| `paper_view`      | `{ break, page: "light" \| "ideas", ms }`, one per reading spell                                                                                                                                                                                                                             |
+| `paper_choice`    | `{ break, firstOpened, lastViewed, choice, position, latencyMs }`. **Added:** `lastViewed`                                                                                                                                                                                                   |
+| `puzzle_choice`   | `{ break, choice: "simple" \| "intricate", position, latencyMs }`                                                                                                                                                                                                                            |
+| `puzzle_end`      | `{ break, solved, ms, end: "solved" \| "opened_itself" \| "put_down" }`; never scored. **Added:** `end`                                                                                                                                                                                      |
+| `wall_bounce`     | `{ fare }`, at most one per second (covariate)                                                                                                                                                                                                                                               |
+| `earnings_update` | `{ fare, total }`: the same amount for every fare                                                                                                                                                                                                                                            |

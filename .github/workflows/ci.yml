@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [museum, workshop, festival, kite]
+        app: [museum, workshop, festival, kite, taxi]
     name: e2e (${{ matrix.app }})
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +48,7 @@ jobs:
       - run: npm run test:e2e -- --app ${{ matrix.app }}
       # diagnostic: the frame rate the WebGL games got on this runner (never fails the job)
       - name: Frame rate of the e2e sessions
-        if: always() && (matrix.app == 'festival' || matrix.app == 'kite')
+        if: always() && (matrix.app == 'festival' || matrix.app == 'kite' || matrix.app == 'taxi')
         run: npx tsx scripts/e2e/fps-summary.ts ${{ matrix.app }} || true
 
   analysis:

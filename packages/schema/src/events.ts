@@ -36,7 +36,7 @@ import {
   ButtonOrderSchema,
   ConfigurationSchema,
   DockIdSchema,
-  FestivalStagePhaseSchema,
+  FESTIVAL_STAGE_PHASES,
   OccupantIdSchema,
   OpportunityKindSchema,
   SocialOrderSchema,
@@ -58,6 +58,18 @@ import {
   TextIdSchema,
   ViewpointSchema,
 } from "./kite.ts";
+import {
+  CabSchema,
+  DashItemSchema,
+  KnownNewSchema,
+  RadioStationSchema,
+  SideSchema,
+  TAXI_BREAKS,
+  TAXI_FARES,
+  TAXI_STAGE_PHASES,
+  TaxiConfigSchema,
+  TextId as TaxiIdSchema,
+} from "./taxi.ts";
 
 export const EVENT_SCHEMA_VERSION = 1 as const;
 
@@ -69,6 +81,7 @@ export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] a
  */
 export const FESTIVAL_PHASES = ["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"] as const;
 export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "postcard", "end"] as const;
+export const TAXI_PHASES = ["intro", "soundcheck", "car_lot", "fare", "break", "end"] as const;
 export const PHASES = [
   "intro",
   "rating",
@@ -89,6 +102,10 @@ export const PHASES = [
   "coast",
   "summit",
   "postcard",
+  "soundcheck",
+  "car_lot",
+  "fare",
+  "break",
   "end",
 ] as const;
 export const PhaseSchema = z.enum(PHASES);
@@ -97,11 +114,13 @@ export type MuseumPhase = (typeof MUSEUM_PHASES)[number];
 export type WorkshopPhase = (typeof WORKSHOP_PHASES)[number];
 export type FestivalPhase = (typeof FESTIVAL_PHASES)[number];
 export type KitePhase = (typeof KITE_PHASES)[number];
+export type TaxiPhase = (typeof TAXI_PHASES)[number];
 export const PHASES_BY_MODULE: Record<Module, readonly Phase[]> = {
   museum: MUSEUM_PHASES,
   workshop: WORKSHOP_PHASES,
   festival: FESTIVAL_PHASES,
   kite: KITE_PHASES,
+  taxi: TAXI_PHASES,
 };
 
 /** Map coordinates: x from 0 to 1 (the map width), y from 0 to MAP_HEIGHT, in map-width units. */
@@ -150,6 +169,9 @@ export const SoundStateSchema = z
   .object({ all: z.boolean().optional(), effects: z.boolean().optional(), ambience: z.boolean().optional() })
   .strict();
 export type SoundState = z.infer<typeof SoundStateSchema>;
+
+const FareNo = z.number().int().min(1).max(TAXI_FARES);
+const BreakNo = z.number().int().min(1).max(TAXI_BREAKS);
 
 /** One zod schema per event type. Payloads are strict: unknown keys are errors. */
 /** The six wonders of the photo journey (apps/kite/src/camera/subjects.ts). */
@@ -203,6 +225,17 @@ export const PayloadSchemas = {
         /** The version played (A: no check-ins; B: check-ins) and the weather sequence. */
         version: KiteVersionSchema,
         sequence: SequenceIdSchema,
+        sound: SoundStateSchema.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        module: z.literal("taxi"),
+        seed: z.number().int().min(0),
+        appVersion: z.string(),
+        config: TaxiConfigSchema,
+        /** The radio station playing when the shift starts (counterbalanced, seeded). */
+        startStation: RadioStationSchema,
         sound: SoundStateSchema.optional(),
       })
       .strict(),
@@ -343,11 +376,14 @@ export const PayloadSchemas = {
   /**
    * A phase of the session begins (replaces v1 `day_start`). On "making", `spotOrder`: the
    * left-to-right order of the three spots in every activity scene for this participant (seeded).
+   * First Shift (taxi) logs it too, with its own phases and `index` (the fare or break number, from
+   * 1; 1 for the car lot and the end). The mode decides which phases are allowed.
    */
   phase_start: z
     .object({
-      phase: FestivalStagePhaseSchema,
+      phase: z.enum([...FESTIVAL_STAGE_PHASES, ...TAXI_STAGE_PHASES]),
       spotOrder: z.array(ConfigurationSchema).length(3).optional(),
+      index: z.number().int().min(1).optional(),
     })
     .strict(),
   /** The design the player sailed off with. Additive: time on the screen and the number of changes. */
@@ -691,6 +727,114 @@ export const PayloadSchemas = {
   pause_open: Empty,
   pause_close: z.object({ pausedMs: Ms }).strict(),
 
+  // ---- First Shift, taxi (docs/first-shift-openness-PRD.md §7). `position` is the side of the chosen
+  // option; `latencyMs` runs from the moment the choice was on screen. "Additive": not in the PRD table.
+  cab_choice: z.object({ choice: CabSchema, position: SideSchema, latencyMs: Ms }).strict(),
+  dash_choice: z.object({ choice: DashItemSchema, position: SideSchema, latencyMs: Ms }).strict(),
+  radio_start: z.object({ station: RadioStationSchema }).strict(),
+  radio_change: z.object({ from: RadioStationSchema, to: RadioStationSchema, source: z.enum(["key", "click"]) }).strict(),
+  /** Additive: the car radio is heard (driving) or silent (in the diner); radio time counts only between on and off. */
+  radio_air: z.object({ on: z.boolean(), station: RadioStationSchema }).strict(),
+  /** On every change and every 10 s. `audible`: the page's audio output is running (null: no audio output). */
+  sound_state: z.object({ muted: z.boolean(), volume: z.number().min(0).max(1), audible: z.boolean().nullable() }).strict(),
+  /** A fare begins when its passenger is aboard and ends at the drop-off. */
+  fare_start: z.object({ fare: FareNo, pickupId: TaxiIdSchema, destinationId: TaxiIdSchema }).strict(),
+  /** Additive: `approachMs`, the drive to the pickup before it; `newStreetShare`, how much of the fare's not-yet-driven street was driven. */
+  fare_end: z
+    .object({
+      fare: FareNo,
+      pickupId: TaxiIdSchema,
+      destinationId: TaxiIdSchema,
+      durationMs: Ms,
+      approachMs: Ms,
+      newStreetShare: z.number().min(0).max(1).nullable(),
+    })
+    .strict(),
+  /**
+   * The two route lines appear (fares 2–8). Additive: `straightAhead`, the route that needs no turn
+   * at the fork; lengths in map units; `knownDriven`: every street of the known route has been
+   * driven; `newUntouched`: the other route's street has not (false after a detour).
+   */
+  route_offer: z
+    .object({
+      fare: FareNo,
+      knownRouteId: TaxiIdSchema,
+      newRouteId: TaxiIdSchema,
+      highlighted: KnownNewSchema,
+      scenic: KnownNewSchema,
+      straightAhead: KnownNewSchema,
+      knownLength: z.number().positive(),
+      newLength: z.number().positive(),
+      knownDriven: z.boolean(),
+      newUntouched: z.boolean(),
+    })
+    .strict(),
+  /** The first street entered after the fork. */
+  route_choice: z.object({ fare: FareNo, choice: z.enum(["known", "new", "other"]), latencyMs: Ms }).strict(),
+  dish_offer: z
+    .object({
+      break: BreakNo,
+      knownDish: TaxiIdSchema,
+      newDish: TaxiIdSchema,
+      highlighted: KnownNewSchema,
+      newPosition: SideSchema,
+    })
+    .strict(),
+  dish_choice: z
+    .object({
+      break: BreakNo,
+      knownDish: TaxiIdSchema,
+      newDish: TaxiIdSchema,
+      highlighted: KnownNewSchema,
+      choice: KnownNewSchema,
+      position: SideSchema,
+      latencyMs: Ms,
+    })
+    .strict(),
+  jukebox_offer: z
+    .object({
+      break: BreakNo,
+      tracks: z.object({ conventional: TaxiIdSchema, complex: TaxiIdSchema }).strict(),
+      preset: z.enum(["conventional", "complex"]),
+      complexPosition: SideSchema,
+    })
+    .strict(),
+  jukebox_choice: z
+    .object({
+      break: BreakNo,
+      tracks: z.object({ conventional: TaxiIdSchema, complex: TaxiIdSchema }).strict(),
+      preset: z.enum(["conventional", "complex"]),
+      choice: z.enum(["conventional", "complex"]),
+      changed: z.boolean(),
+      position: SideSchema,
+      latencyMs: Ms,
+    })
+    .strict(),
+  /** One reading spell of a page: logged when the player leaves it. */
+  paper_view: z.object({ break: BreakNo, page: z.enum(["light", "ideas"]), ms: Ms }).strict(),
+  /** Additive: `lastViewed`, the page open when the choice was made; `position` of the chosen page's tab. */
+  paper_choice: z
+    .object({
+      break: BreakNo,
+      firstOpened: z.enum(["light", "ideas"]),
+      lastViewed: z.enum(["light", "ideas"]),
+      choice: z.enum(["light", "ideas"]),
+      position: SideSchema,
+      latencyMs: Ms,
+    })
+    .strict(),
+  puzzle_choice: z
+    .object({ break: BreakNo, choice: z.enum(["simple", "intricate"]), position: SideSchema, latencyMs: Ms })
+    .strict(),
+  /** Never scored. Additive: `end`, how it ended (the player's last step, by itself, or put down). */
+  puzzle_end: z
+    .object({ break: BreakNo, solved: z.boolean(), ms: Ms, end: z.enum(["solved", "opened_itself", "put_down"]) })
+    .strict(),
+  /** Covariate, at most one per second. `fare` 0: before the first fare. */
+  wall_bounce: z.object({ fare: z.number().int().min(0).max(TAXI_FARES) }).strict(),
+  /** The same amount for every fare, whatever was chosen. */
+  earnings_update: z.object({ fare: FareNo, total: z.number().min(0) }).strict(),
+
   // ---- shared
   idle_start: Empty,
   idle_end: Empty,
@@ -819,12 +963,36 @@ export const KITE_EVENT_TYPES = [
   "pause_close",
 ] as const satisfies readonly EventType[];
 
+export const TAXI_EVENT_TYPES = [
+  "cab_choice",
+  "dash_choice",
+  "radio_start",
+  "radio_change",
+  "radio_air",
+  "sound_state",
+  "fare_start",
+  "fare_end",
+  "route_offer",
+  "route_choice",
+  "dish_offer",
+  "dish_choice",
+  "jukebox_offer",
+  "jukebox_choice",
+  "paper_view",
+  "paper_choice",
+  "puzzle_choice",
+  "puzzle_end",
+  "wall_bounce",
+  "earnings_update",
+] as const satisfies readonly EventType[];
+
 /** Which location may log each event type ("shared": any). */
 export function moduleOfEventType(type: EventType): Module | "shared" {
   if ((SHARED_EVENT_TYPES as readonly string[]).includes(type)) return "shared";
   if ((WORKSHOP_EVENT_TYPES as readonly string[]).includes(type)) return "workshop";
   if ((FESTIVAL_EVENT_TYPES as readonly string[]).includes(type)) return "festival";
   if ((KITE_EVENT_TYPES as readonly string[]).includes(type)) return "kite";
+  if ((TAXI_EVENT_TYPES as readonly string[]).includes(type)) return "taxi";
   return "museum";
 }
 
@@ -860,6 +1028,17 @@ function envelopeFor<T extends EventType>(type: T) {
  */
 export function modeConsistencyProblem(e: { mode: EnvelopeMode; type: EventType; payload: unknown }): string | null {
   const module = moduleOfMode(e.mode);
+  // phase_start: the festival's and the taxi's, each with its own phases
+  if (e.type === "phase_start") {
+    const phase = (e.payload as { phase: string }).phase;
+    const taxiPhase = (TAXI_STAGE_PHASES as readonly string[]).includes(phase);
+    if ((module !== "festival" && module !== "taxi") || taxiPhase !== (module === "taxi"))
+      return `phase_start ${phase} does not belong to ${module} (mode ${e.mode}; a festival or taxi event)`;
+    const { index, spotOrder } = e.payload as { index?: number; spotOrder?: unknown };
+    if (module === "taxi" ? index === undefined || spotOrder !== undefined : index !== undefined)
+      return `phase_start fields do not match ${module}`;
+    return null;
+  }
   const owner = moduleOfEventType(e.type);
   if (owner !== "shared" && owner !== module) return `${e.type} is a ${owner} event but mode ${e.mode} is ${module}`;
   const p = e.payload as { module?: Module; phase?: Phase };

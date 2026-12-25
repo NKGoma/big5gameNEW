@@ -1,0 +1,58 @@
+import type { KnownNew, RadioStation, Side, TaxiConfig } from "@little-worlds/schema";
+import { hashString, mulberry32, shuffle } from "@little-worlds/measurement";
+
+/**
+ * Seeded counterbalancing (first shift PRD §4). Each draw has its own salt, so adding one never
+ * changes another. Everything here is logged with the choice it belongs to.
+ */
+const draw = (salt: string, seed: number) => mulberry32(hashString(`taxi-${salt}:${seed}`));
+
+const REFLECTIVE = ["jazz", "classical", "folk"] as const;
+
+/** PRD §4.2: half the participants start on Pop, half on one of Jazz, Classical or Folk. */
+export function startStationFor(config: Pick<TaxiConfig, "startStationPolicy">, seed: number): RadioStation {
+  if (config.startStationPolicy !== "counterbalanced") return config.startStationPolicy;
+  const rnd = draw("station", seed);
+  if (rnd() < 0.5) return "pop";
+  return REFLECTIVE[Math.floor(rnd() * REFLECTIVE.length)]!;
+}
+
+/** `n` values, half `a` and half `b` (odd n: which one gets the extra is drawn), in a drawn order. */
+function half<T>(salt: string, seed: number, n: number, a: T, b: T): T[] {
+  const rnd = draw(salt, seed);
+  const extra = rnd() < 0.5 ? a : b;
+  const items = Array.from({ length: n }, (_, i) => (i === n - 1 && n % 2 === 1 ? extra : i % 2 === 0 ? a : b));
+  return shuffle(items, rnd);
+}
+
+export interface Counterbalance {
+  /** Side of the option coded 1 in each choice. */
+  sides: { cab: Side; dash: Side; dish: Side[]; jukebox: Side[]; paper: Side[]; puzzle: Side[] };
+  /** Fares 2–8 (index 0 is fare 2): which route the GPS draws as the main line. */
+  routeHighlight: KnownNew[];
+  /** Breaks 2–4 (index 0 is break 2): which dish is "Today's pick". */
+  dishHighlight: KnownNew[];
+  /** Breaks 1–4: the song already queued. */
+  jukeboxPreset: ("conventional" | "complex")[];
+  /** Breaks 1–4: the newspaper page open first; alternates, the first one is drawn. */
+  paperFirst: ("light" | "ideas")[];
+}
+
+export function counterbalance(seed: number): Counterbalance {
+  const side = (salt: string): Side => (draw(`side-${salt}`, seed)() < 0.5 ? "left" : "right");
+  const ideasFirst = draw("paper-first", seed)() < 0.5;
+  return {
+    sides: {
+      cab: side("cab"),
+      dash: side("dash"),
+      dish: half<Side>("side-dish", seed, 3, "left", "right"),
+      jukebox: half<Side>("side-jukebox", seed, 4, "left", "right"),
+      paper: half<Side>("side-paper", seed, 4, "left", "right"),
+      puzzle: half<Side>("side-puzzle", seed, 3, "left", "right"),
+    },
+    routeHighlight: half<KnownNew>("route-highlight", seed, 7, "known", "new"),
+    dishHighlight: half<KnownNew>("dish-highlight", seed, 3, "known", "new"),
+    jukeboxPreset: half("jukebox-preset", seed, 4, "conventional" as const, "complex" as const),
+    paperFirst: Array.from({ length: 4 }, (_, i) => ((i % 2 === 0) === ideasFirst ? "ideas" : "light")),
+  };
+}

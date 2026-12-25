@@ -1,0 +1,17 @@
+{
+  "version": "TO_VERIFY",
+  "placeholder": true,
+  "title": "Before you begin",
+  "paragraphs": [
+    "This is a short study in which you play a small driving game in your web browser, for about 15 minutes. The game records how you interact with it (for example which keys and buttons you press and when). No name or contact details are collected.",
+    "Sound is part of the game: it has music and a car radio. Please use headphones or speakers at a comfortable volume. The game records whether its sound is on.",
+    "Taking part is voluntary. You can stop at any time by closing this window."
+  ],
+  "agreeLabel": "I agree, start",
+  "declineLabel": "No, thanks",
+  "debrief": [
+    "Thank you for taking part.",
+    "Everyone drove the same city, met the same passengers and earned the same amount.",
+    "This game does not give individual feedback about you."
+  ]
+}

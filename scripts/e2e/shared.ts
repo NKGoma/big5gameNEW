@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { expect, devices, type Page, type PlaywrightTestConfig, type TestInfo } from "@playwright/test";
 import { GameEventSchema, type AnyGameEvent } from "@little-worlds/schema";
 
-export const APPS = ["museum", "workshop", "festival", "kite"] as const;
+export const APPS = ["museum", "workshop", "festival", "kite", "taxi"] as const;
 export type AppName = (typeof APPS)[number];
 
 export const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -20,6 +20,7 @@ export const E2E_PORTS: Record<AppName, { app: number; server: number }> = {
   workshop: { app: 5176, server: 8789 },
   festival: { app: 5178, server: 8790 },
   kite: { app: 5184, server: 8793 },
+  taxi: { app: 5188, server: 8795 },
 };
 
 export function e2eEnv(app: AppName) {

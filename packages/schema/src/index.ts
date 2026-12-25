@@ -4,3 +4,4 @@ export * from "./events.ts";
 export * from "./workshop.ts";
 export * from "./festival.ts";
 export * from "./kite.ts";
+export * from "./taxi.ts";

@@ -10,6 +10,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                        | `apps/workshop` | M0–M8 done            |
 | Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md) | `apps/festival` | F0–F8, R-F1–R-F5 done |
 | Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)     | `apps/kite`     | K0–K8, R-K1–R-K4 done |
+| First Shift (taxi)               | Openness (prototype)        | [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md)                                                              | `apps/taxi`     | in progress           |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -124,6 +125,7 @@ npm run dev               # museum at http://localhost:5173/?mode=C&debug=1
 npm run dev:workshop      # workshop at http://localhost:5175/?debug=1
 npm run dev:festival      # festival at http://localhost:5177/?debug=1 (&speed=10 for fast phases A and C)
 npm run dev:kite          # wind traveller at http://localhost:5183/#debug+speed10 (+B for version B, +S2 for a sequence)
+npm run dev:taxi          # first shift at http://localhost:5187/?debug=1 (&speed=4, &station=jazz)
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
 npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for one

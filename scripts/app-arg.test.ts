@@ -4,8 +4,8 @@ import { appArg, withoutAppArg } from "./app-arg.ts";
 describe("--app", () => {
   it("defaults to the museum, or to every app when asked", () => {
     expect(appArg([])).toEqual(["museum"]);
-    expect(appArg([], { fallback: "all" })).toEqual(["museum", "workshop", "festival", "kite"]);
-    expect(appArg(["--app", "all"])).toEqual(["museum", "workshop", "festival", "kite"]);
+    expect(appArg([], { fallback: "all" })).toEqual(["museum", "workshop", "festival", "kite", "taxi"]);
+    expect(appArg(["--app", "all"])).toEqual(["museum", "workshop", "festival", "kite", "taxi"]);
     expect(appArg(["--app", "festival"])).toEqual(["festival"]);
   });
 

@@ -10,7 +10,9 @@ import festivalConfig from "../apps/festival/deploy/research.config.json" with {
 import festivalConsent from "../apps/festival/deploy/consent.json" with { type: "json" };
 import kiteConfig from "../apps/kite/deploy/research.config.json" with { type: "json" };
 import kiteConsent from "../apps/kite/deploy/consent.json" with { type: "json" };
-import { checkDeploy, checkDeployDir, checkFestival, checkKite } from "./check-deploy.ts";
+import taxiConfig from "../apps/taxi/deploy/research.config.json" with { type: "json" };
+import taxiConsent from "../apps/taxi/deploy/consent.json" with { type: "json" };
+import { checkDeploy, checkDeployDir, checkFestival, checkKite, checkTaxi } from "./check-deploy.ts";
 
 const appsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps");
 const publicDir = join(appsDir, "museum", "public");
@@ -292,5 +294,44 @@ describe("check-deploy: Wind Traveller", () => {
     const text = checkKite(r).warnings.join("\n");
     expect(text).toMatch(/retest is true/);
     expect(text).toMatch(/seedPolicy is "session"/);
+  });
+});
+
+describe("check-deploy: First Shift", () => {
+  const ready = () => ({
+    config: {
+      ...taxiConfig,
+      studyId: "taxi1",
+      consentVersion: "ethics-2027-05",
+      logEndpoint: "https://log.example.org/events",
+      allowedOrigins: ["https://game.example.org"],
+      completionRedirectUrl: "https://platform.example/taxi",
+    } as Record<string, unknown>,
+    consent: { ...taxiConsent, version: "ethics-2027-05", placeholder: false } as Record<string, unknown>,
+    env: {},
+  });
+
+  it("the shipped deploy folder is not ready, and counterbalances the start station", async () => {
+    const { errors, warnings } = await checkDeployDir(join(appsDir, "taxi", "deploy"), {}, "taxi");
+    const text = errors.join("\n");
+    expect(text).toMatch(/studyId is "TO_VERIFY"/);
+    expect(text).toMatch(/consent.json is still the placeholder/);
+    expect(text).not.toMatch(/startStationPolicy/);
+    expect(warnings.join("\n")).toMatch(/data file still marked TO VERIFY/);
+  });
+
+  it("filled in, it passes", () => {
+    expect(checkTaxi(ready()).errors).toEqual([]);
+  });
+
+  it("refuses a fixed start station, a sped-up city, debug builds and a consent text without sound", () => {
+    const r = ready();
+    r.config = { ...r.config, startStationPolicy: "jazz", timeScale: 4 };
+    r.consent = { ...r.consent, paragraphs: ["A short game."] };
+    const text = checkTaxi({ ...r, env: { VITE_ALLOW_DEBUG: "true" } }).errors.join("\n");
+    expect(text).toMatch(/startStationPolicy is "jazz"/);
+    expect(text).toMatch(/timeScale is 4/);
+    expect(text).toMatch(/VITE_ALLOW_DEBUG/);
+    expect(text).toMatch(/sound is part of the game/);
   });
 });

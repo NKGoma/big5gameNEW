@@ -6,6 +6,7 @@
  *   npm run check-deploy -- --app workshop --public apps/workshop/deploy   (the research build's files)
  *   npm run check-deploy -- --app festival     (apps/festival/deploy: Lantern Night, one session)
  *   npm run check-deploy -- --app kite         (apps/kite/deploy: Wind Traveller's research settings)
+ *   npm run check-deploy -- --app taxi         (apps/taxi/deploy: First Shift's research settings)
  *
  * Checks research.config.json and consent.json in the public folder that will be built (and the
  * artwork manifest for the museum), plus the build environment (VITE_ALLOW_DEBUG). Without
@@ -18,6 +19,7 @@ import {
   ConsentTextSchema,
   FestivalConfigSchema,
   KiteConfigSchema,
+  TaxiConfigSchema,
   ResearchConfigSchema,
   WorkshopConfigSchema,
 } from "@little-worlds/schema";
@@ -235,6 +237,58 @@ export function checkKite(input: {
   return { errors, warnings };
 }
 
+/** First Shift's data files with a `note` (TO VERIFY until the research team confirms them). */
+const TAXI_DATA = ["radio.json", "newspaper.json", "fares.json", "diner.json"];
+
+/**
+ * First Shift (first shift PRD §8, §11): the research settings in `deploy/`. The start station is
+ * counterbalanced, real time, the consent text says that sound is part of the game (open question 5).
+ */
+export function checkTaxi(input: {
+  config: unknown;
+  consent: unknown;
+  /** Notes of the data files (radio, newspaper, fares, diner): TO VERIFY while not confirmed. */
+  dataNotes?: string[];
+  env: Record<string, string | undefined>;
+}): DeployReport {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const cfg = TaxiConfigSchema.safeParse(input.config);
+  if (!cfg.success) {
+    errors.push(
+      `research.config.json is invalid: ${cfg.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+    );
+  }
+  const consent = ConsentTextSchema.safeParse(input.consent);
+  if (!consent.success) {
+    errors.push(`consent.json is invalid: ${consent.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  }
+  if (cfg.success) {
+    const c = cfg.data;
+    commonConfigChecks(c, consent.success ? consent.data.version : null, errors, warnings);
+    if (c.startStationPolicy !== "counterbalanced")
+      errors.push(
+        `startStationPolicy is "${c.startStationPolicy}": research builds counterbalance the first station ("counterbalanced")`,
+      );
+    if (c.timeScale !== 1) errors.push(`timeScale is ${c.timeScale}: research builds run at 1 (the speed-up is for development)`);
+    if (c.seedPolicy === "session")
+      warnings.push('seedPolicy is "session": a reload would draw the counterbalancing again; confirm');
+    if (c.idleThresholdMs === 20000) warnings.push("idleThresholdMs is the PRD default (20000); confirm");
+    if (c.puzzleMaxMs === 60000) warnings.push("puzzleMaxMs is the PRD default (60000); confirm");
+  }
+  if (consent.success) {
+    consentChecks(consent, errors, warnings);
+    if (!/sound/i.test(consent.data.paragraphs.join(" ")))
+      errors.push("consent.json does not say that sound is part of the game (first shift PRD §13.5)");
+    if (consent.data.debrief.length === 0) errors.push("consent.json has no debrief");
+  }
+  for (const n of input.dataNotes ?? [])
+    if (/TO[ _]?VERIFY/i.test(n))
+      warnings.push(`data file still marked TO VERIFY (confirm with the research team): ${n.slice(0, 70)}…`);
+  envChecks(input.env, errors);
+  return { errors, warnings };
+}
+
 /** Checks every app's config needs: study id, consent version, endpoint, origins, redirect, devices. */
 function commonConfigChecks(
   c: {
@@ -344,6 +398,16 @@ export async function checkDeployDir(
       env,
     });
   }
+  if (app === "taxi") {
+    const data = join(root, "apps", "taxi", "data");
+    const note = async (f: string) => (JSON.parse(await readFile(join(data, f), "utf8")) as { note: string }).note;
+    return checkTaxi({
+      config: await read("research.config.json"),
+      consent: await read("consent.json"),
+      dataNotes: await Promise.all(TAXI_DATA.map(note)),
+      env,
+    });
+  }
   if (app === "workshop") {
     return checkDeploy({
       app,
@@ -365,10 +429,10 @@ export async function checkDeployDir(
 }
 
 async function main(): Promise<void> {
-  const [app] = appArg(process.argv.slice(2), { allowed: ["museum", "workshop", "festival", "kite"] }) as [AppName];
+  const [app] = appArg(process.argv.slice(2), { allowed: ["museum", "workshop", "festival", "kite", "taxi"] }) as [AppName];
   const i = process.argv.indexOf("--public");
-  // the festival and the kite are checked from their deploy folders; public/ holds development settings
-  const fallback = join(root, "apps", app, app === "festival" || app === "kite" ? "deploy" : "public");
+  // the festival, the kite and the taxi are checked from their deploy folders; public/ holds development settings
+  const fallback = join(root, "apps", app, app === "festival" || app === "kite" || app === "taxi" ? "deploy" : "public");
   const publicDir = resolve(i > 0 && process.argv[i + 1] ? process.argv[i + 1]! : fallback);
   const { errors, warnings } = await checkDeployDir(publicDir, process.env, app);
   for (const w of warnings) console.warn(`warning: ${w}`);

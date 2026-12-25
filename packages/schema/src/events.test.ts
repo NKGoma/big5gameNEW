@@ -240,3 +240,77 @@ describe("wind traveller payloads (PRD §10)", () => {
     expect(ok(env("K", "sail_to", { from: "square", to: "market" }))).toBe(false);
   });
 });
+
+describe("First Shift events (first shift PRD §7)", () => {
+  const T = (type: string, payload: unknown) => ok(env("T", type, payload));
+
+  it("accepts each type", () => {
+    const offer = {
+      fare: 4,
+      knownRouteId: "f4_known",
+      newRouteId: "f4_new",
+      highlighted: "new",
+      scenic: "new",
+      straightAhead: "known",
+      knownLength: 9400,
+      newLength: 9390.5,
+      knownDriven: true,
+      newUntouched: true,
+    };
+    const tracks = { conventional: "jb_pop_1", complex: "jb_jazz_1" };
+    const accepted: [string, unknown][] = [
+      ["phase_start", { phase: "fare", index: 3 }],
+      ["cab_choice", { choice: "mural", position: "left", latencyMs: 4000 }],
+      ["dash_choice", { choice: "dice", position: "right", latencyMs: 900 }],
+      ["radio_start", { station: "folk" }],
+      ["radio_change", { from: "folk", to: "off", source: "key" }],
+      ["radio_air", { on: false, station: "off" }],
+      ["sound_state", { muted: false, volume: 0.7, audible: null }],
+      ["fare_start", { fare: 1, pickupId: "depot", destinationId: "station" }],
+      ["fare_end", { fare: 1, pickupId: "depot", destinationId: "station", durationMs: 1, approachMs: 0, newStreetShare: null }],
+      ["route_offer", offer],
+      ["route_choice", { fare: 4, choice: "other", latencyMs: 3000 }],
+      ["dish_offer", { break: 2, knownDish: "a", newDish: "b", highlighted: "new", newPosition: "left" }],
+      [
+        "dish_choice",
+        { break: 2, knownDish: "a", newDish: "b", highlighted: "new", choice: "new", position: "left", latencyMs: 1 },
+      ],
+      ["jukebox_offer", { break: 1, tracks, preset: "complex", complexPosition: "right" }],
+      [
+        "jukebox_choice",
+        { break: 1, tracks, preset: "complex", choice: "complex", changed: false, position: "right", latencyMs: 1 },
+      ],
+      ["paper_view", { break: 1, page: "ideas", ms: 8000 }],
+      [
+        "paper_choice",
+        { break: 1, firstOpened: "ideas", lastViewed: "light", choice: "light", position: "left", latencyMs: 9000 },
+      ],
+      ["puzzle_choice", { break: 4, choice: "intricate", position: "left", latencyMs: 9000 }],
+      ["puzzle_end", { break: 4, solved: false, ms: 60_000, end: "opened_itself" }],
+      ["wall_bounce", { fare: 0 }],
+      ["earnings_update", { fare: 8, total: 120 }],
+      ["phase_enter", { phase: "car_lot" }],
+      ["opportunity_encountered", { opportunityId: "route:4", kind: "route", context: { fare: 4 } }],
+    ];
+    for (const [type, payload] of accepted) expect(T(type, payload), type).toBe(true);
+  });
+
+  it("phase_start belongs to the festival and the taxi, each with its own phases", () => {
+    expect(ok(env("F", "phase_start", { phase: "making", spotOrder: ["a", "b", "c"] }))).toBe(false);
+    expect(ok(env("F", "phase_start", { phase: "treasurer" }))).toBe(true);
+    expect(ok(env("F", "phase_start", { phase: "fare", index: 1 }))).toBe(false);
+    expect(ok(env("F", "phase_start", { phase: "treasurer", index: 1 }))).toBe(false);
+    expect(ok(env("K", "phase_start", { phase: "treasurer" }))).toBe(false);
+    expect(T("phase_start", { phase: "treasurer", index: 1 })).toBe(false);
+    expect(T("phase_start", { phase: "fare" })).toBe(false);
+  });
+
+  it("rejects other locations' events, out-of-range fares and breaks, extra fields", () => {
+    expect(ok(env("K", "wall_bounce", { fare: 1 }))).toBe(false);
+    expect(T("photo_snap", {})).toBe(false);
+    expect(T("route_choice", { fare: 9, choice: "new", latencyMs: 1 })).toBe(false);
+    expect(T("paper_view", { break: 5, page: "ideas", ms: 1 })).toBe(false);
+    expect(T("cab_choice", { choice: "mural", position: "left", latencyMs: 1, score: 1 })).toBe(false);
+    expect(T("phase_enter", { phase: "meadow" })).toBe(false);
+  });
+});

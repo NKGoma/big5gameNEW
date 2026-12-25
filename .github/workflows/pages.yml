@@ -1,10 +1,10 @@
 name: Pages (playtest build)
 
-# The four games with development settings (nothing is logged anywhere) and a start page, on
+# The five games with development settings (nothing is logged anywhere) and a start page, on
 # GitHub Pages. Not a participant build: research builds come from `npm run build:research`.
 on:
   push:
-    branches: [main, claude/affectionate-bell-v2c48r]
+    branches: [main, claude/affectionate-bell-v2c48r, claude/taxi-openness]
   workflow_dispatch:
 
 permissions:

@@ -75,6 +75,14 @@ export const OPPORTUNITY_KINDS = [
   "finale",
   // wind traveller: every scripted weather event (the same for everyone)
   "weather_event",
+  // first shift (taxi): every measured choice, once it is on screen
+  "cab",
+  "dash",
+  "route",
+  "dish",
+  "jukebox",
+  "newspaper",
+  "puzzle",
 ] as const;
 export const OpportunityKindSchema = z.enum(OPPORTUNITY_KINDS);
 export type OpportunityKind = z.infer<typeof OpportunityKindSchema>;

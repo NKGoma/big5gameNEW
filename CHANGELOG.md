@@ -1,5 +1,15 @@
 # Changelog
 
+## First Shift T0 — scaffold
+
+- Fifth app, `apps/taxi` (`docs/first-shift-openness-PRD.md`): consent, sound check, intro line and debrief;
+  the shift itself follows. Dev server on port 5187.
+- `packages/schema`: mode "T", module "taxi", its config, 20 event types, phases and opportunity kinds.
+  `phase_start` is shared by the festival and the taxi, each with its own phases.
+- Seeded counterbalancing (`apps/taxi/src/measurement/assign.ts`): start station, sides, highlights,
+  presets and first pages.
+- Shared scripts, CI, the playtest site and check-deploy know the taxi.
+
 ## CI — the e2e job on GitHub's runners (WebGL without a GPU)
 
 - Cause: the runner has no GPU, so the festival and the kite render their WebGL scenes in software

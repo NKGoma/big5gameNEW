@@ -307,3 +307,37 @@ the mouse and once with the keyboard only, in version A and version B, then tick
 | R-K2      | Wonders as the weather's targets, mist and overtime: targeting is a pure function of the album and the camera (unit), the mist covers exactly the target for exactly `interruptionMs` and Snap does nothing on it, no event after a landscape's time is up, overtime never shows a time or a countdown, NU/SU templates within two words with the longest name, copy scan over every filled caption and card line; e2e: whole sessions per version and sequence. All applicable items hold.                                                                                                                                                                                            |
 | R-K3      | A living island: other flyers, walkers and a picnic, bonus subjects, idle animations. Stationarity (`ambient.test.ts`: the same figures at every moment, exact loops, the module takes only the landscape and the time; reduced motion), bonus subjects framable without stealing a wonder's frame, clearances from the player's kite and flyer; e2e green (a bonus photo fills a bonus slot). Screenshots of the three landscapes checked by eye. All applicable items hold.                                                                                                                                                                                                          |
 | R-K4      | Analysis and docs only, plus two dry-run fixes: protective snapping, re-checking and snap attempts during BI computed per event (`test_kite_metrics.py` `PhotoJourneyTest`); the analysis never scores pausing or stopping and never turns overtime into a trait measure (a covariate only); `overtime_ms` is 0 when the wonders are in at time-up; the dry run at 4× (10 bots, both versions, both sequences, mouse and keyboard, checking constantly and never) reaches the same postcard for everyone who finishes. Kite e2e 17/17 locally (the bots now give way to a check-in that opens while they frame a wonder). All applicable items hold.                                   |
+
+## First Shift, taxi (Openness)
+
+From `docs/first-shift-openness-PRD.md` §1, §2, §4.5 and §5, on top of the universal rules.
+
+1. Both options of every measured choice give identical feedback, time cost and progress. Nobody in the game comments on a choice.
+2. Options and prompts show their content, never a category: "new", "usual", "regular", "easy", "hard", "creative", "boring", "adventurous" and "safe" are banned on them (copy scan).
+3. Nothing the player chooses changes the earnings, the number of fares, the ending or the debrief.
+4. No praise, score or personality feedback. The researcher summary and the choice overlay exist only with `debug=1` in builds that allow debugging; participant builds never contain them.
+5. No failure: no damage, crash, timer or fine. A wall is a soft bounce, traffic slows down for the player, pedestrians always step aside and are never hit.
+6. Driving speed, bounces, time per fare, puzzle success and reading time are covariates and never scored.
+7. The city's life loops the same for every player and never reacts to a measured choice.
+
+### Manual checklist (run before closing every milestone)
+
+Play a whole shift twice, once choosing the option coded 0 everywhere and once the one coded 1, once
+with the mouse for the menus and once with the keyboard only, then tick:
+
+- [ ] Both shifts end with the same earnings, the same number of fares and the same end screen (e2e `shift.spec.ts`).
+- [ ] The two routes of a fare: lengths within ±5%, same road width, same traffic density, no shortcut; each not-yet-driven street is offered once (`plan.test.ts`).
+- [ ] Highlights, presets, first pages, sides and the start station are seeded, balanced and logged (`assign.test.ts`).
+- [ ] No banned word on any option or prompt; no praise, score or trait word anywhere (copy scan `test/guardrail-copy.test.ts`).
+- [ ] Every option's confirmation, animation and waiting time is the same as the other option's (`diner.test.ts`).
+- [ ] Puzzle boxes open by themselves after 60 s at most, with the same line for both (`diner.test.ts`).
+- [ ] Holding the car against a wall, a car or a pedestrian for a minute does nothing but bounce softly; nobody is ever hit (`world.test.ts`).
+- [ ] Without `debug=1` neither the overlay nor the researcher summary exists; the research build has no debug switch.
+- [ ] Reduced motion: no camera shake, softer drift effects.
+- [ ] All menus work with the keyboard and pass axe.
+
+### Checklist record
+
+| Milestone | Result                                                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| T0        | Scaffold only: consent, sound check, intro line and debrief. The debrief promises no individual feedback. No measured choice yet. |

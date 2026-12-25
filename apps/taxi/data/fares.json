@@ -1,0 +1,70 @@
+{
+  "note": "First Shift fares (PRD 2, 13.1). Names, places and lines are drafts written for the game: TO VERIFY. The lines are the same for every player; no line mentions the way driven, a station or any other choice.",
+  "earningsPerFare": 15,
+  "fares": [
+    {
+      "fare": 1,
+      "passenger": "Mrs. Okafor",
+      "pickup": { "id": "depot", "label": "Taxi depot" },
+      "destination": { "id": "station", "label": "Railway station" },
+      "pickupLines": ["Good morning! The railway station, please.", "My sister's train is nearly in."],
+      "dropoffLines": ["Here we are. I can see her waving already. Thank you!"]
+    },
+    {
+      "fare": 2,
+      "passenger": "Leo",
+      "pickup": { "id": "lido", "label": "Lido" },
+      "destination": { "id": "library", "label": "Library" },
+      "pickupLines": ["To the library, please.", "I've got sand in every one of these books."],
+      "dropoffLines": ["Thank you! Let's see if the librarian notices."]
+    },
+    {
+      "fare": 3,
+      "passenger": "Rosa and Biscuit",
+      "pickup": { "id": "campsite", "label": "Campsite" },
+      "destination": { "id": "aquarium", "label": "Aquarium" },
+      "pickupLines": ["The aquarium, please.", "Biscuit likes to look at the otters."],
+      "dropoffLines": ["He's wagging. That means thank you."]
+    },
+    {
+      "fare": 4,
+      "passenger": "Mr. Lindqvist",
+      "pickup": { "id": "lighthouse", "label": "Lighthouse" },
+      "destination": { "id": "fish_market", "label": "Fish market" },
+      "pickupLines": ["The fish market, please.", "It's soup night at the lighthouse."],
+      "dropoffLines": ["I can smell the smoked herring from here. Thank you!"]
+    },
+    {
+      "fare": 5,
+      "passenger": "Amira",
+      "pickup": { "id": "music_school", "label": "Music school" },
+      "destination": { "id": "boat_club", "label": "Boat club" },
+      "pickupLines": ["The boat club, please.", "Yes, the cello comes too. The seals like it."],
+      "dropoffLines": ["Thank you! I'll wave to you from the water."]
+    },
+    {
+      "fare": 6,
+      "passenger": "Tom",
+      "pickup": { "id": "tearoom", "label": "Tearoom" },
+      "destination": { "id": "bandstand", "label": "Bandstand" },
+      "pickupLines": ["To the bandstand, please.", "These scones are still warm."],
+      "dropoffLines": ["Now your whole cab smells of butter. Thank you!"]
+    },
+    {
+      "fare": 7,
+      "passenger": "Captain Duarte",
+      "pickup": { "id": "ferry", "label": "Ferry landing" },
+      "destination": { "id": "allotments", "label": "Garden plots" },
+      "pickupLines": ["The garden plots, please.", "Three weeks at sea, and I dreamed of my tomatoes."],
+      "dropoffLines": ["Look at them, red as a buoy. Thank you!"]
+    },
+    {
+      "fare": 8,
+      "passenger": "Nina and Pip",
+      "pickup": { "id": "beach_huts", "label": "Beach huts" },
+      "destination": { "id": "theater", "label": "Harbor theater" },
+      "pickupLines": ["The theater, please.", "Pip is a lobster in tonight's play."],
+      "dropoffLines": ["Claws up, Pip! Thank you."]
+    }
+  ]
+}

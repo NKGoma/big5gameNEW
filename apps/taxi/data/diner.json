@@ -1,0 +1,95 @@
+{
+  "note": "First Shift diner (PRD 4.4, 13.1). Dish names, song titles, artists and the puzzle prompt are drafts: TO VERIFY. The first dish is the one every player has eaten; breaks 2-4 each offer it next to one dish that is offered only once.",
+  "name": "The Blue Kettle",
+  "dishes": [
+    { "id": "eggs_on_toast", "name": "Eggs on toast" },
+    { "id": "berry_pancakes", "name": "Berry pancakes" },
+    { "id": "tomato_soup", "name": "Tomato soup" },
+    { "id": "cheese_omelet", "name": "Cheese omelet" }
+  ],
+  "firstDish": "eggs_on_toast",
+  "otherDishByBreak": { "2": "berry_pancakes", "3": "tomato_soup", "4": "cheese_omelet" },
+  "jukebox": [
+    {
+      "break": 1,
+      "conventional": {
+        "id": "jb_pop_1",
+        "title": "Sunny Side",
+        "artist": "The Postcards",
+        "file": "jb_pop_1.mp3",
+        "genre": "pop",
+        "cover": "sun"
+      },
+      "complex": {
+        "id": "jb_jazz_1",
+        "title": "Blue Kettle",
+        "artist": "Ida Moreau Quartet",
+        "file": "jb_jazz_1.mp3",
+        "genre": "jazz",
+        "cover": "kettle"
+      }
+    },
+    {
+      "break": 2,
+      "conventional": {
+        "id": "jb_pop_2",
+        "title": "Call Me Friday",
+        "artist": "Daylight Club",
+        "file": "jb_pop_2.mp3",
+        "genre": "pop",
+        "cover": "phone"
+      },
+      "complex": {
+        "id": "jb_classical_1",
+        "title": "Rondo in the Rain",
+        "artist": "Harbor Chamber Players",
+        "file": "jb_classical_1.mp3",
+        "genre": "classical",
+        "cover": "umbrella"
+      }
+    },
+    {
+      "break": 3,
+      "conventional": {
+        "id": "jb_pop_3",
+        "title": "Two Tickets",
+        "artist": "Milo Hart",
+        "file": "jb_pop_3.mp3",
+        "genre": "pop",
+        "cover": "tickets"
+      },
+      "complex": {
+        "id": "jb_folk_1",
+        "title": "The Salt Road",
+        "artist": "Wren and Alder",
+        "file": "jb_folk_1.mp3",
+        "genre": "folk",
+        "cover": "waves"
+      }
+    },
+    {
+      "break": 4,
+      "conventional": {
+        "id": "jb_pop_4",
+        "title": "All the Lights",
+        "artist": "The Postcards",
+        "file": "jb_pop_4.mp3",
+        "genre": "pop",
+        "cover": "lights"
+      },
+      "complex": {
+        "id": "jb_jazz_2",
+        "title": "Night Ferry",
+        "artist": "Ida Moreau Quartet",
+        "file": "jb_jazz_2.mp3",
+        "genre": "jazz",
+        "cover": "ferry"
+      }
+    }
+  ],
+  "puzzleByBreak": {
+    "2": { "simple": { "dials": 2 }, "intricate": { "dials": 4 } },
+    "3": { "simple": { "dials": 2 }, "intricate": { "dials": 4 } },
+    "4": { "simple": { "dials": 2 }, "intricate": { "dials": 4 } }
+  }
+}

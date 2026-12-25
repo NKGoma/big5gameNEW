@@ -14,15 +14,16 @@ export const WorkshopModeSchema = z.literal("W");
 export const FestivalModeSchema = z.literal("F");
 
 /** The `mode` of the event envelope: any location's mode. */
-export const EnvelopeModeSchema = z.enum(["A", "B", "C", "W", "F", "K"]);
+export const EnvelopeModeSchema = z.enum(["A", "B", "C", "W", "F", "K", "T"]);
 export type EnvelopeMode = z.infer<typeof EnvelopeModeSchema>;
 
 /** The location (app) a session belongs to; logged in `session_start.module`. */
-export const MODULES = ["museum", "workshop", "festival", "kite"] as const;
+export const MODULES = ["museum", "workshop", "festival", "kite", "taxi"] as const;
 export const ModuleSchema = z.enum(MODULES);
 export type Module = z.infer<typeof ModuleSchema>;
 
 export function moduleOfMode(mode: EnvelopeMode): Module {
+  if (mode === "T") return "taxi";
   return mode === "W" ? "workshop" : mode === "F" ? "festival" : mode === "K" ? "kite" : "museum";
 }
 
