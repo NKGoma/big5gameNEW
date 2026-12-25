@@ -1,0 +1,196 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { WALL, nearestRoad } from "../city/geometry.ts";
+import { DINER, FARES, START, drivePath, placeAt, routePath, type Path } from "../city/plan.ts";
+import { createPilot } from "../debug/pilot.ts";
+import { CAR, NO_INPUT, STEP_S, forwardSpeed, speedOf, type Input } from "./car.ts";
+import { TRAFFIC_SPEED } from "./traffic.ts";
+import { createStepper, createWorld, stepWorld, stopped, type World } from "./world.ts";
+
+const run = (w: World, s: number, input: Partial<Input> = {}, each?: () => void) => {
+  Object.assign(w.input, NO_INPUT, input);
+  for (let i = 0; i < s / STEP_S; i++) {
+    stepWorld(w);
+    each?.();
+  }
+};
+
+/** Drives a path with the keys; returns the seconds it took. */
+export function driveAlong(w: World, path: Path, limit = 90): number {
+  const pilot = createPilot(path);
+  const end = path.pts[path.pts.length - 1]!;
+  const t0 = w.t;
+  while (w.t - t0 < limit && Math.hypot(w.car.x - end.x, w.car.y - end.y) > 100) {
+    Object.assign(w.input, pilot(w.car));
+    stepWorld(w);
+  }
+  return w.t - t0;
+}
+
+/** Is any person inside the cab's outline? */
+const touched = (w: World) =>
+  w.walkers.some((p) => {
+    const dx = p.x - w.car.x;
+    const dy = p.y - w.car.y;
+    const c = Math.cos(w.car.heading);
+    const s = Math.sin(w.car.heading);
+    return Math.abs(dx * c + dy * s) < CAR.length / 2 + 8 && Math.abs(-dx * s + dy * c) < CAR.width / 2 + 8;
+  });
+
+describe("driving", () => {
+  let w: World;
+  beforeAll(() => {
+    w = createWorld(placeAt({ from: "31", to: "41", f: 0.1 }));
+    w.traffic.length = 0;
+  });
+
+  it("gathers speed, then a small boost comes in on a straight road", () => {
+    run(w, 0.5, { up: true });
+    expect(speedOf(w.car)).toBeGreaterThan(120);
+    run(w, 2, { up: true });
+    const cruising = forwardSpeed(w.car);
+    expect(cruising).toBeGreaterThan(CAR.topSpeed * 0.8);
+    run(w, 1.4, { up: true });
+    expect(w.car.boost).toBeGreaterThan(0.2);
+    expect(forwardSpeed(w.car)).toBeGreaterThan(cruising);
+    expect(forwardSpeed(w.car)).toBeLessThanOrEqual(CAR.topSpeed + CAR.boostSpeed);
+  });
+
+  it("rolls out gently, brakes harder, then reverses", () => {
+    const v0 = forwardSpeed(w.car);
+    run(w, 0.4);
+    expect(v0 - forwardSpeed(w.car)).toBeLessThan(120);
+    run(w, 0.5, { down: true });
+    expect(forwardSpeed(w.car)).toBeLessThan(v0 - 350);
+    run(w, 1.5, { down: true });
+    expect(forwardSpeed(w.car)).toBeLessThan(-80);
+  });
+
+  it("slides in a handbrake turn, and the slide dies out", () => {
+    const c = createWorld(placeAt({ from: "31", to: "41", f: 0.1 }));
+    c.traffic.length = 0;
+    run(c, 2, { up: true });
+    run(c, 0.35, { up: true, right: true });
+    const plain = Math.abs(c.car.slide);
+    run(c, 0.3, { right: true, handbrake: true });
+    expect(Math.abs(c.car.slide)).toBeGreaterThan(Math.max(60, plain));
+    run(c, 1.5);
+    expect(Math.abs(c.car.slide)).toBeLessThan(10);
+  });
+
+  it("the same drive at any frame rate", () => {
+    const end = (frame: number) => {
+      const x = createWorld(placeAt(START));
+      const step = createStepper(x, 1);
+      x.input.up = true;
+      for (let t = 0; t < 4 - 1e-9; t += frame) step(frame);
+      return x;
+    };
+    const a = end(1 / 60);
+    const b = end(1 / 8);
+    expect(Math.abs(a.car.x - b.car.x) + Math.abs(a.car.y - b.car.y)).toBeLessThan(6);
+  });
+});
+
+describe("nothing can go wrong (guardrail 5)", () => {
+  it("a minute of driving into walls: soft bounces, never through, never stuck", () => {
+    const w = createWorld(placeAt({ from: "12", to: "13", f: 0.3 }));
+    let bounces = 0;
+    w.onBounce = () => bounces++;
+    let far = 0;
+    const keys: Partial<Input>[] = [
+      { up: true, left: true },
+      { up: true },
+      { up: true, right: true, handbrake: true },
+      { down: true, left: true },
+      { up: true, right: true },
+    ];
+    for (let k = 0; k < 30; k++)
+      run(w, 2, keys[k % keys.length], () => {
+        far = Math.max(far, nearestRoad(w.car.x, w.car.y)!.d);
+      });
+    expect(bounces).toBeGreaterThan(3);
+    expect(far).toBeLessThan(WALL + 1);
+    const at = { x: w.car.x, y: w.car.y };
+    run(w, 1.5, { up: true });
+    run(w, 1, { down: true });
+    run(w, 2, { up: true, left: true });
+    expect(Math.hypot(w.car.x - at.x, w.car.y - at.y)).toBeGreaterThan(30);
+  });
+
+  it("nobody is ever touched, even when driving along the pavement with the foot down", () => {
+    const w = createWorld(placeAt({ from: "21", to: "31", f: 0.05 }));
+    w.traffic.length = 0;
+    let hops = 0;
+    const path = drivePath({ from: "21", to: "31", f: 0.05 }, ["31", "41", "51"], { from: "51", to: "52", f: 0.8 });
+    // on the pavement: the path moved 100 to the right
+    const walk: Path = {
+      ...path,
+      pts: path.pts.map((p, i) => {
+        const a = path.pts[Math.max(0, i - 1)]!;
+        const b = path.pts[Math.min(path.pts.length - 1, i + 1)]!;
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        return { x: p.x - ((b.y - a.y) / l) * 85, y: p.y + ((b.x - a.x) / l) * 85 };
+      }),
+    };
+    const pilot = createPilot(walk);
+    for (let i = 0; i < 25 / STEP_S; i++) {
+      Object.assign(w.input, pilot(w.car));
+      stepWorld(w);
+      if (i % 4 === 0) {
+        expect(touched(w)).toBe(false);
+        hops = Math.max(hops, w.walkers.filter((p) => p.hop > 0.5).length);
+      }
+    }
+    expect(hops).toBeGreaterThan(0);
+  });
+
+  it("traffic waits behind the cab instead of hitting it, and goes on when the way is free", () => {
+    const w = createWorld(placeAt({ from: "31", to: "41", f: 0.5 }));
+    // parked in the right lane
+    const right = w.car.heading + Math.PI / 2;
+    w.car.x += Math.cos(right) * 37;
+    w.car.y += Math.sin(right) * 37;
+    let bumps = 0;
+    w.onBump = () => bumps++;
+    run(w, 20);
+    expect(bumps).toBe(0);
+    const waiting = w.traffic.filter((v) => v.delay > 100);
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const v of w.traffic) expect(Math.hypot(v.x - v.ahead!.x, v.y - v.ahead!.y)).toBeGreaterThan(v === v.ahead ? -1 : 35);
+    w.car.x += 6000;
+    run(w, 40);
+    expect(Math.max(...waiting.map((v) => v.delay))).toBeLessThan(20 * TRAFFIC_SPEED);
+  });
+});
+
+describe("the whole shift can be driven", () => {
+  it.each(["known", "new"] as const)(
+    "by the %s routes: under 75 s per fare with its approach, the diner within 30 s",
+    (which) => {
+      {
+        const w = createWorld(placeAt(START));
+        let at = START;
+        const times: number[] = [];
+        for (const f of FARES) {
+          let t = driveAlong(w, drivePath(at, f.approach, f.pickup));
+          t += driveAlong(w, routePath(f, f.other ? which : "known"));
+          times.push(t);
+          at = f.destination;
+          if (f.toDiner) {
+            const d = driveAlong(w, drivePath(at, f.toDiner, DINER));
+            expect(d, `diner after ${f.fare}`).toBeLessThan(30);
+            at = DINER;
+          }
+        }
+        for (const t of times) {
+          expect(t).toBeGreaterThan(20);
+          expect(t).toBeLessThan(75);
+        }
+        w.hold = true;
+        run(w, 2);
+        expect(stopped(w)).toBe(true);
+      }
+    },
+    20_000,
+  );
+});

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { bootSession } from "./bootstrap.ts";
 import { resolveConfig, withHashSwitches } from "./config/loadConfig.ts";
+import "@fontsource-variable/fredoka";
 import "@little-worlds/ui-kit/ui-kit.css";
 import "./styles.css";
 

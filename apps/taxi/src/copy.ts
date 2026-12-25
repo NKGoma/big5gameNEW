@@ -9,4 +9,5 @@ export const COPY = {
   intro: "Your first shift. Eight fares, then you're done. Drive safe and enjoy the city.",
   keys: "Drive with the arrow keys or W A S D. Space is the handbrake. Keys 1 to 7 work the radio.",
   begin: "Start the shift",
+  backToWork: "Back to the cab",
 } as const;

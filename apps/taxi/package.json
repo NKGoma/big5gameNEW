@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1",
     "@little-worlds/measurement": "*",
     "@little-worlds/schema": "*",
     "@little-worlds/ui-kit": "*",

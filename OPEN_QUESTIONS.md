@@ -705,6 +705,20 @@ made where the PRD is silent (PRD §0.4: the option that changes player behavior
 | `phase_start` exists already | The festival logs an event of the same name. It is now shared by the two locations; the mode decides which phases and fields are valid (`EventSchema`). Festival data validates as before. |
 | Presets and highlights       | "Today's pick", the queued song and the main GPS line are nudges by design. They are seeded, balanced within each session, logged, and exported per choice so models can include them.     |
 
+### First Shift T1 and T2
+
+| Point                     | Choice and reason                                                                                                                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Art                       | The PRD suggests a CC0 pack such as Kenney's. The asset sites were not reachable while building, so all art is original and drawn in code in one palette. Nothing to license; `ASSETS.md` lists it.                                             |
+| Choosing by driving       | The choice is the first street entered, 170 units past the crossing. Until then the player may still turn around. A player who misses a turn is coded by the street they are in: driving skill may add noise here (**TO VERIFY** in the pilot). |
+| "other"                   | Any third street, or going back the way the cab came. The GPS then leads to the same stop and avoids streets kept for a later choice, so `newUntouched` normally stays true; both flags are logged with every offer.                            |
+| Two lines on one street   | Both routes share the first stretch up to the crossing. There the main line lies on top; the minimap grows and names both streets from the first moment.                                                                                        |
+| Fare length               | A robot driver needs 34–62 s per fare with the approach. People drive slower, so the PRD's 45–75 s is expected; **TO VERIFY** in the pilot.                                                                                                     |
+| Car bumps                 | Only walls are logged as `wall_bounce`. Touching another car is as soft but not logged (the PRD names walls only).                                                                                                                              |
+| Idle                      | Riding along (rolling, a passenger getting in) counts as active; a parked cab without any key does not.                                                                                                                                         |
+| "Drive safe" in the intro | "safe" is banned on options and prompts of choices. The PRD's intro line is neither, so it stays as written.                                                                                                                                    |
+| Currency                  | "$15" per fare, $120 in the end (`data/fares.json`, **TO VERIFY**).                                                                                                                                                                             |
+
 ### First Shift T0
 
 | Point                            | Choice and reason                                                                                                                                                                                                                     |

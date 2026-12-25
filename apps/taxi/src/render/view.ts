@@ -1,0 +1,29 @@
+import type { Cab } from "@little-worlds/schema";
+import type { Path } from "../city/plan.ts";
+
+/**
+ * What the shift asks the renderer to show besides the city itself. The renderer only reads this;
+ * nothing is logged there.
+ */
+export interface SceneView {
+  cab: Cab;
+  /** GPS lines on the street, the main one last. */
+  lines: { path: Path; main: boolean }[];
+  /** The stop to drive to. */
+  target: { x: number; y: number; angle: number } | null;
+  /** The passenger outside the cab. */
+  guest: Guest | null;
+  /** 0 (morning) to 1 (evening): by the number of fares driven, the same for every player. */
+  dayTime: number;
+}
+export interface Guest {
+  look: number;
+  /** Standing at the curb, or walking between the curb and the cab. */
+  x: number;
+  y: number;
+  angle: number;
+  walking: boolean;
+  waving: boolean;
+}
+
+export const emptyView = (cab: Cab): SceneView => ({ cab, lines: [], target: null, guest: null, dayTime: 0 });

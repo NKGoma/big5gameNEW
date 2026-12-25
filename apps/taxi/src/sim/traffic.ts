@@ -1,0 +1,117 @@
+import { mulberry32 } from "@little-worlds/measurement";
+import { BLOCKS, LANE, onLoop, ringAround, type Loop } from "../city/geometry.ts";
+import { turnTo, type Car } from "./car.ts";
+
+/**
+ * Traffic: every vehicle circles its own block on the right, forever, at the same speed. Where it
+ * is depends only on the time (the same for every player), except near the cab: a vehicle whose
+ * way is blocked slows down, waits, and later catches up with its place in the loop.
+ */
+export const TRAFFIC_SPEED = 150;
+const SPACING = 780;
+
+export type VehicleKind = "car" | "hatch" | "van" | "pickup" | "bus" | "scooter";
+export interface Vehicle {
+  id: number;
+  loop: Loop;
+  s0: number;
+  kind: VehicleKind;
+  color: number;
+  halfLength: number;
+  /** How far behind its place in the loop it is. */
+  delay: number;
+  /** 0 to 1: brake lights. */
+  braking: number;
+  /** The vehicle ahead on the same loop. */
+  ahead: Vehicle | null;
+  // written by step(), for drawing and for the next step
+  x: number;
+  y: number;
+  angle: number;
+}
+
+const COLORS = [0xe9c46a, 0x7fb7be, 0xf4f1e8, 0xd97b66, 0x8fae7e, 0x5f7fa3, 0xb9a6c9, 0xf0a868, 0x9aa3a8, 0xc85a54];
+const HALF: Record<VehicleKind, number> = { car: 28, hatch: 25, van: 32, pickup: 30, bus: 56, scooter: 13 };
+const KINDS: readonly VehicleKind[] = ["car", "hatch", "car", "van", "hatch", "scooter", "car", "pickup", "bus", "hatch"];
+
+export function makeTraffic(): Vehicle[] {
+  const rnd = mulberry32(0x7a11);
+  const out: Vehicle[] = [];
+  for (const b of BLOCKS) {
+    const loop = ringAround(b, LANE);
+    const n = Math.max(2, Math.round(loop.length / SPACING));
+    const gap = loop.length / n;
+    const start = rnd() * gap;
+    const mine: Vehicle[] = [];
+    for (let i = 0; i < n; i++) {
+      const kind = KINDS[Math.floor(rnd() * KINDS.length)]!;
+      const color = kind === "bus" ? 0xd9705b : COLORS[Math.floor(rnd() * COLORS.length)]!;
+      const s0 = start + gap * i + (rnd() - 0.5) * gap * 0.35;
+      mine.push({
+        id: out.length + i,
+        loop,
+        s0,
+        kind,
+        color,
+        halfLength: HALF[kind],
+        delay: 0,
+        braking: 0,
+        ahead: null,
+        x: 0,
+        y: 0,
+        angle: 0,
+      });
+    }
+    mine.forEach((v, i) => (v.ahead = mine[(i + 1) % n]!));
+    out.push(...mine);
+  }
+  for (const v of out) place(v, 0);
+  return out;
+}
+
+function place(v: Vehicle, t: number) {
+  const p = onLoop(v.loop, v.s0 + t * TRAFFIC_SPEED - v.delay);
+  v.x = p.x;
+  v.y = p.y;
+  v.angle = p.angle;
+}
+
+const NEAR = 1500;
+
+export function stepTraffic(all: readonly Vehicle[], cab: Car, t: number, dt: number, tick = 0): void {
+  for (const v of all) {
+    const near = Math.abs(v.x - cab.x) < NEAR && Math.abs(v.y - cab.y) < NEAR;
+    let go = 1.3; // catching up
+    if (!near && v.delay === 0 && v.ahead!.delay === 0) continue;
+    if (near) {
+      const ux = Math.cos(v.angle);
+      const uy = Math.sin(v.angle);
+      // the cab's body, now and in a moment, in the vehicle's lane ahead
+      for (const look of [0, 0.35]) {
+        const dx = cab.x + cab.vx * look - v.x;
+        const dy = cab.y + cab.vy * look - v.y;
+        const ahead = dx * ux + dy * uy - v.halfLength - 30;
+        const beside = Math.abs(-dx * uy + dy * ux);
+        const across = Math.abs(Math.sin(turnTo(v.angle, cab.heading)));
+        if (ahead > -30 && ahead < 150 && beside < 26 + 16 * across) go = Math.min(go, Math.max(0, (ahead - 22) / 110));
+      }
+    }
+    if (v.delay > 0 || go < 1) v.delay = Math.max(0, v.delay + (1 - go) * TRAFFIC_SPEED * dt);
+    v.braking += ((go < 0.85 ? 1 : 0) - v.braking) * Math.min(1, dt * 10);
+  }
+  // nobody runs into the vehicle ahead: it waits behind it (two passes settle a short queue)
+  for (let pass = 0; pass < 2; pass++)
+    for (const v of all) {
+      const a = v.ahead!;
+      if (a === v || a.delay === 0) continue;
+      const gap = (((a.s0 - v.s0) % v.loop.length) + v.loop.length) % v.loop.length;
+      const need = a.delay - (gap - v.halfLength - a.halfLength - 26);
+      if (v.delay < need) {
+        v.delay = need;
+        v.braking = Math.max(v.braking, 0.8);
+      }
+    }
+  // far away a vehicle's place is only looked up now and then
+  for (const v of all)
+    if ((tick + v.id) % 16 === 0 || (Math.abs(v.x - cab.x) < NEAR && Math.abs(v.y - cab.y) < NEAR)) place(v, t);
+}

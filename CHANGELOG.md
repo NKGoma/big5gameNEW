@@ -1,5 +1,19 @@
 # Changelog
 
+## First Shift T1 and T2 — the city, the driving, the fares
+
+- The city (`apps/taxi/src/city`): a seaside town of 18 named streets, planned so that seven pairs of
+  routes match (±5% length, one road type, no shortcut) and every not-yet-driven street is offered
+  once. Harbor, beaches, old town, park, farms, and a landmark at every stop.
+- Driving (`src/sim`): fixed steps of 1/120 s with momentum, light drift, handbrake slides, a boost on
+  straights and soft walls. Traffic runs fixed loops and slows for the cab; people step aside.
+- Rendering (`src/render`): PixiJS with buildings that lean with the camera, tire marks, smoke, gulls,
+  pigeons, boats, waves, cloud shadows and light that turns from morning to evening.
+- The shift (`src/shift`): eight fares with their passengers, the same $15 and chime for each, GPS lines,
+  rerouting, the route choice by the first street entered, the diner after fares 1, 3, 6 and 8.
+- Head-up display: earnings bar, task, subtitles, a minimap that shows both ways and their street names.
+- `window.__taxi` (only with `debug=1`): a robot driver that holds the player's keys, for tests and dry runs.
+
 ## First Shift T0 — scaffold
 
 - Fifth app, `apps/taxi` (`docs/first-shift-openness-PRD.md`): consent, sound check, intro line and debrief;

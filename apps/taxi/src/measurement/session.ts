@@ -1,5 +1,5 @@
 import type { RadioStation, TaxiConfig } from "@little-worlds/schema";
-import { MeasurementSession, type SessionInit, type TimerApi } from "@little-worlds/measurement";
+import { MeasurementSession, OpportunityTracker, type SessionInit, type TimerApi } from "@little-worlds/measurement";
 import { soundState } from "../ui/sound.ts";
 import { startStationFor } from "./assign.ts";
 
@@ -13,6 +13,8 @@ export interface TaxiSessionInit extends Omit<SessionInit<TaxiConfig>, "sessionS
  */
 export class TaxiSession extends MeasurementSession<TaxiConfig> {
   readonly startStation: RadioStation;
+  /** Every measured choice the player met: the denominators (PRD §4). */
+  readonly opportunities: OpportunityTracker;
 
   constructor(init: TaxiSessionInit) {
     const { appVersion, ...rest } = init;
@@ -28,6 +30,7 @@ export class TaxiSession extends MeasurementSession<TaxiConfig> {
       }),
     });
     this.startStation = startStationFor(init.config, this.seed);
+    this.opportunities = new OpportunityTracker(this.logger);
   }
 
   /** The session's timers (real in the browser, fake in tests). */
