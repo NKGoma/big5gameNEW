@@ -11,6 +11,8 @@ export const COPY = {
   begin: "Start the shift",
   sound: "Sound",
   volume: "Volume",
+  shiftDone: (total: number) => `Shift done. Earnings: $${total}.`,
+  headHome: "Head home",
   // car lot (PRD §4.1)
   cabPrompt: "Pick your cab. They drive the same.",
   dashPrompt: "Something for the dashboard?",

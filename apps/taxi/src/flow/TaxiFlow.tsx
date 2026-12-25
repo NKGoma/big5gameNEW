@@ -1,10 +1,11 @@
 import type { DashItem } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createAudio } from "../audio/audio.ts";
 import { createRadio } from "../audio/radio.ts";
 import { useTaxi } from "../config/AppContext.tsx";
 import { COPY } from "../copy.ts";
+import { TOTAL_EARNINGS } from "../data.ts";
 import { exposeDriver } from "../debug/expose.ts";
 import { createBreak, type DinerBreak } from "../diner/break.ts";
 import { Diner } from "../diner/Diner.tsx";
@@ -18,7 +19,11 @@ import type { Scene } from "../render/scene.ts";
 import { SoundControl } from "../ui/SoundControl.tsx";
 import { createSoundLog } from "../ui/sound.ts";
 
-type Step = "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "end";
+// PRD §6: only in builds that allow debug=1; the participant build does not contain it
+const DEBUG_BUILD = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG === "true";
+const Researcher = DEBUG_BUILD ? lazy(() => import("../debug/Researcher.tsx")) : null;
+
+type Step = "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "over" | "end";
 
 /** Consent → sound check → intro line → the shift → debrief (PRD §3). Logged in handlers only. */
 export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
@@ -67,8 +72,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       onDone: () => {
         soundLog.stop();
         audio.stop();
-        setStep("end");
-        void finishSession(session, finish.setState);
+        setStep("over");
       },
     }),
   );
@@ -80,9 +84,18 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     return attachDrivingKeys(game.world.input, game.driving, number);
   }, [game, radio]);
   useEffect(() => () => soundLog.stop(), [soundLog]);
-  useEffect(() => (debug ? exposeDriver(game) : undefined), [game, debug]);
+  useEffect(() => (DEBUG_BUILD && debug ? exposeDriver(game) : undefined), [game, debug]);
   const onScene = useCallback((s: Scene | null) => (scene.current = s), []);
   const onDraw = useCallback((d: (() => void) | null) => (minimap.current = d), []);
+
+  const researcher = (summary: boolean) =>
+    debug && Researcher ? (
+      <Suspense>
+        <div className="taxi-debug">
+          <Researcher session={session} summary={summary} />
+        </div>
+      </Suspense>
+    ) : null;
 
   if (step === "consent")
     return (
@@ -101,7 +114,12 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     );
   if (step === "declined") return <DeclinedScreen />;
   if (step === "end")
-    return <EndScreen state={finish.state} consent={consent} redirect={config.completionRedirectUrl.trim() !== ""} />;
+    return (
+      <>
+        <EndScreen state={finish.state} consent={consent} redirect={config.completionRedirectUrl.trim() !== ""} />
+        {researcher(true)}
+      </>
+    );
   if (step === "soundcheck")
     return (
       <main className="screen taxi-screen" data-testid="soundcheck">
@@ -184,7 +202,25 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           }}
         />
       )}
+      {step === "over" && (
+        <div className="overlay" data-testid="shift-done">
+          <div className="card center">
+            <p className="intro-line">{COPY.shiftDone(TOTAL_EARNINGS)}</p>
+            <button
+              type="button"
+              className="btn btn--primary btn--large"
+              onClick={() => {
+                setStep("end");
+                void finishSession(session, finish.setState);
+              }}
+            >
+              {COPY.headHome}
+            </button>
+          </div>
+        </div>
+      )}
       <SoundControl log={soundLog} />
+      {researcher(false)}
     </main>
   );
 }

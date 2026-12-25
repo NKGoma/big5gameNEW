@@ -1,5 +1,15 @@
 # Changelog
 
+## First Shift T6 — researcher view and analysis
+
+- With `debug=1`: every choice as it happens with its facet and code ("Route F4: other route → Adv 1"),
+  and after the shift a researcher summary (facets, radio shares, covariates, every choice). Loaded
+  only in builds that allow debug; the participant build does not contain it.
+- `compute_metrics.py --module taxi` with `--choices` (one row per measured choice), tests and README.
+- "Shift done. Earnings: $120." before the debrief.
+- `npm run dry-run -- --app taxi`: six different bots, with a check that the page's summary and the
+  analysis agree on every facet and the radio share.
+
 ## First Shift T4 and T5 — the diner and the car lot
 
 - The Blue Kettle: breakfast on the house in break 1, then dish → jukebox → newspaper → puzzle box.

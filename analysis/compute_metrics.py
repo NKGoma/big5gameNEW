@@ -6,12 +6,13 @@
     python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module festival -o festival.csv
     python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module kite -o kite.csv
         [--events kite_events.csv] [--consent-compare kite_consent.csv]
+    python3 analysis/compute_metrics.py server/data/<study>/*.ndjson --module taxi -o taxi.csv [--choices taxi_choices.csv]
 
 Sessions are split by location (`session_start.module`; a session without it is a museum
 session, as logged before the field existed). Each run writes one table for one module: Tiny
 Museum (museum PRD section 12, the default), Little Workshop (workshop PRD section 12), Lantern
-Night (festival PRD section 13 with docs/lantern-night-redesign.md section 9; one session) or Wind Traveller (wind traveller PRD
-section 14; per-event rows with --events).
+Night (festival PRD section 13 with docs/lantern-night-redesign.md section 9; one session), Wind Traveller (wind traveller PRD
+section 14; per-event rows with --events) or First Shift (first shift PRD section 9; per-choice rows with --choices).
 
 These are candidate variables only, with no weights and no interpretation. The game never
 computes scores; this script is the only place where behavior is summarized, and only for the
@@ -77,7 +78,7 @@ WORKSHOP_TYPES = frozenset(
         "snapshot",
     }
 )
-MODULES = ("museum", "workshop", "festival", "kite")
+MODULES = ("museum", "workshop", "festival", "kite", "taxi")
 WORKSHOP_STATIONS = (1, 2, 3)
 # Residue variables computed per station (suffix _s1.._s3) and as the mean over the stations
 # that were left (suffix _mean; workshop PRD section 12: "per station and mean").
@@ -169,6 +170,32 @@ KITE_TYPES = frozenset(
     }
 )
 
+# First Shift (taxi) events (first shift PRD section 7; `phase_start` is shared with the festival).
+TAXI_TYPES = frozenset(
+    {
+        "cab_choice",
+        "dash_choice",
+        "radio_start",
+        "radio_change",
+        "radio_air",
+        "sound_state",
+        "fare_start",
+        "fare_end",
+        "route_offer",
+        "route_choice",
+        "dish_offer",
+        "dish_choice",
+        "jukebox_offer",
+        "jukebox_choice",
+        "paper_view",
+        "paper_choice",
+        "puzzle_choice",
+        "puzzle_end",
+        "wall_bounce",
+        "earnings_update",
+    }
+)
+
 # Two-day festival events (before Lantern Night, 2026-12-10): no longer logged, still read from
 # older logs.
 LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_response", "finale_offer"})
@@ -176,7 +203,7 @@ LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_re
 # still read, no longer in the schema
 LEGACY_KITE_TYPES = frozenset({"picture_capture", "journal_view"})
 
-KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | frozenset(
+KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | TAXI_TYPES | frozenset(
     {
         "session_start",
         "device_info",
@@ -679,14 +706,14 @@ def compute_metrics(
 
 def session_modules(events: Iterable[dict[str, Any]]) -> dict[str, str]:
     """Module of every session: session_start.module, else the envelope mode ("W" = workshop,
-    "F" = festival, "K" = kite), else museum."""
+    "F" = festival, "K" = kite, "T" = taxi), else museum."""
     out: dict[str, str] = {}
     for e in events:
         sid = e["sessionId"]
         if e["type"] == "session_start":
             out[sid] = e["payload"].get("module", "museum")
         elif sid not in out:
-            out[sid] = {"W": "workshop", "F": "festival", "K": "kite"}.get(e.get("mode"), "museum")
+            out[sid] = {"W": "workshop", "F": "festival", "K": "kite", "T": "taxi"}.get(e.get("mode"), "museum")
     return out
 
 
@@ -716,6 +743,8 @@ def compute_module_metrics(
         rows = [festival_row(evs) for _, evs in sorted(by_participant.items())]
     elif module == "kite":
         rows = [kite_row(evs) for _, evs in sorted(by_participant.items())]
+    elif module == "taxi":
+        rows = [taxi_row(evs) for _, evs in sorted(by_participant.items())]
     else:
         raise ValueError(f"unknown module {module!r}")
     return pd.DataFrame(rows)
@@ -2143,6 +2172,300 @@ def kite_consent_comparison(table: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out, columns=cols)
 
 
+# --------------------------------------------------------------------------------------------
+# First Shift (first shift PRD sections 4 and 9). Candidate variables only: no combined score.
+# Coding everywhere: 1 = the more open option, 0 = the other.
+
+TAXI_MAX_IDLE_SHARE = 0.3
+TAXI_MIN_SOUND_ON = 0.5
+TAXI_MIN_ROUTES = 6
+TAXI_COMPLEX = ("jazz", "classical", "folk")
+TAXI_MUSIC = ("pop", "rock", *TAXI_COMPLEX)
+TAXI_FACETS = ("artistic", "adventurousness", "intellect", "imagination")
+
+FLAG_SOUND_LOW = "sound_low"  # taxi: sound on < 50% of the shift: the radio and jukebox columns are of low quality
+FLAG_ROUTES_MISSING = "routes_missing"  # taxi: fewer than 6 of the 7 route choices encountered
+FLAG_DETOUR = "route_untouched_missing"  # taxi: after a detour, a route offered as not yet driven had been driven
+
+# event type -> (probe, facet, the option coded 1)
+TAXI_PROBES = {
+    "cab_choice": ("cab", "artistic", "mural"),
+    "dash_choice": ("dash", "imagination", "dragon"),
+    "route_choice": ("route", "adventurousness", "new"),
+    "dish_choice": ("dish", "adventurousness", "new"),
+    "jukebox_choice": ("jukebox", "artistic", "complex"),
+    "paper_choice": ("newspaper", "intellect", "ideas"),
+    "puzzle_choice": ("puzzle", "intellect", "intricate"),
+}
+TAXI_PROBE_FACET = {probe: facet for probe, facet, _ in TAXI_PROBES.values()}
+
+TAXI_CHOICE_COLUMNS = (
+    "study_id",
+    "participant_id",
+    "session_id",
+    "choice_index",
+    "probe",
+    "facet",
+    "occasion",
+    "choice",
+    "code",
+    "latency_ms",
+    "chosen_position",
+    "open_position",
+    "favored_open",
+    "scenic_open",
+    "straight_open",
+    "length_ratio",
+    "known_driven",
+    "new_untouched",
+    "open_option",
+    "other_option",
+    "sound_on",
+)
+
+
+def taxi_sound_on(p: dict[str, Any]) -> bool:
+    """Audible as far as the game knows: not muted, volume above 0, the audio output running
+    (`audible` is null when the browser does not say)."""
+    return not p["muted"] and float(p["volume"]) > 0 and p["audible"] is not False
+
+
+@dataclass
+class TaxiSession:
+    """One session, with the spans in which the sound was on and each radio station was on the air."""
+
+    s: Session
+    shift: tuple[float, float] | None  # from the first radio_start to the end of the last fare or break
+    sound_on: list[tuple[float, float]]
+    radio: list[tuple[str, float, float]]  # (station, start, end): only while the cab's radio is on the air
+
+    @classmethod
+    def build(cls, s: Session) -> "TaxiSession":
+        start = next((float(e["t"]) for e in s.events if e["type"] == "radio_start"), None)
+        stop = next((float(e["t"]) for e in s.events if e["type"] == "phase_start" and e["payload"]["phase"] == "end"), s.end_t)
+        sound: list[tuple[float, float]] = []
+        since: float | None = None
+        for e in s.events:
+            if e["type"] != "sound_state":
+                continue
+            on = taxi_sound_on(e["payload"])
+            if on and since is None:
+                since = float(e["t"])
+            elif not on and since is not None:
+                sound.append((since, float(e["t"])))
+                since = None
+        if since is not None:
+            sound.append((since, s.end_t))
+        radio: list[tuple[str, float, float]] = []
+        station: str | None = None
+        air_since: float | None = None
+        for e in s.events:
+            t, p = float(e["t"]), e["payload"]
+            if e["type"] == "radio_air":
+                if station is not None and air_since is not None:
+                    radio.append((station, air_since, t))
+                station, air_since = p["station"], (t if p["on"] else None)
+            elif e["type"] == "radio_change":
+                if station is not None and air_since is not None:
+                    radio.append((station, air_since, t))
+                    air_since = t
+                station = p["to"]
+        if station is not None and air_since is not None:
+            radio.append((station, air_since, stop))
+        return cls(s, None if start is None else (start, max(start, stop)), sound, radio)
+
+    def heard_ms(self, a: float, b: float) -> float:
+        """Active time between a and b with the sound on."""
+        return sum(self.s.active_ms_between(o[0], o[1]) for x, y in self.sound_on if (o := overlap(a, b, x, y)))
+
+
+def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The measured choices of one participant, in order (PRD section 9, --choices). `favored_open`
+    is 1 when the option coded 1 had the head start: the GPS main line, "Today's pick", the queued
+    song, the page opened first. A route left for a third street is "other", without a code."""
+    rows: list[dict[str, Any]] = []
+    for s in kite_sessions(events):
+        ts = TaxiSession.build(s)
+        offers: dict[int, dict[str, Any]] = {}
+        for e in s.events:
+            p = e["payload"]
+            if e["type"] == "route_offer":
+                offers[int(p["fare"])] = p
+            if e["type"] not in TAXI_PROBES:
+                continue
+            probe, facet, open_choice = TAXI_PROBES[e["type"]]
+            code = nan() if p["choice"] == "other" else int(p["choice"] == open_choice)
+            r: dict[str, Any] = {
+                "study_id": e["studyId"],
+                "participant_id": e["participantId"],
+                "session_id": s.session_id,
+                "choice_index": len(rows) + 1,
+                "probe": probe,
+                "facet": facet,
+                "occasion": p.get("fare", p.get("break", 1)),
+                "choice": p["choice"],
+                "code": code,
+                "latency_ms": p["latencyMs"],
+                "sound_on": int(ts.heard_ms(float(e["t"]) - float(p["latencyMs"]), float(e["t"])) > 0) if probe == "jukebox" else nan(),
+            }
+            if "position" in p:
+                r["chosen_position"] = p["position"]
+                r["open_position"] = p["position"] if code == 1 else {"left": "right", "right": "left"}[p["position"]]
+            if probe == "route" and (o := offers.get(int(p["fare"]))):
+                r["favored_open"] = int(o["highlighted"] == "new")
+                r["scenic_open"] = int(o["scenic"] == "new")
+                r["straight_open"] = int(o["straightAhead"] == "new")
+                r["length_ratio"] = o["newLength"] / o["knownLength"]
+                r["known_driven"] = int(o["knownDriven"])
+                r["new_untouched"] = int(o["newUntouched"])
+                r["open_option"], r["other_option"] = o["newRouteId"], o["knownRouteId"]
+            elif probe == "dish":
+                r["favored_open"] = int(p["highlighted"] == "new")
+                r["open_option"], r["other_option"] = p["newDish"], p["knownDish"]
+            elif probe == "jukebox":
+                r["favored_open"] = int(p["preset"] == "complex")
+                r["open_option"], r["other_option"] = p["tracks"]["complex"], p["tracks"]["conventional"]
+            elif probe == "newspaper":
+                r["favored_open"] = int(p["firstOpened"] == "ideas")
+            rows.append(r)
+    return rows
+
+
+def taxi_choices_table(events: list[dict[str, Any]]) -> pd.DataFrame:
+    """One row per participant x measured choice, for models with choices nested in participants."""
+    by_participant: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for e in split_by_module(events).get("taxi", []):
+        by_participant[(e["studyId"], e["participantId"])].append(e)
+    rows = [r for _, evs in sorted(by_participant.items()) for r in taxi_choice_rows(evs)]
+    return pd.DataFrame(rows, columns=TAXI_CHOICE_COLUMNS)
+
+
+def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
+    sessions = kite_sessions(events)
+    first = sessions[0].events[0]
+    all_events = [e for s in sessions for e in s.events]
+    built = [TaxiSession.build(s) for s in sessions]
+    starts = [e["payload"] for e in all_events if e["type"] == "session_start"]
+    s0 = starts[0] if starts else {}
+    row: dict[str, Any] = {
+        "study_id": first["studyId"],
+        "participant_id": first["participantId"],
+        "n_sessions": len(sessions),
+        "first_wall": first["wall"],
+        "app_version": s0.get("appVersion"),
+        "seed": s0.get("seed"),
+        "time_scale": float((s0.get("config") or {}).get("timeScale", 1)) if starts else nan(),
+    }
+
+    def of(t: str) -> list[dict[str, Any]]:
+        return [e["payload"] for e in all_events if e["type"] == t]
+
+    # ---- facets: the mean code over the choices made, and how many choices were met
+    met = Counter(p["kind"] for p in of("opportunity_encountered"))
+    ch = taxi_choice_rows(events)
+
+    def codes(where: dict[str, Any]) -> list[float]:
+        return [r["code"] for r in ch if all(r.get(k) == v for k, v in where.items()) and not pd.isna(r["code"])]
+
+    for f in TAXI_FACETS:
+        row[f"{f}_mean"] = mean(codes({"facet": f}))
+        row[f"{f}_n"] = len(codes({"facet": f}))
+        row[f"{f}_encountered_n"] = sum(met[p] for p, facet in TAXI_PROBE_FACET.items() if facet == f)
+    for p in TAXI_PROBE_FACET:
+        row[f"{p}_mean"] = mean(codes({"probe": p}))
+        row[f"{p}_n"] = len(codes({"probe": p}))
+    row["route_other_n"] = sum(1 for p in of("route_choice") if p["choice"] == "other")
+
+    # ---- radio: active time on the air with the sound on. Off or muted time is missing, not zero
+    heard: Counter[str] = Counter()
+    for b in built:
+        for station, a, z in b.radio:
+            heard[station] += b.heard_ms(a, z)
+    music = sum(heard[x] for x in TAXI_MUSIC)
+    row["radio_heard_ms"] = music + heard["talk"]
+    row["radio_music_ms"] = music
+    row["radio_complex_share"] = sum(heard[x] for x in TAXI_COMPLEX) / music if music > 0 else nan()
+    row["radio_rock_share"] = heard["rock"] / music if music > 0 else nan()
+    row["radio_talk_share"] = heard["talk"] / (music + heard["talk"]) if music + heard["talk"] > 0 else nan()
+    row["radio_off_ms"] = sum(b.s.active_ms_between(a, z) for b in built for station, a, z in b.radio if station == "off")
+    row["radio_stations_n"] = sum(1 for x in (*TAXI_MUSIC, "talk") if heard[x] > 0)
+    row["radio_changes_n"] = len(of("radio_change"))
+    for x in (*TAXI_MUSIC, "talk"):
+        row[f"radio_{x}_ms"] = heard[x]
+
+    # ---- covariates: assignments and position effects
+    radio_starts = of("radio_start")
+    station = radio_starts[0]["station"] if radio_starts else s0.get("startStation")
+    row["start_station"] = station
+    row["start_station_complex"] = nan() if station is None else int(station in TAXI_COMPLEX)
+
+    def share(rows: list[dict[str, Any]], hit) -> float:  # noqa: ANN001
+        return mean(float(hit(r)) for r in rows)
+
+    placed = [r for r in ch if "chosen_position" in r]
+    row["chosen_left_share"] = share(placed, lambda r: r["chosen_position"] == "left")
+    row["open_left_share"] = share(placed, lambda r: r["open_position"] == "left")
+    for probe, name in (("route", "highlight"), ("dish", "highlight"), ("jukebox", "preset"), ("newspaper", "first")):
+        mine = [r for r in ch if r["probe"] == probe and "favored_open" in r and not pd.isna(r["code"])]
+        row[f"{probe}_{name}_open_n"] = sum(r["favored_open"] for r in mine)
+        row[f"{probe}_{name}_followed_share"] = share(mine, lambda r: r["code"] == r["favored_open"])
+    routes = [r for r in ch if r["probe"] == "route" and "scenic_open" in r and not pd.isna(r["code"])]
+    row["route_scenic_followed_share"] = share(routes, lambda r: r["code"] == r["scenic_open"])
+    row["route_straight_followed_share"] = share(routes, lambda r: r["code"] == r["straight_open"])
+    row["choice_latency_ms_mean"] = mean(float(r["latency_ms"]) for r in ch if r["probe"] != "route")
+
+    # ---- covariates: the drive (driving skill and gaming experience, never a trait; PRD section 4.5)
+    fares = of("fare_end")
+    row["fares_completed"] = len(fares)
+    row["fare_ms_mean"] = mean(float(p["durationMs"]) for p in fares)
+    row["wall_bounces_n"] = len(of("wall_bounce"))
+    ends = of("puzzle_end")
+    row["puzzles_solved_n"] = sum(1 for p in ends if p["solved"])
+    row["puzzle_ms_mean"] = mean(float(p["ms"]) for p in ends)
+    for page in ("light", "ideas"):
+        row[f"paper_{page}_ms"] = sum(float(p["ms"]) for p in of("paper_view") if p["page"] == page)
+    earned = of("earnings_update")
+    row["earnings_total"] = earned[-1]["total"] if earned else nan()
+
+    total_ms = sum(s.total_ms() for s in sessions)
+    active_ms = sum(s.active_ms() for s in sessions)
+    row["total_ms"] = total_ms
+    row["active_ms"] = active_ms
+    row["idle_share"] = (total_ms - active_ms) / total_ms if total_ms > 0 else nan()
+    shifts = [(b, *b.shift) for b in built if b.shift]
+    shift_ms = sum(b.s.active_ms_between(a, z) for b, a, z in shifts)
+    row["shift_active_ms"] = shift_ms
+    row["shift_sound_on_share"] = sum(b.heard_ms(a, z) for b, a, z in shifts) / shift_ms if shift_ms > 0 else nan()
+    row.update(covariates(sessions))
+    # logged as sound_state (above), not as sound_toggle
+    for k in ("sound_toggles_n", "sound_on_start", "sound_off_share"):
+        del row[k]
+    row["low_fps"] = int(low_fps(row)) if row["perf_samples_n"] else nan()
+
+    flags: list[str] = []
+    if total_ms > 0 and (total_ms - active_ms) / total_ms > TAXI_MAX_IDLE_SHARE:
+        flags.append(FLAG_IDLE)
+    if any(s.last_end is None for s in sessions):
+        flags.append(FLAG_NO_END)
+    if not all(s.seq_ok() for s in sessions):
+        flags.append(FLAG_SEQ_GAP)
+    if len(sessions) > 1:
+        flags.append(FLAG_MULTI)
+    row["radio_low_quality"] = int(pd.isna(row["shift_sound_on_share"]) or row["shift_sound_on_share"] < TAXI_MIN_SOUND_ON)
+    row["jukebox_low_quality"] = row["radio_low_quality"]
+    if row["radio_low_quality"]:
+        flags.append(FLAG_SOUND_LOW)
+    if met["route"] < TAXI_MIN_ROUTES:
+        flags.append(FLAG_ROUTES_MISSING)
+    if any(not p["newUntouched"] for p in of("route_offer")):
+        flags.append(FLAG_DETOUR)
+    if starts and row["time_scale"] != 1:
+        flags.append(FLAG_TIME_SCALED)
+    if low_fps(row):
+        flags.append(FLAG_LOW_FPS)
+    row["quality_flags"] = ";".join(flags)
+    return row
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -2156,7 +2479,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="complexity threshold for high/low liking (default: median of the manifest; TO VERIFY)",
     )
-    ap.add_argument("--choices", help="festival: also write one row per delivery choice (phase C) to this CSV")
+    ap.add_argument("--choices", help="festival: also write one row per delivery choice (phase C) to this CSV; taxi: one row per measured choice")
     ap.add_argument("--events", help="kite: also write one row per participant x weather event to this CSV")
     ap.add_argument(
         "--consent-compare", help="kite: also write the comparison of cursor opt-in vs declined (every other variable) to this CSV"
@@ -2175,10 +2498,13 @@ def main(argv: list[str] | None = None) -> int:
         file=sys.stderr,
     )
     if args.choices:
-        if args.module != "festival":
-            ap.error("--choices needs --module festival")
-        festival_events = split_by_module(events).get("festival", [])
-        festival_delivery_choices(festival_events).to_csv(args.choices, index=False)
+        if args.module == "taxi":
+            taxi_choices_table(events).to_csv(args.choices, index=False)
+        elif args.module == "festival":
+            festival_events = split_by_module(events).get("festival", [])
+            festival_delivery_choices(festival_events).to_csv(args.choices, index=False)
+        else:
+            ap.error("--choices needs --module festival or taxi")
     if (args.events or args.consent_compare) and args.module != "kite":
         ap.error("--events and --consent-compare need --module kite")
     if args.events:

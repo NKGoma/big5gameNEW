@@ -3,9 +3,9 @@ import type { AnyGameEvent } from "@little-worlds/schema";
 import { useEffect, useState } from "react";
 
 /** On-screen event console (?debug=1, development builds or VITE_ALLOW_DEBUG=true). */
-export function DebugConsole({ session }: { session: MeasurementSession }) {
+export function DebugConsole({ session, startOpen = true }: { session: MeasurementSession; startOpen?: boolean }) {
   const [events, setEvents] = useState<readonly AnyGameEvent[]>(() => session.logger.events().slice());
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(startOpen);
   const [active, setActive] = useState(true);
 
   useEffect(() => session.logger.subscribe(() => setEvents(session.logger.events().slice())), [session]);

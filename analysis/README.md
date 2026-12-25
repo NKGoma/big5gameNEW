@@ -10,7 +10,7 @@ python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv
 python3 -m unittest discover -s analysis                # tests (npm run test:analysis)
 ```
 
-Options: `--module museum|workshop|festival|kite` (default `museum`: which location's table to write; each
+Options: `--module museum|workshop|festival|kite|taxi` (default `museum`: which location's table to write; each
 session's `session_start.module` says where it belongs, and sessions logged before the field
 existed are museum sessions; the number of sessions of the other location is reported on stderr),
 `--manifest` (default `apps/museum/public/artworks/manifest.json`: styles and complexity
@@ -21,7 +21,8 @@ metrics table (`workshop_*` for `-- --app workshop`; `festival_*` for `-- --app 
 one Lantern Night session each, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`;
 `kite_*` for `-- --app kite`: 10 bots at 4× with the research settings, the participant table,
 the per-event rows and the cursor opt-in comparison; `kite_realtime_*` for `-- --app kite
---realtime`: 4 bots at research speed, 2 per version).
+--realtime`: 4 bots at research speed, 2 per version; `taxi_*` for `-- --app taxi`: 6 bots at 12×, the participant
+table and the per-choice rows; `taxi_realtime_*`: 2 bots at research speed).
 It is synthetic and only shows that the pipeline works end to end.
 
 ## Input handling
@@ -451,3 +452,60 @@ y_ij = β0 + β1·SU_ij + β2·position_ij + β3·landscape_ij + γ·covariates_
   test–retest at the retest session (R1/R2).
 - Review rows flagged `events_incomplete`, `mostly_idle`, `low_fps`, `time_scaled`, `stopped`
   before the models; the exclusion rules are the research team's decision (TO VERIFY).
+
+## First Shift (`--module taxi`)
+
+Openness prototype ([PRD](../docs/first-shift-openness-PRD.md) §4, §9). One row per participant, and with
+`--choices choices.csv` one row per measured choice.
+
+**Coding everywhere: 1 = the more open option, 0 = the other.** Facets are never combined.
+
+| Facet                | Choices                         | Coded 1                                                               |
+| -------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| Artistic             | cab (1), jukebox (4)            | the painted cab; the jazz, classical or folk song                     |
+| Artistic, continuous | radio                           | share of music time on jazz, classical and folk                       |
+| Adventurousness      | routes (7), dishes (3)          | the street not driven yet; the dish not tried yet                     |
+| Intellect            | newspaper (4), puzzle boxes (3) | the page about an idea; the box with four dials                       |
+| Imagination          | dashboard figure (1)            | the dragon. **One probe: a side analysis only, never a facet score.** |
+
+Speed, wall bounces, time per fare, puzzle success and reading time are covariates, never indicators
+(PRD §4.5).
+
+### Participant table
+
+| Column                                                                                                                               | Definition                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<facet>_mean`, `<facet>_n`, `<facet>_encountered_n`                                                                                 | Mean code, number of coded choices, number of choices met. A choice that was not met or not made is missing, never 0.                                                               |
+| `<probe>_mean`, `<probe>_n`                                                                                                          | The same per probe: `cab`, `dash`, `route`, `dish`, `jukebox`, `newspaper`, `puzzle`.                                                                                               |
+| `route_other_n`                                                                                                                      | Fares on which the player took neither offered street (no code).                                                                                                                    |
+| `radio_complex_share`, `radio_rock_share`                                                                                            | Share of music time. Only active time counts, with the sound on and the radio on the air (not in the diner). Empty when no music was heard: off or muted time is missing, not zero. |
+| `radio_talk_share`, `radio_stations_n`, `radio_changes_n`, `radio_<station>_ms`, `radio_off_ms`                                      | Side variables.                                                                                                                                                                     |
+| `start_station`, `start_station_complex`                                                                                             | The counterbalanced start: half on Pop, half on Jazz, Classical or Folk. Always a covariate of the radio share.                                                                     |
+| `route_highlight_followed_share`, `dish_highlight_followed_share`, `jukebox_preset_followed_share`, `newspaper_first_followed_share` | How often the option with the head start was taken (GPS main line, "Today's pick", queued song, page opened first); `*_open_n`: how often that was the option coded 1.              |
+| `route_scenic_followed_share`, `route_straight_followed_share`                                                                       | How often the scenic route, and the one without a turn at the fork, was taken.                                                                                                      |
+| `chosen_left_share`, `open_left_share`                                                                                               | Position effects.                                                                                                                                                                   |
+| `fare_ms_mean`, `wall_bounces_n`, `puzzles_solved_n`, `puzzle_ms_mean`, `paper_light_ms`, `paper_ideas_ms`                           | Covariates.                                                                                                                                                                         |
+| `earnings_total`                                                                                                                     | A check: 120 for everyone who finished.                                                                                                                                             |
+| `shift_sound_on_share`                                                                                                               | Share of the shift's active time with the sound on (`sound_state`).                                                                                                                 |
+
+Flags: `sound_low` (sound on for less than 50% of the shift: `radio_low_quality` and
+`jukebox_low_quality` are 1), `routes_missing` (fewer than 6 of the 7 route choices met),
+`route_untouched_missing` (after a detour, a street offered as not yet driven had been driven),
+`mostly_idle` (here: more than 30%), `missing_session_end`, `seq_gap`, `multiple_sessions`,
+`low_fps`, `time_scaled`.
+
+### Per-choice rows (`--choices`)
+
+For multilevel models with choices nested in participants: `probe`, `facet`, `occasion` (fare or
+break), `code`, `latency_ms`, and the design of that choice: `favored_open` (1 when the option coded 1
+had the head start), `open_position`, `scenic_open`, `straight_open`, `length_ratio`,
+`open_option` / `other_option` (which street, dish or song: item effects). `sound_on` (jukebox): the
+sound could be heard while choosing. Example (R, lme4):
+
+```
+glmer(code ~ favored_open + open_position + occasion + (1 | participant_id) + (1 | open_option),
+      family = binomial, data = subset(choices, probe == "dish"))
+```
+
+For routes add `scenic_open` and `straight_open`. Review flagged rows first; exclusion rules are the
+research team's decision (TO VERIFY).

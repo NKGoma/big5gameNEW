@@ -3,8 +3,8 @@
  *
  *   npm run dry-run [-- --app museum]
  *
- * `--app workshop`, `--app festival` and `--app kite` run those locations' own dry runs
- * (dry-run-workshop.ts, dry-run-festival.ts, dry-run-kite.ts).
+ * `--app workshop`, `--app festival`, `--app kite` and `--app taxi` run those locations' own dry runs
+ * (dry-run-workshop.ts, dry-run-festival.ts, dry-run-kite.ts, dry-run-taxi.ts).
  *
  * Starts the Vite dev server and the log server on spare ports, plays 10 sessions in headless
  * Chromium (3 in Mode A, 3 in Mode B, 4 in Mode C; desktop and phone emulation), waits until every
@@ -346,6 +346,10 @@ async function main(): Promise<void> {
   if (apps.includes("kite")) {
     const { kiteDryRun } = await import("./dry-run-kite.ts");
     return kiteDryRun();
+  }
+  if (apps.includes("taxi")) {
+    const { taxiDryRun } = await import("./dry-run-taxi.ts");
+    return taxiDryRun();
   }
   if (apps.includes("festival")) {
     const { festivalDryRun } = await import("./dry-run-festival.ts");

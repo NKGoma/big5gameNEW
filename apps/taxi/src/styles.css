@@ -463,7 +463,7 @@ label.option:hover {
   transform: translateX(-50%);
   padding: 3px 16px 4px;
   border-radius: 0 0 12px 12px;
-  background: var(--teal);
+  background: #17695f;
   color: #fff;
   font-size: 0.95rem;
   white-space: nowrap;
@@ -630,4 +630,68 @@ button.dial:hover {
 }
 .lot > * {
   width: 100%;
+}
+
+/* ---- the researcher view (debug only) ---- */
+.codes {
+  position: fixed;
+  right: 8px;
+  top: 38px;
+  z-index: 50;
+  pointer-events: none;
+  font:
+    12px/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.codes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.codes li {
+  width: fit-content;
+  margin: 0 0 2px auto;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: rgb(20 24 20 / 0.86);
+  color: #e8f0e8;
+}
+.codes li[data-code="1"] {
+  color: #b9f5b9;
+}
+.researcher {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 24px 60px;
+}
+.researcher-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 36px;
+  align-items: start;
+}
+.researcher table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.researcher caption {
+  padding: 6px 0;
+  font-weight: 600;
+  text-align: left;
+}
+.researcher th,
+.researcher td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e0d5bc;
+  font-weight: 400;
+  text-align: left;
+}
+.researcher thead th {
+  font-weight: 600;
+}
+.screen:has(+ .taxi-debug) {
+  min-height: 0;
 }

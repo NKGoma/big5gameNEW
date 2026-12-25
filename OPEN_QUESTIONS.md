@@ -705,6 +705,16 @@ made where the PRD is silent (PRD §0.4: the option that changes player behavior
 | `phase_start` exists already | The festival logs an event of the same name. It is now shared by the two locations; the mode decides which phases and fields are valid (`EventSchema`). Festival data validates as before. |
 | Presets and highlights       | "Today's pick", the queued song and the main GPS line are nudges by design. They are seeded, balanced within each session, logged, and exported per choice so models can include them.     |
 
+### First Shift T6
+
+| Point                                                                            | Choice and reason                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Never compute or display scores" (CLAUDE.md) vs the researcher summary (PRD §6) | The PRD asks for it, so it exists, but only in `src/debug`, only with `debug=1`, and not in the files of the participant build. The analysis script stays the only source for research; a dry run checks that both agree. |
+| `"other"` route                                                                  | Neither known nor not-yet-driven: no code (missing), counted in `route_other_n`. **TO VERIFY** whether a third street should count as adventurous.                                                                        |
+| Artistic                                                                         | The mean covers cab and jukebox (5 choices); the radio share is a separate column. How to combine them is an analysis decision (**TO VERIFY**).                                                                           |
+| "Sound on"                                                                       | Not muted, volume above 0, audio output running. When the browser does not say, it counts as on. No browser reports a tab muted from outside.                                                                             |
+| Radio time                                                                       | Active time only, only while the radio is on the air (not in the diner).                                                                                                                                                  |
+
 ### First Shift T4 and T5
 
 | Point                             | Choice and reason                                                                                                                                                                                                                                     |
