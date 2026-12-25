@@ -342,3 +342,4 @@ with the mouse for the menus and once with the keyboard only, then tick:
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T0        | Scaffold only: consent, sound check, intro line and debrief. The debrief promises no individual feedback. No measured choice yet.                                                                        |
 | T1, T2    | Route pairs within ±5% and offered once, "other" allowed (tests). A robot driver finishes the shift on either set of streets with the same $120. Walls and cars bounce softly; people step aside (test). |
+| T3        | Station names only, all buttons alike, the same crackle between any two stations, all tracks equally loud (test). Start station seeded and logged.                                                       |

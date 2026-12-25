@@ -1,0 +1,109 @@
+{
+  "note": "Written by scripts/music/render.py: length and integrated loudness (LUFS) of every audio file.",
+  "files": {
+    "classical_1": {
+      "seconds": 90.6,
+      "lufs": -16.4
+    },
+    "classical_2": {
+      "seconds": 75.9,
+      "lufs": -16.4
+    },
+    "classical_3": {
+      "seconds": 78.8,
+      "lufs": -16.4
+    },
+    "folk_1": {
+      "seconds": 93.5,
+      "lufs": -16.4
+    },
+    "folk_2": {
+      "seconds": 88.1,
+      "lufs": -16.4
+    },
+    "folk_3": {
+      "seconds": 91.5,
+      "lufs": -16.4
+    },
+    "jazz_1": {
+      "seconds": 89.4,
+      "lufs": -16.4
+    },
+    "jazz_2": {
+      "seconds": 69.6,
+      "lufs": -16.4
+    },
+    "jazz_3": {
+      "seconds": 97.5,
+      "lufs": -16.4
+    },
+    "jb_classical_1": {
+      "seconds": 75.2,
+      "lufs": -16.4
+    },
+    "jb_folk_1": {
+      "seconds": 69.7,
+      "lufs": -16.4
+    },
+    "jb_jazz_1": {
+      "seconds": 71.6,
+      "lufs": -16.4
+    },
+    "jb_jazz_2": {
+      "seconds": 91.2,
+      "lufs": -16.4
+    },
+    "jb_pop_1": {
+      "seconds": 68.4,
+      "lufs": -16.5
+    },
+    "jb_pop_2": {
+      "seconds": 71.8,
+      "lufs": -16.4
+    },
+    "jb_pop_3": {
+      "seconds": 75.7,
+      "lufs": -16.5
+    },
+    "jb_pop_4": {
+      "seconds": 67.3,
+      "lufs": -16.4
+    },
+    "pop_1": {
+      "seconds": 77.2,
+      "lufs": -16.5
+    },
+    "pop_2": {
+      "seconds": 73.4,
+      "lufs": -16.4
+    },
+    "pop_3": {
+      "seconds": 91.2,
+      "lufs": -16.5
+    },
+    "rock_1": {
+      "seconds": 89.5,
+      "lufs": -16.4
+    },
+    "rock_2": {
+      "seconds": 81.4,
+      "lufs": -16.4
+    },
+    "rock_3": {
+      "seconds": 93.0,
+      "lufs": -16.4
+    },
+    "talk_1": {
+      "seconds": 47.7,
+      "lufs": -16.4
+    },
+    "talk_2": {
+      "seconds": 47.2,
+      "lufs": -16.5
+    },
+    "talk_3": {
+      "seconds": 44.9,
+      "lufs": -16.5
+    }
+  }
+}

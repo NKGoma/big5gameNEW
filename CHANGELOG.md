@@ -1,5 +1,15 @@
 # Changelog
 
+## First Shift T3 — radio and sound
+
+- The radio: seven stations by name, keys 1–7 or a click, start station counterbalanced. Stations keep
+  playing while nobody listens. Off the air in the diner (`radio_air`).
+- 15 music tracks, 8 jukebox songs and 3 spoken segments, written for the game and rendered by
+  `scripts/music/render.py` with one soundfont and one mastering chain. All files within 0.1 LU
+  of each other (`apps/taxi/data/audio.json`, checked by a test).
+- Synthesized engine with gears, tires, wind, sea, gulls, door, coins and soft bumps.
+- `sound_state` on every change and every 10 s; mute button and volume slider in the game.
+
 ## First Shift T1 and T2 — the city, the driving, the fares
 
 - The city (`apps/taxi/src/city`): a seaside town of 18 named streets, planned so that seven pairs of
