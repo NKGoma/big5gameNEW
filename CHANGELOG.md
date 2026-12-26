@@ -1,5 +1,14 @@
 # Changelog
 
+## First Shift PRD 2.1 — Break 1 lasts 90 seconds
+
+- `docs/first-shift-big5-PRD.md` is version 2.1, with all decisions so far. The notes in `OPEN_QUESTIONS.md` that it replaces are gone.
+- Break 1 lasts 90 seconds, so that everybody reaches the newspaper. Tested for every break with a player who takes 12 s per step.
+- Settings named as in the PRD: `break1Ms`, `breakMs` (breaks 2 to 4), `cutoffPromptMs`.
+- `first_shift_cfa.R`: driving on busy fares has its own exploratory model (`first_shift_exploratory_driving.csv`), with the tutorial fare and, when joined, gaming hours as controls for skill.
+- Robots at research speed: 27.8 minutes for the one that does everything, 23.7 for the quick one. Sample data regenerated.
+- The robot driver looks behind it before it reverses; it used to back into the kerb when it met another car head-on.
+
 ## First Shift decisions — Plain token counter, 6 s to answer, shorter breaks (2026-12-26)
 
 - The token counter changes without sound, animation or a floating "+20", for pay, bonuses and tokens given away alike. Declared exception to universal guardrail 10 for real-money choices.

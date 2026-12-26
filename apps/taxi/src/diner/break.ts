@@ -15,7 +15,7 @@ import { isOpen, press, startCells } from "./puzzles.ts";
 
 /**
  * One break at the diner (v2 PRD §10). The script says what lies on the counter, one thing at a time:
- * seat, [voucher], dish, jukebox, newspaper, [puzzle box]. The break lasts exactly its `breakMs`, and its last
+ * seat, [voucher], dish, jukebox, newspaper, [puzzle box]. The break lasts exactly `breakMs` (break 1: `break1Ms`), and its last
  * `logbookWindowMs` always belong to the logbook and the pinball machine: the puzzle gets shorter
  * first, and whatever is not reached by then is left out. Who is done early has a coffee.
  */
@@ -86,7 +86,7 @@ export interface BreakDeps {
   now: () => number;
   timers: TimerApi;
   balance: Counterbalance;
-  config: Pick<TaxiConfig, "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "timeScale" | "voucherTokens">;
+  config: Pick<TaxiConfig, "break1Ms" | "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "timeScale" | "voucherTokens">;
   sounds: { tick(): void; open(): void; jukebox(file: string | null): void };
   onVoucher(reply: VoucherReply): void;
   /** Dispatch calls: back on the road. */
@@ -144,7 +144,7 @@ export function createBreak(d: BreakDeps) {
   const set = store.setState;
   const get = store.getState;
   const real = (ms: number) => ms / d.config.timeScale;
-  const breakMs = d.config.breakMs[n - 1]!;
+  const breakMs = n === 1 ? d.config.break1Ms : d.config.breakMs;
   let index = -1;
   let openedAt = 0;
   let shownAt = 0;

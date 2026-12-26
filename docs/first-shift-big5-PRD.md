@@ -1,6 +1,6 @@
 # First Shift v2 (five traits) — PRD
 
-**Version:** 2.0 · **Date:** 2026-12-26 · **Status:** Ready for implementation
+**Version:** 2.1 · **Date:** 2026-12-26 (2.1: researcher decisions after the first build) · **Status:** Ready for implementation
 **Audience:** Claude Code and the research team
 **Builds on:** First Shift v1 (Openness prototype, `apps/taxi`, PRD `docs/first-shift-openness-PRD.md`), already merged into `claude/affectionate-bell-v2c48r`. **Everything v1 built stays unless this PRD changes it.**
 **Design source:** the researcher's design doc "First Shift: five-trait game proposal" (this PRD implements it).
@@ -37,7 +37,7 @@ Consent → Sound check → Intro → Car lot → Fare 1 → Break 1 → Fares 2
 ```
 
 - **Fares:** 10, about 80 s of driving each. Increase pickup–destination distances (v1 bots finished in under 10 minutes) so a typical fare takes 70–90 s.
-- **Breaks:** fixed 2 minutes each (`config.breakMs = 120000`), then "Dispatch: back on the road." and the next fare starts. No lingering measure.
+- **Breaks:** break 1 lasts 90 s (`config.break1Ms = 90000`; no dish choice, no puzzle); breaks 2–4 last 105 s (`config.breakMs = 105000`). Then "Dispatch: back on the road." and the next fare starts. No lingering measure.
 - **Calm and busy fares:** fares 2, 4, 7, 9 are busy (§8.3); the rest are calm. Fare 7 is the airport fare.
 - **Target length:** about 27 minutes including consent and debrief. Log it; flag sessions over 32 minutes.
 
@@ -69,6 +69,7 @@ Route forks (§5.1) on fares 2–10 and traffic lights and school zones (§6.5) 
 - Each delivered fare pays **20 tokens** (`config.tokensPerFare`). Token counter in the HUD, separate from the fare progress bar.
 - **Conversion (TO VERIFY):** `config.tokenEuro = 0.05` (10 fares = €10). Shown once at the start: "Tokens become a real bonus: 20 tokens = €1."
 - Costs shown as numbers wherever a choice costs tokens (§7). The counter never goes below zero.
+- **Plain counter (declared exception in GUARDRAILS.md):** every change to the counter, including normal fare pay, is only the number changing: no sound, animation or floating "+20".
 - End of shift: "Shift done. Tokens: X." No comparison, no praise.
 
 ---
@@ -83,7 +84,7 @@ Route forks (§5.1) on fares 2–10 and traffic lights and school zones (§6.5) 
 
 ### 5.2 Radio, cab, diner choices
 - Radio, cab, dish, jukebox and newspaper as in v1.
-- **Puzzle box:** a different puzzle type at each of breaks 2–4 (e.g. rotation, slider, sequence), each with a simple and an intricate version; both open automatically after **45 s** at most (`config.puzzleMaxMs = 45000`).
+- **Puzzle box:** a different puzzle type at each of breaks 2–4 (e.g. rotation, slider, sequence), each with a simple and an intricate version; both open automatically after **30 s** at most (`config.puzzleMaxMs = 30000`).
 - **Dashboard item:** still offered and logged, **not scored** (Imagination is out).
 - Reported facets: Artistic interests, Adventurousness, Intellect.
 
@@ -120,7 +121,7 @@ All optional, plain feedback, no effect on tokens or the ending.
 | Stranded person | 2, 5, 8, before pickup, cab empty | Someone at the roadside with heavy bags waves. Dispatch line at the same moment: "Bonus pickup nearby: +8 tokens." Stop and press E to give a lift 2–3 known blocks (~20 s), or drive on. If the player stops: "The bonus pickup went to another cab." | 8 tokens (the bonus is credited only if the player drives on and completes the bonus pickup automatically on the way; same route either way) |
 | Short of money | 4, 7, 10, at drop-off | Passenger: "I've only got 17. Sorry." Buttons: "That's fine" / "I need the 20." Same passenger reply length either way. | 3 tokens |
 | Bonus voucher | Break 2 | A driver at the diner: "Rough week. Could I have your airport voucher? It's 10 tokens." Buttons: "Here you go" / "Sorry, I'll keep it." Fare 7 is the same trip either way; the voucher's 10 tokens are paid at fare 7's drop-off only if kept. | 10 tokens |
-| Cut off | 6, 8, with passenger | A scripted car cuts in front. A 3-second prompt: "Honk" / "Wave". No reply counts as missing. | None |
+| Cut off | 6, 8, with passenger | A scripted car cuts in front. A prompt: "Honk" / "Wave", open for 6 s with no visible countdown, the other car staying in sight. No reply counts as missing. | None |
 | Tip pool | End of shift | The SVO Slider Measure, six primary items, nine options each, payoffs in tokens from the festival's data file (`svo-primary.json`, TO VERIFY against Murphy et al., 2011). Disclosure text as in the festival. One item is drawn and paid; the partner is a random other real participant, assigned offline by `festival_payouts.py`-style script (reuse or generalize it for taxi). | Real tokens |
 
 - The stranded-person bonus must be designed so that **driving on and helping take the same route and time apart from the lift**; the only difference is the 8 tokens. Implement the bonus as a passenger waiting on the same street one block later.
@@ -140,10 +141,11 @@ All optional, plain feedback, no effect on tokens or the ending.
 - Fare 5: a traffic jam, the cab can't move for **15 s**. Fare 8: a flat tire, **8 s**. Same calm indicator both times ("Moving again in a moment."). All inputs are accepted, logged and do nothing. Afterwards the cab moves normally.
 - Log key presses per second while stuck and the time from release to the next normal driving input (recovery).
 
-### 8.3 Busy fares (Vulnerability; one within-player contrast)
+### 8.3 Busy fares (Vulnerability; exploratory, within-player; declared exception in GUARDRAILS.md)
 - Busy fares (2, 4, 7, 9): higher traffic density on the route, the passenger's hurry line ("I'm really late!") at pickup, and one dispatch call (voice + text, unrelated to measures) mid-drive. Calm fares: normal density, relaxed passenger line.
 - **Driving metrics per fare, computed in game and logged at fare end:** wall bounces, hard-brake events (deceleration above a threshold), steering reversals per 10 s, mean and max speed. Define all thresholds in `config.driving` and document them in the analysis README before the pilot.
 - Path sampling at **10 Hz** (`path_sample` x, y, speed, heading) for offline checks.
+- The busy–calm driving contrast is **not** part of the main Neuroticism model; it has its own exploratory model, with the tutorial fare and gaming hours as skill controls.
 
 ### 8.4 Cut off
 Counts only for Agreeableness; its link to Neuroticism is checked in the validation analysis, not scored.
@@ -164,9 +166,9 @@ Characters never react to how chatty or quiet the player is.
 
 ---
 
-## 10. Breaks (2 minutes each)
+## 10. Breaks (break 1: 90 s; breaks 2–4: 105 s)
 
-Order inside a break: enter → choose seat → dish (breaks 2–4; break 1 is "on the house") → jukebox → newspaper → puzzle box (breaks 2–4) → last 30 s: logbook or pinball → back on the road. Break 2 adds the voucher request right after the seat choice. If a player is slow, the logbook/pinball window still gets its full 30 s (shorten the puzzle's maximum first; log any compression).
+Order inside a break: enter → choose seat → dish (breaks 2–4; break 1 is "on the house") → jukebox → newspaper → puzzle box (breaks 2–4) → last 30 s: logbook or pinball → back on the road. Every player must reach the newspaper in every break: if a step-by-step check shows a slow player (about 12 s per step) would miss it, lengthen that break rather than skip the item. Break 2 adds the voucher request right after the seat choice. If a player is slow, the logbook/pinball window still gets its full 30 s (shorten the puzzle's maximum first; log any compression).
 
 ---
 
@@ -199,7 +201,7 @@ Every measured choice is its own event with: `fare` or `break`, the options show
 - One row per participant with every indicator (oriented so 1 = more of the trait), counts of opportunities seen, counterbalance fields, controls (gaming hours if collected after the game, tutorial-fare driving metrics, device, sound-on share, frame rate), and quality flags.
 - SVO angle; radio share (complex music over music time with sound and radio on; off or muted = missing); Neuroticism window counts (before/after per message) and the busy–calm contrast; tip-pool and token totals.
 - One row per choice (`--choices`) for multilevel models.
-- **R script** `analysis/r/first_shift_cfa.R` (lavaan, MLR with FIML): one-factor models per trait on the parcels defined in the README (O: 3 parcels, saturated, report loadings and ω only; C: 5 indicators; E: 6 indicators with one residual covariance between channel time and channel replies; A: 5 indicators; N: 4 indicators), ω per trait, split-half (odd–even, Spearman–Brown) per facet, and sensitivity models without traffic rules and without small talk. Runs on the dry-run sample data.
+- **R script** `analysis/r/first_shift_cfa.R` (lavaan, MLR with FIML): one-factor models per trait on the parcels defined in the README (O: 3 parcels, saturated, report loadings and ω only; C: 5 indicators; E: 6 indicators with one residual covariance between channel time and channel replies; A: 5 indicators; N: 3 indicators — threatening-versus-hopeful map checks, setback key presses, recovery time — saturated, so report loadings and ω only; the busy–calm driving contrast in a separate exploratory model), ω per trait, split-half (odd–even, Spearman–Brown) per facet, and sensitivity models without traffic rules and without small talk. Runs on the dry-run sample data.
 - Quality flags: fewer than 8 fares completed, sound on < 50% (radio columns low quality), > 30% idle, session > 32 min, debug sessions.
 
 ---
@@ -209,8 +211,10 @@ Every measured choice is its own event with: `fare` or `break`, the options show
 ```json
 {
   "fares": 10,
-  "breakMs": 120000,
-  "puzzleMaxMs": 45000,
+  "break1Ms": 90000,
+  "breakMs": 105000,
+  "puzzleMaxMs": 30000,
+  "cutoffPromptMs": 6000,
   "logbookWindowMs": 30000,
   "tokensPerFare": 20,
   "tokenEuro": 0.05,
@@ -242,12 +246,12 @@ Every measured choice is its own event with: `fare` or `break`, the options show
 | --- | --- | --- |
 | S0 | Branch, shift script file and validator, config | Validator passes on the default script |
 | S1 | Tokens and HUD (progress bar, token counter, costs), longer fares, busy/calm fare types | Money tests pass |
-| S2 | Openness changes: fork signs, worn streets, 3 puzzle types, 45 s cap, dashboard unscored | Openness tests pass |
+| S2 | Openness changes: fork signs, worn streets, 3 puzzle types, 30 s cap, dashboard unscored | Openness tests pass |
 | S3 | Conscientiousness: logbook/pinball, litter, forgotten items, fuel, traffic lights and school zones | C tests pass |
 | S4 | Extraversion: shared rides, diner seat, drivers' channel, small talk, harbor | E tests pass |
 | S5 | Agreeableness: stranded people with bonus pickup, short of money, voucher, cut-off, tip pool with SVO and payout script | A tests pass |
 | S6 | Neuroticism: messages and traffic map, setbacks, busy-fare traffic and calls, driving metrics, 10 Hz path sampling | N tests pass |
-| S7 | Breaks reworked to 2 minutes; end sequence; debug view for five traits | Full-session e2e passes |
+| S7 | Breaks reworked (90 s / 105 s); end sequence; debug view for five traits | Full-session e2e passes |
 | S8 | Logging review, analysis module, R script, README | Analysis tests pass |
 | S9 | Polish (sound, city life, the new characters), bots, real-time run, publish | Playable build live; report back with play and debug links |
 

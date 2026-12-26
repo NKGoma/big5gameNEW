@@ -235,7 +235,7 @@ describe("the frame of a break (v2 PRD §10)", () => {
     while (t.ended() === 0) t.time.advance(100);
     expect(t.ended()).toBe(1);
     const end = t.events("break_end")[0]!.payload as { durationMs: number };
-    expect(end.durationMs - t0).toBe(n === 1 ? 75_000 : 105_000);
+    expect(end.durationMs - t0).toBe(n === 1 ? 90_000 : 105_000);
     const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
     expect(w.windowMs).toBe(30_000);
     if (ms <= 5000) expect(w.compressedMs).toBe(0);
@@ -244,9 +244,19 @@ describe("the frame of a break (v2 PRD §10)", () => {
     expect(t.ended()).toBe(1);
   });
 
+  it.each([1, 2, 3, 4])("a slow player, 12 s per step, still reaches the newspaper and picks a page in break %i", (n) => {
+    const t = sitDown(n, "seat");
+    choose(t, 12_000);
+    while (t.ended() === 0) t.time.advance(100);
+    const met = t.events("opportunity_encountered").map((e) => (e.payload as { kind: string }).kind);
+    expect(met).toContain("newspaper");
+    expect(t.events("paper_choice")).toHaveLength(1);
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: 30_000 });
+  });
+
   it("times the logbook and the pinball machine; three fields fill the page", () => {
     const t = sitDown(1, "seat");
-    t.time.advance(45_000);
+    t.time.advance(60_000);
     expect(t.screen()).toBe("closing");
     t.time.advance(1000);
     t.b.take("pinball");

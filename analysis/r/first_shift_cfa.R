@@ -9,7 +9,8 @@
 # information for missing values (FIML), the factor's variance fixed to 1 and every indicator
 # standardized beforehand; omega from the standardized solution; per facet the split-half
 # reliability of the choices (odd against even, Spearman-Brown); two sensitivity models
-# (without traffic rules, without small talk); and an exploratory one (Neuroticism with driving).
+# (without traffic rules, without small talk). Driving on busy fares has its own exploratory model:
+# the change from calm to busy fares on the Neuroticism factor, with driving skill held constant.
 #
 # The indicators, their orientation and the models are candidates (TO VERIFY). With few participants
 # (or the dry run's robots) a model does not converge: the output then says so instead of stopping.
@@ -68,7 +69,10 @@ d <- with(metrics, data.frame(
   n_presses = log1p(setback_presses_per_s),
   n_recovery = log1p(setback_recovery_ms / 1000),
   # exploratory: each player's busy fares minus their own calm fares
-  n_driving = row_mean(z(busy_calm_wall_bounces_per_min), z(busy_calm_hard_brakes_per_min), z(busy_calm_reversals_per_10s))
+  n_driving = row_mean(z(busy_calm_wall_bounces_per_min), z(busy_calm_hard_brakes_per_min), z(busy_calm_reversals_per_10s)),
+  # controls for skill: the same metrics on the tutorial fare, and gaming hours if they were joined to metrics.csv
+  first_fare = row_mean(z(first_wall_bounces_per_min), z(first_hard_brakes_per_min), z(first_reversals_per_10s)),
+  gaming_hours = if ("gaming_hours" %in% names(metrics)) as.numeric(gaming_hours) else NA_real_
 ))
 d[] <- lapply(d, z)
 
@@ -85,10 +89,26 @@ models <- list(
 without <- function(m, x) modifyList(m, list(indicators = setdiff(m$indicators, x)))
 models$C_without_rules <- without(models$C, "c_rules")
 models$E_without_small_talk <- without(models$E, "e_talk")
-# exploratory: driving also depends on skill, so it is not part of the main model (GUARDRAILS.md)
-models$N_exploratory_driving <- list(indicators = c(models$N$indicators, "n_driving"))
 
 # ---- One factor per trait -------------------------------------------------------------------------
+
+clean <- function(x) substr(trimws(gsub("[[:space:]]+", " ", x)), 1, 140)
+# Few cases or no variance: lavaan warns or stops; both end up in the status
+estimate <- function(syntax, ...) {
+  notes <- character()
+  fit <- withCallingHandlers(
+    tryCatch(sem(syntax, data = d, estimator = "MLR", missing = "fiml", std.lv = TRUE, ...), error = function(e) conditionMessage(e)),
+    warning = function(w) {
+      notes <<- c(notes, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (is.character(fit)) return(list(fit = NULL, status = clean(fit)))
+  if (!lavInspect(fit, "converged")) return(list(fit = NULL, status = "did not converge"))
+  # a solution that is not one: a negative variance, or no standard errors
+  proper <- suppressWarnings(lavInspect(fit, "post.check"))
+  list(fit = fit, status = if (!proper) "improper solution" else if (length(notes)) clean(notes[1]) else "ok")
+}
 
 fit_one <- function(name, m) {
   has <- m$indicators[colSums(!is.na(d[m$indicators])) > 0]
@@ -100,34 +120,21 @@ fit_one <- function(name, m) {
   if (length(has) < 3) return(fail("fewer than three indicators vary"))
   syntax <- paste("f =~", paste(has, collapse = " + "))
   if (!is.null(m$residual) && all(m$residual %in% has)) syntax <- paste0(syntax, "\n", paste(m$residual, collapse = " ~~ "))
-  # few cases or no variance: lavaan warns or stops; both end up in the status column
-  notes <- character()
-  fit <- withCallingHandlers(
-    tryCatch(cfa(syntax, data = d, estimator = "MLR", missing = "fiml", std.lv = TRUE), error = function(e) conditionMessage(e)),
-    warning = function(w) {
-      notes <<- c(notes, conditionMessage(w))
-      invokeRestart("muffleWarning")
-    }
-  )
-  clean <- function(x) substr(trimws(gsub("[[:space:]]+", " ", x)), 1, 140)
-  if (is.character(fit)) return(fail(clean(fit)))
-  if (!lavInspect(fit, "converged")) return(fail("did not converge"))
-  # a solution that is not one: a negative variance, or no standard errors
-  proper <- suppressWarnings(lavInspect(fit, "post.check"))
-  std <- standardizedSolution(fit)
+  e <- estimate(syntax)
+  if (is.null(e$fit)) return(fail(e$status))
+  std <- standardizedSolution(e$fit)
   l <- std[std$op == "=~", ]
-  theta <- lavInspect(fit, "std")$theta
+  theta <- lavInspect(e$fit, "std")$theta
   fm <- tryCatch(
-    fitMeasures(fit, c("chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.robust", "tli.robust", "rmsea.robust", "srmr")),
+    fitMeasures(e$fit, c("chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.robust", "tli.robust", "rmsea.robust", "srmr")),
     error = function(e) rep(NA_real_, 7)
   )
   fm <- as.numeric(fm)
   if (is.na(fm[2]) || fm[2] == 0) fm[c(1, 3:7)] <- NA # saturated
   # omega for the sum of the standardized indicators, with any residual covariance in the total variance
-  status <- if (!proper) "improper solution" else if (length(notes)) clean(notes[1]) else "ok"
-  omega <- if (status == "ok") sum(l$est.std)^2 / (sum(l$est.std)^2 + sum(theta)) else NA
+  omega <- if (e$status == "ok") sum(l$est.std)^2 / (sum(l$est.std)^2 + sum(theta)) else NA
   list(
-    fit = cbind(about, status = status, chisq = fm[1], df = fm[2], pvalue = fm[3], cfi = fm[4], tli = fm[5], rmsea = fm[6], srmr = fm[7], omega = omega),
+    fit = cbind(about, status = e$status, chisq = fm[1], df = fm[2], pvalue = fm[3], cfi = fm[4], tli = fm[5], rmsea = fm[6], srmr = fm[7], omega = omega),
     loadings = data.frame(model = name, indicator = l$rhs, loading = l$est.std, se = l$se, ci_low = l$ci.lower, ci_high = l$ci.upper)
   )
 }
@@ -135,6 +142,32 @@ fits <- Map(fit_one, names(models), models)
 fit_table <- do.call(rbind, lapply(fits, `[[`, "fit"))
 loadings <- do.call(rbind, lapply(fits, `[[`, "loadings"))
 if (is.null(loadings)) loadings <- data.frame(model = character(), indicator = character(), loading = numeric(), se = numeric(), ci_low = numeric(), ci_high = numeric())
+
+# ---- Exploratory: driving on busy against calm fares -----------------------------------------------
+# Not evidence for the scale (GUARDRAILS.md): does the change in driving go with the Neuroticism factor,
+# given the driving on the tutorial fare and, when known, gaming hours? Standardized coefficients.
+
+explore_driving <- function() {
+  varies <- function(x) x[colSums(!is.na(d[x])) > 0]
+  has <- varies(models$N$indicators)
+  controls <- varies(c("first_fare", "gaming_hours"))
+  row <- function(status, predictor = NA, b = NA, se = NA, low = NA, high = NA) {
+    data.frame(
+      outcome = "n_driving", predictor = predictor, estimate = b, se = se, ci_low = low, ci_high = high,
+      n = sum(!is.na(d$n_driving)), controls = paste(controls, collapse = ";"), status = status
+    )
+  }
+  if (length(has) < 3) return(row("fewer than three indicators vary"))
+  if (all(is.na(d$n_driving))) return(row("driving does not vary"))
+  syntax <- c(paste("f =~", paste(has, collapse = " + ")), paste("n_driving ~", paste(c("f", controls), collapse = " + ")))
+  syntax <- c(syntax, if (length(controls)) paste("f ~~", paste(controls, collapse = " + ")), if (length(controls) == 2) paste(controls, collapse = " ~~ "))
+  e <- estimate(paste(syntax, collapse = "\n"), fixed.x = FALSE)
+  if (is.null(e$fit)) return(row(e$status))
+  std <- standardizedSolution(e$fit)
+  b <- std[std$op == "~", ]
+  row(e$status, ifelse(b$rhs == "f", "N", b$rhs), b$est.std, b$se, b$ci.lower, b$ci.upper)
+}
+driving <- explore_driving()
 
 # ---- Split halves per facet -----------------------------------------------------------------------
 # Every participant's coded choices of a facet in the order they came, odd against even. Occasions are
@@ -171,6 +204,7 @@ save_as <- function(t, name) write.csv(rounded(t), file.path(out, paste0("first_
 save_as(fit_table, "cfa_fit")
 save_as(loadings, "cfa_loadings")
 save_as(halves, "split_half")
+save_as(driving, "exploratory_driving")
 
 options(width = 160)
 cat("First Shift,", nrow(metrics), "participants\n\nOne factor per trait (MLR, FIML). O and N are saturated: read the loadings and omega only.\n")

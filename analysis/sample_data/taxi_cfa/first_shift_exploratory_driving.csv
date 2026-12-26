@@ -1,0 +1,3 @@
+"outcome","predictor","estimate","se","ci_low","ci_high","n","controls","status"
+"n_driving","N",0.625,0.108,0.413,0.837,8,"first_fare","improper solution"
+"n_driving","first_fare",-0.276,0.214,-0.695,0.143,8,"first_fare","improper solution"

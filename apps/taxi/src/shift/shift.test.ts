@@ -13,7 +13,7 @@ describe("the shift", () => {
   it.each(["known", "new"] as const)("runs from the depot to the end on the %s streets", LONG, (side) => {
     const r = side === "known" ? low : high;
     expect(r.done).toBe(true);
-    expect(r.breakMs).toEqual([75_000, 105_000, 105_000, 105_000]);
+    expect(r.breakMs).toEqual([90_000, 105_000, 105_000, 105_000]);
     expect(r.of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
     expect(
       r
@@ -66,7 +66,7 @@ describe("along the way (v2 PRD §6)", () => {
     for (const r of [low, high]) {
       expect(r.done).toBe(true);
       expect(r.state.delivered).toBe(10);
-      expect(r.breakMs).toEqual([75_000, 105_000, 105_000, 105_000]);
+      expect(r.breakMs).toEqual([90_000, 105_000, 105_000, 105_000]);
     }
     console.info(`everything: ${high.minutes.toFixed(1)} min, nothing: ${low.minutes.toFixed(1)} min`);
   });
@@ -427,7 +427,7 @@ describe("the pause menu (v2 PRD §1.8)", () => {
     expect([...pausedAt].sort()).toEqual(["at_diner", "jam", "short"]);
     expect(r.of("pause_close").every((p) => Math.abs(p.pausedMs - 20_000) < 100)).toBe(true);
     expect(Math.abs(r.of("setback_end")[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
-    expect(r.breakMs).toEqual([75_000, 105_000]);
+    expect(r.breakMs).toEqual([90_000, 105_000]);
     expect(r.of("short_choice")[0]!.latencyMs).toBeLessThan(3_000);
   });
 });

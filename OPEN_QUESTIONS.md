@@ -699,12 +699,9 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 
 ### Flags, v2 (PRD, GDD and guardrails)
 
-| Point                              | What the documents say, and what the code does                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Counter that grows with one option | **Decided 2026-12-26: keep.** Declared exception to universal guardrail 10 for real-money choices (`GUARDRAILS.md`). Every change is plain: no sound, no animation, no "+20", whichever way the player chooses. This also applies to the pay of a normal fare.                                                                                          |
-| Driving as a measure               | **Decided 2026-12-26: keep as an exploratory, within-player measure.** Declared exception to universal guardrail 4. The R script's main N model no longer uses it; `N_exploratory_driving` does. With three indicators the main N model is saturated: its fit says nothing, read loadings and ω. Honk or wave: 6 s, no countdown, no answer is missing. |
-| Fare 6 has four special moments    | PRD §3 allows 3 per fare, but its table gives fare 6 a ride offer, a message, a cut-off and a forgotten item. The table wins: the ride offer is not counted, because it only decides who gets in. Small talk and litter are the table's "base load" and are not counted either.                                                                         |
-| "4 puzzle types"                   | **Decided 2026-12-26: three.** The copy in PRD §16 now says 3.                                                                                                                                                                                                                                                                                          |
+| Point                           | What the documents say, and what the code does                                                                                                                                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fare 6 has four special moments | PRD §3 allows 3 per fare, but its table gives fare 6 a ride offer, a message, a cut-off and a forgotten item. The table wins: the ride offer is not counted, because it only decides who gets in. Small talk and litter are the table's "base load" and are not counted either. |
 
 ### First Shift S0
 
@@ -726,19 +723,19 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 
 ### First Shift S2
 
-| Point                   | Choice and reason                                                                                                                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kinds of puzzle         | The PRD's milestone list says four, §5.2 names three ("e.g.") for breaks 2–4: three are built, one per break. Texts and sizes in `data/diner.json` and `src/copy.ts`: TO VERIFY. |
-| Tiles                   | The eight-tile box starts nine random moves from the solution, so that it can be opened within 45 s.                                                                             |
-| Signs at every crossing | Signs only at the forks would point at the choice. With signs everywhere, both streets of a choice look like all others.                                                         |
-| `signsShown`            | True when the cab came within 430 units of the fork before choosing: from there both plates are on the screen at any speed.                                                      |
+| Point                   | Choice and reason                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kinds of puzzle         | Texts and sizes in `data/diner.json` and `src/copy.ts`: TO VERIFY.                                                                                                   |
+| Tiles                   | The eight-tile box starts nine random moves from the solution, so that few moves open it. Whether 30 s is enough for a person is TO VERIFY; it opens by itself then. |
+| Signs at every crossing | Signs only at the forks would point at the choice. With signs everywhere, both streets of a choice look like all others.                                             |
+| `signsShown`            | True when the cab came within 430 units of the fork before choosing: from there both plates are on the screen at any speed.                                          |
 
 ### First Shift S3
 
 | Point                | Choice and reason                                                                                                                                                                                                                 |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Time for the careful | Stopping at every red light and for every task makes a shift about 4 min longer (27.5 instead of 23.5 min with quick bots). There is no reward or loss for it; total time is logged.                                              |
-| Coffee               | Who chooses quickly waits with a coffee and the newspaper page picked before until the last 30 s: about 50 s in break 1, which has no puzzle box, up to 70 s for very quick players. A pilot should show whether that feels long. |
+| Coffee               | Who chooses quickly waits with a coffee and the newspaper page picked before until the last 30 s: about 45 s in break 1, which has no puzzle box, up to 55 s for very quick players. A pilot should show whether that feels long. |
 | Logbook form         | Cab, fares since the last break, tokens; 5.5 s per field, about 20 s in all. Texts TO VERIFY.                                                                                                                                     |
 | A stop at a light    | Standing for 0.4 s within 320 units before the line. Lights turn amber 820 units ahead, are red for 5.2 s. TO VERIFY.                                                                                                             |
 | Speed scale          | The cab cruises at about 60 km/h on the speedometer (7 units per second = 1 km/h); the school sign says 30.                                                                                                                       |
@@ -790,25 +787,15 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Direction of the indicators          | Which option is coded as more of the trait follows the PRD. For the setbacks (keys per second, slower recovery) and the busy fares the direction is a hypothesis. TO VERIFY in the validation study. |
 | Channel replies with the channel off | Missing, not 0: the question was heard only by those who had the channel on. FIML then leans on channel time. TO VERIFY.                                                                             |
 | Openness parcel for music            | Mean of the artistic choices and the radio share, in equal parts. TO VERIFY.                                                                                                                         |
-| Neuroticism indicators               | Four: checking, keys per second, recovery, and driving (mean of three standardized busy-calm differences). TO VERIFY.                                                                                |
 | Yes-or-no indicators                 | `voucher` and `harbor` are single yes-or-no choices; the models treat them as continuous (MLR). A categorical estimator is the alternative with a large sample. TO VERIFY.                           |
 | Gaming hours                         | Asked after the game, outside it; to be joined by participant id.                                                                                                                                    |
 
 ### First Shift S9
 
-| Point              | Choice and reason                                                                                                                                                                                                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session length     | Measured with robots at research speed before the breaks were shortened: 25.2 and 29.2 minutes; since then 23.6 and 27.5 (see "First Shift decisions"). People also read, hesitate and take wrong turns. TO VERIFY in the playtest; the analysis flags sessions over 32 minutes. |
-| Pay after stopping | Consent and pause menu say that the tokens so far stay the player's. TO VERIFY with the ethics application and the panel's rules.                                                                                                                                                |
-
-### First Shift decisions
-
-| Point                           | Choice and reason                                                                                                                                                                                                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Puzzle maximum                  | 30 s (was 45). In break 2 a player needs about 27 s to reach the box at 2.5 s per choice; 45 s would fit only for players faster than that, so most would get different maximums. With 30 s everybody up to about 5.5 s per choice gets the same. Slower players still get less, logged as `compressedMs`. TO VERIFY in the playtest. |
-| Break 1 in 75 s                 | Four short steps in 45 s, then the logbook and pinball window. A player slower than about 9 s per step does not reach the newspaper; that is logged as not encountered.                                                                                                                                                               |
-| Session length after the change | Robots at research speed: 27.5 and 23.6 minutes from the consent to the end screen.                                                                                                                                                                                                                                                   |
-| PRD numbers                     | PRD §1, §5.2, §7, §10 and §14 still give the old values (2 minutes, 45 s, 3 s). The decisions of 2026-12-26 override them; only the count of puzzle types was changed in the PRD.                                                                                                                                                     |
+| Point              | Choice and reason                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session length     | Robots at research speed: 23.7 and 27.8 minutes from the consent to the end screen (PRD: about 27). People also read, hesitate and take wrong turns. TO VERIFY in the playtest; the analysis flags sessions over 32 minutes. |
+| Pay after stopping | Consent and pause menu say that the tokens so far stay the player's. TO VERIFY with the ethics application and the panel's rules.                                                                                            |
 
 ## First Shift (taxi)
 

@@ -40,15 +40,16 @@ export const TaxiConfigSchema = z.object({
   fares: z.literal(TAXI_FARES),
   /** How long a question on the way stays open: small talk and the drivers' channel; the driver who cut in. */
   promptMs: z.number().int().positive(),
-  cutoffMs: z.number().int().positive(),
+  cutoffPromptMs: z.number().int().positive(),
   /** Both puzzle boxes open by themselves after this long at most. */
   puzzleMaxMs: z.number().int().positive().max(45_000),
   /** The two routes of a fare may differ by this share of their length at most. */
   routeLengthTolerance: z.number().positive().max(0.05),
   /** First Shift v2 (docs/first-shift-big5-PRD.md §14). What happens when is in `script`, not here. */
   script: z.literal("data/shift-script.json"),
-  /** How long breaks 1 to 4 last, whatever the player does. */
-  breakMs: z.array(z.number().int().min(60_000)).length(4),
+  /** How long break 1 and breaks 2 to 4 last, whatever the player does. */
+  break1Ms: z.number().int().min(60_000),
+  breakMs: z.number().int().min(60_000),
   /** The logbook and the pinball machine are there for the last part of every break. */
   logbookWindowMs: z.number().int().positive(),
   tokensPerFare: z.number().int().positive(),

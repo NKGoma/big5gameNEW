@@ -41,7 +41,7 @@ function move(t: number) {
 
 /**
  * A car overtakes and cuts in (v2 PRD §7). It keeps to the cab's own distance, so it never touches it or
- * slows it down; then `cutoffMs` for "Honk" or "Wave", with no countdown; no answer is missing, not a
+ * slows it down; then `cutoffPromptMs` for "Honk" or "Wave", with no countdown; no answer is missing, not a
  * choice. The other driver answers neither.
  */
 export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts) {
@@ -79,7 +79,7 @@ export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts
       who: COPY.cutoff.who,
       text: COPY.cutoff.line,
       options: wavePosition === "left" ? [wave, honk] : [honk, wave],
-      seconds: d.config.cutoffMs / 1000,
+      seconds: d.config.cutoffPromptMs / 1000,
       done(answer, position, latencyMs) {
         const choice = (answer ?? "none") as "honk" | "wave" | "none";
         d.logger.log("cutoff_choice", {

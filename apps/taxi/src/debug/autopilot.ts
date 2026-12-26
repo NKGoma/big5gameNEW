@@ -1,4 +1,5 @@
 import type { KnownNew } from "@little-worlds/schema";
+import { WALL, nearestRoad } from "../city/geometry.ts";
 import { FUEL_STATIONS, OFFICES, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
 import { MESSAGES } from "../data.ts";
 import type { Moments } from "../moments/moments.ts";
@@ -159,6 +160,12 @@ export function createAutopilot(
     if (blocked > 1.5) {
       backing = 0.9;
       blocked = 0;
+    }
+    // it looks behind: no farther back than the street goes
+    if (backing > 0) {
+      const { x, y, heading, vx, vy } = world.car;
+      const behind = nearestRoad(x - Math.cos(heading) * 30 + vx * 0.3, y - Math.sin(heading) * 30 + vy * 0.3);
+      if (behind && Math.abs(behind.d) > WALL - 8) backing = 0;
     }
     if (backing > 0) {
       backing -= STEP_S;

@@ -569,7 +569,8 @@ Rscript analysis/r/first_shift_cfa.R metrics.csv choices.csv out_dir
 ```
 
 Needs R with lavaan. One factor per trait (MLR, FIML, indicators standardized), written to
-`first_shift_cfa_fit.csv` (fit, ω, status), `first_shift_cfa_loadings.csv` and `first_shift_split_half.csv`.
+`first_shift_cfa_fit.csv` (fit, ω, status), `first_shift_cfa_loadings.csv`,
+`first_shift_split_half.csv` and `first_shift_exploratory_driving.csv`.
 
 | Trait | Indicators                                                                                                                                                                         |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -579,9 +580,14 @@ Needs R with lavaan. One factor per trait (MLR, FIML, indicators standardized), 
 | A     | 5: `svo_angle`, `stranded_mean`, `short_of_money_mean`, `voucher_mean`, `cut_off_mean`                                                                                             |
 | N     | 3: `map_checking`; log(1 + `setback_presses_per_s`); log(1 + recovery in s). Saturated like O                                                                                      |
 
-Sensitivity models: C without the traffic rules, E without small talk. Exploratory model `N_exploratory_driving`: N plus
-driving, the mean of the standardized `busy_calm_` differences in wall bounces, hard brakes and steering reversals. Split halves: each participant's choices
+Sensitivity models: C without the traffic rules, E without small talk. Split halves: each participant's choices
 of a facet, odd against even occasions, Spearman-Brown corrected. Several indicators are single yes-or-no choices
 (`voucher`, `harbor`) or means of two or three; MLR treats them as continuous, which is the usual first step but not
 the last word. With too few participants a model reports why it has no solution in `status`.
+**Driving, exploratory.** The busy-calm contrast has its own model, apart from the scale: `n_driving` (mean of the standardized
+`busy_calm_` differences in wall bounces, hard brakes and steering reversals) is regressed on the N factor and on two controls for
+skill: the same three metrics on the tutorial fare (`first_*`) and gaming hours. Hours are asked after the game: join them
+to `metrics.csv` by `participant_id` as a column `gaming_hours`; without it the model runs with the tutorial fare alone and
+says so in `controls`. The row `N` is the standardized coefficient of interest.
+
 `test_first_shift_cfa.py` checks the script against simulated participants with known loadings.
