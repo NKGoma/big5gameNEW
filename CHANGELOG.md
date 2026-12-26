@@ -8,6 +8,8 @@
 - The offices moved to side streets that everybody has driven by then (Mill Road, Station Road). The two lines differ only there.
 - New event `item_line` (`direct`, `via_office`, `other`); column `line` in the choice rows. The score is still only whether the item came back.
 - Tests: the way past the office uses no street kept for a choice, no fork is offered before the pickup, and the fork after it is the same on either line.
+- Robots at research speed: 28.4 minutes for the one that does everything, 23.8 for the quick one. Sample data regenerated.
+- Browser tests on CI: whole shifts run at 8× instead of 24×, with a coarser picture of the city, and a click that comes too late is given up. The test robot had too little time for its choices at the diner on slow machines.
 
 ## First Shift PRD 2.1 — Break 1 lasts 90 seconds
 

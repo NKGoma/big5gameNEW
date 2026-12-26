@@ -795,7 +795,7 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 
 | Point              | Choice and reason                                                                                                                                                                                                            |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session length     | Robots at research speed: 23.7 and 27.8 minutes from the consent to the end screen (PRD: about 27). People also read, hesitate and take wrong turns. TO VERIFY in the playtest; the analysis flags sessions over 32 minutes. |
+| Session length     | Robots at research speed: 23.8 and 28.4 minutes from the consent to the end screen (PRD: about 27). People also read, hesitate and take wrong turns. TO VERIFY in the playtest; the analysis flags sessions over 32 minutes. |
 | Pay after stopping | Consent and pause menu say that the tokens so far stay the player's. TO VERIFY with the ethics application and the panel's rules.                                                                                            |
 
 ### First Shift Forgotten items

@@ -12,7 +12,11 @@ const env = shared.e2eEnv("taxi");
 export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 /** The e2e clock: a whole shift in about a minute. Research builds always run at 1×. */
 export const SPEED = 12;
-export const SESSION_SPEED = shared.sessionSpeed(SPEED);
+/**
+ * Whole shifts run slower on CI, not faster like the kite's trips: a break of 90 s must leave the bot the
+ * time for every choice, also on a runner that needs half a second per click.
+ */
+export const SESSION_SPEED = process.env.CI ? 8 : SPEED;
 
 /** Opens First Shift with research.config.json patched to log on the e2e server. `debug` gives the robot driver. */
 export async function openTaxi(

@@ -15,6 +15,12 @@ import {
   type Policy,
 } from "./helpers.ts";
 
+// CI runners draw without a graphics card, some of them one or two frames per second: a coarser picture of the
+// city there makes it about four times as many. Layout, menus and the game itself are the same.
+if (process.env.CI) test.use({ deviceScaleFactor: 0.25 });
+// A break can move on just before a click: the bot then gives up on that click and looks again (`playShift`),
+// instead of waiting for ever while the cab drives on to the next question.
+test.use({ actionTimeout: ciTimeout(10_000) });
 test.describe.configure({ timeout: ciTimeout(240_000) });
 
 const mean = (page: Page, facet: string) => page.getByTestId(`facet-${facet}`).getAttribute("data-mean");
