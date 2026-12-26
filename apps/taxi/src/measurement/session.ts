@@ -5,6 +5,7 @@ import { startStationFor } from "./assign.ts";
 
 export interface TaxiSessionInit extends Omit<SessionInit<TaxiConfig>, "sessionStart"> {
   appVersion: string;
+  debug?: boolean;
 }
 
 /**
@@ -20,7 +21,7 @@ export class TaxiSession extends MeasurementSession<TaxiConfig> {
   progress: () => { tokens: number; faresCompleted: number } = () => ({ tokens: 0, faresCompleted: 0 });
 
   constructor(init: TaxiSessionInit) {
-    const { appVersion, ...rest } = init;
+    const { appVersion, debug = false, ...rest } = init;
     super({
       ...rest,
       sessionStart: (seed) => ({
@@ -29,6 +30,7 @@ export class TaxiSession extends MeasurementSession<TaxiConfig> {
         appVersion,
         config: init.config,
         startStation: startStationFor(init.config, seed),
+        ...(debug ? { debug } : {}),
         sound: soundState(),
       }),
     });

@@ -1,5 +1,15 @@
 # Changelog
 
+## First Shift S8 — Analysis: all five traits, measurement models, README
+
+- `compute_metrics.py --module taxi`: every facet of the five traits (mean, coded, met), channel share, SVO angle, traffic map openings before and after each message, keys and recovery at the two setbacks, driving on busy against calm fares, controls from fare 1, tokens, pauses.
+- `--choices`: one row per choice for all traits, with litter, items, fuel, red lights, school zones and the logbook.
+- Flags: fewer than 8 fares, more than 32 minutes, stopped, debug sessions, besides those of v1.
+- `analysis/r/first_shift_cfa.R` (lavaan): one factor per trait, ω, split halves per facet, the models without traffic rules and without small talk; tested against simulated participants.
+- The dry run has eight mixed robots, checks 21 indicators on the page against the analysis, and writes payouts and models.
+- Paused time counts for nothing: radio, channel and message windows leave it out.
+- `session_start` says when a session was opened with `debug=1`.
+
 ## First Shift S7 — Pause and Stop, the end sequence, the researcher view for five traits
 
 - Pause (button, P or Esc) on every screen from the sound check to the harbor: the city, the breaks, the setbacks, the questions, the music and the timers stand still. `pause_open` and `pause_close`.

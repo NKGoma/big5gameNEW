@@ -1,0 +1,8 @@
+"model","n","indicators","dropped","status","chisq","df","pvalue","cfi","tli","rmsea","srmr","omega"
+"O",8,3,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",,0,,,,,,
+"C",8,5,"","improper solution",11.753,5,0.038,0.843,0.687,0.54,0.08,
+"E",8,5,"e_channel_replies","lavaan WARNING: The smallest eigenvalue of the EM estimated variance-covariance matrix (Sigma) is smaller than 1e-05; this may cause numeric",,5,,0.26,-0.48,1.74,0.043,
+"A",8,5,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",44.729,5,0,0.635,0.27,0.817,0.053,
+"N",8,4,"","improper solution",3.95,2,0.139,1,1.007,0,0.035,
+"C_without_rules",8,4,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",6.058,2,0.048,0.831,0.494,0.601,0.086,
+"E_without_small_talk",8,4,"e_channel_replies","improper solution",6.806,2,0.033,0.824,0.472,0.684,0.367,

@@ -1,5 +1,6 @@
 import type { KnownNew } from "@little-worlds/schema";
 import { FUEL_STATIONS, OFFICES, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
+import { MESSAGES } from "../data.ts";
 import type { Moments } from "../moments/moments.ts";
 import { momentOf } from "../script/script.ts";
 import type { SceneView } from "../render/view.ts";
@@ -35,6 +36,8 @@ export interface Habits {
   channel?: boolean;
   /** Helps the person with the bags, is content with 17 tokens, waves. */
   kind?: boolean;
+  /** Looks at the traffic map twice after a message that could turn out badly, and pushes the keys while stuck. */
+  worries?: boolean;
   /** Leaves every question on the way unanswered. */
   silent?: boolean;
 }
@@ -60,6 +63,7 @@ export function createAutopilot(
   let blocked = 0; // seconds of pushing without moving
   let backing = 0;
   let heardAt = -1; // since when a question is open
+  let message: { fare: number; at: number; looks: number } | null = null;
   let errand: { fare: number; path: Path | null } | null = null; // the way to the lost-and-found box
 
   /** Distance to a place ahead on this street, else Infinity. */
@@ -132,6 +136,15 @@ export function createAutopilot(
         moments.prompts.answer(pick);
         heardAt = -1;
       }
+      if (does.worries) {
+        const heard = MESSAGES.messages.find((m) => m.valence === "threat" && m.text === s.dispatch);
+        if (heard && message?.fare !== s.fare) message = { fare: s.fare, at: world.t, looks: 0 };
+        // open at 2 and 7 s, closed 2 s later
+        if (message && message.looks < 4 && world.t - message.at > [2, 4, 7, 9][message.looks]!) {
+          message.looks++;
+          moments.messages.toggle("key");
+        }
+      }
       if (does.channel && s.stage === "driving" && !moments.channel.store.getState().on) moments.channel.toggle("key");
     }
     if (v > cap) keys.up = false;
@@ -151,6 +164,8 @@ export function createAutopilot(
       backing -= STEP_S;
       Object.assign(keys, NO_INPUT, { down: true, left: true });
     }
+    // stuck: the calm driver lets go; the other one pushes three times a second
+    if (world.stuck) Object.assign(keys, NO_INPUT, { up: !!does.worries && world.t % 0.32 < 0.16 });
     hold(keys);
   };
 }

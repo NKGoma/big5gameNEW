@@ -9,6 +9,7 @@ export function bootSession(args: {
   participantId: string | null;
   appVersion: string;
   validation: ValidationPolicy;
+  debug?: boolean;
 }): { session: TaxiSession; initialStep: GateStep } {
   const sessionId = uuidV4();
   const session = new TaxiSession({
@@ -17,6 +18,7 @@ export function bootSession(args: {
     sessionId,
     appVersion: args.appVersion,
     validation: args.validation,
+    debug: args.debug,
   });
   return { session, initialStep: startSession(session) };
 }

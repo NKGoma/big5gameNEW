@@ -5,10 +5,12 @@
  *   taxi_dryrun.ndjson   the server's log (sorted by participant, session and seq)
  *   taxi_metrics.csv     compute_metrics.py --module taxi (one row per participant)
  *   taxi_choices.csv     one row per measured choice (--choices)
- * and checks that the debug summary on the page and compute_metrics.py agree on every facet.
+ *   taxi_payouts.csv     taxi_payouts.py: tokens, tip pool and recipients
+ *   taxi_cfa/            first_shift_cfa.R (where R and lavaan are installed)
+ * and checks that the debug summary on the page and compute_metrics.py agree on all five traits.
  *
- * The accelerated run (default: 6 bots at 12×, so every row is `time_scaled`) and the real-time
- * run (`--realtime`: 2 bots, about 15 minutes, files named taxi_realtime_*) use debug=1 for the
+ * The accelerated run (default: 8 bots at 12×, so every row is `time_scaled`) and the real-time
+ * run (`--realtime`: 2 bots, about 30 minutes, files named taxi_realtime_*) use debug=1 for the
  * robot driver, which holds the arrow keys. The data is synthetic: it tests the pipeline, not the
  * game's psychometrics.
  */
@@ -31,13 +33,21 @@ interface BotSpec {
   mute?: boolean;
 }
 
+/** Even fares and breaks, the later ones, two of three: robots that are neither one nor the other. */
+const even = (n: number) => n % 2 === 0;
+const later = (n: number) => n > 5;
+const mostly = (n: number) => n % 3 !== 0;
 const BOTS: BotSpec[] = [
   { pid: "tdry01", policy: { open: false, boxes: "put_down" } },
-  { pid: "tdry02", policy: { open: true, radio: [[1, "3"]] } },
+  {
+    pid: "tdry02",
+    policy: { open: true, traits: { conscientious: true, social: true, kind: true, worried: true }, radio: [[1, "3"]] },
+  },
   {
     pid: "tdry03",
     policy: {
-      open: (n) => n % 2 === 0,
+      open: even,
+      traits: { conscientious: later, social: even, kind: mostly },
       radio: [
         [1, "4"],
         [4, "2"],
@@ -49,7 +59,8 @@ const BOTS: BotSpec[] = [
   {
     pid: "tdry04",
     policy: {
-      open: (n) => n > 4,
+      open: later,
+      traits: { conscientious: mostly, social: later, kind: even, worried: even },
       radio: [
         [2, "5"],
         [6, "1"],
@@ -57,16 +68,49 @@ const BOTS: BotSpec[] = [
       boxes: "wait",
     },
   },
-  { pid: "tdry05", policy: { open: (n) => n % 3 !== 0, radio: [[3, "7"]] } },
-  { pid: "tdry06", policy: { open: (n) => n === 2 }, mute: true },
+  { pid: "tdry05", policy: { open: mostly, traits: { conscientious: even, social: mostly, worried: true }, radio: [[3, "7"]] } },
+  { pid: "tdry06", policy: { open: (n) => n === 2, traits: { social: true, kind: later } }, mute: true },
+  { pid: "tdry07", policy: { open: later, traits: { conscientious: true, kind: true } } },
+  { pid: "tdry08", policy: { open: even, traits: { conscientious: later, social: even, kind: even, worried: later } } },
 ];
 const REALTIME_BOTS: BotSpec[] = [
   { pid: "trt01", policy: { open: false, think: 2_500, boxes: "put_down" } },
-  { pid: "trt02", policy: { open: true, think: 2_500, radio: [[1, "3"]] } },
+  {
+    pid: "trt02",
+    policy: {
+      open: true,
+      traits: { conscientious: true, social: true, kind: true, worried: true },
+      think: 2_500,
+      radio: [[1, "3"]],
+    },
+  },
 ];
 
-const FACETS = { artistic: "Artistic", adventurousness: "Adv", intellect: "Intellect" } as const;
-type PageSummary = Record<keyof typeof FACETS | "radio_complex_share", string | null>;
+/** What the debug summary shows: data-testid, attribute, and the column of the participant table it must agree with. */
+const SHOWN = [
+  ["facet-Artistic", "mean", "artistic_mean"],
+  ["facet-Adv", "mean", "adventurousness_mean"],
+  ["facet-Intellect", "mean", "intellect_mean"],
+  ["radio-complex", "share", "radio_complex_share"],
+  ["facet-SelfDiscipline", "mean", "self_discipline_mean"],
+  ["facet-Orderliness", "mean", "orderliness_mean"],
+  ["facet-Dutifulness", "mean", "dutifulness_mean"],
+  ["facet-Deliberation", "mean", "deliberation_mean"],
+  ["facet-Rules", "mean", "traffic_rules_mean"],
+  ["facet-SharedRide", "mean", "shared_ride_mean"],
+  ["facet-Seat", "mean", "diner_seat_mean"],
+  ["facet-Channel", "mean", "channel_replies_mean"],
+  ["channel-share", "share", "channel_share"],
+  ["facet-SmallTalk", "mean", "small_talk_mean"],
+  ["facet-Harbor", "mean", "harbor_mean"],
+  ["facet-Stranded", "mean", "stranded_mean"],
+  ["facet-Short", "mean", "short_of_money_mean"],
+  ["facet-Voucher", "mean", "voucher_mean"],
+  ["facet-CutOff", "mean", "cut_off_mean"],
+  ["svo-angle", "share", "svo_angle"],
+  ["map-checking", "share", "map_checking"],
+] as const;
+type PageSummary = Record<string, string | null>;
 
 async function runBot(spec: BotSpec, study: string, endpoint: string, speed: number, shots: string | null): Promise<PageSummary> {
   const t0 = Date.now();
@@ -88,10 +132,8 @@ async function runBot(spec: BotSpec, study: string, endpoint: string, speed: num
     if (spec.mute) await page.getByTestId("sound-toggle").click();
     await playShift(page, { ...spec.policy, onScreen: snap });
     await page.getByTestId("end").and(page.locator('[data-state="saved"]')).waitFor({ timeout: 30_000 });
-    const out = {} as PageSummary;
-    for (const [key, id] of Object.entries(FACETS) as [keyof typeof FACETS, string][])
-      out[key] = await page.getByTestId(`facet-${id}`).getAttribute("data-mean");
-    out.radio_complex_share = await page.getByTestId("radio-complex").getAttribute("data-share");
+    const out: PageSummary = {};
+    for (const [id, kind, column] of SHOWN) out[column] = await page.getByTestId(id).getAttribute(`data-${kind}`);
     if (shots) await page.screenshot({ path: join(shots, `${spec.pid}_end.png`), fullPage: true });
     if (errors.length) throw new Error(`page errors: ${errors.join("; ")}`);
     console.log(`  ${spec.pid} done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
@@ -111,6 +153,14 @@ function python(args: string[]): string {
   process.stderr.write(py.stderr);
   if (py.status !== 0) throw new Error(`python3 ${args[0]} failed`);
   return py.stdout;
+}
+
+/** analysis/r/first_shift_cfa.R, where R and lavaan are installed. */
+function models(metrics: string, choices: string, out: string): void {
+  if (spawnSync("Rscript", ["-e", "library(lavaan)"], { encoding: "utf8" }).status !== 0)
+    return console.log("  R with lavaan is not installed: the models were not run");
+  const r = spawnSync("Rscript", [join(ROOT, "analysis", "r", "first_shift_cfa.R"), metrics, choices, out], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`first_shift_cfa.R failed:\n${r.stderr}`);
 }
 
 export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
@@ -188,26 +238,32 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
     ) as Record<string, number | string | null>[];
     for (const row of rows) {
       const page = pages.get(row.participant_id as string)!;
-      const pairs = (Object.keys(page) as (keyof PageSummary)[]).map(
-        (k) => [k, page[k], row[k === "radio_complex_share" ? k : `${k}_mean`]] as const,
-      );
-      for (const [k, onPage, computed] of pairs) {
+      for (const [, , k] of SHOWN) {
+        const [onPage, computed] = [page[k], row[k]];
         const same = computed == null ? !onPage : !!onPage && Math.abs(Number(onPage) - Number(computed)) < 0.01;
         if (!same) throw new Error(`${row.participant_id}: ${k} is ${onPage} on the page and ${computed} in the analysis`);
       }
-      if (row.tokens_total !== 200) throw new Error(`${row.participant_id}: tokens ${row.tokens_total}`);
+      // ten fares, the bonus pickups and the voucher, minus what was given away
+      if (Number(row.tokens_total) + Number(row.tokens_forgone) !== 234)
+        throw new Error(`${row.participant_id}: tokens ${row.tokens_total}, given away ${row.tokens_forgone}`);
       const show = [
-        "artistic_mean",
         "adventurousness_mean",
-        "intellect_mean",
-        "radio_complex_share",
+        "self_discipline_mean",
+        "channel_share",
+        "svo_angle",
+        "map_checking",
+        "setback_presses_per_s",
+        "tokens_with_pool",
         "fare_ms_mean",
-        "wall_bounces_n",
         "total_ms",
         "quality_flags",
       ];
       console.log(`  ${row.participant_id}: ${show.map((k) => `${k} ${row[k]}`).join(", ")}`);
     }
+    // the payouts, and the models (with so few robots they only show that the script runs)
+    const payouts = join(ROOT, "analysis", "taxi_payouts.py");
+    python([payouts, file("dryrun.ndjson"), "--seed", "2027", "--rate", String(baseConfig.tokenEuro), "-o", file("payouts.csv")]);
+    if (!realtime) models(file("metrics.csv"), file("choices.csv"), join(OUT_DIR, "taxi_cfa"));
     console.log(`the page and the analysis agree for ${rows.length} participants; wrote ${name}_*.{ndjson,csv}`);
   } finally {
     children.forEach(stop);

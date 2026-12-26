@@ -26,7 +26,7 @@ class TaxiLog:
         self.add(0, "session_start", module="taxi", seed=7, appVersion="0.1.0", config={"timeScale": time_scale}, startStation=start, sound={"all": True})
         self.add(1, "consent_given", consentVersion="v")
 
-    def add(self, t: float, type_: str, **payload) -> "TaxiLog":
+    def add(self, t: float, type_: str, /, **payload) -> "TaxiLog":
         self.items.append((float(t), len(self.items), type_, payload))
         return self
 
@@ -101,6 +101,110 @@ class Facets(unittest.TestCase):
         self.assertEqual((d.code, d.open_position, d.favored_open, d.sound_on), (1, "left", 1, 1))
 
 
+def driving(bounces: int = 0, brakes: int = 0, reversals: float = 0.0, ms: int = 60_000) -> dict:
+    return {"ms": ms, "wallBounces": bounces, "hardBrakes": brakes, "steeringReversals": 0, "reversalsPer10s": reversals, "meanSpeed": 200, "maxSpeed": 300}
+
+
+class Conscientiousness(unittest.TestCase):
+    def test_undone_counts_when_the_next_passenger_gets_in(self):
+        log = shift()
+        log.met(30_000, "litter", 2).add(30_000, "litter_offer", fare=2)
+        log.met(31_000, "fuel", 2).add(31_000, "fuel_offer", fare=2, station="s", level=0.5)
+        log.add(35_000, "pause_open").add(40_000, "pause_close", pausedMs=5_000)
+        log.add(42_000, "litter_cleaned", fare=2, latencyMs=7_000)
+        log.add(50_000, "fare_start", fare=3, type="calm", passengerGroup="solo", pickupId="a", destinationId="b")
+        log.met(60_000, "litter", 4).add(60_000, "litter_offer", fare=4)
+        log.add(70_000, "fuel_refuel", fare=4, station="s", beforeWarning=False)  # nothing was on offer
+        t = cm.taxi_choices_table(log.end(80_000).events())
+        self.assertEqual([(r.probe, r.occasion, r.choice, r.code) for r in t.itertuples()], [("litter", 2, "tidied", 1), ("fuel", 2, "drove_on", 0), ("litter", 4, "left", 0)])
+        self.assertEqual(t.latency_ms[0], 7_000)  # without the pause
+        self.assertEqual(set(t.trait), {"C"})
+        r = row(log)
+        self.assertEqual((r.orderliness_mean, r.orderliness_encountered_n, r.deliberation_mean, r.dutifulness_n), (0.5, 2, 0, 0))
+
+    def test_traffic_rules_and_the_logbook(self):
+        log = shift()
+        for t, red, stopped in ((30_000, True, True), (31_000, True, False), (32_000, False, False)):
+            log.add(t, "traffic_light", fare=1, light="l", red=red, color="green", approachSpeed=200, stopped=stopped)
+        for t, top in ((33_000, 32.9), (34_000, 33.1)):
+            log.add(t, "school_zone", fare=1, zone="z", limit=30, maxSpeed=top)
+        log.met(40_000, "logbook", 1).add(70_000, "logbook_window", **{"break": 1}, logbookDone=False, fieldsConfirmed=2, logbookMs=9_000, pinballMs=1_000, first="logbook", logbookPosition="left", windowMs=30_000, compressedMs=0)
+        r = row(log.end(80_000))
+        self.assertEqual((r.traffic_rules_mean, r.traffic_rules_n, r.red_light_mean, r.school_zone_mean), (0.5, 4, 0.5, 0.5))
+        self.assertEqual((r.self_discipline_mean, r.logbook_fields_n, r.logbook_ms, r.pinball_ms), (0, 2, 9_000, 1_000))
+
+
+class Extraversion(unittest.TestCase):
+    def test_channel_time_counts_in_the_cab_and_not_in_a_pause(self):
+        log = shift()
+        log.add(30_000, "cb_toggle", on=True, source="key")
+        log.add(35_000, "pause_open").add(40_000, "pause_close", pausedMs=5_000)
+        log.add(50_000, "radio_air", on=False, station="pop").add(60_000, "radio_air", on=True, station="pop")
+        log.add(70_000, "cb_toggle", on=False, source="click")
+        r = row(log.end(80_000))  # in the cab 20-35, 40-50 and 60-80 s; on for 5 + 10 + 10 s of it
+        self.assertEqual(r.cab_ms, 45_000)
+        self.assertAlmostEqual(r.channel_share, 25 / 45)
+
+    def test_answers(self):
+        log = shift()
+        log.met(30_000, "channel_question", 2).add(31_000, "cb_reply", fare=2, question="q", reply=1, latencyMs=900)
+        log.met(32_000, "channel_question", 5).add(33_000, "cb_reply", fare=5, question="r", reply=None, latencyMs=None)
+        log.met(34_000, "small_talk", 1).add(35_000, "smalltalk_choice", fare=1, id="a", choice="none", position=None, latencyMs=None)
+        log.met(36_000, "small_talk", 5).add(37_000, "smalltalk_choice", fare=5, id="b", choice="askBack", position="right", latencyMs=900)
+        log.met(38_000, "seat", 1).add(39_000, "seat_choice", **{"break": 1}, choice="booth", position="left", latencyMs=900)
+        r = row(log.end(80_000))
+        self.assertEqual((r.channel_replies_mean, r.small_talk_mean, r.small_talk_n, r.small_talk_encountered_n, r.diner_seat_mean), (0.5, 1, 1, 2, 0))
+        self.assertTrue(math.isnan(r.harbor_mean) and math.isnan(r.shared_ride_mean))
+
+
+class Agreeableness(unittest.TestCase):
+    def test_help_and_the_tip_pool(self):
+        log = shift()
+        log.met(30_000, "stranded", 2).add(31_000, "stranded_choice", fare=2, id="a", helped=True, tokensForgone=8, latencyMs=900)
+        log.met(32_000, "short_of_money", 4).add(33_000, "short_choice", fare=4, choice="insist", tokensForgone=0, position="left", latencyMs=900)
+        log.met(34_000, "cut_off", 6).add(35_000, "cutoff_choice", fare=6, choice="none", position=None, latencyMs=None)
+        for k in range(1, 7):
+            log.add(40_000 + k, "svo_item_answer", item=k, order=k, direction="forward", optionIndex=0, itemOptionIndex=0, self=85, other=85, changes=0, latencyMs=800)
+        log.add(41_000, "tokens_update", fare=10, change=20, reason="fare", total=205)
+        log.add(41_000, "svo_paid_item", item=2, self=85, other=15)
+        r = row(log.end(80_000))
+        self.assertEqual((r.stranded_mean, r.short_of_money_mean, r.cut_off_n, r.cut_off_encountered_n, r.tokens_forgone), (1, 0, 0, 1, 8))
+        self.assertAlmostEqual(r.svo_angle, 45)
+        self.assertEqual((r.svo_category, r.tokens_total, r.tokens_with_pool), ("prosocial", 205, 290))
+
+
+class Neuroticism(unittest.TestCase):
+    def test_map_openings_before_and_after_each_message(self):
+        log = shift()
+        opens = (35_000, 45_000, 55_000, 72_000, 200_000, 221_000)
+        for t in opens:
+            log.add(t, "traffic_map_open", fare=2, source="key").add(t + 500, "traffic_map_close", fare=2, source="key", openMs=500)
+        log.add(50_000, "message_shown", fare=2, valence="threat", pair="p", landmark="l", textId="a")
+        log.add(60_000, "pause_open").add(70_000, "pause_close", pausedMs=10_000)  # 72 s is 12 s after the message
+        log.add(210_000, "message_shown", fare=4, valence="hope", pair="p", landmark="l", textId="b")
+        r = row(log.end(300_000))
+        self.assertEqual((r.map_f2_threat_before, r.map_f2_threat_after, r.map_f4_hope_before, r.map_f4_hope_after), (2, 2, 1, 1))
+        self.assertEqual((r.map_threat_change, r.map_hope_change, r.map_checking, r.map_opens_n, r.map_open_ms), (0, 0, 0, 6, 3_000))
+
+    def test_setbacks(self):
+        log = shift()
+        log.add(50_000, "setback_end", fare=5, type="jam", durationMs=15_000, keyPresses=30, pressesPerS=[2] * 15, recoveryMs=400)
+        r = row(log.end(60_000))
+        self.assertEqual((r.jam_presses_per_s, r.setback_presses_per_s, r.setback_recovery_ms, r.setbacks_n), (2, 2, 400, 1))
+        log = shift().add(50_000, "setback_end", fare=8, type="flat", durationMs=8_000, keyPresses=0, pressesPerS=[0] * 8, recoveryMs=None)
+        self.assertEqual(row(log.end(60_000)).flat_recovery_ms, 10_000)
+
+    def test_busy_against_calm_fares(self):
+        log = shift()
+        for f, kind, d in ((1, "calm", driving(9)), (2, "busy", driving(4, 2, 3.0, 120_000)), (3, "calm", driving(1, 0, 1.0))):
+            log.add(30_000 * f, "fare_start", fare=f, type=kind, passengerGroup="solo", pickupId="a", destinationId="b")
+            log.add(30_000 * f + 20_000, "fare_end", fare=f, pickupId="a", destinationId="b", durationMs=20_000, approachMs=0, newStreetShare=0, tokensPaid=20, driving=d)
+        r = row(log.end(300_000))
+        self.assertEqual((r.first_wall_bounces_per_min, r.busy_wall_bounces_per_min, r.calm_wall_bounces_per_min), (9, 2, 1))
+        self.assertEqual((r.busy_calm_wall_bounces_per_min, r.busy_calm_hard_brakes_per_min, r.busy_calm_reversals_per_10s), (1, 1, 2))
+        self.assertEqual((r.fares_busy_n, r.fares_calm_n), (1, 1))
+
+
 class RadioTime(unittest.TestCase):
     def test_shares_of_music_time(self):
         log = shift("pop")  # pop 20-50 s, jazz 50-80 s, talk 80-100 s, off 100-110 s, rock 110-140 s
@@ -154,7 +258,14 @@ class Quality(unittest.TestCase):
             log.route(20_000 + 5_000 * f, f, "known", untouched=f != 4)
         log.add(100_000, "idle_start").add(200_000, "idle_end")
         r = row(log)
-        self.assertEqual(set(r.quality_flags.split(";")), {"mostly_idle", "missing_session_end", "routes_missing", "route_untouched_missing", "time_scaled"})
+        self.assertEqual(set(r.quality_flags.split(";")), {"mostly_idle", "missing_session_end", "routes_missing", "route_untouched_missing", "few_fares", "time_scaled"})
+
+    def test_long_stopped_and_debug_sessions(self):
+        log = shift()
+        log.items[0][3]["debug"] = True
+        log.add(2_000_000, "session_end", totalMs=2_000_000, activeMs=2_000_000, reason="stopped", tokens=40, faresCompleted=2)
+        flags = row(log).quality_flags.split(";")
+        self.assertTrue({"long_session", "stopped", "debug", "few_fares"} <= set(flags))
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as d, redirect_stderr(io.StringIO()):

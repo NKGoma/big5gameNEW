@@ -783,6 +783,17 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Stopped before the tip pool | The player keeps the tokens on the counter and gets nothing from the pool; the payout file flags the session as incomplete. TO VERIFY.                                                               |
 | School zone tolerance       | Up to 3 km/h over the sign still counts as keeping to it. TO VERIFY.                                                                                                                                 |
 
+### First Shift S8
+
+| Point                                | Choice and reason                                                                                                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction of the indicators          | Which option is coded as more of the trait follows the PRD. For the setbacks (keys per second, slower recovery) and the busy fares the direction is a hypothesis. TO VERIFY in the validation study. |
+| Channel replies with the channel off | Missing, not 0: the question was heard only by those who had the channel on. FIML then leans on channel time. TO VERIFY.                                                                             |
+| Openness parcel for music            | Mean of the artistic choices and the radio share, in equal parts. TO VERIFY.                                                                                                                         |
+| Neuroticism indicators               | Four: checking, keys per second, recovery, and driving (mean of three standardized busy-calm differences). TO VERIFY.                                                                                |
+| Yes-or-no indicators                 | `voucher` and `harbor` are single yes-or-no choices; the models treat them as continuous (MLR). A categorical estimator is the alternative with a large sample. TO VERIFY.                           |
+| Gaming hours                         | Asked after the game, outside it; to be joined by participant id.                                                                                                                                    |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices

@@ -241,6 +241,8 @@ export const PayloadSchemas = {
         config: TaxiConfigSchema,
         /** The radio station playing when the shift starts (counterbalanced, seeded). */
         startStation: RadioStationSchema,
+        /** Opened with debug=1 (never by a participant): the analysis flags the session. */
+        debug: z.boolean().optional(),
         sound: SoundStateSchema.optional(),
       })
       .strict(),

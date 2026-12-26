@@ -143,15 +143,9 @@ export function ResearcherSummary({ events, windowMs }: { events: readonly AnyGa
           caption="Driving on busy and calm fares (mean per fare, without fare 1)"
           head={["Measure", "Busy", "Calm", "Difference"]}
           rows={s.driving.map((d) => ({
-            label: {
-              wallBounces: "Wall bounces",
-              hardBrakes: "Hard brakes",
-              reversalsPer10s: "Steering reversals per 10 s",
-              meanSpeed: "Mean speed",
-              maxSpeed: "Top speed",
-            }[d.what],
+            label: d.what,
             cells: [show.mean(d.busy), show.mean(d.calm), d.busy === null || d.calm === null ? "–" : signed(d.busy - d.calm)],
-            id: `driving-${d.what}`,
+            id: "driving",
           }))}
         />
         <Table caption="Covariates" rows={s.covariates.map(([label, v]) => ({ label, cells: [v] }))} />

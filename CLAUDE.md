@@ -10,7 +10,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                     | `apps/workshop` | M0–M8 done            |
 | Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)              | `apps/festival` | F0–F8, R-F1–R-F5 done |
 | Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                  | `apps/kite`     | K0–K8, R-K1–R-K4 done |
-| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S7 done     |
+| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S8 done     |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -123,17 +123,17 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
   src/audio, src/ui      radio, jukebox and synthesized car sounds; sound state log; the two-option Choice screen
   src/lib                pauseClock.ts: game time and timers that stand still in a pause
   src/lot, src/diner     car lot; diner break (one table of waiting times for all options: feedback.ts)
-  src/debug              only with debug=1, not in participant builds: codes and researcher summary, robot driver
+  src/debug              only with debug=1, not in participant builds: codes of all five traits, researcher summary, robot driver
   data/                  fares, diner, newspaper, radio, audio loudness (all TO VERIFY)
   e2e/                   Playwright tests (desktop); helpers.ts drives the dry-run bots too
   deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas; --module kite with --events, --consent-compare; --module taxi with --choices), festival_payouts.py
-                         and taxi_payouts.py (token ledger -> payout CSV) + sample data
+                         and taxi_payouts.py (token ledger -> payout CSV), r/first_shift_cfa.R (lavaan models per trait) + sample data
 scripts/                 shared tooling with --app museum|workshop|festival|kite|taxi: e2e runner + helpers (scripts/e2e),
                          check-deploy, dry-run (dry-run-lib, dry-run-workshop, dry-run-festival, dry-run-kite, dry-run-taxi),
                          build-research (workshop, festival, kite); museum only: validate-manifest, make-placeholders; festival only:
-                         festival-data; scripts/music renders the taxi's music (Python)
+                         festival-data; scripts/music renders the taxi's music and voices (Python)
 ```
 
 ## Commands
@@ -157,7 +157,7 @@ npm run dry-run           # 10 museum bot sessions -> analysis/sample_data/{dryr
                           #    festival_{dryrun.ndjson,metrics.csv,choices.csv,payouts.csv}
                           # -- --app kite [--realtime]: 10 bots at 4x (4 at 1x, 2 per version) ->
                           #    kite[_realtime]_{dryrun.ndjson,metrics.csv,events.csv,consent.csv}
-                          # -- --app taxi [--realtime]: 6 bots at 12x (2 at 1x) -> taxi[_realtime]_{dryrun.ndjson,metrics.csv,choices.csv}
+                          # -- --app taxi [--realtime]: 8 bots at 12x (2 at 1x) -> taxi[_realtime]_{dryrun.ndjson,metrics.csv,choices.csv,payouts.csv}, taxi_cfa/
 npm run festival-data     # regenerate apps/festival/data (SVO items, delivery menus); -- --check to verify
 npm run check-deploy      # production readiness of apps/museum/public (-- --app workshop; -- --app festival: apps/festival/deploy;
                           # -- --app kite: apps/kite/deploy)

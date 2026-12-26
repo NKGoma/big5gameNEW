@@ -196,7 +196,14 @@ export interface MessageWindow {
   after: number;
 }
 type Driving = PayloadFor<"fare_end">["driving"];
-const DRIVING = ["wallBounces", "hardBrakes", "reversalsPer10s", "meanSpeed", "maxSpeed"] as const satisfies (keyof Driving)[];
+const perMinute = (n: number, d: Driving) => n / (Math.max(1, d.ms) / 60_000);
+const DRIVING = {
+  "Wall bounces per minute": (d: Driving) => perMinute(d.wallBounces, d),
+  "Hard brakes per minute": (d: Driving) => perMinute(d.hardBrakes, d),
+  "Steering reversals per 10 s": (d: Driving) => d.reversalsPer10s,
+  "Mean speed": (d: Driving) => d.meanSpeed,
+  "Top speed": (d: Driving) => d.maxSpeed,
+};
 
 export interface Summary {
   choices: Coded[];
@@ -220,7 +227,7 @@ export interface Summary {
   checking: number | null;
   setbacks: { type: "jam" | "flat"; perSecond: number; recoveryMs: number | null }[];
   /** Mean per fare: busy, calm. */
-  driving: { what: (typeof DRIVING)[number]; busy: number | null; calm: number | null }[];
+  driving: { what: string; busy: number | null; calm: number | null }[];
   tokens: number;
   covariates: [string, string][];
 }
@@ -304,15 +311,21 @@ export function summarize(events: readonly AnyGameEvent[], windowMs = 20_000): S
 
   const answers = of("svo_item_answer");
   const [self, other] = [average(answers.map((a) => a.self)), average(answers.map((a) => a.other))];
-  const opened = events.filter((e) => e.type === "traffic_map_open").map((e) => e.t);
+  // the game's own time: without the pauses
+  const breaks = events
+    .filter((e) => e.type === "pause_close")
+    .map((e) => ({ end: e.t, ms: (e.payload as { pausedMs: number }).pausedMs }));
+  const played = (t: number) => t - breaks.reduce((n, b) => n + (b.end <= t ? b.ms : 0), 0);
+  const opened = events.filter((e) => e.type === "traffic_map_open").map((e) => played(e.t));
   const windows = events.flatMap((e): MessageWindow[] => {
     if (e.type !== "message_shown") return [];
+    const at = played(e.t);
     return [
       {
         fare: e.payload.fare,
         valence: e.payload.valence,
-        before: opened.filter((t) => t >= e.t - windowMs && t < e.t).length,
-        after: opened.filter((t) => t >= e.t && t < e.t + windowMs).length,
+        before: opened.filter((t) => t >= at - windowMs && t < at).length,
+        after: opened.filter((t) => t >= at && t < at + windowMs).length,
       },
     ];
   });
@@ -320,8 +333,8 @@ export function summarize(events: readonly AnyGameEvent[], windowMs = 20_000): S
   const [threat, hope] = [more("threat"), more("hope")];
   const typeOf = new Map(of("fare_start").map((f) => [f.fare, f.type]));
   // fare 1 is the way in: it counts for neither side
-  const per = (what: (typeof DRIVING)[number], type: "busy" | "calm") =>
-    average(fares.filter((f) => f.fare > 1 && typeOf.get(f.fare) === type).map((f) => f.driving[what]));
+  const per = (rate: (d: Driving) => number, type: "busy" | "calm") =>
+    average(fares.filter((f) => f.fare > 1 && typeOf.get(f.fare) === type).map((f) => rate(f.driving)));
 
   return {
     choices,
@@ -344,10 +357,10 @@ export function summarize(events: readonly AnyGameEvent[], windowMs = 20_000): S
     checking: threat === null || hope === null ? null : threat - hope,
     setbacks: of("setback_end").map((s) => ({
       type: s.type,
-      perSecond: s.pressesPerS.length ? s.keyPresses / Math.max(s.pressesPerS.length, s.durationMs / 1000) : 0,
+      perSecond: s.keyPresses / (Math.max(1, s.durationMs) / 1000),
       recoveryMs: s.recoveryMs,
     })),
-    driving: DRIVING.map((what) => ({ what, busy: per(what, "busy"), calm: per(what, "calm") })),
+    driving: Object.entries(DRIVING).map(([what, rate]) => ({ what, busy: per(rate, "busy"), calm: per(rate, "calm") })),
     tokens: of("tokens_update").at(-1)?.total ?? 0,
     covariates: [
       ["Sound on during the shift", percent(ratio(withSound, shift))],

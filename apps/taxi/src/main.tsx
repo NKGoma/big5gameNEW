@@ -28,6 +28,7 @@ async function main(): Promise<void> {
       participantId,
       appVersion: __APP_VERSION__,
       validation: import.meta.env.DEV ? "throw" : "warn",
+      debug,
     });
     root.render(<App data={{ config, session, consent, debug }} initialStep={initialStep} />);
   } catch (err) {

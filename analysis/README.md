@@ -21,8 +21,9 @@ metrics table (`workshop_*` for `-- --app workshop`; `festival_*` for `-- --app 
 one Lantern Night session each, the metrics, delivery choices and payouts, clocks at 4× so every row is `time_scaled`;
 `kite_*` for `-- --app kite`: 10 bots at 4× with the research settings, the participant table,
 the per-event rows and the cursor opt-in comparison; `kite_realtime_*` for `-- --app kite
---realtime`: 4 bots at research speed, 2 per version; `taxi_*` for `-- --app taxi`: 6 bots at 12×, the participant
-table and the per-choice rows; `taxi_realtime_*`: 2 bots at research speed).
+--realtime`: 4 bots at research speed, 2 per version; `taxi_*` for `-- --app taxi`: 8 bots at 12×, the participant
+table, the per-choice rows, the payouts and, in `taxi_cfa/`, the output of the R script; `taxi_realtime_*`: 2 bots at
+research speed).
 It is synthetic and only shows that the pipeline works end to end.
 
 ## Input handling
@@ -455,52 +456,102 @@ y_ij = β0 + β1·SU_ij + β2·position_ij + β3·landscape_ij + γ·covariates_
 
 ## First Shift (`--module taxi`)
 
-Openness prototype ([PRD](../docs/first-shift-openness-PRD.md) §4, §9). One row per participant, and with
+All five traits ([PRD](../docs/first-shift-big5-PRD.md) §5 to §9, §13). One row per participant, and with
 `--choices choices.csv` one row per measured choice.
 
-**Coding everywhere: 1 = the more open option, 0 = the other.** Facets are never combined.
+**Coding everywhere: 1 = the option coded as more of the trait, 0 = the other.** An opportunity the player
+never met, or a timed question that went away unanswered, is missing, never 0. Nothing is combined into a
+trait score. Which way an indicator points is a hypothesis until the validation study (TO VERIFY).
 
-| Facet                | Choices                         | Coded 1                                                               |
-| -------------------- | ------------------------------- | --------------------------------------------------------------------- |
-| Artistic             | cab (1), jukebox (4)            | the painted cab; the jazz, classical or folk song                     |
-| Artistic, continuous | radio                           | share of music time on jazz, classical and folk                       |
-| Adventurousness      | routes (7), dishes (3)          | the street not driven yet; the dish not tried yet                     |
-| Intellect            | newspaper (4), puzzle boxes (3) | the page about an idea; the box with four dials                       |
-| Imagination          | dashboard figure (1)            | the dragon. **One probe: a side analysis only, never a facet score.** |
+| Trait             | Facet                                          | Opportunities               | Coded 1                                                                                |
+| ----------------- | ---------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------- |
+| Openness          | `artistic`                                     | cab (1), jukebox (4)        | the painted cab; the jazz, classical or folk song                                      |
+|                   | `radio_complex_share`                          | continuous                  | share of music time on jazz, classical and folk                                        |
+|                   | `adventurousness`                              | routes (9), dishes (3)      | the street not driven yet; the dish not tried yet                                      |
+|                   | `intellect`                                    | newspaper (4), boxes (3)    | the page about an idea; the intricate box                                              |
+| Conscientiousness | `self_discipline`                              | logbook (4)                 | all three fields confirmed before the break ends                                       |
+|                   | `orderliness`                                  | litter (5)                  | tidied before the next pickup                                                          |
+|                   | `dutifulness`                                  | forgotten items (3)         | in the lost-and-found box before the next pickup                                       |
+|                   | `deliberation`                                 | fuel (2)                    | refueled while it was offered, before the warning light                                |
+|                   | `traffic_rules`                                | red lights and school zones | stopped; top speed at most 3 km/h over the sign (`red_light_mean`, `school_zone_mean`) |
+| Extraversion      | `shared_ride`                                  | rides (3)                   | the group of three                                                                     |
+|                   | `diner_seat`                                   | breaks (4)                  | the counter                                                                            |
+|                   | `channel_share`                                | continuous                  | share of the active time in the cab with the drivers' channel on                       |
+|                   | `channel_replies`                              | questions (up to 3)         | any reply. Met only while the channel is on, so empty for those who never turn it on   |
+|                   | `small_talk`                                   | calm solo fares (4)         | the reply that asks something back                                                     |
+|                   | `harbor`                                       | end (1)                     | joined                                                                                 |
+| Agreeableness     | `svo_angle`                                    | tip pool, six items         | SVO angle in degrees, only with all six answers. **Formula TO VERIFY** (Murphy et al.) |
+|                   | `stranded`                                     | fares 2, 5, 8 (3)           | gave a lift (forgoes 8 tokens)                                                         |
+|                   | `short_of_money`                               | fares 4, 7, 10 (3)          | content with 17 (forgoes 3)                                                            |
+|                   | `voucher`                                      | break 2 (1)                 | gave the voucher away (forgoes 10)                                                     |
+|                   | `cut_off`                                      | fares 6, 8 (2)              | waved instead of honking                                                               |
+| Neuroticism       | `map_checking`                                 | messages (3 and 3)          | see below                                                                              |
+|                   | `setback_presses_per_s`, `setback_recovery_ms` | jam and flat tire (2)       | see below                                                                              |
+|                   | `busy_calm_*`                                  | busy against calm fares     | see below                                                                              |
 
-Speed, wall bounces, time per fare, puzzle success and reading time are covariates, never indicators
-(PRD §4.5).
+Every facet has `<facet>_mean`, `<facet>_n` (coded choices) and `<facet>_encountered_n` (opportunities met);
+the Openness probes also have `<probe>_mean` and `<probe>_n`. The dashboard figure is logged and in the
+choice rows, but not scored.
 
-### Participant table
+### Neuroticism: three contrasts within the player
 
-| Column                                                                                                                               | Definition                                                                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<facet>_mean`, `<facet>_n`, `<facet>_encountered_n`                                                                                 | Mean code, number of coded choices, number of choices met. A choice that was not met or not made is missing, never 0.                                                               |
-| `<probe>_mean`, `<probe>_n`                                                                                                          | The same per probe: `cab`, `dash`, `route`, `dish`, `jukebox`, `newspaper`, `puzzle`.                                                                                               |
-| `route_other_n`                                                                                                                      | Fares on which the player took neither offered street (no code).                                                                                                                    |
-| `radio_complex_share`, `radio_rock_share`                                                                                            | Share of music time. Only active time counts, with the sound on and the radio on the air (not in the diner). Empty when no music was heard: off or muted time is missing, not zero. |
-| `radio_talk_share`, `radio_stations_n`, `radio_changes_n`, `radio_<station>_ms`, `radio_off_ms`                                      | Side variables.                                                                                                                                                                     |
-| `start_station`, `start_station_complex`                                                                                             | The counterbalanced start: half on Pop, half on Jazz, Classical or Folk. Always a covariate of the radio share.                                                                     |
-| `route_highlight_followed_share`, `dish_highlight_followed_share`, `jukebox_preset_followed_share`, `newspaper_first_followed_share` | How often the option with the head start was taken (GPS main line, "Today's pick", queued song, page opened first); `*_open_n`: how often that was the option coded 1.              |
-| `route_scenic_followed_share`, `route_straight_followed_share`                                                                       | How often the scenic route, and the one without a turn at the fork, was taken.                                                                                                      |
-| `chosen_left_share`, `open_left_share`                                                                                               | Position effects.                                                                                                                                                                   |
-| `fare_ms_mean`, `wall_bounces_n`, `puzzles_solved_n`, `puzzle_ms_mean`, `paper_light_ms`, `paper_ideas_ms`                           | Covariates.                                                                                                                                                                         |
-| `earnings_total`                                                                                                                     | A check: 120 for everyone who finished.                                                                                                                                             |
-| `shift_sound_on_share`                                                                                                               | Share of the shift's active time with the sound on (`sound_state`).                                                                                                                 |
+- **Checking.** For each of the six messages, the traffic map openings in the 20 s before it (baseline) and
+  the 20 s after it: `map_f<fare>_<threat|hope>_before` / `_after`. `map_threat_change` and `map_hope_change` are the
+  mean of after minus before, and `map_checking` = threat minus hope. Time in the pause menu is left out. The first window
+  may be cut short when the ride ends before the 20 s are over (`message_resolve.early`).
+- **Setbacks.** Driving keys pressed per second while the cab cannot move (`jam_`, `flat_`, and their mean
+  `setback_presses_per_s`), and the time from the release to the next driving input (`setback_recovery_ms`; 0 when a key was
+  already held, 10 s when none came within 10 s).
+- **Busy fares.** `busy_*` (fares 2, 4, 7, 9), `calm_*` (fares 3, 5, 6, 8, 10) and `busy_calm_*` (the difference) for
+  the driving metrics below. Fare 1 is left out of both: it is where people learn to drive, and it serves as a control
+  (`first_*`).
 
-Flags: `sound_low` (sound on for less than 50% of the shift: `radio_low_quality` and
-`jukebox_low_quality` are 1), `routes_missing` (fewer than 6 of the 7 route choices met),
+**Driving metrics**, computed in the game at 120 steps per second and logged with `fare_end`, over the ride with
+the passenger on board, without the time a setback holds the cab. The thresholds come from `config.driving`; both are **TO VERIFY** after the first internal playtest
+(until then `driving.confirmed` is false and `npm run check-deploy` warns).
+
+| Metric                        | Definition                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `*_wall_bounces_per_min`      | Bumps into a building, wall or kerb, at most one per second                                                |
+| `*_hard_brakes_per_min`       | Slowing down faster than `hardBrakeDecel` (500 map units per s²; full brakes from cruising speed reach it) |
+| `*_reversals_per_10s`         | Changes of steering direction of at least `steeringReversalDeg` (6° of heading)                            |
+| `*_mean_speed`, `*_max_speed` | Map units per second                                                                                       |
+
+`path_sample` (10 per second) allows these to be recomputed with other thresholds.
+
+### Participant table: other columns
+
+| Column                                                                                                                               | Definition                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `route_other_n`                                                                                                                      | Fares on which the player took neither offered street (no code).                                                                                                                          |
+| `radio_complex_share`, `radio_rock_share`                                                                                            | Share of music time. Only active time counts, with the sound on and the radio on the air (not in the diner or a pause). Empty when no music was heard: off or muted is missing, not zero. |
+| `radio_talk_share`, `radio_stations_n`, `radio_changes_n`, `radio_<station>_ms`, `radio_off_ms`                                      | Side variables.                                                                                                                                                                           |
+| `logbook_fields_n`, `logbook_ms`, `pinball_ms`                                                                                       | The last half minute of the breaks, summed.                                                                                                                                               |
+| `cab_ms`, `channel_toggles_n`, `channel_questions_n`                                                                                 | Behind `channel_share` and `channel_replies`; all three questions are asked whether the channel is on or not.                                                                             |
+| `svo_*`, `tokens_forgone`, `tokens_total`, `tokens_with_pool`                                                                        | The tip pool, the tokens given away before it, the counter at the end of the shift, and with the player's own half of the drawn item. For money use `taxi_payouts.py`.                    |
+| `start_station`, `start_station_complex`                                                                                             | The counterbalanced start: half on Pop, half on Jazz, Classical or Folk. Always a covariate of the radio share.                                                                           |
+| `route_highlight_followed_share`, `dish_highlight_followed_share`, `jukebox_preset_followed_share`, `newspaper_first_followed_share` | How often the option with the head start was taken (GPS main line, "Today's pick", queued song, page opened first); `*_open_n`: how often that was the option coded 1.                    |
+| `route_scenic_followed_share`, `route_straight_followed_share`                                                                       | How often the scenic route, and the one without a turn at the fork, was taken.                                                                                                            |
+| `chosen_left_share`, `open_left_share`                                                                                               | Position effects, over all choices with a left and a right option.                                                                                                                        |
+| `first_*`, `fps_median`, `low_fps_share`, `shift_sound_on_share`                                                                     | Controls: driving on the first fare, frame rate, sound. Gaming hours come from the questionnaire after the game: join them by `participant_id`.                                           |
+| `fares_completed`, `fare_ms_mean`, `wall_bounces_n`, `puzzles_solved_n`, `puzzle_ms_mean`, `paper_<page>_ms`, `path_samples_n`       | Covariates and checks.                                                                                                                                                                    |
+| `total_ms`, `active_ms`, `idle_share`, `pauses_n`, `paused_ms`                                                                       | Session length (consent to debrief, with pauses), activity and pauses.                                                                                                                    |
+
+Flags: `few_fares` (fewer than 8 of 10 completed), `long_session` (more than 32 minutes), `stopped` (Stop in the
+pause menu), `debug` (opened with `debug=1`), `sound_low` (sound on for less than 50% of the shift: `radio_low_quality`
+and `jukebox_low_quality` are 1), `routes_missing` (fewer than 8 of the 9 route choices met),
 `route_untouched_missing` (after a detour, a street offered as not yet driven had been driven),
 `mostly_idle` (here: more than 30%), `missing_session_end`, `seq_gap`, `multiple_sessions`,
 `low_fps`, `time_scaled`.
 
 ### Per-choice rows (`--choices`)
 
-For multilevel models with choices nested in participants: `probe`, `facet`, `occasion` (fare or
-break), `code`, `latency_ms`, and the design of that choice: `favored_open` (1 when the option coded 1
-had the head start), `open_position`, `scenic_open`, `straight_open`, `length_ratio`,
-`open_option` / `other_option` (which street, dish or song: item effects). `sound_on` (jukebox): the
-sound could be heard while choosing. Example (R, lme4):
+For multilevel models with choices nested in participants: `trait`, `facet`, `probe`, `occasion` (fare or
+break), `code`, `latency_ms` (for litter, items and fuel: from the offer until it was done), and the design of that
+choice: `favored_open` (1 when the option coded 1 had the head start), `open_position`, `scenic_open`, `straight_open`,
+`length_ratio`, `open_option` / `other_option` (which street, dish or song: item effects), `tokens_forgone`, `speed`
+(approach speed at a light, top speed in a zone). `sound_on` (jukebox): the sound could be heard while choosing.
+Example (R, lme4):
 
 ```
 glmer(code ~ favored_open + open_position + occasion + (1 | participant_id) + (1 | open_option),
@@ -509,3 +560,26 @@ glmer(code ~ favored_open + open_position + occasion + (1 | participant_id) + (1
 
 For routes add `scenic_open` and `straight_open`. Review flagged rows first; exclusion rules are the
 research team's decision (TO VERIFY).
+
+### Measurement models (`r/first_shift_cfa.R`)
+
+```bash
+Rscript analysis/r/first_shift_cfa.R metrics.csv choices.csv out_dir
+```
+
+Needs R with lavaan. One factor per trait (MLR, FIML, indicators standardized), written to
+`first_shift_cfa_fit.csv` (fit, ω, status), `first_shift_cfa_loadings.csv` and `first_shift_split_half.csv`.
+
+| Trait | Indicators                                                                                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O     | 3 parcels: music (mean of `artistic_mean` and `radio_complex_share`), `adventurousness_mean`, `intellect_mean`. Saturated: read the loadings and ω only                                             |
+| C     | 5: `self_discipline_mean`, `orderliness_mean`, `dutifulness_mean`, `deliberation_mean`, `traffic_rules_mean`                                                                                        |
+| E     | 6: `shared_ride_mean`, `diner_seat_mean`, `channel_share`, `channel_replies_mean`, `small_talk_mean`, `harbor_mean`, with a residual covariance between the two channel indicators                  |
+| A     | 5: `svo_angle`, `stranded_mean`, `short_of_money_mean`, `voucher_mean`, `cut_off_mean`                                                                                                              |
+| N     | 4: `map_checking`; log(1 + `setback_presses_per_s`); log(1 + recovery in s); and driving, the mean of the standardized `busy_calm_` differences in wall bounces, hard brakes and steering reversals |
+
+Sensitivity models: C without the traffic rules, E without small talk. Split halves: each participant's choices
+of a facet, odd against even occasions, Spearman-Brown corrected. Several indicators are single yes-or-no choices
+(`voucher`, `harbor`) or means of two or three; MLR treats them as continuous, which is the usual first step but not
+the last word. With too few participants a model reports why it has no solution in `status`.
+`test_first_shift_cfa.py` checks the script against simulated participants with known loadings.

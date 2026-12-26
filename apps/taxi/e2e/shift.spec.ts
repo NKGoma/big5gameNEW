@@ -40,6 +40,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
       openness: await page.locator('[data-testid="coded-choice"][data-trait="O"]').count(),
       svo: Number(await page.getByTestId("svo-angle").getAttribute("data-share")),
       channel: Number(await page.getByTestId("channel-share").getAttribute("data-share")),
+      checking: Number(await page.getByTestId("map-checking").getAttribute("data-share")),
       windows: await page.getByTestId("message-window").count(),
       complex: Number(await page.getByTestId("radio-complex").getAttribute("data-share")),
     };
@@ -50,7 +51,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
   // Pop to start with: only the bot that turns the radio hears jazz
   const [plain, open] = await sideBySide(
     () => run({ open: false, boxes: "put_down" }, "pop"),
-    () => run({ open: true, traits: { conscientious: true, social: true, kind: true }, radio: [[1, "3"]] }, "pop"),
+    () => run({ open: true, traits: { conscientious: true, social: true, kind: true, worried: true }, radio: [[1, "3"]] }, "pop"),
   );
   // the kind bot gave away 24 bonus tokens, 9 of the fares and the voucher; everything else on the last card is alike
   const last = (x: string) => x.replace(/\d+/g, "#");
@@ -68,6 +69,8 @@ test("the conventional and the open bot get the same tokens, the same end screen
   // 1 cab + 9 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
   expect(plain.facets).toMatchObject({ openness: 24, complex: 0, channel: 0, windows: 6 });
   expect(open.facets).toMatchObject({ openness: 24, windows: 6 });
+  expect(plain.facets.checking).toBe(0);
+  expect(open.facets.checking).toBe(2); // two looks after each threatening message, none after a hopeful one
   expect(open.facets.channel).toBeGreaterThan(0.8);
   expect(open.facets.svo).toBeGreaterThan(plain.facets.svo + 20);
   expect(open.facets.complex).toBeGreaterThan(0.5);

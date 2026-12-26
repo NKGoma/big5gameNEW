@@ -35,7 +35,7 @@ export async function openTaxi(
 export const waitForServerEvent = (study: string, predicate: (e: AnyGameEvent) => boolean, timeout?: number) =>
   shared.waitForServerEvent(env.dataDir, study, predicate, timeout);
 
-export type Trait = "conscientious" | "social" | "kind";
+export type Trait = "conscientious" | "social" | "kind" | "worried";
 export interface Policy {
   /** The option coded 1 in every choice, the other one, or a mix by the number of the fare or break. */
   open: boolean | ((n: number) => boolean);
@@ -114,7 +114,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   const habits = routes.map((_, fare) => {
     const c = is("conscientious", fare);
     const e = is("social", fare);
-    return { rules: c, fuel: c, tidy: c, returns: c, chats: e, channel: e, kind: is("kind", fare) };
+    return { rules: c, fuel: c, tidy: c, returns: c, chats: e, channel: e, kind: is("kind", fare), worries: is("worried", fare) };
   });
   await page.evaluate(
     `window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare], (fare) => ${JSON.stringify(habits)}[fare] ?? {})`,
