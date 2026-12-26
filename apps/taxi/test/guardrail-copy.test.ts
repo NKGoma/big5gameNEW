@@ -1,9 +1,13 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import consent from "../public/consent.json";
 import { STREETS } from "../src/city/plan.ts";
 import { COPY } from "../src/copy.ts";
 import { fareScript } from "../src/script/script.ts";
-import { DINER_DATA, FARES_DATA, NEWSPAPER, RADIO } from "../src/data.ts";
+import { CHANNEL, DINER_DATA, FARES_DATA, MESSAGES, NEWSPAPER, RADIO, SMALLTALK, voiceSeconds } from "../src/data.ts";
+
+const VOICE = join(process.cwd(), process.cwd().endsWith("taxi") ? "" : "apps/taxi", "public/audio/voice");
 
 /** Every string in a value, with the path to it. */
 function strings(v: unknown, path = ""): [string, string][] {
@@ -18,7 +22,7 @@ function strings(v: unknown, path = ""): [string, string][] {
 const CATEGORY = /\b(new|usual|usually|regular|regulars|easy|easier|hard|harder|creative|boring|adventurous|safe|safer)\b/i;
 /** PRD §5.4 and the universal guardrails: nowhere in the game. */
 const JUDGEMENT =
-  /\b(well done|great job|good job|perfect|awesome|excellent|bravo|congratulations|score|points|personality|openness|trait|test(ed|ing)?|measure[ds]?|curious|brave|bold|interesting choice|good choice|nice choice|great choice|wrong|fail(ed|ure)?|mistake)\b/i;
+  /\b(well done|great job|good job|perfect|awesome|excellent|bravo|congratulations|score|points|personality|openness|trait|test(ed|ing)?|measure[ds]?|curious|brave|bold|interesting choice|good choice|nice choice|great choice|wrong|fail(ed|ure)?|mistake|too slow|missed|rating|ratings)\b/i;
 
 const { intro, ...options } = COPY;
 const RIDERS = FARES_DATA.fares.flatMap((f) => [f.solo, ...(f.group ? [f.group] : [])]);
@@ -49,7 +53,15 @@ describe("copy scan", () => {
   });
 
   it("nobody praises, scores or judges anywhere", () => {
-    const all = [...CHOICES, ["copy.intro", intro] as const, ...strings(FARES_DATA, "fares"), ...strings(NEWSPAPER, "paper")];
+    const all = [
+      ...CHOICES,
+      ["copy.intro", intro] as const,
+      ...strings(FARES_DATA, "fares"),
+      ...strings(NEWSPAPER, "paper"),
+      ...strings(MESSAGES, "messages"),
+      ...strings(SMALLTALK, "smalltalk"),
+      ...strings(CHANNEL, "channel"),
+    ];
     for (const [where, text] of all) expect(text, where).not.toMatch(JUDGEMENT);
   });
 
@@ -71,6 +83,52 @@ describe("copy scan", () => {
       if (!f.group) continue;
       expect(Math.abs(words(f.solo.pickupLines) - words(f.group.pickupLines))).toBeLessThanOrEqual(3);
       expect(Math.abs(words(f.solo.dropoffLines) - words(f.group.dropoffLines))).toBeLessThanOrEqual(3);
+    }
+  });
+
+  const count = (x: string) => x.split(/\s+/).length;
+  it("small talk: both answers, and what the passenger says to them, are equally long (± 1 word)", () => {
+    for (const t of SMALLTALK.talks) {
+      expect(Math.abs(count(t.askBack.text) - count(t.close.text)), t.id).toBeLessThanOrEqual(1);
+      expect(Math.abs(count(t.askBack.reply) - count(t.close.reply)), t.id).toBeLessThanOrEqual(1);
+      expect(t.askBack.text).toMatch(/\?$/);
+      expect(t.close.text).not.toMatch(/\?/);
+    }
+  });
+
+  it("the channel's three replies to a question are alike, and it never speaks of the player", () => {
+    for (const q of CHANNEL.questions) {
+      const n = q.replies.map(count);
+      expect(Math.max(...n) - Math.min(...n), q.id).toBeLessThanOrEqual(2);
+    }
+    for (const [where, text] of strings(CHANNEL, "channel")) expect(text, where).not.toMatch(/\b(quiet|shy|chatty|talkative)\b/i);
+  });
+
+  it("uncertainty messages: a pair says it with as many words (± 2) and names a stop of the route", () => {
+    for (const pair of ["pair_1", "pair_2", "pair_3"]) {
+      const [a, b] = MESSAGES.messages.filter((m) => m.pair === pair);
+      expect([a!.valence, b!.valence].sort()).toEqual(["hope", "threat"]);
+      expect(Math.abs(count(a!.text) - count(b!.text))).toBeLessThanOrEqual(2);
+      for (const m of [a!, b!]) {
+        expect(m.text).toMatch(/might/);
+        const stop = FARES_DATA.fares[m.fare - 1]!.destination;
+        expect(m.text.toLowerCase()).toContain(m.landmark);
+        expect(stop.id).toBe(m.landmark);
+      }
+    }
+  });
+
+  it("every spoken line has its file", () => {
+    const ids = [
+      ...MESSAGES.messages.flatMap((m) => [m.id, `${m.id}_resolved`]),
+      ...[...MESSAGES.calls, MESSAGES.stranded.offer, MESSAGES.stranded.gone, MESSAGES.back].map((x) => x.id),
+      ...CHANNEL.chatter.map((x) => x.id),
+      ...CHANNEL.questions.flatMap((q) => [q.id, `${q.id}_answer`]),
+      "crowd",
+    ];
+    for (const id of ids) {
+      expect(voiceSeconds(id)).toBeGreaterThan(0.5);
+      expect(existsSync(join(VOICE, `${id}.mp3`)), id).toBe(true);
     }
   });
 

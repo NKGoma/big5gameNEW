@@ -35,9 +35,12 @@ export async function openTaxi(
 export const waitForServerEvent = (study: string, predicate: (e: AnyGameEvent) => boolean, timeout?: number) =>
   shared.waitForServerEvent(env.dataDir, study, predicate, timeout);
 
+export type Trait = "conscientious" | "social" | "kind";
 export interface Policy {
   /** The option coded 1 in every choice, the other one, or a mix by the number of the fare or break. */
   open: boolean | ((n: number) => boolean);
+  /** The option coded 1 for the other traits (default: the other one everywhere). */
+  traits?: Partial<Record<Trait, boolean | ((n: number) => boolean)>>;
   /** Every menu with Tab, arrows, Space and Enter instead of the mouse. */
   keyboard?: boolean;
   /** Keys 1–7 pressed once the shift runs: [fare, key]. */
@@ -104,13 +107,29 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   await choose(page, p, shared.testId("dash"), open(1) ? "dragon" : "dice");
   const routes: KnownNew[] = Array.from({ length: 11 }, (_, fare) => (open(fare) ? "new" : "known"));
   // evaluated as text: tsx wraps functions in a helper the page does not have
-  await page.evaluate(`window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare])`);
+  const is = (t: Trait, n: number) => {
+    const x = p.traits?.[t] ?? false;
+    return typeof x === "function" ? x(n) : x;
+  };
+  const habits = routes.map((_, fare) => {
+    const c = is("conscientious", fare);
+    const e = is("social", fare);
+    return { rules: c, fuel: c, tidy: c, returns: c, chats: e, channel: e };
+  });
+  await page.evaluate(
+    `window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare], (fare) => ${JSON.stringify(habits)}[fare] ?? {})`,
+  );
   const radio = [...(p.radio ?? [])];
 
   let before = "";
   for (;;) {
     const seen = await shared.readPage(page, {
-      shown: { over: shared.testId("shift-done") },
+      shown: {
+        over: shared.testId("shift-done"),
+        ride: shared.testId("ride"),
+        harbor: shared.testId("harbor"),
+        scene: shared.testId("harbor-scene"),
+      },
       attr: {
         screen: [shared.testId("diner"), "data-screen"],
         n: [shared.testId("diner"), "data-break"],
@@ -120,6 +139,17 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       },
     });
     if (seen.shown.over) break;
+    const other = seen.shown.ride ? "ride" : seen.shown.harbor ? "harbor" : seen.shown.scene ? "scene" : null;
+    if (other) {
+      await p.onScreen?.(other);
+      await think();
+      const social = is("social", Number(seen.attr.fare));
+      if (other === "ride") await choose(page, p, shared.testId("ride"), social ? "group" : "solo");
+      else if (other === "harbor") await choose(page, p, shared.testId("harbor"), social ? "join" : "home");
+      else await push(page, p, button(shared.testId("harbor-scene"), COPY.headHome));
+      await page.waitForTimeout(60);
+      continue;
+    }
     const n = Number(seen.attr.n);
     const screen = seen.attr.screen ?? null;
     if (!screen) {
@@ -139,9 +169,28 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
     }
     before = key;
     await p.onScreen?.(screen);
+    // the last half minute may begin in the middle of a choice, which is then left open
+    await sit(screen, n, seen.attr.cells ?? "").catch(async (err: unknown) => {
+      const now = await page
+        .getByTestId("diner")
+        .getAttribute("data-screen", { timeout: 1_000 })
+        .catch(() => null);
+      if (now === screen) throw err;
+    });
+  }
+  async function sit(screen: string, n: number, cells0: string) {
     const at = shared.testId("diner");
-    if (["meal", "dish", "jukebox", "paper", "boxes"].includes(screen)) await think();
-    if (screen === "meal") await push(page, p, button(at, COPY.eat));
+    if (["seat", "voucher", "meal", "dish", "jukebox", "paper", "boxes"].includes(screen)) await think();
+    if (screen === "seat") await choose(page, p, at, is("social", n) ? "counter" : "booth");
+    else if (screen === "voucher") await push(page, p, `[data-testid="voucher-${is("kind", n) ? "give" : "keep"}"]`);
+    else if (screen === "closing") {
+      if (!is("conscientious", n)) return push(page, p, button(at, COPY.pinballTake));
+      await push(page, p, button(at, COPY.logbookTake));
+      for (let i = 0; i < 3; i++) {
+        await push(page, p, button(`${at} li:nth-child(${i + 1})`, COPY.confirm));
+        await page.locator(`${at} [data-fields="${i + 1}"]`).waitFor({ timeout: 20_000 });
+      }
+    } else if (screen === "meal") await push(page, p, button(at, COPY.eat));
     else if (screen === "dish") {
       const dish = (await page
         .locator('[data-testid="diner"] label.option')
@@ -160,7 +209,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       else if (p.boxes !== "wait") {
         const { type, simple, intricate } = dinerData.puzzleByBreak[String(n) as "2" | "3" | "4"];
         const spec: BoxSpec = open(n) ? intricate : simple;
-        const cells = seen.attr.cells!.split(",").map(Number);
+        const cells = cells0.split(",").map(Number);
         // the box may open by itself first (its 45 s run faster too)
         for (const i of solution(type as PuzzleType, spec, cells)) {
           const part = page.locator(`[data-testid="part-${i}"]`);
@@ -168,7 +217,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
           await (p.keyboard ? press(page, `[data-testid="part-${i}"]`, "Enter") : part.click({ timeout: 2_000 })).catch(() => {});
         }
       }
-    } else if (screen === "done") await push(page, p, button(at, COPY.backToWork));
+    }
   }
   await p.onScreen?.("over");
   const words = (await page.getByTestId("shift-done").innerText()).trim();

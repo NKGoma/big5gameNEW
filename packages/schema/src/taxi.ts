@@ -39,6 +39,9 @@ export const TaxiConfigSchema = z.object({
   /** Ten fares; the street map holds the matched routes of exactly these. The breaks are in the script. */
   fares: z.literal(TAXI_FARES),
   /** Both puzzle boxes open by themselves after this long at most. */
+  /** How long a question on the way stays open: small talk and the drivers' channel; the driver who cut in. */
+  promptMs: z.number().int().positive(),
+  cutoffMs: z.number().int().positive(),
   puzzleMaxMs: z.number().int().positive().max(45_000),
   /** The two routes of a fare may differ by this share of their length at most. */
   routeLengthTolerance: z.number().positive().max(0.05),

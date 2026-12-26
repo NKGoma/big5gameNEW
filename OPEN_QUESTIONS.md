@@ -733,6 +733,27 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Signs at every crossing | Signs only at the forks would point at the choice. With signs everywhere, both streets of a choice look like all others.                                                         |
 | `signsShown`            | True when the cab came within 430 units of the fork before choosing: from there both plates are on the screen at any speed.                                                      |
 
+### First Shift S3
+
+| Point                | Choice and reason                                                                                                                                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time for the careful | Stopping at every red light and for every task makes a shift about 4 min longer (27.5 instead of 23.5 min with quick bots). There is no reward or loss for it; total time is logged.                                              |
+| Coffee               | Who chooses quickly waits with a coffee and the newspaper page picked before until the last 30 s: about 50 s in break 1, which has no puzzle box, up to 70 s for very quick players. A pilot should show whether that feels long. |
+| Logbook form         | Cab, fares since the last break, tokens; 5.5 s per field, about 20 s in all. Texts TO VERIFY.                                                                                                                                     |
+| A stop at a light    | Standing for 0.4 s within 320 units before the line. Lights turn amber 820 units ahead, are red for 5.2 s. TO VERIFY.                                                                                                             |
+| Speed scale          | The cab cruises at about 60 km/h on the speedometer (7 units per second = 1 km/h); the school sign says 30.                                                                                                                       |
+| What E can do        | The game says what E does whenever it can do something, also while driving ("Stop the cab, then press E"). It is the same wording for litter, fuel and the box.                                                                   |
+
+### First Shift S4
+
+| Point                   | Choice and reason                                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Channel at the start    | The channel is off until the player turns it on; the button is always in view and the intro line names the key. TO VERIFY.                                 |
+| Questions nobody hears  | A driver's question while the channel is off is logged with `listening: false` and is no opportunity: replies are only counted out of the questions heard. |
+| Voices                  | The voices are synthesized (pico2wave) and sound like it. For the study, recorded voices would be better.                                                  |
+| No answer in small talk | PRD §9 gives no time limit. The two answers stay for 10 s (`promptMs`); no answer is missing, not "close".                                                 |
+| Texts                   | Chatter, questions, replies, small talk, harbor lines (`data/channel.json`, `data/smalltalk.json`, `src/copy.ts`): TO VERIFY.                              |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices

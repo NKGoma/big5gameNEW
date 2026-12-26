@@ -359,6 +359,262 @@ body {
   }
 }
 
+.gauges {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 4px;
+  padding: 8px 14px 9px;
+  border-radius: 16px;
+  background: #46383a;
+  color: #f3e6cd;
+}
+.gauge-speed {
+  font-size: 0.95rem;
+  text-align: right;
+}
+.gauge-speed b {
+  display: inline-block;
+  min-width: 1.7em;
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+.gauge-fuel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gauge-bar {
+  width: 84px;
+  height: 12px;
+  border-radius: 6px;
+  background: #2b2226;
+  overflow: hidden;
+}
+.gauge-bar i {
+  display: block;
+  height: 100%;
+  background: #f6c544;
+  transition: width 0.4s;
+}
+.backseat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  margin-bottom: 10px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 rgb(58 53 65 / 22%);
+}
+.backseat p {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+.backseat small {
+  display: block;
+  font-size: 0.86rem;
+  color: #5c5350;
+}
+.hud-action {
+  left: 50%;
+  bottom: 128px;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 16px;
+  background: rgb(58 53 65 / 90%);
+  color: #fff;
+  font-size: 1.1rem;
+  text-align: center;
+  pointer-events: auto;
+}
+.hud-action button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hud-action kbd {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 10px 2px;
+  border-radius: 7px;
+  background: var(--gold);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.hud-action small {
+  display: block;
+  font-size: 0.86rem;
+}
+.hud-action progress {
+  display: block;
+  width: 220px;
+  height: 10px;
+  margin: 6px auto 2px;
+  accent-color: var(--gold);
+}
+
+.prompt {
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(44vw, 600px);
+  padding: 12px 18px 14px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 rgb(58 53 65 / 22%);
+  pointer-events: auto;
+  animation: drop 0.3s ease-out;
+}
+.prompt p {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.prompt b,
+.channel-line b {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--teal);
+}
+.prompt-answers {
+  display: flex;
+  gap: 10px;
+}
+.prompt-answers button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 2px solid #d8c9a4;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.prompt-answers button:hover {
+  border-color: #a8946a;
+}
+.prompt kbd,
+.channel kbd {
+  padding: 1px 9px 2px;
+  border-radius: 7px;
+  background: var(--gold);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.channel {
+  position: relative;
+  margin-bottom: 8px;
+}
+.channel button {
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #46383a;
+  color: #f3e6cd;
+  font: inherit;
+  font-size: 0.98rem;
+  text-align: left;
+  cursor: pointer;
+}
+.channel button span {
+  float: right;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #20332f;
+  color: #a9f0cd;
+}
+.channel-line {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 76px);
+  width: 330px;
+  min-height: 0;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.channel-line:empty {
+  display: none;
+}
+.ride-offer {
+  width: min(860px, 100%);
+}
+.harbor-scene {
+  padding: 0;
+}
+.harbor-scene > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.harbor-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.harbor-foot p {
+  min-height: 1.4em;
+  margin: 0;
+  padding: 10px 22px;
+  border-radius: 16px;
+  background: var(--paper);
+  font-size: 1.2rem;
+}
+.harbor-foot p:empty {
+  visibility: hidden;
+}
+.harbor-boat {
+  animation: bob 3.4s ease-in-out infinite alternate;
+}
+.harbor-driver {
+  animation: bob 2.6s ease-in-out infinite alternate;
+}
+.harbor-glint {
+  animation: glint 2.8s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(5px);
+  }
+}
+@keyframes glint {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .harbor-boat,
+  .harbor-driver,
+  .harbor-glint,
+  .prompt {
+    animation: none;
+  }
+}
+
 /* ---- the diner and the car lot ---- */
 .counter {
   width: min(920px, 100%);
@@ -368,6 +624,7 @@ body {
   overflow: hidden;
 }
 .awning {
+  position: relative;
   height: 74px;
   display: grid;
   place-items: center;
@@ -381,6 +638,107 @@ body {
   color: #fff;
   font-size: 1.4rem;
   font-weight: 600;
+}
+.wall-clock {
+  position: absolute;
+  right: 22px;
+  top: 10px;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+}
+.answers .btn {
+  min-width: 13em;
+}
+.choice h2 small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.95rem;
+  color: #5c5350;
+}
+.coffee .paper {
+  max-width: 560px;
+}
+.shift .coffee h3 {
+  margin: 0 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.2rem;
+}
+.coffee .paper p {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.5;
+}
+.pastime {
+  justify-content: center;
+  gap: 34px;
+  height: 416px;
+  padding: 10px;
+  cursor: default;
+}
+.closing .choice-cards {
+  max-width: 840px;
+}
+.closing {
+  gap: 12px;
+}
+.pinball {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.pinball canvas {
+  border-radius: 14px 14px 26px 26px;
+}
+.pinball-keys {
+  display: flex;
+  gap: 40px;
+}
+.pinball-keys .btn {
+  min-width: 5em;
+  touch-action: none;
+}
+.logbook {
+  width: 100%;
+  padding: 0 12px;
+}
+.shift .logbook h3 {
+  font-family: inherit;
+  margin: 0 0 14px;
+  font-size: 1.25rem;
+  text-align: center;
+}
+.logbook ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.logbook li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 74px;
+  border-bottom: 2px solid #e8dcc0;
+  font-size: 1.1rem;
+}
+.logbook .btn {
+  min-width: 7em;
+}
+.logbook .btn[aria-disabled="true"] {
+  opacity: 0.6;
+}
+.logbook-tick {
+  padding-right: 18px;
+  font-size: 1.4rem;
+  color: var(--teal);
+}
+.logbook p {
+  min-height: 1.5em;
+  margin: 12px 0 0;
+  text-align: center;
 }
 .counter-body,
 .lot {

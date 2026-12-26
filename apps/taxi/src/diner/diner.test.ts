@@ -1,35 +1,49 @@
 import { mulberry32 } from "@little-worlds/measurement";
 import { RADIO_STATIONS } from "@little-worlds/schema";
 import { describe, expect, it } from "vitest";
-import { startedSession } from "../../test/fixtures.ts";
+import { startedSession, testConfig } from "../../test/fixtures.ts";
 import { DINER_DATA, NEWSPAPER } from "../data.ts";
 import { counterbalance } from "../measurement/assign.ts";
+import { breakScript } from "../script/script.ts";
 import { createBreak, type Screen } from "./break.ts";
 import { FEEDBACK } from "./feedback.ts";
 import { isOpen, press, solution, startCells } from "./puzzles.ts";
 
-function sitDown(n: number, puzzleMaxMs = 45_000) {
+/** A break from its first screen; `from`: skips what comes before it. */
+function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
   const { session, time, events } = startedSession();
   const sounds: string[] = [];
+  const vouchers: string[] = [];
+  let ended = 0;
   const b = createBreak({
     n,
     seed: session.seed,
     logger: session.logger,
     opportunities: session.opportunities,
     activity: session.activity,
+    items: breakScript(n).items,
     now: () => session.now(),
     timers: session.clockTimers,
     balance: counterbalance(session.seed),
-    puzzleMaxMs,
-    timeScale: 1,
+    config: testConfig(),
     sounds: {
       tick: () => sounds.push("tick"),
       open: () => sounds.push("open"),
       jukebox: (f) => sounds.push(f ? "song" : "quiet"),
     },
+    onVoucher: (v) => vouchers.push(v),
+    onEnd: () => ended++,
   });
   b.open();
   const screen = () => b.store.getState().screen;
+  if (from !== "seat") {
+    b.chooseSeat("booth");
+    if (screen() === "voucher" && from !== "voucher") {
+      b.answerVoucher("keep");
+      time.advance(FEEDBACK.replyMs);
+    }
+    sounds.length = 0;
+  }
   /** Milliseconds until the screen changes by itself. */
   const wait = () => {
     const from = screen();
@@ -40,7 +54,17 @@ function sitDown(n: number, puzzleMaxMs = 45_000) {
     }
     return ms;
   };
-  return { b, time, events: (type: string) => events().filter((e) => e.type === type), all: events, sounds, screen, wait };
+  return {
+    b,
+    time,
+    events: (type: string) => events().filter((e) => e.type === type),
+    all: events,
+    sounds,
+    screen,
+    wait,
+    vouchers,
+    ended: () => ended,
+  };
 }
 
 /** A whole break with the option coded 1 everywhere (`open`) or the other. */
@@ -69,7 +93,7 @@ describe("a break at the diner", () => {
     const b = wholeBreak(n, false);
     expect(a.path).toEqual(b.path);
     expect(a.sounds).toEqual(b.sounds);
-    expect(a.end).toBe("done");
+    expect(a.end).toBe("coffee");
     expect(a.path[0]).toEqual(["eating", FEEDBACK.eatMs]);
   });
 
@@ -111,7 +135,8 @@ describe("a break at the diner", () => {
       t
         .all()
         .filter((e) => e.type === "opportunity_encountered")
-        .map((e) => e.payload),
+        .map((e) => e.payload)
+        .filter((p) => !["seat", "voucher"].includes(p.kind)),
     ).toMatchObject([{ kind: "dish" }, { kind: "jukebox" }, { kind: "newspaper" }]);
   });
 
@@ -172,10 +197,85 @@ describe("a break at the diner", () => {
         solved: how === "solve",
         end: how === "solve" ? "solved" : "put_down",
       });
-      expect(t.screen()).toBe(how === "solve" ? "opened" : "done");
+      expect(t.screen()).toBe(how === "solve" ? "opened" : "coffee");
       t.time.advance(70_000);
       expect(t.events("puzzle_end")).toHaveLength(1);
     }
+  });
+});
+
+describe("the frame of a break (v2 PRD §10)", () => {
+  const choose = (t: ReturnType<typeof sitDown>, thinkMs: number) => {
+    for (let i = 0; i < 12 && !["closing", "left"].includes(t.screen()); i++) {
+      t.time.advance(thinkMs);
+      const s = t.screen();
+      if (s === "seat") t.b.chooseSeat("counter");
+      else if (s === "voucher") t.b.answerVoucher("give");
+      else if (s === "meal") t.b.eatMeal();
+      else if (s === "dish") t.b.chooseDish("eggs_on_toast");
+      else if (s === "jukebox") t.b.chooseSong("complex");
+      else if (s === "paper") t.b.choosePage("ideas");
+      else if (s === "boxes") t.b.chooseBox("intricate");
+      if (["reply", "eating", "puzzle"].includes(t.screen()) || t.b.store.getState().picked) t.wait();
+      if (t.screen() === "opened") t.wait();
+    }
+  };
+  it.each([
+    [1, 500],
+    [2, 500],
+    [2, 9000],
+    [4, 14_000],
+    [3, 60_000],
+  ])("break %i ends after exactly two minutes and keeps the last 30 s, thinking %i ms each time", (n, ms) => {
+    const t = sitDown(n, "seat");
+    const t0 = 0;
+    choose(t, ms);
+    while (t.ended() === 0) t.time.advance(100);
+    expect(t.ended()).toBe(1);
+    const end = t.events("break_end")[0]!.payload as { durationMs: number };
+    expect(end.durationMs - t0).toBe(120_000);
+    const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
+    expect(w.windowMs).toBe(30_000);
+    if (ms === 500) expect(w.compressedMs).toBe(0);
+    if (n === 4) expect(w.compressedMs).toBeGreaterThan(0);
+    t.time.advance(60_000);
+    expect(t.ended()).toBe(1);
+  });
+
+  it("times the logbook and the pinball machine; three fields fill the page", () => {
+    const t = sitDown(1, "seat");
+    t.time.advance(90_000);
+    expect(t.screen()).toBe("closing");
+    t.time.advance(1000);
+    t.b.take("pinball");
+    t.time.advance(4000);
+    t.b.take("logbook");
+    for (let i = 0; i < 5; i++) {
+      t.b.write();
+      t.b.write(); // already writing
+      t.time.advance(FEEDBACK.writeMs);
+    }
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({
+      break: 1,
+      logbookDone: true,
+      fieldsConfirmed: 3,
+      logbookMs: 25_000,
+      pinballMs: 4000,
+      first: "pinball",
+    });
+  });
+
+  it("the voucher's two answers take the same time and lead to the same dish", () => {
+    const after = (v: "give" | "keep") => {
+      const t = sitDown(2, "voucher");
+      t.time.advance(1200);
+      t.b.answerVoucher(v);
+      return [t.wait(), t.screen(), t.vouchers.length, t.events("voucher_choice")[0]!.payload] as const;
+    };
+    const [a, b] = [after("give"), after("keep")];
+    expect(a.slice(0, 3)).toEqual(b.slice(0, 3));
+    expect(a[3]).toMatchObject({ choice: "give", tokensForgone: 10, latencyMs: 1200 });
+    expect(b[3]).toMatchObject({ choice: "keep", tokensForgone: 0 });
   });
 });
 

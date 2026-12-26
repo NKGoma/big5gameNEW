@@ -4,8 +4,9 @@ import { type City, type Mover } from "../city/build.ts";
 import { SHORE, isSea } from "../city/coast.ts";
 import { mix } from "../city/solids.ts";
 import { ROAD_HALF, nearestRoad, progressOn } from "../city/geometry.ts";
-import { DINER, FARES, NEIGHBORS, NODES, edge, placeAt, pointAt, type Path } from "../city/plan.ts";
+import { DINER, FARES, LIGHTS, NEIGHBORS, NODES, SCHOOL_ZONES, edge, placeAt, pointAt, type Path } from "../city/plan.ts";
 import { CAR, forwardSpeed } from "../sim/car.ts";
+import { LINE, type LampColor } from "../sim/lights.ts";
 import type { World } from "../sim/world.ts";
 import {
   PEOPLE,
@@ -283,6 +284,81 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     }),
   );
 
+  // ---- traffic lights (one lamp for every way into a crossing) and the school zones ----------------
+  const LAMP = { red: 0xe5533d, amber: 0xf6b73c, green: 0x4fbf73 } as const;
+  const lamps = [...LIGHTS].flatMap((n) =>
+    NEIGHBORS.get(n)!.map((from) => {
+      const e = edge(n, from);
+      const p = pointAt(e.pts, e.cum, e.a === n ? LINE - 14 : e.length - LINE + 14);
+      const toward = e.a === n ? p.angle + Math.PI : p.angle;
+      const node = new Container();
+      const bulbs = (["red", "amber", "green"] as const).map((c, i) => {
+        const off = new Graphics().circle(0, (i - 1) * 17, 6.6).fill({ color: 0x5b565f });
+        const on = new Graphics()
+          .circle(0, (i - 1) * 17, 11)
+          .fill({ color: LAMP[c], alpha: 0.35 })
+          .circle(0, (i - 1) * 17, 7)
+          .fill(LAMP[c]);
+        return { c, off, on };
+      });
+      node.addChild(
+        new Graphics()
+          .roundRect(-13, -29, 26, 58, 9)
+          .fill(0x2f2b36)
+          .roundRect(-13, -29, 26, 58, 9)
+          .stroke({ color: 0xfffaf0, width: 2 }),
+        ...bulbs.flatMap((b) => [b.off, b.on]),
+      );
+      node.visible = false;
+      high.addChild(node);
+      // the axis of a street: the first figure of a crossing's name is its row
+      return { n, from, across: n[0] === from[0], node, bulbs, x: p.x - Math.sin(toward) * 100, y: p.y + Math.cos(toward) * 100 };
+    }),
+  );
+  function lampColor(n: string, across: boolean, facing: boolean): LampColor {
+    const l = view.light;
+    if (l?.node !== n) return across === facing ? "green" : "red";
+    if (across === (l.node[0] === l.from[0])) return l.color;
+    return l.color === "red" ? "green" : "red";
+  }
+  const zoneSigns = SCHOOL_ZONES.flatMap((z) => {
+    const e = edge(...z.at);
+    const paint = marks.addChild(new Graphics());
+    for (let f = z.from; f <= z.to; f += 0.02) {
+      const p = pointAt(e.pts, e.cum, e.length * f);
+      paint.lineTo(p.x, p.y);
+    }
+    paint.stroke({ color: 0xd98a4f, width: ROAD_HALF * 2 - 10, alpha: 0.22 });
+    return ([1, -1] as const).map((way) => {
+      const p = pointAt(e.pts, e.cum, e.length * (way === 1 ? z.from : z.to));
+      const a = way === 1 ? p.angle : p.angle + Math.PI;
+      const node = new Container();
+      const text = (words: string, y: number, size: number) => {
+        const t = new Text({
+          text: words,
+          resolution: 3,
+          style: { fontFamily: "Fredoka Variable, Trebuchet MS, sans-serif", fontWeight: "600", fontSize: size, fill: 0x2f2b36 },
+        });
+        t.anchor.set(0.5);
+        t.y = y;
+        return t;
+      };
+      node.addChild(
+        new Graphics().circle(0, -8, 26).fill(0xffffff).circle(0, -8, 22).stroke({ color: 0xd2422f, width: 7 }),
+        text("30", -8, 24),
+        new Graphics()
+          .roundRect(-34, 20, 68, 24, 6)
+          .fill(0xf6c544)
+          .roundRect(-34, 20, 68, 24, 6)
+          .stroke({ color: 0x2f2b36, width: 1.6 }),
+        text("School", 32, 17),
+      );
+      node.visible = false;
+      high.addChild(node);
+      return { node, x: p.x - Math.sin(a) * 106, y: p.y + Math.cos(a) * 106 };
+    });
+  });
+
   // ---- gulls, pigeons, clouds, waves -------------------------------------------------------------
   const flock = Array.from({ length: 34 }, (_, i) => {
     const p = SHORE[Math.floor(((i + 0.5) / 34) * SHORE.length)]!;
@@ -388,6 +464,24 @@ export function createScene(app: Application, city: City, world: World, view: Sc
           .fill(0x20a98c)
           .circle(0, -5, 7.5)
           .fill(0xffffff),
+      ),
+    ),
+  );
+  // where the lost-and-found box is, while something lies on the back seat
+  const boxPin = high.addChild(
+    new Sprite(
+      bake(
+        new Graphics()
+          .roundRect(-24, -24, 48, 42, 10)
+          .fill(0xffffff)
+          .poly([-8, 16, 8, 16, 0, 28])
+          .fill(0xffffff)
+          .roundRect(-20, -20, 40, 34, 7)
+          .fill(0xb85c9e)
+          .rect(-11, -6, 22, 14)
+          .fill(0xfffaf0)
+          .rect(-13, -11, 26, 5)
+          .fill(0xf6c544),
       ),
     ),
   );
@@ -630,6 +724,19 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       if (q.node.visible) project(q.node, q.x, q.y, 46);
     }
 
+    const facing = Math.abs(Math.cos(c.heading)) > Math.abs(Math.sin(c.heading));
+    for (const q of lamps) {
+      q.node.visible = inView(q.x, q.y, 120);
+      if (!q.node.visible) continue;
+      project(q.node, q.x, q.y, 58);
+      const color = lampColor(q.n, q.across, facing);
+      for (const b of q.bulbs) b.on.visible = b.c === color;
+    }
+    for (const q of zoneSigns) {
+      q.node.visible = inView(q.x, q.y, 120);
+      if (q.node.visible) project(q.node, q.x, q.y, 50);
+    }
+
     // ---- birds
     for (const b of flock) {
       const a = b.phase + t * b.w;
@@ -690,6 +797,8 @@ export function createScene(app: Application, city: City, world: World, view: Sc
 
     // ---- the way to go
     drawLines(dt, hw, hh, inView);
+    boxPin.visible = view.markers.length > 0;
+    if (boxPin.visible) project(boxPin, view.markers[0]!.x, view.markers[0]!.y, 86, 1.1);
     stopRing.visible = pin.visible = view.target !== null;
     if (view.target) {
       const p = view.target;

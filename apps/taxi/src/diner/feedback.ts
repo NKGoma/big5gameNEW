@@ -10,4 +10,8 @@ export const FEEDBACK = {
   settleMs: 900,
   /** "It clicks open." stays on the counter this long. */
   openedMs: 2400,
+  /** The driver's words after the voucher: as long after either answer. */
+  replyMs: 2600,
+  /** Writing one field of the logbook. */
+  writeMs: 5500,
 } as const;

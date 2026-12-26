@@ -1,0 +1,57 @@
+{
+  "note": "Small talk on the calm fares (v2 PRD 9). Both answers are friendly and equally long; the passenger answers either with one line of the same length. Written for the game: TO VERIFY.",
+  "talks": [
+    {
+      "id": "talk_1",
+      "fare": 1,
+      "line": "My sister brings a suitcase of lemons every year.",
+      "askBack": {
+        "text": "What do you make with them?",
+        "reply": "Marmalade, mostly. The whole house gets a jar."
+      },
+      "close": {
+        "text": "That sounds like a lovely visit.",
+        "reply": "It is. The whole kitchen smells of lemons."
+      }
+    },
+    {
+      "id": "talk_2",
+      "fare": 5,
+      "line": "Biscuit learned to swim in a paddling pool.",
+      "askBack": {
+        "text": "How long did he need for that?",
+        "reply": "One summer, and a great many sausages."
+      },
+      "close": {
+        "text": "He looks like a swimmer to me.",
+        "reply": "He thinks so too, all day long."
+      }
+    },
+    {
+      "id": "talk_3",
+      "fare": 8,
+      "line": "Pip has been a lobster since Tuesday.",
+      "askBack": {
+        "text": "What are the claws made of?",
+        "reply": "Oven gloves. We can't bake until Sunday."
+      },
+      "close": {
+        "text": "Those claws suit you well, Pip.",
+        "reply": "He says thank you, and so do I."
+      }
+    },
+    {
+      "id": "talk_4",
+      "fare": 10,
+      "line": "I draw the moon every night, just a small one.",
+      "askBack": {
+        "text": "Where do you keep the drawings?",
+        "reply": "On one wall. It's nearly full by now."
+      },
+      "close": {
+        "text": "That's a fine thing to do.",
+        "reply": "It is. And it only takes a minute."
+      }
+    }
+  ]
+}

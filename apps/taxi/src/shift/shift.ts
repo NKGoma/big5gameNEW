@@ -334,9 +334,14 @@ export function createShift(d: ShiftDeps) {
     for (const s of systems) s.chosen?.(plan.fare);
   }
 
-  function newWay() {
+  /** From here to a place, not through streets kept for a choice. */
+  function wayTo(place: Place): Path | null {
     const r = nearestRoad(w.car.x, w.car.y);
-    if (r) goTo(target, reroute(r, w.car.heading, target, kept()));
+    return r && reroute(r, w.car.heading, place, kept());
+  }
+  function newWay() {
+    const path = wayTo(target);
+    if (path) goTo(target, path);
   }
 
   function followRoute(dt: number) {
@@ -508,6 +513,7 @@ export function createShift(d: ShiftDeps) {
     pay,
     /** Puts the GPS line back to the current stop, from where the cab is now. */
     newWay,
+    wayTo,
     /** The cab leaves the depot. */
     start() {
       if (get().stage === "ready") nextFare();

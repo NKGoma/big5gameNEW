@@ -1,4 +1,4 @@
-import type { DashItem } from "@little-worlds/schema";
+import type { DashItem, Side } from "@little-worlds/schema";
 import { ConsentScreen, DeclinedScreen, EndScreen, finishSession, useFinish } from "@little-worlds/ui-kit";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createAudio } from "../audio/audio.ts";
@@ -6,15 +6,19 @@ import { createRadio } from "../audio/radio.ts";
 import { useTaxi } from "../config/AppContext.tsx";
 import { COPY } from "../copy.ts";
 import { exposeDriver } from "../debug/expose.ts";
-import { createBreak, type DinerBreak } from "../diner/break.ts";
-import { Diner } from "../diner/Diner.tsx";
+import { createVoices } from "../audio/voices.ts";
+import { createBreak, twoSides, type DinerBreak } from "../diner/break.ts";
+import { Diner, type LogbookPage } from "../diner/Diner.tsx";
+import { HarborOffer, HarborScene, type HarborChoice } from "../end/Harbor.tsx";
 import { createGame, type Game } from "../game.ts";
+import { RideOffer } from "../moments/RideOffer.tsx";
 import { CityStage } from "../hud/CityStage.tsx";
 import { Dashboard } from "../hud/Dashboard.tsx";
 import { Hud } from "../hud/Hud.tsx";
 import { attachDrivingKeys } from "../hud/keys.ts";
 import { CarLot } from "../lot/CarLot.tsx";
 import type { Scene } from "../render/scene.ts";
+import { breakScript } from "../script/script.ts";
 import { SoundControl } from "../ui/SoundControl.tsx";
 import { createSoundLog } from "../ui/sound.ts";
 
@@ -22,7 +26,20 @@ import { createSoundLog } from "../ui/sound.ts";
 const DEBUG_BUILD = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG === "true";
 const Researcher = DEBUG_BUILD ? lazy(() => import("../debug/Researcher.tsx")) : null;
 
-type Step = "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "over" | "end";
+type Step = "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "harbor" | "harbor_scene" | "over" | "end";
+
+const other = (s: Side): Side => (s === "left" ? "right" : "left");
+
+/** The logbook's page for this break: the cab, the fares since the last one, the tokens. */
+function logbookPage(game: Game, n: number): LogbookPage {
+  const first = n === 1 ? 1 : breakScript(n - 1).afterFare + 1;
+  const last = breakScript(n).afterFare;
+  return [
+    { label: COPY.logbookFields.cab, value: COPY.cab[game.view.cab] },
+    { label: COPY.logbookFields.fares, value: first === last ? String(first) : `${first} to ${last}` },
+    { label: COPY.logbookFields.tokens, value: String(game.shift.store.getState().tokens) },
+  ];
+}
 
 /** Consent → sound check → intro line → the shift → debrief (PRD §3). Logged in handlers only. */
 export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) {
@@ -31,7 +48,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
   const finish = useFinish();
   const scene = useRef<Scene | null>(null);
   const minimap = useRef<(() => void) | null>(null);
-  const [atDiner, setAtDiner] = useState<DinerBreak | null>(null);
+  const [atDiner, setAtDiner] = useState<{ b: DinerBreak; page: LogbookPage } | null>(null);
   const [dash, setDash] = useState<DashItem | null>(null);
   const [audio] = useState(() => createAudio(import.meta.env.BASE_URL));
   const [soundLog] = useState(() =>
@@ -42,11 +59,14 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     audio.attachRadio(r);
     return r;
   });
-  const [game] = useState((): Game =>
-    createGame(session, config, {
+  const harborAt = useRef(0);
+  const [voices] = useState(() => createVoices(audio, config.timeScale));
+  const [game] = useState((): Game => {
+    const game = createGame(session, config, {
       door: audio.door,
       chime: audio.chime,
-      voice: () => {},
+      tick: audio.tick,
+      voice: (id) => voices.dispatch(id),
       bump: (speed) => {
         scene.current?.bump(speed);
         audio.bump(speed);
@@ -59,31 +79,57 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           logger: session.logger,
           opportunities: session.opportunities,
           activity: session.activity,
-          now: () => session.now(),
-          timers: session.clockTimers,
+          items: breakScript(n).items,
+          now: game.clock.now,
+          timers: game.clock.timers,
           balance: game.balance,
-          puzzleMaxMs: config.puzzleMaxMs,
-          timeScale: config.timeScale,
+          config,
           sounds: audio,
+          onVoucher: () => {},
+          onEnd: () => {
+            setAtDiner(null);
+            game.shift.leaveDiner();
+            if (!game.driving()) return;
+            radio.air(true);
+            game.shift.dispatch(COPY.backToWork, "back_on_road");
+          },
         });
         b.open();
-        setAtDiner(b);
+        setAtDiner({ b, page: logbookPage(game, n) });
       },
       onDone: () => {
-        soundLog.stop();
-        audio.stop();
-        session.enterPhase("end");
-        session.logger.log("phase_start", { phase: "end", index: 1 });
-        setStep("over");
+        session.enterPhase("harbor");
+        session.logger.log("phase_start", { phase: "harbor", index: 1 });
+        session.opportunities.encounter({ opportunityId: "harbor:1", kind: "harbor", context: {} });
+        harborAt.current = game.clock.now();
+        setStep("harbor");
       },
-    }),
-  );
+    });
+    voices.attach(game);
+    return game;
+  });
+  /** The city stops being heard and the last card shows. */
+  const wind = useCallback(() => {
+    soundLog.stop();
+    audio.stop();
+    session.enterPhase("end");
+    session.logger.log("phase_start", { phase: "end", index: 1 });
+    setStep("over");
+  }, [audio, session, soundLog]);
+
   useEffect(() => {
     const number = (n: number) => {
       const s = radio.stations[n - 1];
       if (s) radio.tune(s, "key");
     };
-    return attachDrivingKeys(game.world.input, game.driving, number);
+    return attachDrivingKeys(game.world.input, game.driving, number, (code) => {
+      if (code === "KeyE") return game.driving() && game.moments.actions.use();
+      if (code === "KeyC" && game.inCab()) {
+        game.moments.channel.toggle("key");
+        return true;
+      }
+      return game.inCab() && game.moments.prompts.key(code);
+    });
   }, [game, radio]);
   useEffect(() => () => soundLog.stop(), [soundLog]);
   useEffect(() => (DEBUG_BUILD && debug ? exposeDriver(game) : undefined), [game, debug]);
@@ -151,11 +197,12 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         onFrame={(dt) => {
           minimap.current?.();
           audio.drive(game.world, game.driving(), dt);
+          voices.frame(atDiner?.b.store.getState().seat ?? null);
         }}
         onScene={onScene}
       />
       <Hud game={game} onDraw={onDraw}>
-        <Dashboard radio={radio} item={dash} />
+        <Dashboard radio={radio} item={dash} game={game} />
       </Hud>
       {step === "intro" && (
         <div className="overlay" data-testid="intro">
@@ -195,16 +242,24 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           }}
         />
       )}
-      {atDiner && (
-        <Diner
-          at={atDiner}
-          onLeave={() => {
-            setAtDiner(null);
-            game.shift.leaveDiner();
-            if (game.driving()) radio.air(true);
+      {atDiner && <Diner at={atDiner.b} page={atDiner.page} seed={session.seed} />}
+      {step === "shift" && !atDiner && <RideOffer game={game} tokens={config.tokensPerFare} />}
+      {step === "harbor" && (
+        <HarborOffer
+          sides={twoSides<HarborChoice>("join", "home", game.balance.sides.harbor)}
+          onChoose={(choice) => {
+            session.logger.log("harbor_choice", {
+              choice,
+              position: choice === "join" ? game.balance.sides.harbor : other(game.balance.sides.harbor),
+              latencyMs: Math.round(game.clock.now() - harborAt.current),
+            });
+            audio.tick();
+            if (choice === "join") setStep("harbor_scene");
+            else wind();
           }}
         />
       )}
+      {step === "harbor_scene" && <HarborScene seconds={60} timeScale={config.timeScale} onLeave={wind} />}
       {step === "over" && (
         <div className="overlay" data-testid="shift-done">
           <div className="card center">

@@ -3,7 +3,11 @@ import { z } from "zod";
 import dinerRaw from "../data/diner.json";
 import faresRaw from "../data/fares.json";
 import newspaperRaw from "../data/newspaper.json";
+import channelRaw from "../data/channel.json";
+import messagesRaw from "../data/messages.json";
 import radioRaw from "../data/radio.json";
+import smalltalkRaw from "../data/smalltalk.json";
+import voicesRaw from "../data/voices.json";
 
 /** The game's texts and lists, validated at start (all TO VERIFY). */
 const Text = z.string().min(1);
@@ -60,6 +64,71 @@ export const NEWSPAPER = z
   })
   .strict()
   .parse(newspaperRaw);
+
+const Spoken = z
+  .object({ id: Id, text: Text, /** What the voice says instead of a sign or number. */ spoken: Text.optional() })
+  .strict();
+/** Dispatch: the uncertainty messages, the calls of the busy fares, the bonus pickup (v2 PRD §7, §8). */
+export const MESSAGES = z
+  .object({
+    note: Text,
+    messages: z
+      .array(
+        z
+          .object({
+            id: Id,
+            fare: z.number().int(),
+            pair: Id,
+            valence: z.enum(["threat", "hope"]),
+            landmark: Id,
+            text: Text,
+            resolved: Text,
+          })
+          .strict(),
+      )
+      .length(6),
+    calls: z.array(Spoken).length(4),
+    stranded: z.object({ offer: Spoken, gone: Spoken }).strict(),
+    back: Spoken,
+  })
+  .strict()
+  .parse(messagesRaw);
+
+const Answer = z.object({ text: Text, reply: Text }).strict();
+export const SMALLTALK = z
+  .object({
+    note: Text,
+    talks: z.array(z.object({ id: Id, fare: z.number().int(), line: Text, askBack: Answer, close: Answer }).strict()).length(4),
+  })
+  .strict()
+  .parse(smalltalkRaw);
+
+export const CHANNEL = z
+  .object({
+    note: Text,
+    gapS: z.number().positive(),
+    chatter: z.array(z.object({ id: Id, who: Text, text: Text }).strict()).min(10),
+    questions: z
+      .array(
+        z
+          .object({ id: Id, fare: z.number().int(), who: Text, text: Text, replies: z.array(Text).length(3), answer: Text })
+          .strict(),
+      )
+      .length(3),
+  })
+  .strict()
+  .parse(channelRaw);
+
+const VOICES = z
+  .object({ note: Text, files: z.record(Id, z.number().positive()) })
+  .strict()
+  .parse(voicesRaw).files;
+/** How long a spoken line is; every line of the game that is spoken has a file. */
+export const voiceSeconds = (id: string): number => {
+  const s = VOICES[id];
+  if (s === undefined) throw new Error(`no voice file ${id}`);
+  return s;
+};
 
 export const RADIO = RadioFileSchema.parse(radioRaw);
 

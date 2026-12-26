@@ -1,4 +1,4 @@
-import type { KnownNew, Side } from "@little-worlds/schema";
+import type { BreakItem, KnownNew, Side, TaxiConfig } from "@little-worlds/schema";
 import {
   hashString,
   mulberry32,
@@ -13,11 +13,34 @@ import type { Counterbalance } from "../measurement/assign.ts";
 import { FEEDBACK } from "./feedback.ts";
 import { isOpen, press, startCells } from "./puzzles.ts";
 
-/** One break at the diner (PRD §4.4): dish → jukebox → newspaper → puzzle box, always in this order. */
-export type Screen = "meal" | "dish" | "eating" | "jukebox" | "paper" | "boxes" | "puzzle" | "opened" | "done";
+/**
+ * One break at the diner (v2 PRD §10). The script says what lies on the counter, one thing at a time:
+ * seat, [voucher], dish, jukebox, newspaper, [puzzle box]. The break lasts exactly `breakMs`, and its last
+ * `logbookWindowMs` always belong to the logbook and the pinball machine: the puzzle gets shorter
+ * first, and whatever is not reached by then is left out. Who is done early has a coffee.
+ */
+export type Screen =
+  | "seat"
+  | "voucher"
+  | "reply"
+  | "meal"
+  | "dish"
+  | "eating"
+  | "jukebox"
+  | "paper"
+  | "boxes"
+  | "puzzle"
+  | "opened"
+  | "coffee"
+  | "closing"
+  | "left";
 export type SongKind = "conventional" | "complex";
 export type PageKind = "light" | "ideas";
 export type BoxKind = "simple" | "intricate";
+export type Seat = "counter" | "booth";
+export type VoucherReply = "give" | "keep";
+export type Pastime = "logbook" | "pinball";
+export const LOGBOOK_FIELDS = 3;
 
 export interface Two<T extends string> {
   left: T;
@@ -26,78 +49,152 @@ export interface Two<T extends string> {
 /** `open`: the option coded 1, on its seeded side. */
 export const twoSides = <T extends string>(open: T, other: T, side: Side): Two<T> =>
   side === "left" ? { left: open, right: other } : { left: other, right: open };
+/** The same two as cards. */
+export const twoOptions = <T extends string, O>(two: Two<T>, card: (id: T) => O) => ({
+  left: card(two.left),
+  right: card(two.right),
+});
 export const sideOf = <T extends string>(two: Two<T>, x: T): Side => (two.left === x ? "left" : "right");
 
 export interface BreakState {
   screen: Screen;
+  seat: Seat | null;
   dish: string | null;
   page: PageKind;
+  /** The newspaper page picked in this break. */
+  read: PageKind | null;
   /** The song or page just confirmed, during the short beat after it. */
   picked: string | null;
   box: BoxKind | null;
   /** The parts of the box in hand. */
   cells: number[];
+  voucher: VoucherReply | null;
+  /** In the last window: what the player has in hand, the fields written, the field being written. */
+  pastime: Pastime | null;
+  fields: number;
+  writing: boolean;
 }
 
 export interface BreakDeps {
   n: number;
+  items: readonly BreakItem[];
   seed: number;
   logger: Pick<Logger, "log">;
   opportunities: Pick<OpportunityTracker, "encounter">;
   activity: Pick<ActivityTracker, "watch">;
+  /** The game's own time and timers: they stand still in a pause. */
   now: () => number;
   timers: TimerApi;
   balance: Counterbalance;
-  puzzleMaxMs: number;
-  /** Development only (`?speed=`). */
-  timeScale: number;
+  config: Pick<TaxiConfig, "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "timeScale" | "voucherTokens">;
   sounds: { tick(): void; open(): void; jukebox(file: string | null): void };
+  onVoucher(reply: VoucherReply): void;
+  /** Dispatch calls: back on the road. */
+  onEnd(): void;
 }
+
+const FIRST_SCREEN: Record<BreakItem, Screen> = {
+  seat: "seat",
+  voucher: "voucher",
+  meal: "meal",
+  dish: "dish",
+  jukebox: "jukebox",
+  newspaper: "paper",
+  puzzle: "boxes",
+  closing: "closing",
+};
 
 export function createBreak(d: BreakDeps) {
   const { n, balance: b } = d;
+  const k = String(n) as "2" | "3" | "4";
+  const hasDish = d.items.includes("dish");
+  const hasBox = d.items.includes("puzzle");
   const data = {
     jukebox: DINER_DATA.jukebox.find((j) => j.break === n)! as { conventional: Song; complex: Song },
     paper: NEWSPAPER.breaks.find((p) => p.break === n)!,
-    newDish: n === 1 ? null : DINER_DATA.otherDishByBreak[String(n) as "2" | "3" | "4"],
-    boxes: n === 1 ? null : DINER_DATA.puzzleByBreak[String(n) as "2" | "3" | "4"]!,
+    newDish: hasDish ? DINER_DATA.otherDishByBreak[k] : null,
+    boxes: hasBox ? DINER_DATA.puzzleByBreak[k]! : null,
   };
   const knownDish = DINER_DATA.firstDish;
+  const seats = twoSides<Seat>("counter", "booth", b.sides.seat[n - 1]!);
+  const vouchers = twoSides<VoucherReply>("give", "keep", b.sides.voucher);
   const dishes = data.newDish ? twoSides(data.newDish, knownDish, b.sides.dish[n - 2]!) : null;
   const songs = twoSides<SongKind>("complex", "conventional", b.sides.jukebox[n - 1]!);
   const pages = twoSides<PageKind>("ideas", "light", b.sides.paper[n - 1]!);
   const boxes = data.boxes ? twoSides<BoxKind>("intricate", "simple", b.sides.puzzle[n - 2]!) : null;
+  const pastimes = twoSides<Pastime>("logbook", "pinball", b.sides.logbook[n - 1]!);
   const preset = b.jukeboxPreset[n - 1]!;
   const firstPage = b.paperFirst[n - 1]!;
-  const dishHighlight: KnownNew | null = n === 1 ? null : b.dishHighlight[n - 2]!;
+  const dishHighlight: KnownNew | null = hasDish ? b.dishHighlight[n - 2]! : null;
 
   const store = createStore<BreakState>()(() => ({
-    screen: n === 1 ? "meal" : "dish",
-    dish: n === 1 ? knownDish : null,
+    screen: "seat",
+    seat: null,
+    dish: null,
     page: firstPage,
+    read: null,
     picked: null,
     box: null,
     cells: [],
+    voucher: null,
+    pastime: null,
+    fields: 0,
+    writing: false,
   }));
   const set = store.setState;
   const get = store.getState;
-  let shownAt = d.now();
+  const real = (ms: number) => ms / d.config.timeScale;
+  let index = -1;
+  let openedAt = 0;
+  let shownAt = 0;
   let pageAt = 0;
+  let puzzleMs = 0; // what the box in hand may take at most
+  let compressed = 0; // by how much that is less than usual
   let timer: unknown = null;
+  let pen: unknown = null;
+  const clocks: unknown[] = []; // the window and the end
   let endHold: (() => void) | null = null;
+  let since = 0; // since when the pastime is in hand
+  const spent: Record<Pastime, number> = { logbook: 0, pinball: 0 };
+  let first: Pastime | null = null;
   const latency = () => Math.round(d.now() - shownAt);
   const after = (ms: number, fn: () => void) => {
     timer = d.timers.setTimeout(() => {
       timer = null;
       fn();
-    }, ms / d.timeScale);
+    }, real(ms));
+  };
+  const cancel = () => {
+    if (timer !== null) d.timers.clearTimeout(timer);
+    timer = null;
+    endHold?.();
+    endHold = null;
   };
   const tracks = { conventional: data.jukebox.conventional.id, complex: data.jukebox.complex.id };
+
+  function next() {
+    index++;
+    const item = d.items[index];
+    // early: a coffee until the window opens
+    if (!item || item === "closing") return show("coffee");
+    show(FIRST_SCREEN[item]);
+  }
 
   function show(screen: Screen) {
     shownAt = d.now();
     set({ screen, picked: null });
     switch (screen) {
+      case "seat":
+        d.opportunities.encounter({ opportunityId: `seat:${n}`, kind: "seat", context: { break: n } });
+        break;
+      case "voucher":
+        d.logger.log("voucher_offer", { break: n, tokens: d.config.voucherTokens, givePosition: b.sides.voucher });
+        d.opportunities.encounter({
+          opportunityId: `voucher:${n}`,
+          kind: "voucher",
+          context: { break: n, tokens: d.config.voucherTokens },
+        });
+        break;
       case "dish":
         d.logger.log("dish_offer", {
           break: n,
@@ -127,6 +224,9 @@ export function createBreak(d: BreakDeps) {
       case "boxes":
         d.opportunities.encounter({ opportunityId: `puzzle:${n}`, kind: "puzzle", context: { break: n } });
         break;
+      case "closing":
+        d.opportunities.encounter({ opportunityId: `logbook:${n}`, kind: "logbook", context: { break: n } });
+        break;
       default:
         break;
     }
@@ -138,43 +238,110 @@ export function createBreak(d: BreakDeps) {
     after(FEEDBACK.eatMs, () => {
       endHold?.();
       endHold = null;
-      show("jukebox");
+      next();
     });
   }
   function leavePage() {
     d.logger.log("paper_view", { break: n, page: get().page, ms: Math.round(d.now() - pageAt) });
     pageAt = d.now();
   }
-  function endPuzzle(end: "solved" | "opened_itself" | "put_down") {
+  function endPuzzle(end: "solved" | "opened_itself" | "put_down", then = true) {
     if (get().screen !== "puzzle") return;
-    if (timer !== null) d.timers.clearTimeout(timer);
-    timer = null;
+    cancel();
     d.logger.log("puzzle_end", { break: n, solved: end === "solved", ms: latency(), end });
-    if (end === "put_down") return show("done");
+    if (!then) return;
+    if (end === "put_down") return next();
     d.sounds.open();
     show("opened");
-    after(FEEDBACK.openedMs, () => show("done"));
+    after(FEEDBACK.openedMs, next);
+  }
+
+  // ---- the last window: logbook or pinball
+  function putAside() {
+    const { pastime } = get();
+    if (pastime) spent[pastime] += d.now() - since;
+    if (pen !== null) d.timers.clearTimeout(pen);
+    pen = null;
+    since = d.now();
+  }
+  function openWindow() {
+    const { screen } = get();
+    if (screen === "paper" && !get().picked) leavePage();
+    endPuzzle("opened_itself", false);
+    cancel();
+    show("closing");
+  }
+  function finish() {
+    const { fields, screen } = get();
+    if (screen === "left") return;
+    putAside();
+    const window = Math.round(d.now() - shownAt);
+    d.logger.log("logbook_window", {
+      break: n,
+      logbookDone: fields === LOGBOOK_FIELDS,
+      fieldsConfirmed: fields,
+      logbookMs: Math.round(spent.logbook),
+      pinballMs: Math.round(spent.pinball),
+      first,
+      logbookPosition: b.sides.logbook[n - 1]!,
+      windowMs: window,
+      compressedMs: Math.round(compressed),
+    });
+    const reached = d.items[Math.min(index, d.items.length - 1)]!;
+    d.logger.log("break_end", { break: n, durationMs: Math.round(d.now() - openedAt), reached });
+    set({ screen: "left", pastime: null, writing: false });
+    d.onEnd();
   }
 
   return {
     n,
     store,
     data,
+    seats,
+    vouchers,
     dishes,
     songs,
     pages,
     boxes,
+    pastimes,
     preset,
     dishHighlight,
-    /** The player sits down. */
+    /** Which part of the break has passed, 0 to 1 (the clock on the wall). */
+    passed: () => Math.min(1, (d.now() - openedAt) / real(d.config.breakMs)),
+    /** The player comes in. */
     open() {
-      if (n > 1) show("dish");
-      else shownAt = d.now();
+      openedAt = d.now();
+      const { breakMs, logbookWindowMs } = d.config;
+      clocks.push(d.timers.setTimeout(openWindow, real(breakMs - logbookWindowMs)), d.timers.setTimeout(finish, real(breakMs)));
+      next();
+    },
+    chooseSeat(seat: Seat) {
+      if (get().screen !== "seat") return;
+      d.logger.log("seat_choice", { break: n, choice: seat, position: sideOf(seats, seat), latencyMs: latency() });
+      d.sounds.tick();
+      set({ seat });
+      next();
+    },
+    answerVoucher(choice: VoucherReply) {
+      if (get().screen !== "voucher") return;
+      d.logger.log("voucher_choice", {
+        break: n,
+        choice,
+        tokensForgone: choice === "give" ? d.config.voucherTokens : 0,
+        position: sideOf(vouchers, choice),
+        latencyMs: latency(),
+      });
+      d.sounds.tick();
+      d.onVoucher(choice);
+      set({ voucher: choice });
+      show("reply");
+      after(FEEDBACK.replyMs, next);
     },
     /** Break 1: the meal on the house, no choice. */
     eatMeal() {
       if (get().screen !== "meal") return;
       d.sounds.tick();
+      set({ dish: knownDish });
       eat();
     },
     chooseDish(dish: string) {
@@ -206,7 +373,7 @@ export function createBreak(d: BreakDeps) {
       d.sounds.tick();
       d.sounds.jukebox(data.jukebox[choice].file);
       set({ picked: choice });
-      after(FEEDBACK.settleMs, () => show("paper"));
+      after(FEEDBACK.settleMs, next);
     },
     turnPage(page: PageKind) {
       if (get().screen !== "paper" || get().picked || get().page === page) return;
@@ -225,23 +392,30 @@ export function createBreak(d: BreakDeps) {
         latencyMs: latency(),
       });
       d.sounds.tick();
-      set({ picked: choice });
-      after(FEEDBACK.settleMs, () => show(n === 1 ? "done" : "boxes"));
+      set({ picked: choice, read: choice });
+      after(FEEDBACK.settleMs, next);
     },
     chooseBox(choice: BoxKind) {
       if (get().screen !== "boxes" || !boxes) return;
+      const { type } = data.boxes!;
       d.logger.log("puzzle_choice", {
         break: n,
-        puzzle: data.boxes!.type,
+        puzzle: type,
         choice,
         position: sideOf(boxes, choice),
         latencyMs: latency(),
       });
       d.sounds.tick();
       const rnd = mulberry32(hashString(`taxi-puzzle:${n}:${choice}:${d.seed}`));
-      set({ box: choice, cells: startCells(data.boxes!.type, data.boxes![choice], rnd) });
+      set({ box: choice, cells: startCells(type, data.boxes![choice], rnd) });
       show("puzzle");
-      after(d.puzzleMaxMs, () => endPuzzle("opened_itself"));
+      // the window keeps its full time: a late start shortens the puzzle, and that is logged
+      const left = d.config.breakMs - d.config.logbookWindowMs - (d.now() - openedAt) * d.config.timeScale - FEEDBACK.openedMs;
+      puzzleMs = Math.max(0, Math.min(d.config.puzzleMaxMs, left));
+      compressed = d.config.puzzleMaxMs - puzzleMs;
+      after(puzzleMs, () => {
+        endPuzzle("opened_itself");
+      });
     },
     press(i: number) {
       const { screen, box } = get();
@@ -253,12 +427,32 @@ export function createBreak(d: BreakDeps) {
       if (isOpen(type, data.boxes![box], cells)) endPuzzle("solved");
     },
     putDown: () => endPuzzle("put_down"),
-    /** Back to the cab: the jukebox stays behind. */
+    /** In the window: take the logbook or go to the pinball machine, as often as the player likes. */
+    take(pastime: Pastime) {
+      if (get().screen !== "closing" || get().pastime === pastime) return;
+      putAside();
+      first ??= pastime;
+      d.sounds.tick();
+      set({ pastime, writing: false });
+    },
+    /** The pinball hit something. */
+    bump: () => d.sounds.tick(),
+    /** Confirms the open field of the logbook: it takes a while to write. */
+    write() {
+      const s = get();
+      if (s.screen !== "closing" || s.pastime !== "logbook" || s.writing || s.fields >= LOGBOOK_FIELDS) return;
+      d.sounds.tick();
+      set({ writing: true });
+      pen = d.timers.setTimeout(() => {
+        pen = null;
+        set({ writing: false, fields: get().fields + 1 });
+      }, real(FEEDBACK.writeMs));
+    },
+    /** Off the counter: the jukebox stays behind. Also when the player stops in the middle of a break. */
     close() {
-      if (timer !== null) d.timers.clearTimeout(timer);
-      timer = null;
-      endHold?.();
-      endHold = null;
+      cancel();
+      if (pen !== null) d.timers.clearTimeout(pen);
+      for (const c of clocks.splice(0)) d.timers.clearTimeout(c);
       d.sounds.jukebox(null);
     },
   };

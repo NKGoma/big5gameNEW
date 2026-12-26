@@ -44,7 +44,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
   // Pop to start with: only the bot that turns the radio hears jazz
   const [plain, open] = await sideBySide(
     () => run({ open: false, boxes: "put_down" }, "pop"),
-    () => run({ open: true, radio: [[1, "3"]] }, "pop"),
+    () => run({ open: true, traits: { conscientious: true, social: true, kind: true }, radio: [[1, "3"]] }, "pop"),
   );
   expect(plain.over).toBe("Shift done. Tokens: 200.\n\nHead home");
   expect(open.over).toBe(plain.over);
@@ -62,17 +62,40 @@ test("the conventional and the open bot get the same tokens, the same end screen
   for (const { events } of [plain, open]) {
     expectCleanLog(events);
     expect(ofType(events, "session_start")[0]!.payload).toMatchObject({ module: "taxi", startStation: "pop" });
-    expect(ofType(events, "opportunity_encountered")).toHaveLength(25);
+    const met = (kinds: string[]) =>
+      ofType(events, "opportunity_encountered").filter((e) => kinds.includes(e.payload.kind)).length;
+    expect(met(["cab", "dash", "route", "dish", "jukebox", "newspaper", "puzzle"])).toBe(25);
+    expect(met(["logbook", "litter", "forgotten_item", "fuel"])).toBe(4 + 5 + 3 + 2);
+    const breaks = ofType(events, "break_end").map((e) => (e.payload.durationMs * SESSION_SPEED) / 1000);
+    expect(breaks).toHaveLength(4);
+    for (const s of breaks) expect(Math.abs(s - 120)).toBeLessThan(4); // a late timer counts double here
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     expect(ofType(events, "phase_start").map((e) => `${e.payload.phase} ${"index" in e.payload ? e.payload.index : ""}`)).toEqual(
-      "car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,end 1".split(
+      "car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,harbor 1,end 1".split(
         ",",
       ),
     );
     expect(ofType(events, "session_end")[0]!.payload.reason).toBe("finish");
     expect(ofType(events, "perf_sample").length).toBeGreaterThan(0);
   }
+  const done = (events: AnyGameEvent[]) => [
+    ofType(events, "logbook_window").filter((e) => e.payload.logbookDone).length,
+    ofType(events, "litter_cleaned").length,
+    ofType(events, "item_returned").length,
+    ofType(events, "fuel_refuel").filter((e) => e.payload.beforeWarning).length,
+  ];
+  const social = (events: AnyGameEvent[]) => [
+    ofType(events, "shared_choice").filter((e) => e.payload.choice === "group").length,
+    ofType(events, "seat_choice").filter((e) => e.payload.choice === "counter").length,
+    ofType(events, "smalltalk_choice").filter((e) => e.payload.choice === "askBack").length,
+    ofType(events, "cb_reply").filter((e) => e.payload.reply !== null).length,
+    ofType(events, "harbor_choice").filter((e) => e.payload.choice === "join").length,
+  ];
+  expect(social(plain.events)).toEqual([0, 0, 0, 0, 0]);
+  expect(social(open.events)).toEqual([3, 4, 4, 3, 1]);
+  expect(done(plain.events)).toEqual([0, 0, 0, 0]);
+  expect(done(open.events)).toEqual([4, 5, 3, 2]);
   expect(ofType(plain.events, "radio_change")).toHaveLength(0);
   expect(ofType(open.events, "radio_change").map((e) => e.payload)).toEqual([{ from: "pop", to: "jazz", source: "key" }]);
 });
@@ -81,7 +104,7 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
   const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk" });
   const checked = new Set<string>();
   const onScreen = async (screen: string) => {
-    if (checked.has(screen) || screen === "eating" || screen === "opened") return;
+    if (checked.has(screen) || ["eating", "coffee", "reply"].includes(screen) || screen === "opened") return;
     checked.add(screen);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).exclude(".debug").exclude(".codes").analyze();
     expect(violations, screen).toEqual([]);
@@ -90,7 +113,22 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
   await playShift(page, { open: (n) => n % 2 === 0, keyboard: true, onScreen });
   await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   expect([...checked]).toEqual(
-    expect.arrayContaining(["cab", "dash", "meal", "dish", "jukebox", "paper", "boxes", "puzzle", "over"]),
+    expect.arrayContaining([
+      "cab",
+      "dash",
+      "seat",
+      "voucher",
+      "meal",
+      "dish",
+      "jukebox",
+      "paper",
+      "boxes",
+      "puzzle",
+      "closing",
+      "ride",
+      "harbor",
+      "over",
+    ]),
   );
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);

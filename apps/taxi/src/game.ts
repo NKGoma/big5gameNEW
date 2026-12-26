@@ -1,7 +1,9 @@
 import type { TaxiConfig } from "@little-worlds/schema";
 import { START, placeAt } from "./city/plan.ts";
 import { counterbalance, type Counterbalance } from "./measurement/assign.ts";
+import { createPauseClock, type PauseClock } from "./lib/pauseClock.ts";
 import type { TaxiSession } from "./measurement/session.ts";
+import { createMoments, type Moments } from "./moments/moments.ts";
 import { emptyView, type SceneView } from "./render/view.ts";
 import { createShift, type Shift } from "./shift/shift.ts";
 import { NO_INPUT } from "./sim/car.ts";
@@ -13,18 +15,25 @@ export interface Game {
   view: SceneView;
   shift: Shift;
   balance: Counterbalance;
+  /** What the script puts along the way. */
+  moments: Moments;
+  /** The game's own time: it stands still in a pause. */
+  clock: PauseClock;
   /** One animation frame of `seconds`. */
   tick(seconds: number): void;
   /** Called before every step: a robot driver (tests and dry runs) holds the keys here. */
   driver: (() => void) | null;
   /** True while the arrow keys drive the cab. */
   driving(): boolean;
+  /** From the first pickup to the last stop, but not in the diner: the cab's radio and channel can be heard. */
+  inCab(): boolean;
 }
 
 export interface GameHooks {
   door(): void;
   chime(): void;
   bump(speed: number): void;
+  tick(): void;
   voice(id: string): void;
   onBreak(n: number): void;
   onDone(): void;
@@ -35,12 +44,13 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
   world.hold = true; // parked at the depot until the shift starts
   const view = emptyView("plain");
   const balance = counterbalance(session.seed);
+  const clock = createPauseClock(session.clockTimers, () => session.now());
   world.onBounce = hooks.bump;
   world.onBump = hooks.bump;
   const shift = createShift({
     logger: session.logger,
     opportunities: session.opportunities,
-    now: () => session.now(),
+    now: clock.now,
     enterPhase: (p) => session.enterPhase(p),
     config,
     balance,
@@ -49,6 +59,17 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     sounds: { door: hooks.door, chime: hooks.chime, voice: hooks.voice },
     onBreak: hooks.onBreak,
     onDone: hooks.onDone,
+  });
+  const moments = createMoments({
+    logger: session.logger,
+    opportunities: session.opportunities,
+    now: clock.now,
+    config,
+    balance,
+    world,
+    view,
+    shift,
+    sounds: { tick: hooks.tick, door: hooks.door },
   });
   const step = createStepper(world, config.timeScale, () => game.driver?.());
   const driving = () => ["to_pickup", "boarding", "driving", "dropping", "to_diner"].includes(shift.store.getState().stage);
@@ -59,8 +80,11 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     view,
     shift,
     balance,
+    moments,
+    clock,
     driver: null,
     driving,
+    inCab: () => !["ready", "at_diner", "done"].includes(shift.store.getState().stage),
     tick(seconds) {
       if (!driving()) Object.assign(world.input, NO_INPUT);
       step(seconds);

@@ -27,7 +27,23 @@ function half<T>(salt: string, seed: number, n: number, a: T, b: T): T[] {
 
 export interface Counterbalance {
   /** Side of the option coded 1 in each choice. */
-  sides: { cab: Side; dash: Side; dish: Side[]; jukebox: Side[]; paper: Side[]; puzzle: Side[] };
+  sides: {
+    cab: Side;
+    dash: Side;
+    dish: Side[];
+    jukebox: Side[];
+    paper: Side[];
+    puzzle: Side[];
+    // v2: the option coded 1 for its trait
+    seat: Side[];
+    voucher: Side;
+    logbook: Side[];
+    shared: Side[];
+    talk: Side[];
+    short: Side[];
+    wave: Side[];
+    harbor: Side;
+  };
   /** Fares 2–10 (index 0 is fare 2): which route the GPS draws as the main line. */
   routeHighlight: KnownNew[];
   /** Breaks 2–4 (index 0 is break 2): which dish is "Today's pick". */
@@ -49,6 +65,14 @@ export function counterbalance(seed: number): Counterbalance {
       jukebox: half<Side>("side-jukebox", seed, 4, "left", "right"),
       paper: half<Side>("side-paper", seed, 4, "left", "right"),
       puzzle: half<Side>("side-puzzle", seed, 3, "left", "right"),
+      seat: half<Side>("side-seat", seed, 4, "left", "right"),
+      voucher: side("voucher"),
+      logbook: half<Side>("side-logbook", seed, 4, "left", "right"),
+      shared: half<Side>("side-shared", seed, 3, "left", "right"),
+      talk: half<Side>("side-talk", seed, 4, "left", "right"),
+      short: half<Side>("side-short", seed, 3, "left", "right"),
+      wave: half<Side>("side-wave", seed, 2, "left", "right"),
+      harbor: side("harbor"),
     },
     routeHighlight: half<KnownNew>("route-highlight", seed, 9, "known", "new"),
     dishHighlight: half<KnownNew>("dish-highlight", seed, 3, "known", "new"),

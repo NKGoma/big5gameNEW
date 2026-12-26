@@ -1,5 +1,22 @@
 # Changelog
 
+## First Shift S4 — Extraversion: shared rides, seats, the drivers' channel, small talk, the harbor
+
+- Dispatch offers two fare cards before fares 3, 6 and 9: one passenger or three, the same trip and the same pay.
+- The busy counter or the quiet booth at every break; both reach everything on the counter. A murmur of voices is louder at the counter and during shared rides.
+- The drivers' channel (key C) plays on top of the radio, which steps back a little; four drivers with their own synthesized voices and captions. Three times one of them asks something: while the channel is on, three replies show for 10 s (J, K, L or a click).
+- Small talk on fares 1, 5, 8 and 10 with two equally long, equally friendly answers. No answer within 10 s is logged as `none`.
+- The last question of the shift: join the drivers at the harbor (one quiet minute, can be left at any time) or head home. Same end screen.
+- `scripts/music/voices.py` renders all spoken lines; `config.promptMs` and `config.cutoffMs`.
+
+## First Shift S3 — Conscientiousness: logbook, litter, forgotten items, fuel, lights and school zones; two-minute breaks
+
+- Breaks last exactly two minutes, and the last 30 s always belong to the shift logbook (three fields to confirm) and the pinball machine, side by side. A late start shortens the puzzle box first; what is not reached is left out; who is early has a coffee. The seat and the voucher question are in place too.
+- Litter after fares 2, 4, 5, 7 and 8 and a forgotten umbrella, phone and scarf after fares 3, 6 and 9 lie on the back seat until the next pickup, then are gone without a word. Stop and press E to tidy up, or bring the thing to the lost-and-found box at the dispatch office (12–18 s away).
+- A speedometer and a fuel gauge in the dashboard. The gauge follows the script, not the driving; a station lies on the way to the pickups of fares 2 and 4, the lamp comes on in fare 5 if nobody filled up, and the tank never runs empty.
+- Traffic lights at 15 crossings, scripted per leg so that everybody meets the same reds, and three school zones with a 30 sign. Passing them has no consequence.
+- Whole shifts now run without a screen in the unit tests (`src/shift/testing.ts`): the real game, session and diner with a robot driver.
+
 ## First Shift S2 — Openness: street signs, worn streets, three kinds of puzzle box
 
 - A plate with the street's name stands where each street leaves a crossing, all over the city and in the same style; `route_choice.signsShown` says whether the fork's plates were on the screen.

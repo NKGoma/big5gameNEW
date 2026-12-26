@@ -16,10 +16,18 @@ const KEYS: Record<string, keyof Input> = {
  * Arrows or WASD drive, space is the handbrake (PRD §2). While the cab is driven these keys never
  * scroll the page or press a focused button; in every menu they keep their normal meaning.
  */
-export function attachDrivingKeys(input: Input, driving: () => boolean, onNumber: (n: number) => void): () => void {
+export function attachDrivingKeys(
+  input: Input,
+  driving: () => boolean,
+  onNumber: (n: number) => void,
+  /** Any other key, also in a stop; true: it meant something here. */
+  onKey: (code: string) => boolean = () => false,
+): () => void {
   const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   const down = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !driving()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!KEYS[e.code] && !typing(e) && !e.repeat && onKey(e.code)) return e.preventDefault();
+    if (!driving()) return;
     const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (digit && !e.repeat) onNumber(Number(digit[1]));
     const k = KEYS[e.code];

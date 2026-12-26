@@ -11,7 +11,7 @@ import { programAt, type Radio } from "./radio.ts";
  * chain, same loudness); the cab, the coins and the seaside are synthesized here. Every feedback
  * sound is the same whatever was chosen. Nothing is logged here.
  */
-const LEVEL = { music: 0.62, engine: 0.055, tires: 0.1, wind: 0.05, sea: 0.09, sfx: 0.3 } as const;
+const LEVEL = { music: 0.62, engine: 0.055, tires: 0.1, wind: 0.05, sea: 0.09, sfx: 0.3, voice: 0.95, crowd: 0.32 } as const;
 
 export interface GameAudio {
   /** From a click: browsers start sound only after one. */
@@ -23,6 +23,12 @@ export interface GameAudio {
   jukebox(file: string | null): void;
   /** Every animation frame: the cab and the seaside follow the world. */
   drive(world: World, driving: boolean, dt: number): void;
+  /** A spoken line, `at` seconds after its start: dispatch, or a driver on the channel. null: quiet. */
+  voice(id: string | null, at?: number): void;
+  /** Many people talking nearby: the diner's counter, three passengers (0: nobody). */
+  crowd(level: number): void;
+  /** The drivers' channel is on: the music steps back a little. */
+  channel(on: boolean): void;
   door(): void;
   chime(): void;
   bump(speed: number): void;
@@ -52,7 +58,7 @@ export function createAudio(base: string): GameAudio {
       this.gain.gain.value = 0;
       c.createMediaElementSource(this.el).connect(this.gain).connect(to);
     }
-    play(file: string, at: number, fade: number) {
+    play(file: string, at: number, fade: number, level: number = LEVEL.music) {
       const src = url(file);
       if (!this.el.src.endsWith(src)) this.el.src = src;
       try {
@@ -61,7 +67,7 @@ export function createAudio(base: string): GameAudio {
         // not loaded yet: starts at the beginning
       }
       void this.el.play().catch(() => {});
-      if (ctx && this.gain) this.gain.gain.setTargetAtTime(LEVEL.music, ctx.currentTime, fade);
+      if (ctx && this.gain) this.gain.gain.setTargetAtTime(level, ctx.currentTime, fade);
     }
     fadeOut(fade: number) {
       if (ctx && this.gain) this.gain.gain.setTargetAtTime(0, ctx.currentTime, fade);
@@ -72,6 +78,15 @@ export function createAudio(base: string): GameAudio {
   }
   let radioDeck: Deck | null = null;
   let jukeDeck: Deck | null = null;
+  let voiceDeck: Deck | null = null;
+  let crowdDeck: Deck | null = null;
+  let music: GainNode | null = null; // the radio's own level: it steps back for voices
+  let listening = false;
+  let speaking = false;
+  let crowded = 0;
+  const duck = () => {
+    if (ctx && music) music.gain.setTargetAtTime(speaking ? 0.42 : listening ? 0.72 : 1, ctx.currentTime, 0.18);
+  };
   let startedAt = 0; // context time when the stations went on the air
   const shifts = new Map<string, number>(); // per station: seconds its program runs ahead
   const tracksOf = (id: string) => RADIO.stations.find((s) => s.id === id)?.tracks ?? [];
@@ -173,7 +188,17 @@ export function createAudio(base: string): GameAudio {
     jukeDeck = new Deck(() => {
       void jukeDeck!.el.play().catch(() => {}); // a long choice: the song starts over
     });
-    radioDeck.connect(c, master);
+    voiceDeck = new Deck(() => {
+      speaking = false;
+      duck();
+    });
+    crowdDeck = new Deck(() => {});
+    crowdDeck.el.loop = true;
+    music = c.createGain();
+    music.connect(master);
+    voiceDeck.connect(c, master);
+    crowdDeck.connect(c, master);
+    radioDeck.connect(c, music);
     jukeDeck.connect(c, master);
 
     // engine: two detuned saws and a low hum behind a filter that opens with the throttle
@@ -288,6 +313,23 @@ export function createAudio(base: string): GameAudio {
       if (file) jukeDeck.play(file, 0, 0.25);
       else jukeDeck.fadeOut(0.25);
     },
+    voice(id, at = 0) {
+      if (!voiceDeck) return;
+      speaking = id !== null;
+      if (id) voiceDeck.play(`voice/${id}.mp3`, at, 0.02, LEVEL.voice);
+      else voiceDeck.fadeOut(0.05);
+      duck();
+    },
+    crowd(level) {
+      if (!crowdDeck || level === crowded) return;
+      crowded = level;
+      if (level > 0) crowdDeck.play("voice/crowd.mp3", crowdDeck.el.currentTime, 0.5, LEVEL.crowd * level);
+      else crowdDeck.fadeOut(0.4);
+    },
+    channel(on) {
+      listening = on;
+      duck();
+    },
     drive(w, driving, dt) {
       if (!ctx || !cab) return;
       const t = ctx.currentTime;
@@ -350,6 +392,9 @@ export function createAudio(base: string): GameAudio {
     stop() {
       radioDeck?.fadeOut(0.5);
       jukeDeck?.fadeOut(0.5);
+      voiceDeck?.fadeOut(0.2);
+      crowdDeck?.fadeOut(0.5);
+      crowded = 0;
       if (ctx && cab) for (const g of [cab.engine, cab.tires, cab.wind, cab.sea]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
     },
   };

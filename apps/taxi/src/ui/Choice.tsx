@@ -5,6 +5,8 @@ import { COPY } from "../copy.ts";
 export interface Option<T extends string> {
   id: T;
   label: string;
+  /** A second line under the label. */
+  note?: string;
   picture: ReactNode;
   /** A small ribbon ("Today's pick"). */
   tag?: string;
@@ -55,7 +57,10 @@ export function Choice<T extends string>({
               <input type="radio" name={name} value={o.id} checked={picked === side} onChange={() => setPicked(side)} />
               {o.tag && <span className="option-tag">{o.tag}</span>}
               <span className="option-picture">{o.picture}</span>
-              <span className="option-label">{o.label}</span>
+              <span className="option-label">
+                {o.label}
+                {o.note && <small>{o.note}</small>}
+              </span>
             </label>
           );
         })}

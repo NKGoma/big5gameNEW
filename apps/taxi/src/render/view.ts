@@ -1,5 +1,6 @@
 import type { Cab } from "@little-worlds/schema";
 import type { Path } from "../city/plan.ts";
+import type { Approach } from "../sim/lights.ts";
 
 /**
  * What the shift asks the renderer to show besides the city itself. The renderer only reads this;
@@ -17,6 +18,10 @@ export interface SceneView {
   others: Guest[];
   /** 0 (morning) to 1 (evening): by the number of fares driven, the same for every player. */
   dayTime: number;
+  /** The traffic light ahead of the cab. */
+  light: Approach | null;
+  /** Places with something to do for a while: the lost-and-found box. */
+  markers: { kind: "box"; x: number; y: number }[];
 }
 export interface Guest {
   look: number;
@@ -28,4 +33,13 @@ export interface Guest {
   waving: boolean;
 }
 
-export const emptyView = (cab: Cab): SceneView => ({ cab, lines: [], target: null, guests: [], others: [], dayTime: 0 });
+export const emptyView = (cab: Cab): SceneView => ({
+  cab,
+  lines: [],
+  target: null,
+  guests: [],
+  others: [],
+  dayTime: 0,
+  light: null,
+  markers: [],
+});
