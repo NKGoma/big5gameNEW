@@ -165,6 +165,40 @@ describe("along the way (v2 PRD §6)", () => {
     expect(seen).toEqual([3, 6, 9]);
   });
 
+  it.each(["known", "new"] as const)(
+    "after the leg with an item the same streets are known on either line (%s routes)",
+    LONG,
+    (side) => {
+      // known: driven for more than 60%, as in `route_offer.knownDriven`
+      const knownAfter = (returns: boolean) => {
+        const out: Record<number, string[]> = {};
+        const r = playShift(
+          { pick: () => side, habits: () => ({ returns }) },
+          {
+            onTick(game) {
+              const { stage, fare } = game.shift.store.getState();
+              if (stage !== "boarding" || ![4, 7, 10].includes(fare) || out[fare]) return;
+              out[fare] = [...game.shift.driven]
+                .filter(([id, bins]) => bins.size / Math.ceil(EDGES.get(id)!.length / BIN) > 0.6)
+                .map(([id]) => id)
+                .sort();
+            },
+          },
+        );
+        return { out, lines: r.of("item_line").map((p) => p.line) };
+      };
+      const direct = knownAfter(false);
+      const viaOffice = knownAfter(true);
+      expect(direct.lines).toEqual(["direct", "direct", "direct"]);
+      expect(viaOffice.lines).toEqual(["via_office", "via_office", "via_office"]);
+      expect(Object.keys(direct.out)).toEqual(["4", "7", "10"]);
+      for (const fare of [4, 7, 10]) {
+        expect(direct.out[fare]!.length).toBeGreaterThan(15);
+        expect(viaOffice.out[fare], `pickup of fare ${fare}`).toEqual(direct.out[fare]);
+      }
+    },
+  );
+
   it("the lights turn red as often on the way for everybody, and nothing happens to those who drive on", () => {
     const reds = (r: typeof low) => r.of("traffic_light").filter((p) => p.red).length;
     expect(reds(low)).toBeGreaterThan(10);
