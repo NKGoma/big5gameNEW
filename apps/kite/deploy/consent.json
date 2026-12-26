@@ -1,0 +1,19 @@
+{
+  "version": "TO_VERIFY",
+  "placeholder": true,
+  "title": "Before you begin",
+  "paragraphs": [
+    "This is a short study in which you play a small game in your web browser, for about 20 minutes. The game records how you interact with it (for example which buttons you press and when). No name or contact details are collected.",
+    "With your permission, the game also records how the mouse pointer moves inside the game picture. This is optional: the game is the same without it.",
+    "You can pause the game at any time with the Pause button, and stop there whenever you like. Stopping early does not change your base payment.",
+    "Taking part is voluntary. You can stop at any time by closing this window."
+  ],
+  "optionalConsentLabel": "I agree that the pointer movements inside the game picture are recorded (optional).",
+  "agreeLabel": "I agree, start",
+  "declineLabel": "No, thanks",
+  "debrief": [
+    "Thank you for taking part.",
+    "The weather on the island was written in advance: the clouds, the wind changes and the short pauses happened at the same moments for everyone, whatever you did. Nothing you did made them more or less likely.",
+    "This game does not give individual feedback about you."
+  ]
+}

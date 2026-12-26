@@ -1,0 +1,171 @@
+import type { KnownNew } from "@little-worlds/schema";
+import { FUEL_STATIONS, OFFICES, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
+import { MESSAGES } from "../data.ts";
+import type { Moments } from "../moments/moments.ts";
+import { momentOf } from "../script/script.ts";
+import type { SceneView } from "../render/view.ts";
+import type { Shift } from "../shift/shift.ts";
+import { NO_INPUT, STEP_S, forwardSpeed, type Input } from "../sim/car.ts";
+import type { World } from "../sim/world.ts";
+import { createPilot } from "./pilot.ts";
+
+/** The keys of a robot driver, for the window: the page cannot tell them from a player's (but for `isTrusted`). */
+export function pressKeys(): (want: Input) => void {
+  const CODES = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", handbrake: "Space" } as const;
+  let held: Input = { ...NO_INPUT };
+  return (want) => {
+    for (const k of Object.keys(CODES) as (keyof Input)[]) {
+      if (want[k] === held[k]) continue;
+      const init = { code: CODES[k], key: k === "handbrake" ? " " : CODES[k], bubbles: true, cancelable: true };
+      window.dispatchEvent(new KeyboardEvent(want[k] ? "keydown" : "keyup", init));
+    }
+    held = { ...want };
+  };
+}
+
+/** What a robot driver does along the way, by the fare's number. Nothing here: it drives past everything. */
+export interface Habits {
+  /** Stops at red lights and keeps to the speed in school zones. */
+  rules?: boolean;
+  fuel?: boolean;
+  tidy?: boolean;
+  returns?: boolean;
+  /** Asks something back in small talk (else the other answer). */
+  chats?: boolean;
+  /** Turns the drivers' channel on, and answers the questions there. */
+  channel?: boolean;
+  /** Helps the person with the bags, is content with 17 tokens, waves. */
+  kind?: boolean;
+  /** Looks at the traffic map twice after a message that could turn out badly, and pushes the keys while stuck. */
+  worries?: boolean;
+  /** Leaves every question on the way unanswered. */
+  silent?: boolean;
+}
+export interface Robot {
+  world: World;
+  view: SceneView;
+  shift: Shift;
+  moments?: Moments;
+}
+
+/**
+ * A driver for tests, dry runs and playtest bots (debug-capable builds only): holds the same keys as
+ * a player would, along the GPS line. `pick` decides which of two offered routes it takes.
+ */
+export function createAutopilot(
+  { world, view, shift, moments }: Robot,
+  pick: (fare: number) => KnownNew,
+  hold: (want: Input) => void = (want) => Object.assign(world.input, want),
+  habits: (fare: number) => Habits = () => ({}),
+) {
+  let path: Path | null = null;
+  let pilot: ReturnType<typeof createPilot> | null = null;
+  let blocked = 0; // seconds of pushing without moving
+  let backing = 0;
+  let heardAt = -1; // since when a question is open
+  let message: { fare: number; at: number; looks: number } | null = null;
+  let errand: { fare: number; path: Path | null } | null = null; // the way to the lost-and-found box
+
+  /** Distance to a place ahead on this street, else Infinity. */
+  const ahead = (p: Place) => {
+    if (world.road?.edge.id !== edgeId(p.from, p.to)) return Infinity;
+    const q = placeAt(p);
+    const { x, y, heading } = world.car;
+    const along = (q.x - x) * Math.cos(heading) + (q.y - y) * Math.sin(heading);
+    return along > -60 ? Math.max(0, along) : Infinity;
+  };
+
+  return () => {
+    const s = shift.store.getState();
+    const does = habits(s.fare);
+    const back = moments?.backseat.store.getState();
+    const toPickup = s.stage === "to_pickup" || s.stage === "to_diner";
+    let want = view.lines.find((l) => l.main)?.path ?? null;
+    if (s.routes && s.routes.choice === null) want = pick(s.fare) === "known" ? s.routes.known.path : s.routes.other.path;
+    let stop = Infinity;
+    if (does.returns && back?.item && toPickup) {
+      const office = OFFICES.find((o) => o.id === momentOf(s.delivered, "forgotten_item")!.office)!;
+      if (errand?.fare !== s.delivered) errand = { fare: s.delivered, path: shift.wayTo(office) };
+      want = errand.path ?? want;
+      stop = ahead(office);
+    }
+    if (want !== path) {
+      path = want;
+      pilot = want ? createPilot(want) : null;
+    }
+    const keys = pilot ? pilot(world.car) : { ...NO_INPUT };
+    const v = forwardSpeed(world.car);
+    let cap = Infinity;
+    if (moments) {
+      if (does.rules) {
+        const l = view.light;
+        if (l && l.color !== "green") stop = Math.min(stop, l.distance);
+        if (SCHOOL_ZONES.some((z) => edgeId(...z.at) === world.road?.edge.id)) cap = 195;
+      }
+      if (does.fuel && momentOf(s.fare, "fuel") && s.stage === "to_pickup" && moments.fuel.store.getState().level < 0.6)
+        for (const f of FUEL_STATIONS) stop = Math.min(stop, ahead(f));
+      const { ready } = moments.actions.store.getState();
+      const wanted =
+        ready &&
+        ((ready.id === "tidy" && does.tidy) ||
+          (ready.id === "refuel" && does.fuel && momentOf(s.fare, "fuel")) ||
+          (ready.id === "lift" && does.kind) ||
+          ready.id === "return_item");
+      if (wanted && ["tidy", "lift"].includes(ready.id)) stop = 0;
+      if (wanted && ready.stopped) moments.actions.use();
+    }
+    if (moments) {
+      const { prompt } = moments.prompts.store.getState();
+      if (!prompt) heardAt = -1;
+      else if (heardAt < 0) heardAt = world.t;
+      else if (!does.silent && world.t - heardAt > 1.2) {
+        const has = (id: string) => prompt.options.some((o) => o.id === id);
+        const pick = has("askBack")
+          ? does.chats
+            ? "askBack"
+            : "close"
+          : has("accept")
+            ? does.kind
+              ? "accept"
+              : "insist"
+            : has("wave")
+              ? does.kind
+                ? "wave"
+                : "honk"
+              : prompt.options[0]!.id;
+        moments.prompts.answer(pick);
+        heardAt = -1;
+      }
+      if (does.worries) {
+        const heard = MESSAGES.messages.find((m) => m.valence === "threat" && m.text === s.dispatch);
+        if (heard && message?.fare !== s.fare) message = { fare: s.fare, at: world.t, looks: 0 };
+        // open at 2 and 7 s, closed 2 s later
+        if (message && message.looks < 4 && world.t - message.at > [2, 4, 7, 9][message.looks]!) {
+          message.looks++;
+          moments.messages.toggle("key");
+        }
+      }
+      if (does.channel && s.stage === "driving" && !moments.channel.store.getState().on) moments.channel.toggle("key");
+    }
+    if (v > cap) keys.up = false;
+    if (v > cap + 25) keys.down = true;
+    if (stop < 40 + (v * v) / 1500) {
+      keys.up = false;
+      keys.down = v > 12;
+    }
+    // nose to nose with a car that waits as well: back off a little, then go round it
+    if (keys.up && Math.abs(v) < 14 && !world.hold && !world.stuck) blocked += STEP_S;
+    else if (backing <= 0) blocked = 0;
+    if (blocked > 1.5) {
+      backing = 0.9;
+      blocked = 0;
+    }
+    if (backing > 0) {
+      backing -= STEP_S;
+      Object.assign(keys, NO_INPUT, { down: true, left: true });
+    }
+    // stuck: the calm driver lets go; the other one pushes three times a second
+    if (world.stuck) Object.assign(keys, NO_INPUT, { up: !!does.worries && world.t % 0.32 < 0.16 });
+    hold(keys);
+  };
+}

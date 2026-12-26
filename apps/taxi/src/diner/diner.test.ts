@@ -1,0 +1,331 @@
+import { mulberry32 } from "@little-worlds/measurement";
+import { RADIO_STATIONS } from "@little-worlds/schema";
+import { describe, expect, it } from "vitest";
+import { startedSession, testConfig } from "../../test/fixtures.ts";
+import { DINER_DATA, NEWSPAPER } from "../data.ts";
+import { counterbalance } from "../measurement/assign.ts";
+import { breakScript } from "../script/script.ts";
+import { createBreak, type Screen } from "./break.ts";
+import { FEEDBACK } from "./feedback.ts";
+import { isOpen, press, solution, startCells } from "./puzzles.ts";
+
+/** A break from its first screen; `from`: skips what comes before it. */
+function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
+  const { session, time, events } = startedSession();
+  const sounds: string[] = [];
+  const vouchers: string[] = [];
+  let ended = 0;
+  const b = createBreak({
+    n,
+    seed: session.seed,
+    logger: session.logger,
+    opportunities: session.opportunities,
+    activity: session.activity,
+    items: breakScript(n).items,
+    now: () => session.now(),
+    timers: session.clockTimers,
+    balance: counterbalance(session.seed),
+    config: testConfig(),
+    sounds: {
+      tick: () => sounds.push("tick"),
+      open: () => sounds.push("open"),
+      jukebox: (f) => sounds.push(f ? "song" : "quiet"),
+    },
+    onVoucher: (v) => vouchers.push(v),
+    onEnd: () => ended++,
+  });
+  b.open();
+  const screen = () => b.store.getState().screen;
+  if (from !== "seat") {
+    b.chooseSeat("booth");
+    if (screen() === "voucher" && from !== "voucher") {
+      b.answerVoucher("keep");
+      time.advance(FEEDBACK.replyMs);
+    }
+    sounds.length = 0;
+  }
+  /** Milliseconds until the screen changes by itself. */
+  const wait = () => {
+    const from = screen();
+    let ms = 0;
+    while (screen() === from && ms < 100_000) {
+      time.advance(100);
+      ms += 100;
+    }
+    return ms;
+  };
+  return {
+    b,
+    time,
+    events: (type: string) => events().filter((e) => e.type === type),
+    all: events,
+    sounds,
+    screen,
+    wait,
+    vouchers,
+    ended: () => ended,
+  };
+}
+
+/** A whole break with the option coded 1 everywhere (`open`) or the other. */
+function wholeBreak(n: number, open: boolean) {
+  const t = sitDown(n);
+  const path: [Screen, number][] = [];
+  const step = () => path.push([t.screen(), t.wait()]);
+  if (n === 1) t.b.eatMeal();
+  else t.b.chooseDish(open ? t.b.data.newDish! : DINER_DATA.firstDish);
+  step();
+  t.b.chooseSong(open ? "complex" : "conventional");
+  step();
+  t.b.choosePage(open ? "ideas" : "light");
+  step();
+  if (n > 1) {
+    t.b.chooseBox(open ? "intricate" : "simple");
+    step();
+    step();
+  }
+  return { path, sounds: t.sounds, end: t.screen(), t };
+}
+
+describe("a break at the diner", () => {
+  it.each([1, 2, 3, 4])("break %i: both options get the same screens, sounds and waiting times", (n) => {
+    const a = wholeBreak(n, true);
+    const b = wholeBreak(n, false);
+    expect(a.path).toEqual(b.path);
+    expect(a.sounds).toEqual(b.sounds);
+    expect(a.end).toBe("coffee");
+    expect(a.path[0]).toEqual(["eating", FEEDBACK.eatMs]);
+  });
+
+  it("gives everyone the same first meal, without a choice", () => {
+    const { t } = wholeBreak(1, true);
+    expect(t.events("dish_offer")).toHaveLength(0);
+    expect(t.events("dish_choice")).toHaveLength(0);
+    expect(t.events("puzzle_choice")).toHaveLength(0);
+  });
+
+  it("logs every offer and choice with its position, preset or highlight and latency", () => {
+    const t = sitDown(2);
+    const bal = counterbalance(startedSession().session.seed);
+    t.time.advance(1500);
+    t.b.chooseDish("berry_pancakes");
+    expect(t.events("dish_choice")[0]!.payload).toEqual({
+      break: 2,
+      knownDish: "eggs_on_toast",
+      newDish: "berry_pancakes",
+      highlighted: bal.dishHighlight[0],
+      choice: "new",
+      position: bal.sides.dish[0],
+      latencyMs: 1500,
+    });
+    t.wait();
+    t.time.advance(700);
+    t.b.chooseSong("complex");
+    t.b.chooseSong("conventional"); // too late
+    expect(t.events("jukebox_choice")).toHaveLength(1);
+    expect(t.events("jukebox_choice")[0]!.payload).toMatchObject({
+      tracks: { conventional: "jb_pop_2", complex: "jb_classical_1" },
+      preset: bal.jukeboxPreset[1],
+      changed: bal.jukeboxPreset[1] !== "complex",
+      position: bal.sides.jukebox[1],
+      latencyMs: 700,
+    });
+    t.wait();
+    expect(
+      t
+        .all()
+        .filter((e) => e.type === "opportunity_encountered")
+        .map((e) => e.payload)
+        .filter((p) => !["seat", "voucher"].includes(p.kind)),
+    ).toMatchObject([{ kind: "dish" }, { kind: "jukebox" }, { kind: "newspaper" }]);
+  });
+
+  it("times each newspaper page and keeps the last one read apart from the one chosen", () => {
+    const t = sitDown(1);
+    t.b.eatMeal();
+    t.wait();
+    t.b.chooseSong("conventional");
+    t.wait();
+    const first = t.b.store.getState().page;
+    const second = first === "light" ? "ideas" : "light";
+    t.time.advance(3000);
+    t.b.turnPage(first); // already open
+    t.b.turnPage(second);
+    t.time.advance(5000);
+    t.b.choosePage(first);
+    expect(t.events("paper_view").map((e) => e.payload)).toEqual([
+      { break: 1, page: first, ms: 3000 },
+      { break: 1, page: second, ms: 5000 },
+    ]);
+    expect(t.events("paper_choice")[0]!.payload).toMatchObject({
+      firstOpened: first,
+      lastViewed: second,
+      choice: first,
+      latencyMs: 8000,
+    });
+  });
+
+  it.each(["simple", "intricate"] as const)("the %s box opens by itself after 45 s", (box) => {
+    const t = sitDown(3);
+    t.b.chooseDish("eggs_on_toast");
+    t.wait();
+    t.b.chooseSong("complex");
+    t.wait();
+    t.b.choosePage("light");
+    t.wait();
+    t.b.chooseBox(box);
+    expect(t.wait()).toBe(45_000);
+    expect(t.screen()).toBe("opened");
+    expect(t.events("puzzle_end")[0]!.payload).toEqual({ break: 3, solved: false, ms: 45_000, end: "opened_itself" });
+  });
+
+  it("can be solved or put down at any time", () => {
+    for (const how of ["solve", "putDown"] as const) {
+      const t = sitDown(4);
+      t.b.chooseDish("cheese_omelet");
+      t.wait();
+      t.b.chooseSong("complex");
+      t.wait();
+      t.b.choosePage("ideas");
+      t.wait();
+      t.b.chooseBox("intricate");
+      if (how === "solve") {
+        const { type, intricate } = t.b.data.boxes!;
+        for (const i of solution(type, intricate, t.b.store.getState().cells)) t.b.press(i);
+      } else t.b.putDown();
+      expect(t.events("puzzle_end")[0]!.payload).toMatchObject({
+        solved: how === "solve",
+        end: how === "solve" ? "solved" : "put_down",
+      });
+      expect(t.screen()).toBe(how === "solve" ? "opened" : "coffee");
+      t.time.advance(70_000);
+      expect(t.events("puzzle_end")).toHaveLength(1);
+    }
+  });
+});
+
+describe("the frame of a break (v2 PRD §10)", () => {
+  const choose = (t: ReturnType<typeof sitDown>, thinkMs: number) => {
+    for (let i = 0; i < 12 && !["closing", "left"].includes(t.screen()); i++) {
+      t.time.advance(thinkMs);
+      const s = t.screen();
+      if (s === "seat") t.b.chooseSeat("counter");
+      else if (s === "voucher") t.b.answerVoucher("give");
+      else if (s === "meal") t.b.eatMeal();
+      else if (s === "dish") t.b.chooseDish("eggs_on_toast");
+      else if (s === "jukebox") t.b.chooseSong("complex");
+      else if (s === "paper") t.b.choosePage("ideas");
+      else if (s === "boxes") t.b.chooseBox("intricate");
+      if (["reply", "eating", "puzzle"].includes(t.screen()) || t.b.store.getState().picked) t.wait();
+      if (t.screen() === "opened") t.wait();
+    }
+  };
+  it.each([
+    [1, 500],
+    [2, 500],
+    [2, 9000],
+    [4, 14_000],
+    [3, 60_000],
+  ])("break %i ends after exactly two minutes and keeps the last 30 s, thinking %i ms each time", (n, ms) => {
+    const t = sitDown(n, "seat");
+    const t0 = 0;
+    choose(t, ms);
+    while (t.ended() === 0) t.time.advance(100);
+    expect(t.ended()).toBe(1);
+    const end = t.events("break_end")[0]!.payload as { durationMs: number };
+    expect(end.durationMs - t0).toBe(120_000);
+    const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
+    expect(w.windowMs).toBe(30_000);
+    if (ms === 500) expect(w.compressedMs).toBe(0);
+    if (n === 4) expect(w.compressedMs).toBeGreaterThan(0);
+    t.time.advance(60_000);
+    expect(t.ended()).toBe(1);
+  });
+
+  it("times the logbook and the pinball machine; three fields fill the page", () => {
+    const t = sitDown(1, "seat");
+    t.time.advance(90_000);
+    expect(t.screen()).toBe("closing");
+    t.time.advance(1000);
+    t.b.take("pinball");
+    t.time.advance(4000);
+    t.b.take("logbook");
+    for (let i = 0; i < 5; i++) {
+      t.b.write();
+      t.b.write(); // already writing
+      t.time.advance(FEEDBACK.writeMs);
+    }
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({
+      break: 1,
+      logbookDone: true,
+      fieldsConfirmed: 3,
+      logbookMs: 25_000,
+      pinballMs: 4000,
+      first: "pinball",
+    });
+  });
+
+  it("the voucher's two answers take the same time and lead to the same dish", () => {
+    const after = (v: "give" | "keep") => {
+      const t = sitDown(2, "voucher");
+      t.time.advance(1200);
+      t.b.answerVoucher(v);
+      return [t.wait(), t.screen(), t.vouchers.length, t.events("voucher_choice")[0]!.payload] as const;
+    };
+    const [a, b] = [after("give"), after("keep")];
+    expect(a.slice(0, 3)).toEqual(b.slice(0, 3));
+    expect(a[3]).toMatchObject({ choice: "give", tokensForgone: 10, latencyMs: 1200 });
+    expect(b[3]).toMatchObject({ choice: "keep", tokensForgone: 0 });
+  });
+});
+
+describe("the diner's data", () => {
+  it("offers each other dish once and never the first one", () => {
+    const others = Object.values(DINER_DATA.otherDishByBreak);
+    expect(new Set(others).size).toBe(3);
+    expect(others).not.toContain(DINER_DATA.firstDish);
+  });
+  it("pairs a pop song with a jazz, classical or folk one in every break", () => {
+    for (const j of DINER_DATA.jukebox) {
+      expect(j.conventional.genre).toBe("pop");
+      expect(["jazz", "classical", "folk"]).toContain(j.complex.genre);
+      expect(RADIO_STATIONS).toContain(j.complex.genre);
+    }
+  });
+  it("prints pages of 60 ± 6 words, a pair never more than 6 words apart", () => {
+    const words = (s: string) => s.split(/\s+/).length;
+    for (const b of NEWSPAPER.breaks) {
+      for (const p of [b.light, b.ideas]) {
+        expect(words(p.text)).toBeGreaterThanOrEqual(54);
+        expect(words(p.text)).toBeLessThanOrEqual(66);
+      }
+      expect(Math.abs(words(b.light.text) - words(b.ideas.text))).toBeLessThanOrEqual(6);
+    }
+  });
+  it("has a different kind of box at each break, and every box can be opened in time, whatever the seed", () => {
+    const kinds = Object.values(DINER_DATA.puzzleByBreak);
+    expect(new Set(kinds.map((k) => k.type)).size).toBe(3);
+    for (const { type, simple, intricate } of kinds) {
+      const presses = [simple, intricate].map((spec) => {
+        let most = 0;
+        for (let seed = 0; seed < 60; seed++) {
+          const start = startCells(type, spec, mulberry32(seed));
+          expect(start).toEqual(startCells(type, spec, mulberry32(seed)));
+          expect(isOpen(type, spec, start)).toBe(false);
+          const way = solution(type, spec, start);
+          most = Math.max(most, way.length);
+          expect(
+            isOpen(
+              type,
+              spec,
+              way.reduce((c, i) => press(type, spec, c, i), start),
+            ),
+          ).toBe(true);
+        }
+        return most;
+      });
+      expect(presses[1]).toBeGreaterThan(presses[0]!);
+      expect(presses[1]).toBeLessThanOrEqual(20); // a press every two seconds
+    }
+  });
+});

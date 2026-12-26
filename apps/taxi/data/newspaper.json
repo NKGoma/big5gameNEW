@@ -1,0 +1,50 @@
+{
+  "note": "First Shift newspaper (PRD 4.4, 13.1). Eight pieces written for the game, 60 +/- 6 words each, people and places invented: TO VERIFY (interest and reading level to be pre-rated).",
+  "name": "The Harbor Post",
+  "breaks": [
+    {
+      "break": 1,
+      "light": {
+        "headline": "Film star spotted at the ice cream stand",
+        "text": "Visitors to the seafront had a surprise on Sunday. Actor Dana Reyes, known from the comedy Two Left Shoes, joined the queue for ice cream like everyone else. She chose two scoops of pistachio and posed for photos with the staff. Reyes is in town for a week with friends. Her next film, a wedding comedy, comes to cinemas this spring."
+      },
+      "ideas": {
+        "headline": "How do eels find their way across an ocean?",
+        "text": "Every autumn, eels leave rivers and swim thousands of miles to one patch of sea. Nobody taught them the way. Researchers now think that eels feel the magnetic field of the Earth and read it like a map. In a water tank, young eels turned when the field around them was changed. What a magnetic sense feels like, nobody can say."
+      }
+    },
+    {
+      "break": 2,
+      "light": {
+        "headline": "Pop duo say yes on stage",
+        "text": "Fans of the duo Daylight Club got more than songs on Friday night. Halfway through the show, singer Remy Clarke went down on one knee and asked guitarist Jo Lund a question. Jo laughed, cried and said yes. The crowd sang the next chorus without them. The wedding is planned for June, with a cake shaped like a tour bus."
+      },
+      "ideas": {
+        "headline": "What if a town had no signs?",
+        "text": "A village in the north took away its road signs, lights and painted lines. Drivers slowed down and began to look at each other instead. The planner behind the idea says that rules can make us stop thinking, and that a little doubt makes people careful. Others ask whether it could work in a city. Is order something we make together?"
+      }
+    },
+    {
+      "break": 3,
+      "light": {
+        "headline": "Baking show crowns its winner",
+        "text": "Seven million people watched the final of The Golden Whisk last night. Retired bus driver Hal Bennett won with a lemon cake in the shape of a lighthouse. His rival's chocolate tower leaned, but stayed up. Hal says he will spend the prize on a caravan and a bigger oven. The show returns in autumn with twelve more home bakers."
+      },
+      "ideas": {
+        "headline": "Can a number be too big to write down?",
+        "text": "There are numbers so large that all the paper in the world could not hold their digits. Mathematicians still work with them, by writing the recipe for a number instead of the number itself. One of them was used in a real proof about cubes. We can say exactly what it is, and never see it. In what sense does it exist?"
+      }
+    },
+    {
+      "break": 4,
+      "light": {
+        "headline": "Singer's little dog steals the red carpet",
+        "text": "All eyes were on Milo Hart at the music awards, until his dog arrived. Button, a small brown terrier in a bow tie, sat down on the red carpet and refused to move. Photographers loved it. Hart carried him in and later thanked him from the stage. Button now has his own fan page, with more followers than the band's drummer."
+      },
+      "ideas": {
+        "headline": "The library that remembers smells",
+        "text": "In an old mill, chemist Noor Haddad collects smells that are about to vanish: steam trains, school ink, a closed bakery. She traps the air, reads its molecules and mixes them again years later. Visitors often weep before they know why. Smell goes to the oldest part of the brain, she says. If a place can be kept in a bottle, what is a memory?"
+      }
+    }
+  ]
+}

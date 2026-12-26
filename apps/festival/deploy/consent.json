@@ -1,0 +1,13 @@
+{
+  "version": "TO_VERIFY",
+  "placeholder": true,
+  "title": "Before you begin",
+  "paragraphs": [
+    "This is a short study in which you play a small game in your web browser. The game records how you interact with it (for example which buttons you press and when). No name or contact details are collected.",
+    "Some of your choices in the game can earn a small bonus payment. The game explains how when it comes up.",
+    "Taking part is voluntary. You can stop at any time by closing this window."
+  ],
+  "agreeLabel": "I agree, start",
+  "declineLabel": "No, thanks",
+  "debrief": []
+}

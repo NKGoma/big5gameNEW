@@ -1,0 +1,121 @@
+{
+  "note": "First Shift v2: the shift script (docs/first-shift-big5-PRD.md 3). Edit it freely: src/script/validate.ts checks every scheduling rule of PRD 1 and 3 and the counts of 5-9, in the tests, in the build and in check-deploy. atS: seconds after the route choice (fare 1: after the passenger got in). Timings, the messages that come true and the places are drafts: TO VERIFY.",
+  "fares": [
+    {
+      "fare": 1,
+      "type": "calm",
+      "route": "fixed",
+      "beforePickup": [],
+      "withPassenger": [],
+      "atDropOff": [],
+      "baseLoad": [{ "kind": "small_talk", "id": "talk_1", "atS": 10 }]
+    },
+    {
+      "fare": 2,
+      "type": "busy",
+      "route": "choice",
+      "beforePickup": [
+        { "kind": "stranded", "id": "stranded_1" },
+        { "kind": "fuel", "station": "fuel_1" }
+      ],
+      "withPassenger": [{ "kind": "message", "valence": "threat", "pair": "pair_1", "atS": 14, "resolve": "line" }],
+      "atDropOff": [],
+      "baseLoad": [{ "kind": "litter" }],
+      "call": { "id": "call_1", "atS": 6 }
+    },
+    {
+      "fare": 3,
+      "type": "calm",
+      "route": "choice",
+      "beforePickup": [{ "kind": "ride_offer", "id": "ride_1" }],
+      "withPassenger": [],
+      "atDropOff": [{ "kind": "forgotten_item", "item": "umbrella", "office": "office_1" }],
+      "baseLoad": []
+    },
+    {
+      "fare": 4,
+      "type": "busy",
+      "route": "choice",
+      "beforePickup": [{ "kind": "fuel", "station": "fuel_2" }],
+      "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_2", "atS": 14, "resolve": "line" }],
+      "atDropOff": [{ "kind": "short_of_money" }],
+      "baseLoad": [{ "kind": "litter" }],
+      "call": { "id": "call_2", "atS": 6 }
+    },
+    {
+      "fare": 5,
+      "type": "calm",
+      "route": "choice",
+      "beforePickup": [{ "kind": "stranded", "id": "stranded_2" }],
+      "withPassenger": [{ "kind": "setback", "setback": "jam", "atS": 14 }],
+      "atDropOff": [],
+      "baseLoad": [{ "kind": "small_talk", "id": "talk_2", "atS": 2 }, { "kind": "litter" }]
+    },
+    {
+      "fare": 6,
+      "type": "calm",
+      "route": "choice",
+      "beforePickup": [{ "kind": "ride_offer", "id": "ride_2" }],
+      "withPassenger": [
+        { "kind": "cut_off", "atS": 5 },
+        { "kind": "message", "valence": "threat", "pair": "pair_3", "atS": 14, "resolve": "line" }
+      ],
+      "atDropOff": [{ "kind": "forgotten_item", "item": "phone", "office": "office_2" }],
+      "baseLoad": []
+    },
+    {
+      "fare": 7,
+      "type": "busy",
+      "airport": true,
+      "route": "choice",
+      "beforePickup": [],
+      "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_1", "atS": 14, "resolve": "line" }],
+      "atDropOff": [{ "kind": "short_of_money" }],
+      "baseLoad": [{ "kind": "litter" }],
+      "call": { "id": "call_3", "atS": 6 }
+    },
+    {
+      "fare": 8,
+      "type": "calm",
+      "route": "choice",
+      "beforePickup": [{ "kind": "stranded", "id": "stranded_3" }],
+      "withPassenger": [
+        { "kind": "cut_off", "atS": 13 },
+        { "kind": "setback", "setback": "flat", "atS": 18 }
+      ],
+      "atDropOff": [],
+      "baseLoad": [{ "kind": "small_talk", "id": "talk_3", "atS": 2 }, { "kind": "litter" }]
+    },
+    {
+      "fare": 9,
+      "type": "busy",
+      "route": "choice",
+      "beforePickup": [{ "kind": "ride_offer", "id": "ride_3" }],
+      "withPassenger": [{ "kind": "message", "valence": "threat", "pair": "pair_2", "atS": 14, "resolve": "slow_stretch" }],
+      "atDropOff": [{ "kind": "forgotten_item", "item": "scarf", "office": "office_2" }],
+      "baseLoad": [],
+      "call": { "id": "call_4", "atS": 6 }
+    },
+    {
+      "fare": 10,
+      "type": "calm",
+      "route": "choice",
+      "beforePickup": [],
+      "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_3", "atS": 14, "resolve": "fast_lane" }],
+      "atDropOff": [{ "kind": "short_of_money" }],
+      "baseLoad": [{ "kind": "small_talk", "id": "talk_4", "atS": 2 }]
+    }
+  ],
+  "breaks": [
+    { "break": 1, "afterFare": 1, "items": ["seat", "meal", "jukebox", "newspaper", "closing"] },
+    { "break": 2, "afterFare": 4, "items": ["seat", "voucher", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
+    { "break": 3, "afterFare": 7, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
+    { "break": 4, "afterFare": 10, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] }
+  ],
+  "channel": [
+    { "question": "cb_1", "fare": 3, "atS": 14 },
+    { "question": "cb_2", "fare": 5, "atS": 31 },
+    { "question": "cb_3", "fare": 8, "atS": 28 }
+  ],
+  "end": ["tip_pool", "harbor"]
+}

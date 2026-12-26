@@ -1,0 +1,92 @@
+{
+  "note": "Dispatch over the taxi radio (v2 PRD 7, 8). Uncertainty messages come in pairs of the same length and form: one could turn out badly (threat), one well (hope); each names a place on the current route, whichever street was chosen. `resolved` follows after 20 s. `calls` are the unrelated calls of the busy fares. Written for the game: TO VERIFY.",
+  "messages": [
+    {
+      "id": "msg_f2",
+      "fare": 2,
+      "pair": "pair_1",
+      "valence": "threat",
+      "landmark": "campsite",
+      "text": "The road by the campsite might close for a while.",
+      "resolved": "The road by the campsite is open."
+    },
+    {
+      "id": "msg_f7",
+      "fare": 7,
+      "pair": "pair_1",
+      "valence": "hope",
+      "landmark": "airport",
+      "text": "The road by the airport might open a second lane.",
+      "resolved": "The road by the airport is open."
+    },
+    {
+      "id": "msg_f9",
+      "fare": 9,
+      "pair": "pair_2",
+      "valence": "threat",
+      "landmark": "hotel",
+      "text": "Traffic by the Grand Hotel might be about to stop.",
+      "resolved": "Traffic up to the Grand Hotel is slow."
+    },
+    {
+      "id": "msg_f4",
+      "fare": 4,
+      "pair": "pair_2",
+      "valence": "hope",
+      "landmark": "bandstand",
+      "text": "Traffic by the bandstand might be about to clear.",
+      "resolved": "Traffic by the bandstand is normal."
+    },
+    {
+      "id": "msg_f6",
+      "fare": 6,
+      "pair": "pair_3",
+      "valence": "threat",
+      "landmark": "lido",
+      "text": "They might block a lane by the lido soon.",
+      "resolved": "The lanes by the lido are open."
+    },
+    {
+      "id": "msg_f10",
+      "fare": 10,
+      "pair": "pair_3",
+      "valence": "hope",
+      "landmark": "planetarium",
+      "text": "They might open a lane by the planetarium soon.",
+      "resolved": "The second lane up to the planetarium is open."
+    }
+  ],
+  "calls": [
+    {
+      "id": "call_1",
+      "text": "The coffee machine at the office is back. Two sugars for cab nine."
+    },
+    {
+      "id": "call_2",
+      "text": "Cab four, your lunch box is still on my desk. It smells of onions."
+    },
+    {
+      "id": "call_3",
+      "text": "The car wash is closed on Sunday. Please bring your own sponge."
+    },
+    {
+      "id": "call_4",
+      "text": "Somebody left a pair of sunglasses at the depot. They are red."
+    }
+  ],
+  "stranded": {
+    "offer": {
+      "id": "bonus_offer",
+      "text": "Bonus pickup nearby: +8 tokens.",
+      "spoken": "Bonus pickup nearby. Plus eight tokens."
+    },
+    "gone": {
+      "id": "bonus_gone",
+      "text": "The bonus pickup went to another cab."
+    }
+  },
+  "back": {
+    "id": "back_on_road",
+    "text": "Back on the road."
+  }
+}
