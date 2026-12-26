@@ -36,7 +36,7 @@ describe("the head-up display", () => {
   it("shows the task, a step per fare and the tokens apart from it", () => {
     const { session } = startedSession();
     const config = testConfig();
-    const hooks = { door() {}, chime() {}, tick() {}, honk() {}, bump() {}, voice() {}, onBreak() {}, onDone() {} };
+    const hooks = { door() {}, chime() {}, tick() {}, honk() {}, work() {}, bump() {}, voice() {}, onBreak() {}, onDone() {} };
     const game = createGame(session, config, hooks);
     render(<Hud game={game} onDraw={() => {}} />);
     expect(screen.queryByTestId("task")).toBeNull();

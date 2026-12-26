@@ -1,5 +1,5 @@
 {
-  "note": "Written by scripts/music/voices.py: seconds of every spoken line.",
+  "note": "Written by scripts/music/voices.py: seconds of every spoken line. The voices are synthesized; keep them or record people: TO VERIFY.",
   "files": {
     "back_on_road": 1.5,
     "bonus_gone": 2.7,

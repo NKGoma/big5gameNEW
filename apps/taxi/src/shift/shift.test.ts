@@ -272,7 +272,8 @@ describe("messages, setbacks, busy fares (v2 PRD §8)", () => {
       ]);
       expect(Math.abs(ends[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
       expect(Math.abs(ends[1]!.durationMs - 8_000)).toBeLessThanOrEqual(25);
-      expect(ends.every((p) => p.recoveryMs === 0)).toBe(true); // the robot keeps its foot down
+      // the robot lets go while stuck and drives on at once
+      expect(ends.every((p) => p.recoveryMs !== null && p.recoveryMs < 400)).toBe(true);
     }
   });
 

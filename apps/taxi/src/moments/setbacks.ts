@@ -72,6 +72,7 @@ export function createSetbacks(d: MomentDeps, schedule: Schedule) {
     d.logger.log("setback_start", { fare, type, plannedMs: d.config.setbackMs[type] });
     d.opportunities.encounter({ opportunityId: `setback:${fare}`, kind: "setback", context: { fare, type } });
     if (type === "flat") {
+      d.sounds.work("flat");
       const side = w.car.heading + Math.PI / 2;
       const x = w.car.x + Math.cos(side) * 34 - Math.cos(w.car.heading) * 16;
       const y = w.car.y + Math.sin(side) * 34 - Math.sin(w.car.heading) * 16;

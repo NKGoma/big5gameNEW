@@ -126,8 +126,8 @@ class Conscientiousness(unittest.TestCase):
         log = shift()
         for t, red, stopped in ((30_000, True, True), (31_000, True, False), (32_000, False, False)):
             log.add(t, "traffic_light", fare=1, light="l", red=red, color="green", approachSpeed=200, stopped=stopped)
-        for t, top in ((33_000, 32.9), (34_000, 33.1)):
-            log.add(t, "school_zone", fare=1, zone="z", limit=30, maxSpeed=top)
+        for t, top in ((33_000, 231), (34_000, 232)):
+            log.add(t, "school_zone", fare=1, zone="z", limit=210, maxSpeed=top)
         log.met(40_000, "logbook", 1).add(70_000, "logbook_window", **{"break": 1}, logbookDone=False, fieldsConfirmed=2, logbookMs=9_000, pinballMs=1_000, first="logbook", logbookPosition="left", windowMs=30_000, compressedMs=0)
         r = row(log.end(80_000))
         self.assertEqual((r.traffic_rules_mean, r.traffic_rules_n, r.red_light_mean, r.school_zone_mean), (0.5, 4, 0.5, 0.5))

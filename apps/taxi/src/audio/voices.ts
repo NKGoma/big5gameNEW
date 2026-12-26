@@ -18,8 +18,8 @@ export function createVoices(audio: Pick<GameAudio, "voice" | "channel" | "crowd
       heard = "";
       audio.voice(id);
     },
-    /** Every frame. `counter`: the player sits at the diner's busy counter. */
-    frame(seat: "counter" | "booth" | null) {
+    /** Every frame. `counter`: the player sits at the diner's busy counter. `atHarbor`: among the other drivers. */
+    frame(seat: "counter" | "booth" | null, atHarbor = false) {
       if (!game) return;
       const { on, line } = game.moments.channel.store.getState();
       const { stage, group } = game.shift.store.getState();
@@ -33,7 +33,7 @@ export function createVoices(audio: Pick<GameAudio, "voice" | "channel" | "crowd
         heard = now;
       }
       const riding = group === "group" && ["driving", "paying"].includes(stage);
-      audio.crowd(seat === "counter" ? 1 : seat === "booth" ? 0.12 : riding ? 0.6 : 0);
+      audio.crowd(atHarbor ? 0.55 : seat === "counter" ? 1 : seat === "booth" ? 0.12 : riding ? 0.6 : 0);
     },
   };
 }

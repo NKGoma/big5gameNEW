@@ -6,7 +6,7 @@
     "This is a short study in which you play a small driving game in your web browser, for about 27 minutes. The game records how you interact with it (for example which keys and buttons you press and when). No name or contact details are collected.",
     "Sound is part of the game: it has music and a car radio. Please use headphones or speakers at a comfortable volume. The game records whether its sound is on.",
     "During the game you collect tokens. After the study they are paid out as a real bonus. The game shows how much a token is worth.",
-    "Taking part is voluntary. You can stop at any time by closing this window."
+    "Taking part is voluntary. You can pause and stop at any time (the Pause button), or simply close this window. If you stop, the tokens you have so far stay yours."
   ],
   "agreeLabel": "I agree, start",
   "declineLabel": "No, thanks",

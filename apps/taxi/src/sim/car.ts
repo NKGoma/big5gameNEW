@@ -1,5 +1,8 @@
 import { ROAD_HALF, WALL, nearestRoad, type OnRoad } from "../city/geometry.ts";
 
+/** Map units per second to the km/h on the speedometer: the cab cruises at about 60. */
+export const KMH = 1 / 7;
+
 /**
  * The cab (first shift PRD §2): arcade handling with momentum. The engine pushes along the nose,
  * the tires pull the sideways slide back; they hold a little less in fast corners (a light drift)

@@ -70,6 +70,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       chime: audio.chime,
       tick: audio.tick,
       honk: audio.honk,
+      work: audio.work,
       voice: (id) => voices.dispatch(id),
       bump: (speed) => {
         scene.current?.bump(speed);
@@ -264,7 +265,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           onFrame={(dt) => {
             minimap.current?.();
             audio.drive(game.world, game.driving(), dt);
-            voices.frame(atDiner?.b.store.getState().seat ?? null);
+            voices.frame(atDiner?.b.store.getState().seat ?? null, step === "harbor_scene");
           }}
           onScene={onScene}
         />
@@ -322,8 +323,10 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
                 latencyMs: Math.round(game.clock.now() - harborAt.current),
               });
               audio.tick();
-              if (choice === "join") setStep("harbor_scene");
-              else wind();
+              if (choice === "join") {
+                audio.shore(true);
+                setStep("harbor_scene");
+              } else wind();
             }}
           />
         )}

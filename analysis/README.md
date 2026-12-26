@@ -515,7 +515,7 @@ the passenger on board, without the time a setback holds the cab. The thresholds
 | `*_wall_bounces_per_min`      | Bumps into a building, wall or kerb, at most one per second                                                |
 | `*_hard_brakes_per_min`       | Slowing down faster than `hardBrakeDecel` (500 map units per s²; full brakes from cruising speed reach it) |
 | `*_reversals_per_10s`         | Changes of steering direction of at least `steeringReversalDeg` (6° of heading)                            |
-| `*_mean_speed`, `*_max_speed` | Map units per second                                                                                       |
+| `*_mean_speed`, `*_max_speed` | Map units per second (7 = 1 km/h on the speedometer)                                                       |
 
 `path_sample` (10 per second) allows these to be recomputed with other thresholds.
 

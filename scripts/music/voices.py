@@ -87,7 +87,7 @@ def main():
     with ThreadPoolExecutor(4) as pool:
         done = dict(pool.map(lambda j: line(*j), jobs))
     done.update([crowd([x["text"] for x in c["chatter"]])])
-    note = "Written by scripts/music/voices.py: seconds of every spoken line."
+    note = "Written by scripts/music/voices.py: seconds of every spoken line. The voices are synthesized; keep them or record people: TO VERIFY."
     (DATA / "voices.json").write_text(json.dumps({"note": note, "files": dict(sorted(done.items()))}, indent=2) + "\n")
     print(len(done), "files,", sum(f.stat().st_size for f in OUT.iterdir()) // 1024, "KB")
 

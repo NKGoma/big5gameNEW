@@ -22,7 +22,7 @@ export interface ActionState {
   doing: { id: string; label: string; share: number } | null;
 }
 
-export function createActions(world: World, free: () => boolean) {
+export function createActions(world: World, free: () => boolean, begun: (id: string) => void = () => {}) {
   const store = createStore<ActionState>()(() => ({ ready: null, doing: null }));
   const list: CabAction[] = [];
   let current: { action: CabAction; s: number } | null = null;
@@ -38,6 +38,7 @@ export function createActions(world: World, free: () => boolean) {
       if (!action || !stopped(world)) return false;
       current = { action, s: 0 };
       world.stuck = true;
+      begun(action.id);
       store.setState({ ready: null, doing: { id: action.id, label: action.label, share: 0 } });
       return true;
     },

@@ -22,4 +22,6 @@ export interface MomentSounds {
   tick(): void;
   door(): void;
   honk(): void;
+  /** While something is done beside the cab, and the flat tire. */
+  work(kind: "tidy" | "refuel" | "flat"): void;
 }

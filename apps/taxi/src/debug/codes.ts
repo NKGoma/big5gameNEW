@@ -1,4 +1,5 @@
 import type { AnyGameEvent, PayloadFor, RadioStation } from "@little-worlds/schema";
+import { KMH } from "../sim/car.ts";
 
 /**
  * Debug researcher view (v2 PRD §11): what the logged choices are coded as, for all five traits. Only
@@ -46,8 +47,8 @@ export interface Coded {
 }
 export const traitOf = (f: Facet): Trait => (f === "Not scored" ? "–" : FACETS[f].trait);
 
-/** km/h over the limit that still count as keeping to it (as in the analysis). */
-export const ZONE_TOLERANCE = 3;
+/** 3 km/h over the sign still count as keeping to it (as in the analysis; the log has map units per second). */
+export const ZONE_TOLERANCE = 3 / KMH;
 const bit = (one: boolean) => (one ? 1 : 0) as 0 | 1;
 
 /** Every measured choice in the order it was settled; something left undone counts when its time is over. */
@@ -131,7 +132,7 @@ export function codeAll(events: readonly AnyGameEvent[]): Coded[] {
         break;
       case "school_zone": {
         const { maxSpeed, limit } = e.payload;
-        row(`Zone F${e.payload.fare}`, `${Math.round(maxSpeed)} km/h`, "Rules", bit(maxSpeed <= limit + ZONE_TOLERANCE));
+        row(`Zone F${e.payload.fare}`, `${Math.round(maxSpeed * KMH)} km/h`, "Rules", bit(maxSpeed <= limit + ZONE_TOLERANCE));
         break;
       }
       case "shared_choice":

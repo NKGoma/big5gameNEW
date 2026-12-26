@@ -17,7 +17,11 @@ import type { MomentDeps } from "./types.ts";
 
 /** Everything the script puts along the way, hung on to the shift. */
 export function createMoments(d: MomentDeps) {
-  const actions = createActions(d.world, () => ["to_pickup", "driving", "to_diner"].includes(d.shift.store.getState().stage));
+  const actions = createActions(
+    d.world,
+    () => ["to_pickup", "driving", "to_diner"].includes(d.shift.store.getState().stage),
+    (id) => (id === "tidy" || id === "refuel") && d.sounds.work(id),
+  );
   const backseat = createBackseat(d);
   const fuel = createFuel(d);
   const rules = createRules(d);

@@ -238,7 +238,17 @@ export function checkKite(input: {
 }
 
 /** First Shift's data files with a `note` (TO VERIFY until the research team confirms them). */
-const TAXI_DATA = ["radio.json", "newspaper.json", "fares.json", "diner.json", "shift-script.json"];
+const TAXI_DATA = [
+  "radio.json",
+  "newspaper.json",
+  "fares.json",
+  "diner.json",
+  "shift-script.json",
+  "messages.json",
+  "smalltalk.json",
+  "channel.json",
+  "voices.json",
+];
 
 /**
  * First Shift (first shift PRD §8, §11): the research settings in `deploy/`. The start station is
@@ -406,7 +416,8 @@ export async function checkDeployDir(
     return checkTaxi({
       config: await read("research.config.json"),
       consent: await read("consent.json"),
-      dataNotes: await Promise.all(TAXI_DATA.map(note)),
+      // the tip pool uses the festival's payoffs
+      dataNotes: await Promise.all([...TAXI_DATA, "../../festival/data/svo-primary.json"].map(note)),
       env,
     });
   }

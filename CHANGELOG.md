@@ -1,5 +1,14 @@
 # Changelog
 
+## First Shift S9 — Polish, robots, real-time run
+
+- Sounds for tidying, the fuel pump and the flat tire, a click of the radio set before every spoken line, and at the harbor the sea and the other drivers' voices.
+- A pause also stops the music files, and the sound log no longer reports silence because of one.
+- Layout: hints stay between the small map and the radio, dialogs cover the whole HUD, Pause moves below the sound control in narrow windows.
+- School zones: the tolerance is now 3 km/h on the speedometer (21 map units per second); it was 3 map units.
+- Consent text: how to pause and stop. The readiness check also lists the messages, small talk, channel, voices and the tip pool's payoffs.
+- Robots at research speed: 25.2 minutes for the quick one that leaves everything, 29.2 minutes for the thorough one that does everything. Sample data regenerated (8 robots at 12×, 2 at research speed).
+
 ## First Shift S8 — Analysis: all five traits, measurement models, README
 
 - `compute_metrics.py --module taxi`: every facet of the five traits (mean, coded, met), channel share, SVO angle, traffic map openings before and after each message, keys and recovery at the two setbacks, driving on busy against calm fares, controls from fare 1, tokens, pauses.

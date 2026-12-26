@@ -13,6 +13,7 @@ import { programAt, type Radio } from "./radio.ts";
  */
 const LEVEL = { music: 0.62, engine: 0.055, tires: 0.1, wind: 0.05, sea: 0.09, sfx: 0.3, voice: 0.95, crowd: 0.32 } as const;
 
+export type Work = "tidy" | "refuel" | "flat";
 export interface GameAudio {
   /** From a click: browsers start sound only after one. */
   unlock(): void;
@@ -34,6 +35,10 @@ export interface GameAudio {
   bump(speed: number): void;
   tick(): void;
   honk(): void;
+  /** Something done beside the cab, or the flat tire: the same sound every time. */
+  work(kind: Work): void;
+  /** At the harbor the sea is close, wherever the cab stands. */
+  shore(on: boolean): void;
   /** A pause: nothing is heard until it is over. */
   hush(on: boolean): void;
   open(): void;
@@ -87,6 +92,8 @@ export function createAudio(base: string): GameAudio {
   let listening = false;
   let speaking = false;
   let crowded = 0;
+  let hushed: Deck[] | null = null; // in a pause: what was playing
+  let atSea = false;
   const duck = () => {
     if (ctx && music) music.gain.setTargetAtTime(speaking ? 0.42 : listening ? 0.72 : 1, ctx.currentTime, 0.18);
   };
@@ -298,7 +305,8 @@ export function createAudio(base: string): GameAudio {
     audible() {
       if (!ctx) return null;
       const { muted, volume } = soundPrefs.getState();
-      return ctx.state === "running" && !muted && volume > 0;
+      // in a pause the output rests, but the setting is what it was
+      return (ctx.state === "running" || hushed !== null) && !muted && volume > 0;
     },
     attachRadio(r) {
       radio = r;
@@ -319,6 +327,7 @@ export function createAudio(base: string): GameAudio {
     voice(id, at = 0) {
       if (!voiceDeck) return;
       speaking = id !== null;
+      if (id && at === 0) hiss(2900, 0, 0.07, 0.22, "bandpass", 3); // the set clicks before every line
       if (id) voiceDeck.play(`voice/${id}.mp3`, at, 0.02, LEVEL.voice);
       else voiceDeck.fadeOut(0.05);
       duck();
@@ -358,7 +367,7 @@ export function createAudio(base: string): GameAudio {
       // the sea is louder at the shore; gulls call there now and then
       let near = Infinity;
       for (let i = 0; i < SHORE.length; i += 6) near = Math.min(near, Math.hypot(SHORE[i]!.x - c.x, SHORE[i]!.y - c.y));
-      const coast = Math.max(0, 1 - near / 1100);
+      const coast = atSea ? 0.85 : Math.max(0, 1 - near / 1100);
       cab.sea.gain.setTargetAtTime(LEVEL.sea * (0.08 + coast), t, 0.5);
       gullIn -= dt;
       if (gullIn < 0) {
@@ -387,8 +396,32 @@ export function createAudio(base: string): GameAudio {
     tick() {
       tone(660, 0, 0.07, 0.3, "triangle", 880);
     },
+    work(kind) {
+      if (kind === "tidy") for (let i = 0; i < 6; i++) hiss(2400 + (i % 2) * 700, i * 0.72 + 0.15, 0.34, 0.3, "bandpass", 1.2);
+      else if (kind === "refuel") {
+        tone(210, 0.1, 0.09, 0.4, "square");
+        for (let i = 0; i < 18; i++) tone(150 + (i % 3) * 14 + i * 5, 0.4 + i * 0.24, 0.13, 0.3, "sine", 205 + i * 7);
+        tone(320, 4.75, 0.08, 0.4, "square");
+      } else {
+        hiss(1500, 0, 0.9, 0.4, "highpass");
+        for (let i = 0; i < 5; i++) tone(84, 0.12 + i * 0.13, 0.1, 0.55 - i * 0.08, "sine", 58);
+      }
+    },
+    shore(on) {
+      atSea = on;
+    },
     hush(on) {
-      if (ctx) void (on ? ctx.suspend() : ctx.resume());
+      if (!ctx || on === (hushed !== null)) return;
+      if (on) {
+        // the files stop too, or they would run on unheard
+        hushed = [radioDeck, jukeDeck, voiceDeck, crowdDeck].filter((d): d is Deck => d !== null && !d.el.paused);
+        for (const d of hushed) d.el.pause();
+        void ctx.suspend();
+      } else {
+        for (const d of hushed!) void d.el.play().catch(() => {});
+        hushed = null;
+        void ctx.resume();
+      }
     },
     honk() {
       for (const at of [0, 0.2]) {

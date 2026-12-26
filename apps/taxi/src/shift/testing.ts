@@ -63,6 +63,7 @@ export function playShift(
     chime: () => sounds.push("chime"),
     tick: () => sounds.push("tick"),
     honk: () => sounds.push("honk"),
+    work: (kind) => sounds.push(`work:${kind}`),
     bump() {},
     voice: (id) => sounds.push(`voice:${id}`),
     onBreak(n) {

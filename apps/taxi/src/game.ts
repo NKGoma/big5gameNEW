@@ -38,6 +38,7 @@ export interface GameHooks {
   bump(speed: number): void;
   tick(): void;
   honk(): void;
+  work(kind: "tidy" | "refuel" | "flat"): void;
   voice(id: string): void;
   onBreak(n: number): void;
   onDone(): void;
@@ -73,7 +74,7 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     world,
     view,
     shift,
-    sounds: { tick: hooks.tick, door: hooks.door, honk: hooks.honk },
+    sounds: { tick: hooks.tick, door: hooks.door, honk: hooks.honk, work: hooks.work },
   });
   session.progress = () => {
     const { tokens, delivered } = shift.store.getState();

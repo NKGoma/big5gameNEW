@@ -1,12 +1,10 @@
 import { SCHOOL_ZONES, edgeId } from "../city/plan.ts";
 import { createStore } from "zustand/vanilla";
 import type { ShiftSystem } from "../shift/shift.ts";
-import { speedOf } from "../sim/car.ts";
+import { KMH, speedOf } from "../sim/car.ts";
 import { createLights } from "../sim/lights.ts";
 import type { MomentDeps } from "./types.ts";
 
-/** Map units per second to the km/h on the speedometer: the cab cruises at about 60. */
-export const KMH = 1 / 7;
 /** The school zones' sign says 30. */
 export const SCHOOL_KMH = 30;
 

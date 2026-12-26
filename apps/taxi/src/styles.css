@@ -42,6 +42,7 @@ body {
   padding: 20px;
   background: rgb(52 44 58 / 42%);
   overflow: auto;
+  z-index: 4; /* over the HUD, whose parts go up to 3 */
 }
 .intro-line {
   font-size: 1.5rem;
@@ -326,6 +327,7 @@ body {
 }
 .sound {
   position: absolute;
+  z-index: 45;
   top: 14px;
   left: 18px;
   display: flex;
@@ -485,6 +487,13 @@ body {
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+}
+/* a narrow window: below the sound, clear of the fares */
+@media (max-width: 1160px) {
+  .pause-button {
+    left: 18px;
+    top: 72px;
+  }
 }
 .taxi-screen .pause-button {
   left: 18px;

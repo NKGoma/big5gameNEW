@@ -794,6 +794,13 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Yes-or-no indicators                 | `voucher` and `harbor` are single yes-or-no choices; the models treat them as continuous (MLR). A categorical estimator is the alternative with a large sample. TO VERIFY.                           |
 | Gaming hours                         | Asked after the game, outside it; to be joined by participant id.                                                                                                                                    |
 
+### First Shift S9
+
+| Point              | Choice and reason                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session length     | Measured with robots at research speed: 25.2 and 29.2 minutes from the consent to the end screen, 46 to 72 s per ride plus 18 to 63 s to the pickup. People also read, hesitate and take wrong turns, so a thorough player may pass 32 minutes, where the analysis flags the session. TO VERIFY in the playtest; shorter approaches or breaks of 100 s would each save 2 to 3 minutes. |
+| Pay after stopping | Consent and pause menu say that the tokens so far stay the player's. TO VERIFY with the ethics application and the panel's rules.                                                                                                                                                                                                                                                      |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices
