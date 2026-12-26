@@ -1,5 +1,15 @@
 # Changelog
 
+## First Shift decisions — Plain token counter, 6 s to answer, shorter breaks (2026-12-26)
+
+- The token counter changes without sound, animation or a floating "+20", for pay, bonuses and tokens given away alike. Declared exception to universal guardrail 10 for real-money choices.
+- Driving metrics are an exploratory, within-player measure (declared exception to universal guardrail 4): out of the main Neuroticism model in `first_shift_cfa.R`, into the new `N_exploratory_driving`.
+- Honk or wave: 6 seconds, no countdown; no answer stays missing. The other car stays in sight while the question is open and steers around slower cars. The cut-offs, the flat tire and one channel question moved by 1 to 4 seconds in the script, and the validator now counts 10 s for a cut-off.
+- Break 1 lasts 75 seconds, breaks 2 to 4 last 105 (`breakMs` is a list now). The puzzle boxes open by themselves after 30 s instead of 45; the last 30 s still belong to the logbook and the pinball machine.
+- The PRD's milestone table says three puzzle types.
+- Fixed: since S9 the sound button could not be clicked while a dialog was open (car lot, diner, tip pool).
+- Robots at research speed: 27.5 minutes for the one that does everything (was 29.2), 23.6 for the quick one (was 25.2). Sample data regenerated.
+
 ## First Shift S9 — Polish, robots, real-time run
 
 - Sounds for tidying, the fuel pump and the flat tire, a click of the radio set before every spoken line, and at the harbor the sea and the other drivers' voices.

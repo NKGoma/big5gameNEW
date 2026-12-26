@@ -8,7 +8,7 @@ import { programAt, type Radio } from "./radio.ts";
 
 /**
  * Everything the player hears. Music comes from files (the radio and the jukebox, one mastering
- * chain, same loudness); the cab, the coins and the seaside are synthesized here. Every feedback
+ * chain, same loudness); the cab, the sound check and the seaside are synthesized here. Every feedback
  * sound is the same whatever was chosen. Nothing is logged here.
  */
 const LEVEL = { music: 0.62, engine: 0.055, tires: 0.1, wind: 0.05, sea: 0.09, sfx: 0.3, voice: 0.95, crowd: 0.32 } as const;
@@ -381,7 +381,7 @@ export function createAudio(base: string): GameAudio {
       hiss(900, 0.03, 0.05, 0.25);
     },
     chime() {
-      // coins into the till: the same for every fare
+      // the sound check before the shift, and nothing else: money makes no sound
       for (const [i, n] of [1046.5, 1318.5, 1568, 2093].entries()) {
         tone(n, i * 0.085, 0.7, 0.42);
         tone(n * 2.01, i * 0.085, 0.35, 0.12);

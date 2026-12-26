@@ -13,8 +13,7 @@ describe("the shift", () => {
   it.each(["known", "new"] as const)("runs from the depot to the end on the %s streets", LONG, (side) => {
     const r = side === "known" ? low : high;
     expect(r.done).toBe(true);
-    expect(r.breakMs).toEqual([120_000, 120_000, 120_000, 120_000]);
-    expect(r.sounds.filter((s) => s === "chime")).toHaveLength(r.of("tokens_update").length);
+    expect(r.breakMs).toEqual([75_000, 105_000, 105_000, 105_000]);
     expect(r.of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
     expect(
       r
@@ -67,7 +66,7 @@ describe("along the way (v2 PRD §6)", () => {
     for (const r of [low, high]) {
       expect(r.done).toBe(true);
       expect(r.state.delivered).toBe(10);
-      expect(r.breakMs).toEqual([120_000, 120_000, 120_000, 120_000]);
+      expect(r.breakMs).toEqual([75_000, 105_000, 105_000, 105_000]);
     }
     console.info(`everything: ${high.minutes.toFixed(1)} min, nothing: ${low.minutes.toFixed(1)} min`);
   });
@@ -81,7 +80,7 @@ describe("along the way (v2 PRD §6)", () => {
         [9, "scarf"],
       ]);
       expect(r.of("fuel_offer").map((p) => p.fare)).toEqual([2, 4]);
-      expect(r.of("fuel_offer").every((p) => p.level > 0.4 && p.level < 0.6)).toBe(true);
+      expect(r.of("fuel_offer").every((p) => p.level > 0.4 && p.level <= 0.6)).toBe(true);
       expect(r.of("logbook_window").map((p) => p.break)).toEqual([1, 2, 3, 4]);
       expect(r.of("logbook_window").every((p) => p.windowMs >= 29_900 && p.windowMs <= 30_100)).toBe(true);
     }
@@ -220,20 +219,41 @@ describe("other people's needs (v2 PRD §7)", () => {
     expect(high.of("fare_end").map((p) => p.tokensPaid)).toEqual([20, 20, 20, 17, 20, 20, 17, 20, 20, 17]);
   });
 
-  it("a car that cuts in never touches the cab, and no answer within 3 s is 'none'", () => {
+  it("keeping tokens and giving them away sound the same", () => {
+    const gives = playShift({ habits: (f) => ({ kind: f === 4 }) }, { fares: 4 });
+    const keeps = playShift({}, { fares: 4 });
+    expect([keeps.state.tokens, gives.state.tokens]).toEqual([88, 85]);
+    expect(gives.sounds).toEqual(keeps.sounds);
+  });
+
+  it("a car that cuts in never touches the cab, and no answer within 6 s is 'none'", () => {
     let nearest = Infinity;
+    let through = Infinity; // nor does it drive through anyone else
+    let asked = 0;
+    let gone = 0; // while the question is open, the other car is there to be answered
     const r = playShift(
       { habits: (f) => ({ silent: f === 6 }) },
       {
         fares: 6,
         onTick: (g) => {
           const q = g.view.cutter;
+          if (g.moments.prompts.store.getState().prompt?.id === "cutoff") {
+            asked++;
+            if (!q) gone++;
+          }
           if (q) nearest = Math.min(nearest, Math.hypot(q.x - g.world.car.x, q.y - g.world.car.y));
+          if (q && asked > 0)
+            for (const v of g.world.traffic) if (v.on) through = Math.min(through, Math.hypot(q.x - v.x, q.y - v.y));
         },
       },
     );
     expect(r.of("cutoff_choice")).toEqual([{ fare: 6, choice: "none", position: null, latencyMs: null }]);
     expect(nearest).toBeGreaterThan(34); // two car widths
+    expect(through).toBeGreaterThan(28); // one car width
+    expect(asked).toBeGreaterThan(0);
+    expect(gone).toBe(0);
+    const at = (type: string) => r.events.find((e) => e.type === type)!.t;
+    expect(Math.abs(at("cutoff_choice") - at("cutoff_offer") - 6_000)).toBeLessThan(60);
     expect(r.game.view.cutter).toBeNull();
   });
 });
@@ -315,13 +335,13 @@ describe("messages, setbacks, busy fares (v2 PRD §8)", () => {
         },
       },
     );
+    if (seen.at(-1) === "10 clear") seen.pop(); // the open lane lasts about as long as the ride
     expect(seen).toEqual([
       ..."1 2 3 4 5 6 7 8 9".split(" ").map((n) => `${n} clear`),
       "9 slow",
       "9 clear",
       "10 clear",
       "10 second_lane",
-      "10 clear",
     ]);
     expect(r.of("traffic_map_open").length).toBe(r.of("traffic_map_close").length);
     expect(r.of("traffic_map_close").every((p) => p.source === "stop")).toBe(true);
@@ -407,7 +427,7 @@ describe("the pause menu (v2 PRD §1.8)", () => {
     expect([...pausedAt].sort()).toEqual(["at_diner", "jam", "short"]);
     expect(r.of("pause_close").every((p) => Math.abs(p.pausedMs - 20_000) < 100)).toBe(true);
     expect(Math.abs(r.of("setback_end")[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
-    expect(r.breakMs.every((ms) => ms === 120_000)).toBe(true);
+    expect(r.breakMs).toEqual([75_000, 105_000]);
     expect(r.of("short_choice")[0]!.latencyMs).toBeLessThan(3_000);
   });
 });

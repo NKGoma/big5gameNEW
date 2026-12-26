@@ -140,7 +140,7 @@ export function ResearcherSummary({ events, windowMs }: { events: readonly AnyGa
           />
         </div>
         <Table
-          caption="Driving on busy and calm fares (mean per fare, without fare 1)"
+          caption="Exploratory: driving on busy and calm fares (mean per fare, without fare 1)"
           head={["Measure", "Busy", "Calm", "Difference"]}
           rows={s.driving.map((d) => ({
             label: d.what,

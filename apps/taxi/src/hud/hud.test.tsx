@@ -36,16 +36,21 @@ describe("the head-up display", () => {
   it("shows the task, a step per fare and the tokens apart from it", () => {
     const { session } = startedSession();
     const config = testConfig();
-    const hooks = { door() {}, chime() {}, tick() {}, honk() {}, work() {}, bump() {}, voice() {}, onBreak() {}, onDone() {} };
+    const hooks = { door() {}, tick() {}, honk() {}, work() {}, bump() {}, voice() {}, onBreak() {}, onDone() {} };
     const game = createGame(session, config, hooks);
     render(<Hud game={game} onDraw={() => {}} />);
     expect(screen.queryByTestId("task")).toBeNull();
     act(() => game.shift.start());
     expect(screen.getByTestId("task").textContent).toContain("Mrs. Okafor");
-    act(() => game.shift.store.setState({ delivered: 3, tokens: 57, change: 17 }));
+    act(() => game.shift.store.setState({ delivered: 3, tokens: 57 }));
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("3");
     expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("10");
     expect(screen.getByTestId("tokens").textContent).toContain("57");
-    expect(screen.getByTestId("tokens").textContent).toContain("+17");
+    // a plain number: neither gaining nor giving away is announced (GUARDRAILS.md, declared exception)
+    const plain = screen.getByTestId("tokens").innerHTML;
+    for (const tokens of [77, 74]) {
+      act(() => game.shift.store.setState({ tokens }));
+      expect(screen.getByTestId("tokens").innerHTML).toBe(plain.replace("57", String(tokens)));
+    }
   });
 });

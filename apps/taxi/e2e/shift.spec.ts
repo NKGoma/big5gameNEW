@@ -97,7 +97,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
     expect(met(["logbook", "litter", "forgotten_item", "fuel"])).toBe(4 + 5 + 3 + 2);
     const breaks = ofType(events, "break_end").map((e) => (e.payload.durationMs * SESSION_SPEED) / 1000);
     expect(breaks).toHaveLength(4);
-    for (const s of breaks) expect(Math.abs(s - 120)).toBeLessThan(4); // a late timer counts double here
+    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [75, 105, 105, 105][i]!)).toBeLessThan(4); // a late timer counts double here
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     expect(ofType(events, "phase_start").map((e) => `${e.payload.phase} ${"index" in e.payload ? e.payload.index : ""}`)).toEqual(
@@ -194,6 +194,8 @@ test("real keys drive the cab, tune the radio and mute the sound; a music file p
   const { study } = await openTaxi(page, testInfo, { speed: 1, station: "jazz", debug: false });
   const music = page.waitForResponse((r) => r.url().includes("/audio/jazz_"), { timeout: ciTimeout(60_000) });
   await startShift(page);
+  await page.getByTestId("lot").waitFor();
+  await page.getByTestId("sound-toggle").click({ trial: true, timeout: ciTimeout(10_000) }); // within reach over a dialog
   for (const [scope, option] of [
     ["cab", "plain"],
     ["dash", "dice"],

@@ -1027,7 +1027,7 @@ export const PayloadSchemas = {
     })
     .strict(),
   harbor_choice: z.object({ choice: z.enum(["join", "home"]), position: SideSchema, latencyMs: Ms }).strict(),
-  /** Every break lasts `config.breakMs`. `reached`: the last item on the counter before the window. */
+  /** Every break lasts its `config.breakMs`. `reached`: the last item on the counter before the window. */
   break_end: z.object({ break: BreakNo, durationMs: Ms, reached: TaxiIdSchema }).strict(),
 
   // ---- shared

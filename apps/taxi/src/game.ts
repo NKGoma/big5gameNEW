@@ -34,7 +34,6 @@ export interface Game {
 
 export interface GameHooks {
   door(): void;
-  chime(): void;
   bump(speed: number): void;
   tick(): void;
   honk(): void;
@@ -61,7 +60,7 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     balance,
     world,
     view,
-    sounds: { door: hooks.door, chime: hooks.chime, voice: hooks.voice },
+    sounds: { door: hooks.door, voice: hooks.voice },
     onBreak: hooks.onBreak,
     onDone: hooks.onDone,
   });

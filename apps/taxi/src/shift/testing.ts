@@ -60,7 +60,6 @@ export function playShift(
   const breakMs: number[] = [];
   const game: Game = createGame(session, config, {
     door: () => sounds.push("door"),
-    chime: () => sounds.push("chime"),
     tick: () => sounds.push("tick"),
     honk: () => sounds.push("honk"),
     work: (kind) => sounds.push(`work:${kind}`),

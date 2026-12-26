@@ -244,7 +244,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
         const { type, simple, intricate } = dinerData.puzzleByBreak[String(n) as "2" | "3" | "4"];
         const spec: BoxSpec = open(n) ? intricate : simple;
         const cells = cells0.split(",").map(Number);
-        // the box may open by itself first (its 45 s run faster too)
+        // the box may open by itself first (its 30 s run faster too)
         for (const i of solution(type as PuzzleType, spec, cells)) {
           const part = page.locator(`[data-testid="part-${i}"]`);
           if (!(await part.count())) break;

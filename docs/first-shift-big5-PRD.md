@@ -242,7 +242,7 @@ Every measured choice is its own event with: `fare` or `break`, the options show
 | --- | --- | --- |
 | S0 | Branch, shift script file and validator, config | Validator passes on the default script |
 | S1 | Tokens and HUD (progress bar, token counter, costs), longer fares, busy/calm fare types | Money tests pass |
-| S2 | Openness changes: fork signs, worn streets, 4 puzzle types, 45 s cap, dashboard unscored | Openness tests pass |
+| S2 | Openness changes: fork signs, worn streets, 3 puzzle types, 45 s cap, dashboard unscored | Openness tests pass |
 | S3 | Conscientiousness: logbook/pinball, litter, forgotten items, fuel, traffic lights and school zones | C tests pass |
 | S4 | Extraversion: shared rides, diner seat, drivers' channel, small talk, harbor | E tests pass |
 | S5 | Agreeableness: stranded people with bonus pickup, short of money, voucher, cut-off, tip pool with SVO and payout script | A tests pass |

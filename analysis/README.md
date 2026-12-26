@@ -484,10 +484,10 @@ trait score. Which way an indicator points is a hypothesis until the validation 
 |                   | `stranded`                                     | fares 2, 5, 8 (3)           | gave a lift (forgoes 8 tokens)                                                         |
 |                   | `short_of_money`                               | fares 4, 7, 10 (3)          | content with 17 (forgoes 3)                                                            |
 |                   | `voucher`                                      | break 2 (1)                 | gave the voucher away (forgoes 10)                                                     |
-|                   | `cut_off`                                      | fares 6, 8 (2)              | waved instead of honking                                                               |
+|                   | `cut_off`                                      | fares 6, 8 (2)              | waved instead of honking within 6 s; no answer is missing                              |
 | Neuroticism       | `map_checking`                                 | messages (3 and 3)          | see below                                                                              |
 |                   | `setback_presses_per_s`, `setback_recovery_ms` | jam and flat tire (2)       | see below                                                                              |
-|                   | `busy_calm_*`                                  | busy against calm fares     | see below                                                                              |
+|                   | `busy_calm_*` (exploratory)                    | busy against calm fares     | see below                                                                              |
 
 Every facet has `<facet>_mean`, `<facet>_n` (coded choices) and `<facet>_encountered_n` (opportunities met);
 the Openness probes also have `<probe>_mean` and `<probe>_n`. The dashboard figure is logged and in the
@@ -502,7 +502,8 @@ choice rows, but not scored.
 - **Setbacks.** Driving keys pressed per second while the cab cannot move (`jam_`, `flat_`, and their mean
   `setback_presses_per_s`), and the time from the release to the next driving input (`setback_recovery_ms`; 0 when a key was
   already held, 10 s when none came within 10 s).
-- **Busy fares.** `busy_*` (fares 2, 4, 7, 9), `calm_*` (fares 3, 5, 6, 8, 10) and `busy_calm_*` (the difference) for
+- **Busy fares (exploratory).** Driving also depends on skill, so it is used only within the player and stays out of
+  the main N model (declared exception in `GUARDRAILS.md`). `busy_*` (fares 2, 4, 7, 9), `calm_*` (fares 3, 5, 6, 8, 10) and `busy_calm_*` (the difference) for
   the driving metrics below. Fare 1 is left out of both: it is where people learn to drive, and it serves as a control
   (`first_*`).
 
@@ -570,15 +571,16 @@ Rscript analysis/r/first_shift_cfa.R metrics.csv choices.csv out_dir
 Needs R with lavaan. One factor per trait (MLR, FIML, indicators standardized), written to
 `first_shift_cfa_fit.csv` (fit, ω, status), `first_shift_cfa_loadings.csv` and `first_shift_split_half.csv`.
 
-| Trait | Indicators                                                                                                                                                                                          |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O     | 3 parcels: music (mean of `artistic_mean` and `radio_complex_share`), `adventurousness_mean`, `intellect_mean`. Saturated: read the loadings and ω only                                             |
-| C     | 5: `self_discipline_mean`, `orderliness_mean`, `dutifulness_mean`, `deliberation_mean`, `traffic_rules_mean`                                                                                        |
-| E     | 6: `shared_ride_mean`, `diner_seat_mean`, `channel_share`, `channel_replies_mean`, `small_talk_mean`, `harbor_mean`, with a residual covariance between the two channel indicators                  |
-| A     | 5: `svo_angle`, `stranded_mean`, `short_of_money_mean`, `voucher_mean`, `cut_off_mean`                                                                                                              |
-| N     | 4: `map_checking`; log(1 + `setback_presses_per_s`); log(1 + recovery in s); and driving, the mean of the standardized `busy_calm_` differences in wall bounces, hard brakes and steering reversals |
+| Trait | Indicators                                                                                                                                                                         |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O     | 3 parcels: music (mean of `artistic_mean` and `radio_complex_share`), `adventurousness_mean`, `intellect_mean`. Saturated: read the loadings and ω only                            |
+| C     | 5: `self_discipline_mean`, `orderliness_mean`, `dutifulness_mean`, `deliberation_mean`, `traffic_rules_mean`                                                                       |
+| E     | 6: `shared_ride_mean`, `diner_seat_mean`, `channel_share`, `channel_replies_mean`, `small_talk_mean`, `harbor_mean`, with a residual covariance between the two channel indicators |
+| A     | 5: `svo_angle`, `stranded_mean`, `short_of_money_mean`, `voucher_mean`, `cut_off_mean`                                                                                             |
+| N     | 3: `map_checking`; log(1 + `setback_presses_per_s`); log(1 + recovery in s). Saturated like O                                                                                      |
 
-Sensitivity models: C without the traffic rules, E without small talk. Split halves: each participant's choices
+Sensitivity models: C without the traffic rules, E without small talk. Exploratory model `N_exploratory_driving`: N plus
+driving, the mean of the standardized `busy_calm_` differences in wall bounces, hard brakes and steering reversals. Split halves: each participant's choices
 of a facet, odd against even occasions, Spearman-Brown corrected. Several indicators are single yes-or-no choices
 (`voucher`, `harbor`) or means of two or three; MLR treats them as continuous, which is the usual first step but not
 the last word. With too few participants a model reports why it has no solution in `status`.

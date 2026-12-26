@@ -63,8 +63,6 @@ export interface ShiftState {
   /** Dispatch on the taxi radio: its own line, with a voice. */
   dispatch: string | null;
   routes: RouteView | null;
-  /** The last change of the token counter, shown for a moment. */
-  change: number | null;
 }
 
 /** What happens on the way hangs on to the shift here. Every part is optional. */
@@ -91,7 +89,6 @@ export interface ShiftSystem {
 
 export interface ShiftSounds {
   door(): void;
-  chime(): void;
   /** Dispatch reads a line aloud (`id`: the voice file). */
   voice(id: string): void;
 }
@@ -152,7 +149,6 @@ export function createShift(d: ShiftDeps) {
     line: null,
     dispatch: null,
     routes: null,
-    change: null,
   }));
   const set = store.setState;
   const get = store.getState;
@@ -167,7 +163,6 @@ export function createShift(d: ShiftDeps) {
   let offeredAt = 0;
   let signsShown = false;
   let queue: { who: string; text: string; from: number; to: number }[] = [];
-  let changeUntil = -1;
   let dispatchUntil = -1;
   let offRouteS = 0;
   let lastBounce = -Infinity;
@@ -208,13 +203,14 @@ export function createShift(d: ShiftDeps) {
     dispatchUntil = w.t + Math.max(TIMES.dispatch, voice ? voiceSeconds(voice) + 1.2 : 0);
     if (voice) d.sounds.voice(voice);
   };
-  /** Every change of the token counter goes through here; it never goes below zero. */
+  /**
+   * Every change of the token counter goes through here; it never goes below zero. The number changes
+   * and nothing else happens: no sound, no animation (GUARDRAILS.md, declared exception for real money).
+   */
   const pay = (change: number, reason: "fare" | "bonus_pickup" | "voucher") => {
     const total = Math.max(0, get().tokens + change);
     d.logger.log("tokens_update", { fare: get().fare, change: total - get().tokens, reason, total });
-    changeUntil = w.t + TIMES.paid;
-    set({ tokens: total, change });
-    d.sounds.chime();
+    set({ tokens: total });
   };
   const goTo = (place: Place, path: Path) => {
     target = place;
@@ -427,7 +423,6 @@ export function createShift(d: ShiftDeps) {
     const line = queue.find((q) => w.t >= q.from && w.t < q.to);
     const shown = line ? { who: line.who, text: line.text } : null;
     if (shown?.text !== s.line?.text) set({ line: shown });
-    if (s.change !== null && w.t > changeUntil) set({ change: null });
     if (s.dispatch !== null && w.t > dispatchUntil) set({ dispatch: null });
     if (s.stage === "driving") meter.step(w.car, w.hold || w.stuck, dt);
     for (const x of systems) x.step?.(dt);

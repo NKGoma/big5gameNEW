@@ -3,7 +3,7 @@ import { pointAt } from "../city/plan.ts";
 import { COPY } from "../copy.ts";
 import { momentOf } from "../script/script.ts";
 import type { ShiftSystem } from "../shift/shift.ts";
-import { forwardSpeed } from "../sim/car.ts";
+import { STEP_S, forwardSpeed } from "../sim/car.ts";
 import { sideAt, type Prompts } from "./prompts.ts";
 import type { Schedule } from "./schedule.ts";
 import type { MomentDeps } from "./types.ts";
@@ -18,10 +18,14 @@ const MOVE: readonly (readonly [number, number, number])[] = [
   [1.4, 78, -14],
   [1.9, 112, LANE],
   [2.6, 116, LANE],
-  [5, 1500, LANE],
+  [7.8, 260, LANE], // in sight for as long as the question is open
+  [10.2, 1700, LANE],
 ];
 const IN_FRONT = 1.7;
-const GONE = 5;
+const GONE = 10.2;
+/** This close to a slower car in its lane it takes the middle of the street. */
+const NEAR = 150;
+const NEAR_FAST = 420; // while it drives off
 
 function move(t: number) {
   const i = Math.max(
@@ -31,13 +35,14 @@ function move(t: number) {
   const [t0, a0, c0] = MOVE[i - 1]!;
   const [t1, a1, c1] = MOVE[i]!;
   const f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-  const e = t > 2.6 ? f * f : f * f * (3 - 2 * f);
+  const e = t > 7.8 ? f * f : f * f * (3 - 2 * f);
   return { ahead: a0 + (a1 - a0) * e, across: c0 + (c1 - c0) * e };
 }
 
 /**
  * A car overtakes and cuts in (v2 PRD §7). It keeps to the cab's own distance, so it never touches it or
- * slows it down; then three seconds for "Honk" or "Wave". The other driver answers neither.
+ * slows it down; then `cutoffMs` for "Honk" or "Wave", with no countdown; no answer is missing, not a
+ * choice. The other driver answers neither.
  */
 export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts) {
   const { world: w, view } = d;
@@ -46,6 +51,7 @@ export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts
   let from: number | null = null; // city time when it set out
   let waitFrom: number | null = null;
   let asked = false;
+  let middle = 0; // 0: in its lane, 1: in the middle, passing someone
 
   schedule.plan((f) => {
     const m = momentOf(f, "cut_off");
@@ -97,6 +103,7 @@ export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts
         waitFrom = null;
         from = w.t;
         asked = false;
+        middle = 0;
       }
       if (from === null) return;
       const t = w.t - from;
@@ -112,7 +119,14 @@ export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts
       // room for the cab, wherever in the street it drives
       const q = pointAt(path.pts, path.cum, s);
       const cab = (w.car.y - q.y) * Math.cos(q.angle) - (w.car.x - q.x) * Math.sin(q.angle);
-      const side = t < 1.4 ? Math.min(across, cab - 50) : across;
+      const slower = w.traffic.some((v) => {
+        const [dx, dy] = [v.x - p.x, v.y - p.y];
+        const before = dx * Math.cos(p.angle) + dy * Math.sin(p.angle);
+        const beside = dy * Math.cos(p.angle) - dx * Math.sin(p.angle);
+        return v.on && beside > 10 && beside < 75 && before > -NEAR && before < (t > 7.8 ? NEAR_FAST : NEAR);
+      });
+      middle = Math.min(1, Math.max(0, middle + (slower ? STEP_S : -STEP_S) * 4));
+      const side = t < 1.4 ? Math.min(across, cab - 50) : across * (1 - middle * middle * (3 - 2 * middle));
       view.cutter = {
         x: p.x - Math.sin(p.angle) * side,
         y: p.y + Math.cos(p.angle) * side,

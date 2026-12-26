@@ -15,7 +15,7 @@ import { isOpen, press, startCells } from "./puzzles.ts";
 
 /**
  * One break at the diner (v2 PRD §10). The script says what lies on the counter, one thing at a time:
- * seat, [voucher], dish, jukebox, newspaper, [puzzle box]. The break lasts exactly `breakMs`, and its last
+ * seat, [voucher], dish, jukebox, newspaper, [puzzle box]. The break lasts exactly its `breakMs`, and its last
  * `logbookWindowMs` always belong to the logbook and the pinball machine: the puzzle gets shorter
  * first, and whatever is not reached by then is left out. Who is done early has a coffee.
  */
@@ -144,6 +144,7 @@ export function createBreak(d: BreakDeps) {
   const set = store.setState;
   const get = store.getState;
   const real = (ms: number) => ms / d.config.timeScale;
+  const breakMs = d.config.breakMs[n - 1]!;
   let index = -1;
   let openedAt = 0;
   let shownAt = 0;
@@ -307,11 +308,11 @@ export function createBreak(d: BreakDeps) {
     preset,
     dishHighlight,
     /** Which part of the break has passed, 0 to 1 (the clock on the wall). */
-    passed: () => Math.min(1, (d.now() - openedAt) / real(d.config.breakMs)),
+    passed: () => Math.min(1, (d.now() - openedAt) / real(breakMs)),
     /** The player comes in. */
     open() {
       openedAt = d.now();
-      const { breakMs, logbookWindowMs } = d.config;
+      const { logbookWindowMs } = d.config;
       clocks.push(d.timers.setTimeout(openWindow, real(breakMs - logbookWindowMs)), d.timers.setTimeout(finish, real(breakMs)));
       next();
     },
@@ -410,7 +411,7 @@ export function createBreak(d: BreakDeps) {
       set({ box: choice, cells: startCells(type, data.boxes![choice], rnd) });
       show("puzzle");
       // the window keeps its full time: a late start shortens the puzzle, and that is logged
-      const left = d.config.breakMs - d.config.logbookWindowMs - (d.now() - openedAt) * d.config.timeScale - FEEDBACK.openedMs;
+      const left = breakMs - d.config.logbookWindowMs - (d.now() - openedAt) * d.config.timeScale - FEEDBACK.openedMs;
       puzzleMs = Math.max(0, Math.min(d.config.puzzleMaxMs, left));
       compressed = d.config.puzzleMaxMs - puzzleMs;
       after(puzzleMs, () => {

@@ -26,7 +26,7 @@ export function Hud({
       <div className="hud-top">
         <div className="hud-money">
           <Fares delivered={s.delivered} />
-          <Tokens total={s.tokens} change={s.change} />
+          <Tokens total={s.tokens} />
         </div>
         {!away && s.task && (
           <p className="hud-task" data-testid="task" aria-live="polite" key={s.task}>
@@ -143,8 +143,8 @@ export function Fares({ delivered }: { delivered: number }) {
   );
 }
 
-/** The money, apart from the fares: a number, and each change of it for a moment. */
-export function Tokens({ total, change }: { total: number; change: number | null }) {
+/** The money, apart from the fares: a plain number. A change of it is not announced in any way. */
+export function Tokens({ total }: { total: number }) {
   return (
     <div className="tokens" data-testid="tokens" data-total={total}>
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -153,11 +153,6 @@ export function Tokens({ total, change }: { total: number; change: number | null
       </svg>
       <span>{COPY.tokens}</span>
       <b>{total}</b>
-      {change !== null && change !== 0 && (
-        <span className="tokens-change" aria-hidden="true" key={total}>
-          {change > 0 ? `+${change}` : `−${-change}`}
-        </span>
-      )}
     </div>
   );
 }

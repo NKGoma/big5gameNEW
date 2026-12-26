@@ -165,7 +165,7 @@ describe("a break at the diner", () => {
     });
   });
 
-  it.each(["simple", "intricate"] as const)("the %s box opens by itself after 45 s", (box) => {
+  it.each(["simple", "intricate"] as const)("the %s box opens by itself after 30 s", (box) => {
     const t = sitDown(3);
     t.b.chooseDish("eggs_on_toast");
     t.wait();
@@ -174,9 +174,9 @@ describe("a break at the diner", () => {
     t.b.choosePage("light");
     t.wait();
     t.b.chooseBox(box);
-    expect(t.wait()).toBe(45_000);
+    expect(t.wait()).toBe(30_000);
     expect(t.screen()).toBe("opened");
-    expect(t.events("puzzle_end")[0]!.payload).toEqual({ break: 3, solved: false, ms: 45_000, end: "opened_itself" });
+    expect(t.events("puzzle_end")[0]!.payload).toEqual({ break: 3, solved: false, ms: 30_000, end: "opened_itself" });
   });
 
   it("can be solved or put down at any time", () => {
@@ -223,28 +223,30 @@ describe("the frame of a break (v2 PRD §10)", () => {
   it.each([
     [1, 500],
     [2, 500],
+    [2, 5000],
     [2, 9000],
-    [4, 14_000],
+    [4, 9000],
+    [4, 14_000], // so slow that the box is not reached
     [3, 60_000],
-  ])("break %i ends after exactly two minutes and keeps the last 30 s, thinking %i ms each time", (n, ms) => {
+  ])("break %i ends after exactly its time and keeps the last 30 s, thinking %i ms each time", (n, ms) => {
     const t = sitDown(n, "seat");
     const t0 = 0;
     choose(t, ms);
     while (t.ended() === 0) t.time.advance(100);
     expect(t.ended()).toBe(1);
     const end = t.events("break_end")[0]!.payload as { durationMs: number };
-    expect(end.durationMs - t0).toBe(120_000);
+    expect(end.durationMs - t0).toBe(n === 1 ? 75_000 : 105_000);
     const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
     expect(w.windowMs).toBe(30_000);
-    if (ms === 500) expect(w.compressedMs).toBe(0);
-    if (n === 4) expect(w.compressedMs).toBeGreaterThan(0);
+    if (ms <= 5000) expect(w.compressedMs).toBe(0);
+    if (ms === 9000) expect(w.compressedMs).toBeGreaterThan(0);
     t.time.advance(60_000);
     expect(t.ended()).toBe(1);
   });
 
   it("times the logbook and the pinball machine; three fields fill the page", () => {
     const t = sitDown(1, "seat");
-    t.time.advance(90_000);
+    t.time.advance(45_000);
     expect(t.screen()).toBe("closing");
     t.time.advance(1000);
     t.b.take("pinball");

@@ -1,7 +1,10 @@
 import type { BreakItem, FareMoment, FareScript, TaxiScript } from "@little-worlds/schema";
 
-/** How long each thing needs the player's attention, in seconds; none may overlap another. */
-export const SPAN_S = { small_talk: 10, cut_off: 3, jam: 15, flat: 8, message: 4, call: 4, channel: 10 } as const;
+/**
+ * How long each thing needs the player's attention, in seconds; none may overlap another. The cut-off:
+ * up to 2 s until the cab is rolling, 1.7 s until the other car is in front, 6 s for the answer.
+ */
+export const SPAN_S = { small_talk: 10, cut_off: 10, jam: 15, flat: 8, message: 4, call: 4, channel: 10 } as const;
 
 /** PRD §3: moments of a fare. The litter and small talk are its base load, the ride offer decides who rides. */
 export const moments = (f: FareScript): FareMoment[] =>

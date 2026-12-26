@@ -58,7 +58,7 @@ it("walks through a whole break with labels that only name the content", async (
   expect(screen.getByText(COPY.opened)).toBeInTheDocument();
   act(() => time.advance(3000));
   expect(screen.getByText(COPY.coffee)).toBeInTheDocument();
-  act(() => time.advance(90_000 - time.t));
+  act(() => time.advance(75_000 - time.t));
   await userEvent.click(screen.getByRole("button", { name: COPY.logbookTake }));
   for (let i = 0; i < 3; i++) {
     await userEvent.click(screen.getAllByRole("button", { name: COPY.confirm })[0]!);

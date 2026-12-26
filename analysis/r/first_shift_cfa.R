@@ -8,8 +8,8 @@
 # factor on the indicators described in analysis/README.md, robust maximum likelihood (MLR) with full
 # information for missing values (FIML), the factor's variance fixed to 1 and every indicator
 # standardized beforehand; omega from the standardized solution; per facet the split-half
-# reliability of the choices (odd against even, Spearman-Brown); and two sensitivity
-# models (without traffic rules, without small talk).
+# reliability of the choices (odd against even, Spearman-Brown); two sensitivity models
+# (without traffic rules, without small talk); and an exploratory one (Neuroticism with driving).
 #
 # The indicators, their orientation and the models are candidates (TO VERIFY). With few participants
 # (or the dry run's robots) a model does not converge: the output then says so instead of stopping.
@@ -67,7 +67,8 @@ d <- with(metrics, data.frame(
   n_checking = map_checking,
   n_presses = log1p(setback_presses_per_s),
   n_recovery = log1p(setback_recovery_ms / 1000),
-  n_busy = row_mean(z(busy_calm_wall_bounces_per_min), z(busy_calm_hard_brakes_per_min), z(busy_calm_reversals_per_10s))
+  # exploratory: each player's busy fares minus their own calm fares
+  n_driving = row_mean(z(busy_calm_wall_bounces_per_min), z(busy_calm_hard_brakes_per_min), z(busy_calm_reversals_per_10s))
 ))
 d[] <- lapply(d, z)
 
@@ -79,11 +80,13 @@ models <- list(
     residual = c("e_channel_time", "e_channel_replies")
   ),
   A = list(indicators = c("a_svo", "a_stranded", "a_short", "a_voucher", "a_cutoff")),
-  N = list(indicators = c("n_checking", "n_presses", "n_recovery", "n_busy"))
+  N = list(indicators = c("n_checking", "n_presses", "n_recovery")) # saturated, like O
 )
 without <- function(m, x) modifyList(m, list(indicators = setdiff(m$indicators, x)))
 models$C_without_rules <- without(models$C, "c_rules")
 models$E_without_small_talk <- without(models$E, "e_talk")
+# exploratory: driving also depends on skill, so it is not part of the main model (GUARDRAILS.md)
+models$N_exploratory_driving <- list(indicators = c(models$N$indicators, "n_driving"))
 
 # ---- One factor per trait -------------------------------------------------------------------------
 
@@ -170,7 +173,7 @@ save_as(loadings, "cfa_loadings")
 save_as(halves, "split_half")
 
 options(width = 160)
-cat("First Shift,", nrow(metrics), "participants\n\nOne factor per trait (MLR, FIML). O is saturated: read the loadings and omega only.\n")
+cat("First Shift,", nrow(metrics), "participants\n\nOne factor per trait (MLR, FIML). O and N are saturated: read the loadings and omega only.\n")
 print(rounded(fit_table), row.names = FALSE)
 cat("\nStandardized loadings\n")
 print(rounded(loadings), row.names = FALSE)

@@ -62,11 +62,11 @@ class Models(unittest.TestCase):
     def test_finds_the_loadings_that_were_put_in(self):
         out = self.run_script(400)
         fit = out["cfa_fit"].set_index("model")
-        self.assertEqual(list(fit.index), ["O", "C", "E", "A", "N", "C_without_rules", "E_without_small_talk"])
+        self.assertEqual(list(fit.index), ["O", "C", "E", "A", "N", "C_without_rules", "E_without_small_talk", "N_exploratory_driving"])
         self.assertEqual(set(fit.status), {"ok"})
-        self.assertEqual(dict(fit.indicators), {"O": 3, "C": 5, "E": 6, "A": 5, "N": 4, "C_without_rules": 4, "E_without_small_talk": 5})
+        self.assertEqual(dict(fit.indicators), {"O": 3, "C": 5, "E": 6, "A": 5, "N": 3, "C_without_rules": 4, "E_without_small_talk": 5, "N_exploratory_driving": 4})
         # saturated; five free; the residual covariance of the two channel indicators takes one degree of freedom
-        self.assertEqual((fit.df["O"], fit.df["C"], fit.df["E"], fit.df["N"]), (0, 5, 8, 2))
+        self.assertEqual((fit.df["O"], fit.df["C"], fit.df["E"], fit.df["N"], fit.df["N_exploratory_driving"]), (0, 5, 8, 0, 2))
         self.assertTrue(math.isnan(fit.cfi["O"]) and fit.cfi["C"] > 0.95)
         loadings = out["cfa_loadings"]
         plain = loadings[loadings.model.isin(["C", "E", "A"])]
@@ -78,7 +78,7 @@ class Models(unittest.TestCase):
 
     def test_few_participants_give_a_status_not_a_crash(self):
         out = self.run_script(5)
-        self.assertEqual(len(out["cfa_fit"]), 7)
+        self.assertEqual(len(out["cfa_fit"]), 8)
         self.assertTrue((out["cfa_fit"].status != "ok").any())
 
 

@@ -67,7 +67,6 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
   const [game] = useState((): Game => {
     const game = createGame(session, config, {
       door: audio.door,
-      chime: audio.chime,
       tick: audio.tick,
       honk: audio.honk,
       work: audio.work,
