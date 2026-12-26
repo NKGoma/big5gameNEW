@@ -1,5 +1,14 @@
 # Changelog
 
+## First Shift Forgotten items — The way to lost & found is on the GPS
+
+- Playtest: players did not know how to get to the lost-and-found office. After fares 3, 6 and 9, with an item on the back seat, the GPS now shows two lines to the next pickup, both alike: straight there, and past the office. The small map shows both to their end.
+- The item is left at the office in passing, without a stop or a key. A plain line says where it is now. No text says what to do with it.
+- The item is a small picture above the map until it is returned or the next passenger gets in. Both offices are always on the maps.
+- The offices moved to side streets that everybody has driven by then (Mill Road, Station Road). The two lines differ only there.
+- New event `item_line` (`direct`, `via_office`, `other`); column `line` in the choice rows. The score is still only whether the item came back.
+- Tests: the way past the office uses no street kept for a choice, no fork is offered before the pickup, and the fork after it is the same on either line.
+
 ## First Shift PRD 2.1 — Break 1 lasts 90 seconds
 
 - `docs/first-shift-big5-PRD.md` is version 2.1, with all decisions so far. The notes in `OPEN_QUESTIONS.md` that it replaces are gone.

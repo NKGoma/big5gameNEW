@@ -281,10 +281,13 @@ export const FUEL_STATIONS: readonly Roadside[] = [
   { id: "fuel_1", from: "21", to: "11", f: 0.5, side: -1 },
   { id: "fuel_2", from: "04", to: "03", f: 0.5, side: 1 },
 ];
-/** The two dispatch offices with a lost-and-found box: off the way to the pickups of fares 4, 7 and 10 (v2 PRD §6.3). */
+/**
+ * The two lost-and-found offices (v2 PRD §6.3): a little way down a side street that every player has
+ * driven by then, near the ways to the pickups of fares 4, 7 and 10.
+ */
 export const OFFICES: readonly Roadside[] = [
-  { id: "office_1", from: "04", to: "05", f: 0.36, side: -1 },
-  { id: "office_2", from: "51", to: "52", f: 0.36, side: 1 },
+  { id: "office_1", from: "14", to: "13", f: 0.31, side: 1 },
+  { id: "office_2", from: "51", to: "52", f: 0.86, side: 1 },
 ];
 
 /**
@@ -476,4 +479,67 @@ export function viaStreet(plan: FarePlan, which: "known" | "new"): Street {
   const len = new Map<Street, number>();
   for (const e of edgesOf(plan.known)) if (!theirs.has(e.street.id)) len.set(e.street, (len.get(e.street) ?? 0) + e.length);
   return [...len].sort((a, b) => b[1] - a[1])[0]![0];
+}
+
+/** The line past the office keeps to the right-hand side of the street on its way there and back. */
+const SIDE = 36;
+/** So far beyond the office's door the line turns round. */
+const TURN_AFTER = 70;
+
+/** The same way, a little to the right of the middle of the street. */
+function onTheRight(pts: readonly Pt[]): Pt[] {
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)]!;
+    const b = pts[Math.min(pts.length - 1, i + 1)]!;
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    return { x: p.x - Math.sin(angle) * SIDE, y: p.y + Math.cos(angle) * SIDE };
+  });
+}
+
+export interface ItemWays {
+  direct: Path;
+  /** The same way with a side trip to the office. */
+  viaOffice: Path;
+  /** The part of `viaOffice` that comes after the office. */
+  afterOffice: Path;
+  /** The crossing where the side street of the office begins. */
+  corner: NodeId;
+  /** Is that crossing behind the cab (it turns round at the drop-off)? */
+  behind: boolean;
+  /** Streets both lines use before they part. */
+  before: string[];
+  /** The first street of the direct way after that. */
+  ahead: string;
+  /** The streets of the side trip: the only difference between the two lines. */
+  sideTrip: string[];
+}
+
+/** From a drop-off to the next pickup, straight there or past the lost-and-found office (v2 PRD §6.3). */
+export function itemWays(from: Place, approach: readonly NodeId[], to: Place, office: Place): ItemWays {
+  const corner = office.from;
+  const direct = drivePath(from, approach, to);
+  const behind = corner === from.from;
+  const i = approach.indexOf(corner);
+  if (!behind && i < 0) throw new Error(`the office at ${corner} is not near this way`);
+  const L = edge(office.from, office.to).length;
+  const out = [
+    ...(behind ? placeToNode({ from: from.to, to: from.from, f: 1 - from.f }) : []),
+    ...nodeToPlace({ ...office, f: office.f + TURN_AFTER / L }).slice(behind ? 1 : 0),
+  ];
+  const door = nodeToPlace(office).at(-1)!;
+  const there = onTheRight(out);
+  const back = onTheRight([...out].reverse());
+  const on = behind
+    ? placeToNode(from).concat(nodesPath(approach).slice(1), nodeToPlace(to))
+    : [...(approach.length > i + 1 ? nodesPath(approach.slice(i)) : [nodePoint(corner)]), ...nodeToPlace(to)];
+  return {
+    direct,
+    viaOffice: makePath(behind ? [] : [...placeToNode(from), ...nodesPath(approach.slice(0, i + 1))], there, back, on.slice(1)),
+    afterOffice: makePath([door], back, on.slice(1)),
+    corner,
+    behind,
+    before: [edgeId(from.from, from.to), ...(behind ? [] : edgesOf(approach.slice(0, i + 1)).map((e) => e.id))],
+    ahead: behind ? edgeId(approach[0]!, approach[1]!) : edgeId(corner, approach[i + 1] ?? to.to),
+    sideTrip: [...(behind ? [edgeId(from.from, from.to)] : []), edgeId(office.from, office.to)],
+  };
 }

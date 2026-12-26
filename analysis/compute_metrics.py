@@ -199,6 +199,7 @@ TAXI_TYPES = frozenset(
         "litter_offer",
         "litter_cleaned",
         "item_offer",
+        "item_line",
         "item_returned",
         "fuel_offer",
         "fuel_refuel",
@@ -2307,6 +2308,7 @@ TAXI_CHOICE_COLUMNS = (
     "sound_on",
     "tokens_forgone",
     "speed",
+    "line",
 )
 
 
@@ -2434,11 +2436,14 @@ def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             rows.append(r)
             return r
 
+        lines: dict[tuple[str, int], str] = {}  # which GPS line was taken with an item in the cab
         for e in s.events:
             kind, p, t = e["type"], e["payload"], float(e["t"])
             occasion = int(p.get("fare", p.get("break", 1)))
             if kind.endswith("_offer"):
                 offers[(kind, occasion)] = p
+            if kind == "item_line":
+                lines[("forgotten_item", occasion)] = p["line"]
             if kind in TAXI_OPEN_OFFERS:
                 probe, facet, word = TAXI_OPEN_OFFERS[kind]
                 undone[(probe, occasion)] = (t, facet, word)
@@ -2446,10 +2451,10 @@ def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 probe, word = TAXI_SETTLED_BY[kind]
                 if (probe, occasion) in undone and p.get("beforeWarning", True):
                     since, facet, _ = undone.pop((probe, occasion))
-                    add(e, probe, facet, occasion, word, 1, ts.played(t) - ts.played(since))
+                    add(e, probe, facet, occasion, word, 1, ts.played(t) - ts.played(since), line=lines.get((probe, occasion)))
             elif kind in ("fare_start", "session_end"):
                 for (probe, n), (_, facet, word) in undone.items():
-                    add(e, probe, facet, n, word, 0, None)
+                    add(e, probe, facet, n, word, 0, None, line=lines.get((probe, n)))
                 undone.clear()
             elif kind == "logbook_window":
                 add(e, "logbook", "self_discipline", occasion, "done" if p["logbookDone"] else "not_done", int(p["logbookDone"]), None, open_position=p["logbookPosition"])

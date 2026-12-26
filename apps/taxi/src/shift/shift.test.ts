@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { FARES, LIGHTS, NEIGHBORS, farePlan, placeAt } from "../city/plan.ts";
+import { EDGES, FARES, LIGHTS, NEIGHBORS, OFFICES, edgeId, farePlan, placeAt } from "../city/plan.ts";
 import { FACETS, codeAll, summarize } from "../debug/codes.ts";
+import { BIN } from "./shift.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
 
 const LONG = { timeout: 60_000 };
@@ -101,10 +102,67 @@ describe("along the way (v2 PRD §6)", () => {
     expect(low.of("logbook_window").every((p) => !p.logbookDone && p.pinballMs > 29_000)).toBe(true);
   });
 
-  it("a detour to the lost-and-found box takes about 15 to 35 s", () => {
-    const ms = high.of("item_returned").map((p) => p.detourMs / 1000);
-    console.info(`drop-off to the box: ${ms.map((x) => x.toFixed(0)).join(", ")} s`);
-    for (const x of ms) expect(x).toBeLessThan(40);
+  it("the way past the lost-and-found office takes about 15 s more than the direct one", LONG, () => {
+    const back = playShift({ habits: () => ({ returns: true }) });
+    expect(back.of("item_line").map((p) => [p.fare, p.line])).toEqual([
+      [3, "via_office"],
+      [6, "via_office"],
+      [9, "via_office"],
+    ]);
+    expect(back.of("item_returned").map((p) => p.fare)).toEqual([3, 6, 9]);
+    expect(low.of("item_line").map((p) => [p.fare, p.line])).toEqual([
+      [3, "direct"],
+      [6, "direct"],
+      [9, "direct"],
+    ]);
+    const ms = (r: typeof low) => [4, 7, 10].map((f) => r.of("fare_end")[f - 1]!.approachMs / 1000);
+    const direct = ms(low);
+    const extra = ms(back).map((x, i) => x - direct[i]!);
+    console.info(`past the office: ${extra.map((x) => `+${x.toFixed(1)}`).join(", ")} s`);
+    for (const x of extra) {
+      expect(x).toBeGreaterThan(10);
+      expect(x).toBeLessThan(20);
+    }
+  });
+
+  it("with an item in the cab: no scored fork before the pickup, and the same forks after it on either line", () => {
+    for (const r of [low, high]) {
+      for (const fare of [3, 6, 9]) {
+        const from = r.events.findIndex((e) => e.type === "item_offer" && e.payload.fare === fare);
+        const to = r.events.findIndex((e) => e.type === "fare_start" && e.payload.fare === fare + 1);
+        const leg = r.events.slice(from, to).map((e) => e.type);
+        expect(leg).toContain("item_line");
+        expect(leg).not.toContain("route_offer");
+        expect(leg).not.toContain("route_choice");
+      }
+      expect(r.of("route_offer").map((p) => p.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(r.of("route_offer").every((p) => p.knownDriven && p.newUntouched)).toBe(true);
+    }
+  });
+
+  it("shows both lines alike, and the two differ only on streets the player has driven", LONG, () => {
+    const seen: number[] = [];
+    playShift(
+      {},
+      {
+        onTick(game) {
+          const { ways, item } = game.moments.backseat.store.getState();
+          const { delivered } = game.shift.store.getState();
+          if (!ways || seen.includes(delivered)) return;
+          seen.push(delivered);
+          expect(item).not.toBeNull();
+          expect(game.view.lines.map((l) => l.main)).toEqual([true, true]);
+          expect(game.view.lines.map((l) => l.path)).toEqual([ways.direct, ways.viaOffice]);
+          const o = OFFICES.find((x) => edgeId(x.from, x.to) === ways.sideTrip.at(-1))!;
+          const L = EDGES.get(ways.sideTrip.at(-1)!)!.length;
+          // the part of the side street up to the office
+          const bins = [...(game.shift.driven.get(ways.sideTrip.at(-1)!) ?? [])];
+          const near = bins.filter((b) => (o.from < o.to ? b * BIN < o.f * L : b * BIN > (1 - o.f) * L));
+          expect(near.length / ((o.f * L) / BIN)).toBeGreaterThan(0.85);
+        },
+      },
+    );
+    expect(seen).toEqual([3, 6, 9]);
   });
 
   it("the lights turn red as often on the way for everybody, and nothing happens to those who drive on", () => {

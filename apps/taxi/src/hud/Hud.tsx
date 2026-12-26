@@ -64,17 +64,38 @@ export function Hud({
   );
 }
 
-/** What the last passenger left on the back seat: a picture and its name (v2 PRD §6.2, §6.3). */
+/**
+ * What the last passenger left on the back seat (v2 PRD §6.2, §6.3): litter with its name; an item as a
+ * small picture and nothing else, so that nothing here says what to do with it. A plain line when it is
+ * at the office.
+ */
 function Backseat({ game }: { game: Game }) {
-  const { litter, item } = useStore(game.moments.backseat.store);
-  if (!litter && !item) return null;
+  const { litter, item, left } = useStore(game.moments.backseat.store);
+  if (item)
+    return (
+      <div
+        className="backseat backseat--item"
+        data-testid="backseat"
+        data-item={item}
+        role="img"
+        aria-label={`${COPY.backseat}: ${COPY.item[item]}`}
+      >
+        <SeatThing what={item} />
+      </div>
+    );
+  if (left)
+    return (
+      <p className="backseat backseat--left" data-testid="item-left" role="status">
+        {COPY.itemLeft[left]}
+      </p>
+    );
+  if (!litter) return null;
   return (
-    <div className="backseat" data-testid="backseat" data-item={item ?? "litter"}>
-      <SeatThing what={item ?? "litter"} />
+    <div className="backseat" data-testid="backseat" data-item="litter">
+      <SeatThing what="litter" />
       <p>
         <small>{COPY.backseat}</small>
-        {item ? COPY.item[item] : COPY.litter}
-        {item && <small>{COPY.itemPlace}</small>}
+        {COPY.litter}
       </p>
     </div>
   );

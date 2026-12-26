@@ -131,13 +131,14 @@ export const COPY = {
     lift: "Give a lift",
     tidy: "Tidy the back seat",
     refuel: "Fill the tank",
-    returnItem: "Put it in the lost-and-found box",
   },
   actionStop: "Stop the cab, then press E",
   backseat: "On the back seat",
   litter: "Litter",
   item: { umbrella: "An umbrella", phone: "A phone", scarf: "A scarf" },
-  itemPlace: "Lost and found: dispatch office",
+  /** The sign on the map, like the one on the building. */
+  office: "Lost & found",
+  itemLeft: { umbrella: "Umbrella: at lost & found", phone: "Phone: at lost & found", scarf: "Scarf: at lost & found" },
   fuel: "Fuel",
   speed: "km/h",
 } as const;

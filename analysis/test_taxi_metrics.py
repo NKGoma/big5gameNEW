@@ -106,6 +106,20 @@ def driving(bounces: int = 0, brakes: int = 0, reversals: float = 0.0, ms: int =
 
 
 class Conscientiousness(unittest.TestCase):
+    def test_forgotten_item_is_scored_by_its_return_and_the_line_is_only_noted(self):
+        log = shift()
+        for fare, line, back in ((3, "via_office", True), (6, "direct", False), (9, "direct", True)):
+            t = fare * 10_000
+            log.met(t, "forgotten_item", fare).add(t, "item_offer", fare=fare, item="phone", office="office_2")
+            log.add(t + 2_000, "item_line", fare=fare, office="office_2", line=line, latencyMs=900)
+            if back:
+                log.add(t + 8_000, "item_returned", fare=fare, item="phone", office="office_2", detourMs=8_000)
+            log.add(t + 9_000, "fare_start", fare=fare + 1, type="busy", passengerGroup="solo", pickupId="a", destinationId="b")
+        t = cm.taxi_choices_table(log.end(120_000).events())
+        self.assertEqual([(r.choice, r.code, r.line) for r in t.itertuples()], [("returned", 1, "via_office"), ("kept", 0, "direct"), ("returned", 1, "direct")])
+        r = row(log)
+        self.assertEqual((r.dutifulness_n, r.adventurousness_n), (3, 0))
+
     def test_undone_counts_when_the_next_passenger_gets_in(self):
         log = shift()
         log.met(30_000, "litter", 2).add(30_000, "litter_offer", fare=2)

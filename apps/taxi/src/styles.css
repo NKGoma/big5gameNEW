@@ -383,6 +383,19 @@ body {
   background: var(--paper);
   box-shadow: 0 3px 0 rgb(58 53 65 / 22%);
 }
+.backseat--item {
+  padding: 6px 8px;
+}
+.backseat--item svg {
+  display: block;
+  width: 66px;
+  height: 44px;
+}
+.backseat--left {
+  margin-top: 0;
+  padding: 8px 16px;
+  font-size: 1.1rem;
+}
 .backseat p {
   margin: 0;
   font-size: 1.1rem;

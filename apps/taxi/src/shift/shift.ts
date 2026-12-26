@@ -10,6 +10,7 @@ import {
   dist,
   drivePath,
   edgeId,
+  makePath,
   edgesOf,
   farePlan,
   nodePoint,
@@ -111,7 +112,7 @@ export interface ShiftDeps {
 /** Seconds of city time for the scripted moments: the same at every stop. */
 export const TIMES = { walkIn: 0.9, boarding: 1.4, walkOut: 2.6, paid: 3, line: 4.2, dispatch: 5.5 } as const;
 /** How far into a street counts as having entered it. */
-const ENTERED = 170;
+export const ENTERED = 170;
 /** This close to the fork its street-name signs are on the screen. */
 const SIGNS_SEEN = 430;
 export const BIN = 60;
@@ -165,6 +166,7 @@ export function createShift(d: ShiftDeps) {
   let queue: { who: string; text: string; from: number; to: number }[] = [];
   let dispatchUntil = -1;
   let offRouteS = 0;
+  let through: { place: Place; rest: Path } | null = null; // the player is on the way past here
   let lastBounce = -Infinity;
   let meter = createDrivingMeter(d.config.driving);
   let guestGoes: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
@@ -218,6 +220,7 @@ export function createShift(d: ShiftDeps) {
     view.lines = [{ path, main: true }];
     view.target = { x: q.x, y: q.y, angle: q.angle };
     offRouteS = 0;
+    through = null;
   };
   /** The passengers of this fare on the pavement: one, or three side by side. */
   const guestsAt = (x: number, y: number, angle: number, go: Pick<Guest, "walking" | "waving">): Guest[] =>
@@ -336,8 +339,11 @@ export function createShift(d: ShiftDeps) {
     return r && reroute(r, w.car.heading, place, kept());
   }
   function newWay() {
-    const path = wayTo(target);
-    if (path) goTo(target, path);
+    const stop = through;
+    const path = wayTo(stop?.place ?? target);
+    if (!path) return;
+    goTo(target, stop ? makePath(path.pts, stop.rest.pts) : path);
+    through = stop;
   }
 
   function followRoute(dt: number) {
@@ -508,7 +514,10 @@ export function createShift(d: ShiftDeps) {
     pay,
     /** Puts the GPS line back to the current stop, from where the cab is now. */
     newWay,
-    wayTo,
+    /** From here on the GPS leads past a place first; null: straight to the stop again. */
+    goPast(stop: { place: Place; rest: Path } | null) {
+      through = stop;
+    },
     /** The cab leaves the depot. */
     start() {
       if (get().stage === "ready") nextFare();

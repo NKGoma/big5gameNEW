@@ -110,6 +110,11 @@ export function codeAll(events: readonly AnyGameEvent[]): Coded[] {
       case "item_offer":
         open.push({ where: `Item F${e.payload.fare}`, what: "kept in the cab", facet: "Dutifulness" });
         break;
+      case "item_line": {
+        const it = open.find((o) => o.where === `Item F${e.payload.fare}`);
+        if (it) it.what = `kept in the cab (${e.payload.line.replace("_", " ")})`;
+        break;
+      }
       case "item_returned":
         settle(`Item F${e.payload.fare}`, "returned", "Dutifulness");
         break;

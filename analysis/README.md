@@ -471,7 +471,7 @@ trait score. Which way an indicator points is a hypothesis until the validation 
 |                   | `intellect`                                    | newspaper (4), boxes (3)    | the page about an idea; the intricate box                                              |
 | Conscientiousness | `self_discipline`                              | logbook (4)                 | all three fields confirmed before the break ends                                       |
 |                   | `orderliness`                                  | litter (5)                  | tidied before the next pickup                                                          |
-|                   | `dutifulness`                                  | forgotten items (3)         | in the lost-and-found box before the next pickup                                       |
+|                   | `dutifulness`                                  | forgotten items (3)         | past the lost-and-found office before the next pickup                                  |
 |                   | `deliberation`                                 | fuel (2)                    | refueled while it was offered, before the warning light                                |
 |                   | `traffic_rules`                                | red lights and school zones | stopped; top speed at most 3 km/h over the sign (`red_light_mean`, `school_zone_mean`) |
 | Extraversion      | `shared_ride`                                  | rides (3)                   | the group of three                                                                     |
@@ -492,6 +492,10 @@ trait score. Which way an indicator points is a hypothesis until the validation 
 Every facet has `<facet>_mean`, `<facet>_n` (coded choices) and `<facet>_encountered_n` (opportunities met);
 the Openness probes also have `<probe>_mean` and `<probe>_n`. The dashboard figure is logged and in the
 choice rows, but not scored.
+
+**Forgotten items.** Two GPS lines lead to the next pickup, one of them past the lost-and-found office. `line` in the
+choice rows (`direct`, `via_office`, `other`) says which one the player took first; it is not a score. The code is only
+whether the item came back: `line` = `direct` or `other` with code 1 is somebody who turned round for it.
 
 ### Neuroticism: three contrasts within the player
 

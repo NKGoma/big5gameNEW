@@ -7,12 +7,14 @@ import {
   LIGHTS,
   NEIGHBORS,
   NODES,
+  OFFICES,
   SCHOOL_ZONES,
   START,
   edgeId,
   edgesOf,
   drivePath,
   gridPoint,
+  itemWays,
   routeLength,
   routePath,
   scenicSide,
@@ -108,6 +110,45 @@ describe("the route pairs (PRD §4.3, §10)", () => {
     }
     expect(at).toBe(DINER);
     expect(new Set(choices.map((f) => f.street!.id)).size).toBe(9);
+  });
+
+  it("the way past the lost-and-found office never opens a scored fork (v2 PRD §1, rule 4)", () => {
+    const keptStreets = new Set(choices.flatMap((f) => ids(f.other!.slice(f.street!.from, f.street!.to + 1))));
+    // streets every player has driven from end to end by a drop-off, whatever they chose
+    const drivenBy = (fare: number) => {
+      const out = new Set<string>();
+      for (const f of FARES.filter((x) => x.fare <= fare)) {
+        const all = [...f.approach, f.pickup.from, f.pickup.to];
+        for (const e of f.approach.length ? ids(f.approach) : []) out.add(e);
+        expect(all).toContain(f.pickup.to);
+        if (!f.other) for (const e of ids(f.known)) out.add(e);
+        if (f.toDiner) for (const e of [placeEdge(f.destination), ...ids(f.toDiner)]) out.add(e);
+      }
+      return out;
+    };
+    for (const [fare, office] of [
+      [3, "office_1"],
+      [6, "office_2"],
+      [9, "office_2"],
+    ] as const) {
+      const from = FARES[fare - 1]!.destination;
+      const next = FARES[fare]!;
+      const ways = itemWays(
+        from,
+        next.approach,
+        next.pickup,
+        OFFICES.find((o) => o.id === office)!,
+      );
+      const leg = [...ways.before, ...ids(next.approach), placeEdge(next.pickup), ...ways.sideTrip];
+      for (const e of leg) expect(keptStreets.has(e), `fare ${fare}: ${e}`).toBe(false);
+      // the only difference: a side trip on the street of the drop-off and one everybody has driven
+      const driven = drivenBy(fare);
+      for (const e of ways.sideTrip) expect(driven.has(e) || e === placeEdge(from), `fare ${fare}: ${e}`).toBe(true);
+      // both end at the same pickup, coming from the same side, so the fork after it is the same
+      expect(ways.viaOffice.pts.at(-1)).toEqual(ways.direct.pts.at(-1));
+      expect(ways.viaOffice.pts.at(-2)).toEqual(ways.direct.pts.at(-2));
+      expect(ways.viaOffice.pts[0]!.x).toBeCloseTo(ways.direct.pts[0]!.x, -2);
+    }
   });
 
   it("the sea view and the way straight ahead are split about evenly between the two", () => {

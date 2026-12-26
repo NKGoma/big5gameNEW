@@ -121,6 +121,9 @@ test("the conventional and the open bot get the same tokens, the same end screen
     ofType(events, "cb_reply").filter((e) => e.payload.reply !== null).length,
     ofType(events, "harbor_choice").filter((e) => e.payload.choice === "join").length,
   ];
+  const lines = (events: AnyGameEvent[]) => ofType(events, "item_line").map((e) => e.payload.line);
+  expect(lines(plain.events)).toEqual(["direct", "direct", "direct"]);
+  expect(lines(open.events)).toEqual(["via_office", "via_office", "via_office"]);
   expect(social(plain.events)).toEqual([0, 0, 0, 0, 0]);
   expect(social(open.events)).toEqual([3, 4, 4, 3, 1]);
   const kind = (events: AnyGameEvent[]) => [

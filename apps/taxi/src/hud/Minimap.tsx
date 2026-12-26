@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { HARBOR_RING, landOutline } from "../city/coast.ts";
 import { BOUNDS } from "../city/geometry.ts";
-import { DINER, EDGES, FUEL_STATIONS, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
+import { DINER, EDGES, FUEL_STATIONS, OFFICES, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
 import { COPY } from "../copy.ts";
 import type { Game } from "../game.ts";
 import { BIN } from "../shift/shift.ts";
@@ -107,6 +107,8 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
   const labels = useRef<HTMLDivElement>(null);
   const routes = useStore(game.shift.store, (s) => s.routes);
   const offer = routes !== null && routes.choice === null;
+  const ways = useStore(game.moments.backseat.store, (s) => s.ways !== null);
+  const size = offer || ways ? SIZE_OFFER : SIZE;
 
   useEffect(() => {
     const c = canvas.current;
@@ -127,9 +129,9 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       const { routes } = game.shift.store.getState();
       const open = routes !== null && routes.choice === null;
       let want = { x: car.x, y: car.y, span: 5000 };
-      if (open) {
+      if (open || game.view.lines.length > 1) {
         let [x0, y0, x1, y1] = [car.x, car.y, car.x, car.y];
-        for (const p of [...routes.known.path.pts, ...routes.other.path.pts]) {
+        for (const p of game.view.lines.flatMap((l) => l.path.pts)) {
           x0 = Math.min(x0, p.x);
           x1 = Math.max(x1, p.x);
           y0 = Math.min(y0, p.y);
@@ -173,7 +175,7 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
         const q = placeAt(f);
         dot(q.x, q.y, 4.6, "#d08a2e");
       }
-      for (const m of game.view.markers) dot(m.x, m.y, 7, "#b85c9e");
+      for (const o of OFFICES) officePin(g, placeAt(o), px);
       if (game.view.target) dot(game.view.target.x, game.view.target.y, 7.5, "#20a98c");
       g.save();
       g.translate(car.x, car.y);
@@ -195,11 +197,10 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       // the two street names sit beside their own street
       const el = labels.current;
       if (el && open) {
-        const size = SIZE_OFFER;
         const spots = (["known", "new"] as const).map((w) => labelSpot(game.shift.store.getState().fare, w));
         const css = spots.map((p) => ({
-          x: ((p.x - mid.x) / mid.span + 0.5) * size,
-          y: ((p.y - mid.y) / mid.span + 0.5) * size,
+          x: ((p.x - mid.x) / mid.span + 0.5) * SIZE_OFFER,
+          y: ((p.y - mid.y) / mid.span + 0.5) * SIZE_OFFER,
         }));
         if (Math.abs(css[0]!.y - css[1]!.y) < 30 && Math.abs(css[0]!.x - css[1]!.x) < 150) {
           const up = css[0]!.y <= css[1]!.y ? 0 : 1;
@@ -210,8 +211,8 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
         [...el.children].forEach((child, i) => {
           const n = child as HTMLElement;
           const half = n.offsetWidth / 2 + 6;
-          n.style.left = `${Math.max(half, Math.min(size - half, css[i]!.x))}px`;
-          n.style.top = `${Math.max(18, Math.min(size - 18, css[i]!.y))}px`;
+          n.style.left = `${Math.max(half, Math.min(SIZE_OFFER - half, css[i]!.x))}px`;
+          n.style.top = `${Math.max(18, Math.min(SIZE_OFFER - 18, css[i]!.y))}px`;
         });
       }
     });
@@ -232,7 +233,7 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       >
         <kbd>M</kbd>
       </button>
-      <canvas ref={canvas} aria-hidden="true" style={{ width: offer ? SIZE_OFFER : SIZE, height: offer ? SIZE_OFFER : SIZE }} />
+      <canvas ref={canvas} aria-hidden="true" style={{ width: size, height: size }} />
       {offer && (
         <div className="minimap-labels" ref={labels} aria-label="Two ways to go" role="group">
           <span data-testid="via-known" data-main={routes.highlighted === "known"}>
@@ -245,6 +246,33 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       )}
     </div>
   );
+}
+
+/** A lost-and-found office: always on the map, the same with or without something on the back seat. */
+export function officePin(g: CanvasRenderingContext2D, { x, y }: { x: number; y: number }, px: number, named = true) {
+  g.save();
+  g.translate(x, y);
+  g.scale(px, px);
+  g.beginPath();
+  g.roundRect(-7, -7, 14, 14, 4);
+  g.fillStyle = "#8a4f9e";
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 2.4;
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#ffffff";
+  g.fillRect(-4, -0.5, 8, 4.5);
+  g.fillRect(-4.8, -3.6, 9.6, 2.2);
+  if (named) {
+    g.font = "600 12px Fredoka, sans-serif";
+    g.textAlign = "center";
+    g.lineWidth = 3.5;
+    g.strokeStyle = "rgb(255 253 244 / 92%)";
+    g.strokeText(COPY.office, 0, 21);
+    g.fillStyle = "#3a3541";
+    g.fillText(COPY.office, 0, 21);
+  }
+  g.restore();
 }
 
 /** The middle of the street a route is named after. */

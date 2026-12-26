@@ -1,6 +1,6 @@
 import type { KnownNew } from "@little-worlds/schema";
 import { WALL, nearestRoad } from "../city/geometry.ts";
-import { FUEL_STATIONS, OFFICES, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
+import { FUEL_STATIONS, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
 import { MESSAGES } from "../data.ts";
 import type { Moments } from "../moments/moments.ts";
 import { momentOf } from "../script/script.ts";
@@ -65,7 +65,6 @@ export function createAutopilot(
   let backing = 0;
   let heardAt = -1; // since when a question is open
   let message: { fare: number; at: number; looks: number } | null = null;
-  let errand: { fare: number; path: Path | null } | null = null; // the way to the lost-and-found box
 
   /** Distance to a place ahead on this street, else Infinity. */
   const ahead = (p: Place) => {
@@ -80,16 +79,10 @@ export function createAutopilot(
     const s = shift.store.getState();
     const does = habits(s.fare);
     const back = moments?.backseat.store.getState();
-    const toPickup = s.stage === "to_pickup" || s.stage === "to_diner";
     let want = view.lines.find((l) => l.main)?.path ?? null;
     if (s.routes && s.routes.choice === null) want = pick(s.fare) === "known" ? s.routes.known.path : s.routes.other.path;
     let stop = Infinity;
-    if (does.returns && back?.item && toPickup) {
-      const office = OFFICES.find((o) => o.id === momentOf(s.delivered, "forgotten_item")!.office)!;
-      if (errand?.fare !== s.delivered) errand = { fare: s.delivered, path: shift.wayTo(office) };
-      want = errand.path ?? want;
-      stop = ahead(office);
-    }
+    if (does.returns && back?.ways) want = back.ways.viaOffice;
     if (want !== path) {
       path = want;
       pilot = want ? createPilot(want) : null;
@@ -110,8 +103,7 @@ export function createAutopilot(
         ready &&
         ((ready.id === "tidy" && does.tidy) ||
           (ready.id === "refuel" && does.fuel && momentOf(s.fare, "fuel")) ||
-          (ready.id === "lift" && does.kind) ||
-          ready.id === "return_item");
+          (ready.id === "lift" && does.kind));
       if (wanted && ["tidy", "lift"].includes(ready.id)) stop = 0;
       if (wanted && ready.stopped) moments.actions.use();
     }

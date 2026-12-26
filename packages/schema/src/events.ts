@@ -918,7 +918,14 @@ export const PayloadSchemas = {
   litter_offer: z.object({ fare: FareNo }).strict(),
   litter_cleaned: z.object({ fare: FareNo, latencyMs: Ms }).strict(),
   item_offer: z.object({ fare: FareNo, item: ItemSchema, office: TaxiIdSchema }).strict(),
-  /** `detourMs`: from the drop-off to the lost-and-found box. */
+  /**
+   * Which of the two GPS lines to the next pickup the player took: `other` is any other street. Seen when
+   * the cab has entered it. Not a scored choice of route; what counts is `item_returned`.
+   */
+  item_line: z
+    .object({ fare: FareNo, office: TaxiIdSchema, line: z.enum(["direct", "via_office", "other"]), latencyMs: Ms })
+    .strict(),
+  /** The cab passed the office with the item in it. `detourMs`: since the drop-off. */
   item_returned: z.object({ fare: FareNo, item: ItemSchema, office: TaxiIdSchema, detourMs: Ms }).strict(),
   /** The station came into view on the way to the pickup. `level`: the gauge, 0 to 1. */
   fuel_offer: z.object({ fare: FareNo, station: TaxiIdSchema, level: z.number().min(0).max(1) }).strict(),
@@ -1204,6 +1211,7 @@ export const TAXI_EVENT_TYPES = [
   "litter_offer",
   "litter_cleaned",
   "item_offer",
+  "item_line",
   "item_returned",
   "fuel_offer",
   "fuel_refuel",

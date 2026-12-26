@@ -36,8 +36,7 @@ export function createMoments(d: MomentDeps) {
   const setbacks = createSetbacks(d, schedule);
   const messages = createMessages(d, schedule, setbacks);
   // what is here at the curb comes before what is in the cab
-  const [returnItem, tidy] = backseat.actions;
-  actions.add(stranded.action, returnItem, fuel.action, tidy);
+  actions.add(stranded.action, fuel.action, backseat.tidy);
   d.shift.add(
     rides.system,
     stranded.system,
