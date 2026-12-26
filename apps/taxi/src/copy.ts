@@ -11,7 +11,7 @@ export const COPY = {
   fares: "Fares",
   tokens: "Tokens",
   dispatch: "Dispatch",
-  keys: "Drive with the arrow keys or W A S D. Space is the handbrake. Keys 1 to 7 work the radio, C turns the drivers' channel on or off.",
+  keys: "Drive with the arrow keys or W A S D. Space is the handbrake. Keys 1 to 7 work the radio, C turns the drivers' channel on or off, M opens the traffic map.",
   begin: "Start the shift",
   sound: "Sound",
   volume: "Volume",
@@ -80,6 +80,18 @@ export const COPY = {
   flipLeft: "Left flipper",
   flipRight: "Right flipper",
   // on the road
+  wait: {
+    jam: "Everybody waits here.",
+    flat: "A flat tire. It's being changed.",
+    slow: "Slow traffic here.",
+    soon: "Moving again in a moment.",
+  },
+  map: {
+    title: "Traffic now",
+    open: "Traffic map",
+    close: "Close",
+    traffic: { clear: "Normal traffic", slow: "Slow traffic on your way", second_lane: "Second lane open on your way" },
+  },
   riders: { person: "The person with the bags", bonus: "The bonus passenger" },
   riderIn: { person: "Hello! Just down the road, please.", bonus: "Good day! Just down the road, please." },
   riderOut: "This is it. Thank you!",

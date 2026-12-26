@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FARES, LIGHTS, NEIGHBORS, farePlan, placeAt } from "../city/plan.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
 
 const LONG = { timeout: 60_000 };
+vi.setConfig({ testTimeout: 60_000 }); // whole shifts
 
 const low = playShift(LOW); // on the known streets
 const high = playShift(HIGH); // on the new ones
@@ -233,5 +234,108 @@ describe("other people's needs (v2 PRD §7)", () => {
     expect(r.of("cutoff_choice")).toEqual([{ fare: 6, choice: "none", position: null, latencyMs: null }]);
     expect(nearest).toBeGreaterThan(34); // two car widths
     expect(r.game.view.cutter).toBeNull();
+  });
+});
+
+describe("messages, setbacks, busy fares (v2 PRD §8)", () => {
+  /** The uncertain things of a shift, logged as [type, fare, ...]. */
+  const wall = (r: typeof low, type: string, fare: number) =>
+    r.events.find((e) => e.type === type && (e.payload as { fare: number }).fare === fare)!;
+
+  it("three threatening and three hopeful messages; each resolves after 20 s, one slow, one fast", () => {
+    for (const r of [low, high]) {
+      const valence = (v: string) => r.of("message_shown").flatMap((p) => (p.valence === v ? [p.fare] : []));
+      expect(valence("threat")).toEqual([2, 6, 9]);
+      expect(valence("hope")).toEqual([4, 7, 10]);
+      expect(r.of("message_resolve").map((p) => [p.fare, p.outcome, p.early])).toEqual([
+        [2, "line", false],
+        [4, "line", false],
+        [6, "line", false],
+        [7, "line", false],
+        [9, "slow_stretch", false],
+        [10, "fast_lane", false],
+      ]);
+      for (const p of r.of("message_shown")) {
+        const ms = wall(r, "message_resolve", p.fare).t - wall(r, "message_shown", p.fare).t;
+        expect(Math.abs(ms - 20_000)).toBeLessThan(100);
+      }
+    }
+  });
+
+  it("the jam lasts exactly 15 s and the flat tire exactly 8 s, whatever is pressed", () => {
+    for (const r of [low, high]) {
+      const ends = r.of("setback_end");
+      expect(ends.map((p) => [p.fare, p.type])).toEqual([
+        [5, "jam"],
+        [8, "flat"],
+      ]);
+      expect(Math.abs(ends[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
+      expect(Math.abs(ends[1]!.durationMs - 8_000)).toBeLessThanOrEqual(25);
+      expect(ends.every((p) => p.recoveryMs === 0)).toBe(true); // the robot keeps its foot down
+    }
+  });
+
+  it("keys pressed while stuck are counted by the second and move nothing", () => {
+    let from: { x: number; y: number } | null = null;
+    let last = { x: 0, y: 0 };
+    const r = playShift(
+      {},
+      {
+        fares: 5,
+        onTick(g) {
+          if (g.moments.setbacks.store.getState().now !== "jam") return;
+          if (Math.hypot(g.world.car.vx, g.world.car.vy) < 1) {
+            from ??= { x: g.world.car.x, y: g.world.car.y };
+            last = { x: g.world.car.x, y: g.world.car.y };
+          }
+          g.moments.setbacks.press();
+        },
+      },
+    );
+    const end = r.of("setback_end")[0]!;
+    expect(end.pressesPerS).toHaveLength(15);
+    expect(end.keyPresses).toBe(end.pressesPerS.reduce((a, b) => a + b, 0));
+    expect(end.keyPresses).toBeGreaterThan(500);
+    expect(Math.hypot(last.x - from!.x, last.y - from!.y)).toBeLessThan(1);
+  });
+
+  it("the traffic map says nothing about an open message; it changes only with dispatch's report", () => {
+    const seen: string[] = [];
+    const r = playShift(
+      {},
+      {
+        onTick(g) {
+          const s = g.shift.store.getState();
+          const { open, report } = g.moments.messages.map.getState();
+          if (!open && s.stage === "driving") g.moments.messages.toggle("key");
+          const now = `${s.fare} ${report?.traffic ?? "clear"}`;
+          if (s.stage === "driving" && seen.at(-1) !== now) seen.push(now);
+        },
+      },
+    );
+    expect(seen).toEqual([
+      ..."1 2 3 4 5 6 7 8 9".split(" ").map((n) => `${n} clear`),
+      "9 slow",
+      "9 clear",
+      "10 clear",
+      "10 second_lane",
+      "10 clear",
+    ]);
+    expect(r.of("traffic_map_open").length).toBe(r.of("traffic_map_close").length);
+    expect(r.of("traffic_map_close").every((p) => p.source === "stop")).toBe(true);
+    expect(r.minutes).toBeCloseTo(low.minutes, 0);
+  });
+
+  it("busy fares have more traffic and one unrelated call; ten path samples a second", () => {
+    for (const r of [low, high]) {
+      expect(r.of("dispatch_call").map((p) => p.fare)).toEqual([2, 4, 7, 9]);
+      expect(r.of("fare_start").flatMap((p) => (p.type === "busy" ? [p.fare] : []))).toEqual([2, 4, 7, 9]);
+      for (const p of r.of("path_sample")) {
+        const gaps = p.samples.slice(1).map((s, i) => s[0] - p.samples[i]![0]);
+        const usual = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+        if (gaps.length > 5) expect(usual).toBeGreaterThanOrEqual(75);
+        if (gaps.length > 5) expect(usual).toBeLessThanOrEqual(125);
+      }
+    }
   });
 });

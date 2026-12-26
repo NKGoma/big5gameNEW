@@ -20,6 +20,8 @@ export interface World {
   hold: boolean;
   /** Something on the way keeps the cab where it is (a setback, a five-second task). */
   stuck: boolean;
+  /** Of the cab's usual top speed: less on a slow stretch, more on an open second lane. */
+  pace: number;
   /** Busy fares have more traffic (v2 PRD §8.3). */
   busy: boolean;
   road: OnRoad | null;
@@ -41,6 +43,7 @@ export function createWorld(at: { x: number; y: number; angle: number }): World 
     input: { ...NO_INPUT },
     hold: false,
     stuck: false,
+    pace: 1,
     busy: false,
     road: nearestRoad(at.x, at.y),
     onStep: null,
@@ -52,12 +55,13 @@ export function createWorld(at: { x: number; y: number; angle: number }): World 
 export function stepWorld(w: World, dt = STEP_S): void {
   w.t += dt;
   w.tick++;
-  const { hit, road } = stepCar(w.car, w.input, dt, w.hold || w.stuck);
+  const { hit, road } = stepCar(w.car, w.input, dt, w.hold || w.stuck, w.pace);
   w.road = road;
   if (hit > 55) w.onBounce?.(hit);
-  stepTraffic(w.traffic, w.car, w.t, dt, w.tick);
+  stepTraffic(w.traffic, w.car, w.t, dt, w.tick, w.busy);
   let bump = 0;
   for (const v of w.traffic) {
+    if (!v.on) continue;
     if (Math.abs(v.x - w.car.x) > 110 || Math.abs(v.y - w.car.y) > 110) continue;
     const reach = v.halfLength - 13;
     const n = reach > 20 ? 4 : reach > 4 ? 2 : 1;

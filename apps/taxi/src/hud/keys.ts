@@ -22,6 +22,8 @@ export function attachDrivingKeys(
   onNumber: (n: number) => void,
   /** Any other key, also in a stop; true: it meant something here. */
   onKey: (code: string) => boolean = () => false,
+  /** A driving key went down (also while the cab cannot move). */
+  onPress: () => void = () => {},
 ): () => void {
   const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   const down = (e: KeyboardEvent) => {
@@ -33,6 +35,7 @@ export function attachDrivingKeys(
     const k = KEYS[e.code];
     if (!k || typing(e)) return;
     e.preventDefault();
+    if (!e.repeat) onPress();
     input[k] = true;
   };
   const up = (e: KeyboardEvent) => {

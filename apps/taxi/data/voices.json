@@ -36,7 +36,7 @@
     "cb_line_20": 3.0,
     "crowd": 24.0,
     "msg_f10": 3.2,
-    "msg_f10_resolved": 3.1,
+    "msg_f10_resolved": 3.3,
     "msg_f2": 3.0,
     "msg_f2_resolved": 2.4,
     "msg_f4": 3.3,
@@ -46,6 +46,6 @@
     "msg_f7": 3.2,
     "msg_f7_resolved": 2.2,
     "msg_f9": 3.5,
-    "msg_f9_resolved": 2.7
+    "msg_f9_resolved": 2.8
   }
 }

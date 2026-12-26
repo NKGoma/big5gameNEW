@@ -10,7 +10,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                     | `apps/workshop` | M0–M8 done            |
 | Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)              | `apps/festival` | F0–F8, R-F1–R-F5 done |
 | Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                  | `apps/kite`     | K0–K8, R-K1–R-K4 done |
-| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S5 done     |
+| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S6 done     |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -116,7 +116,7 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
   src/render             PixiJS scene (ground, buildings with height, actors, camera); reads the sim, never logs
   src/shift              fares, passengers, route offers and choices, breaks, tokens (shift.ts); testing.ts: a whole
                          shift without a screen for the unit tests
-  src/moments            what the script puts along the way, one system each (stranded, money, cutoff, backseat, fuel,
+  src/moments            what the script puts along the way, one system each (stranded, money, cutoff, messages, setbacks, path, backseat, fuel,
                          rules, rides, talk, channel); prompts.ts: questions with J/K/L; schedule.ts: `atS`
   src/end                tip pool (SVO logic and items imported from apps/festival), harbor
   src/hud                stage, HUD, minimap, dashboard with the radio, driving keys

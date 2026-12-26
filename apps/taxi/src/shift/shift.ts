@@ -24,7 +24,7 @@ import {
   type Place,
 } from "../city/plan.ts";
 import { reroute } from "../city/reroute.ts";
-import { passengersOf, fareText } from "../data.ts";
+import { passengersOf, fareText, voiceSeconds } from "../data.ts";
 import type { Counterbalance } from "../measurement/assign.ts";
 import { createDrivingMeter } from "../measurement/driving.ts";
 import type { Guest, SceneView } from "../render/view.ts";
@@ -205,7 +205,7 @@ export function createShift(d: ShiftDeps) {
   };
   const dispatch = (text: string, voice?: string) => {
     set({ dispatch: text });
-    dispatchUntil = w.t + TIMES.dispatch;
+    dispatchUntil = w.t + Math.max(TIMES.dispatch, voice ? voiceSeconds(voice) + 1.2 : 0);
     if (voice) d.sounds.voice(voice);
   };
   /** Every change of the token counter goes through here; it never goes below zero. */

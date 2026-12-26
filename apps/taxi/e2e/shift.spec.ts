@@ -192,9 +192,20 @@ test("real keys drive the cab, tune the radio and mute the sound; a music file p
   await page.keyboard.up("ArrowUp");
   await page.keyboard.press("5");
   await expect(page.getByTestId("radio")).toHaveAttribute("data-station", "folk");
+  // the drivers' channel on top of the station, and the traffic map
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("channel")).toHaveAttribute("data-on", "true");
+  await expect(page.getByTestId("radio")).toHaveAttribute("data-station", "folk");
+  await page.keyboard.press("m");
+  await expect(page.getByTestId("traffic-map")).toBeVisible();
+  await page.getByTestId("traffic-map").getByRole("button").click();
+  await expect(page.getByTestId("traffic-map")).toHaveCount(0);
   await page.getByTestId("sound-toggle").click();
   const events = await waitForServerEvent(study, (e) => e.type === "sound_state" && e.payload.muted);
   expect(ofType(events, "radio_start")[0]!.payload).toEqual({ station: "jazz" });
   expect(ofType(events, "radio_change")[0]!.payload).toEqual({ from: "jazz", to: "folk", source: "key" });
   expect(ofType(events, "sound_state")[0]!.payload).toMatchObject({ muted: false, audible: true });
+  expect(ofType(events, "cb_toggle").map((e) => e.payload)).toEqual([{ on: true, source: "key" }]);
+  expect(ofType(events, "traffic_map_open")[0]!.payload.source).toBe("key");
+  expect(ofType(events, "traffic_map_close")[0]!.payload.source).toBe("click");
 });

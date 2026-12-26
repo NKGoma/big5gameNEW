@@ -764,6 +764,17 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Payout                    | Tokens of the shift + the drawn split + tokens received, times `tokenEuro`; the first session of each participant counts. TO VERIFY.                                                                                                 |
 | One instrument            | The taxi imports the SVO logic (`evening/dock.ts`, `svo.ts`) and data from `apps/festival` instead of copying them. A shared package would be cleaner, but would touch the festival.                                                 |
 
+### First Shift S6
+
+| Point                        | Choice and reason                                                                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landmarks                    | Every message names the stop at the end of the current ride, the only place that is on both routes. TO VERIFY.                                  |
+| Slow stretch and second lane | 10 s each, right after the resolving line: 30 % and 130 % of the usual top speed; the open lane shows as a green line on the street. TO VERIFY. |
+| Map and jam                  | The traffic map does not show the jam of fare 5 or the flat tire: it only follows dispatch's reports. TO VERIFY.                                |
+| Start of the jam             | The queue comes into view at the scripted second; the 15 s begin when the cab reaches it (after 6 s at most).                                   |
+| Recovery                     | Time from the release to the first driving input; 0 when a key was already held, missing after 10 s without one.                                |
+| Busy traffic                 | A second set of cars between the usual ones on every block, which come and go out of sight. TO VERIFY.                                          |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices

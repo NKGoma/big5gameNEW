@@ -5,6 +5,7 @@ import { FARES } from "../city/plan.ts";
 import { SeatThing } from "../art/SeatThing.tsx";
 import type { Game } from "../game.ts";
 import { PromptBox } from "./PromptBox.tsx";
+import { TrafficMap } from "./TrafficMap.tsx";
 import { Minimap } from "./Minimap.tsx";
 
 /** What to do now, the fares done, the tokens, the passenger's words, the map and the dashboard (children). */
@@ -46,6 +47,8 @@ export function Hud({
       )}
       {!away && <Action game={game} />}
       {!away && <PromptBox game={game} />}
+      {!away && <TrafficMap game={game} />}
+      {!away && <Wait game={game} />}
       {!away && (
         <div className="hud-line" aria-live="polite" data-testid="subtitle">
           {s.line && !asked && (
@@ -72,6 +75,20 @@ function Backseat({ game }: { game: Game }) {
         <small>{COPY.backseat}</small>
         {item ? COPY.item[item] : COPY.litter}
         {item && <small>{COPY.itemPlace}</small>}
+      </p>
+    </div>
+  );
+}
+
+/** While the cab stands in a jam, has a flat tire or crawls: the same calm line each time (v2 PRD §8.2). */
+function Wait({ game }: { game: Game }) {
+  const now = useStore(game.moments.setbacks.store, (s) => s.now);
+  if (!now) return null;
+  return (
+    <div className="hud-wait" data-testid="wait" data-why={now} role="status">
+      <i aria-hidden="true" />
+      <p>
+        {COPY.wait[now]} <span>{COPY.wait.soon}</span>
       </p>
     </div>
   );

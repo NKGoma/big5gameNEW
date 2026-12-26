@@ -80,8 +80,8 @@ export interface CarStep {
   road: OnRoad | null;
 }
 
-/** One fixed step. `hold`: the game brings the cab to a stop (pickups, drop-offs, the diner). */
-export function stepCar(c: Car, input: Input, dt: number, hold = false): CarStep {
+/** One fixed step. `hold`: the game brings the cab to a stop (pickups, drop-offs, the diner). `pace`: see `World`. */
+export function stepCar(c: Car, input: Input, dt: number, hold = false, pace = 1): CarStep {
   const i = hold ? NO_INPUT : input;
   let fx = Math.cos(c.heading);
   let fy = Math.sin(c.heading);
@@ -122,17 +122,17 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false): CarStep
   const boostTo = c.straightS > CAR.boostAfterS ? 1 : 0;
   c.boost += (boostTo - c.boost) * Math.min(1, dt * (boostTo ? 1.6 : 2.6));
 
-  const top = (CAR.topSpeed + CAR.boostSpeed * c.boost) * (c.onCurb ? 0.8 : 1);
+  const top = (CAR.topSpeed + CAR.boostSpeed * c.boost) * (c.onCurb ? 0.8 : 1) * pace;
   if (hold) {
     f -= Math.sign(f) * Math.min(Math.abs(f), CAR.brake * 1.1 * dt);
   } else if (i.up) {
     if (f < 0) f += CAR.brake * dt;
-    else f += CAR.accel * (1 - Math.pow(Math.min(1, f / top), 2.2)) * dt;
+    else f += CAR.accel * Math.max(1, pace) * (1 - Math.pow(Math.min(1, f / top), 2.2)) * dt;
   } else if (i.down) {
     if (f > 6) f -= CAR.brake * dt;
     else f += (-CAR.reverseSpeed - f) * Math.min(1, dt * 3);
   } else f -= Math.sign(f) * Math.min(Math.abs(f), CAR.roll * dt);
-  if (f > top) f -= (f - top) * Math.min(1, dt * 2.4);
+  if (f > top) f -= (f - top) * Math.min(1, dt * (pace < 1 ? 4 : 2.4));
   if (i.handbrake) f -= Math.sign(f) * Math.min(Math.abs(f), CAR.accel * 0.55 * dt);
   c.throttle += ((i.up || i.down ? 1 : 0) - c.throttle) * Math.min(1, dt * 7);
 

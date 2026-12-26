@@ -1,5 +1,14 @@
 # Changelog
 
+## First Shift S6 — Neuroticism: messages, the traffic map, setbacks, busy fares
+
+- Three threatening and three hopeful messages from dispatch, as pairs of the same length, with a voice. After 20 s a plain line follows; on fare 9 a slow stretch of 10 s, on fare 10 an open second lane.
+- The traffic map (key M or a click on the small map) shows the city, the way and the traffic now. It changes only when dispatch reports something.
+- The jam (fare 5, exactly 15 s) and the flat tire (fare 8, exactly 8 s) with one calm line. Driving keys are counted second by second and change nothing; the time to the next driving input is logged.
+- Busy fares: about twice the traffic, and one unrelated call from dispatch with a voice.
+- The path of the cab at 10 Hz (`path_sample`, ten seconds per event).
+- The jam and the slow stretch show other cars waiting ahead.
+
 ## First Shift S5 — Agreeableness: stranded people, short fares, the voucher, the car that cuts in, the tip pool
 
 - Fares 2, 5 and 8: somebody with heavy bags waves on the way to the pickup, and dispatch offers a bonus passenger at the same moment, who waits one block further down the same street. Whoever gets in rides to the same spot with the same stops; the difference is the 8 bonus tokens.

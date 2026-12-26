@@ -23,6 +23,10 @@ export interface SceneView {
   /** Places with something to do for a while: the lost-and-found box. */
   /** The car that cuts in. */
   cutter: { x: number; y: number; angle: number; braking: number } | null;
+  /** Cars in front of the cab, in a jam or on a slow stretch. */
+  queue: { x: number; y: number; angle: number; braking: number }[];
+  /** The second lane is open: the line on the street runs faster. */
+  fastLane: boolean;
   /** Until this city time a hand waves out of the cab's window. */
   waveUntil: number;
   markers: { kind: "box"; x: number; y: number }[];
@@ -48,6 +52,8 @@ export const emptyView = (cab: Cab): SceneView => ({
   dayTime: 0,
   light: null,
   cutter: null,
+  queue: [],
+  fastLane: false,
   waveUntil: -1,
   markers: [],
 });

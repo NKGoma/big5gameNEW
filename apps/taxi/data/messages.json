@@ -26,7 +26,7 @@
       "valence": "threat",
       "landmark": "hotel",
       "text": "Traffic by the Grand Hotel might be about to stop.",
-      "resolved": "Traffic by the Grand Hotel is slow."
+      "resolved": "Traffic up to the Grand Hotel is slow."
     },
     {
       "id": "msg_f4",
@@ -53,7 +53,7 @@
       "valence": "hope",
       "landmark": "planetarium",
       "text": "They might open a lane by the planetarium soon.",
-      "resolved": "The second lane by the planetarium is open."
+      "resolved": "The second lane up to the planetarium is open."
     }
   ],
   "calls": [

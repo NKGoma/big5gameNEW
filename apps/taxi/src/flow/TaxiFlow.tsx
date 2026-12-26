@@ -140,14 +140,19 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       const s = radio.stations[n - 1];
       if (s) radio.tune(s, "key");
     };
-    return attachDrivingKeys(game.world.input, game.driving, number, (code) => {
+    const onKey = (code: string) => {
       if (code === "KeyE") return game.driving() && game.moments.actions.use();
       if (code === "KeyC" && game.inCab()) {
         game.moments.channel.toggle("key");
         return true;
       }
+      if (code === "KeyM" && game.inCab()) {
+        game.moments.messages.toggle("key");
+        return true;
+      }
       return game.inCab() && game.moments.prompts.key(code);
-    });
+    };
+    return attachDrivingKeys(game.world.input, game.driving, number, onKey, () => game.moments.setbacks.press());
   }, [game, radio]);
   useEffect(() => () => soundLog.stop(), [soundLog]);
   useEffect(() => (DEBUG_BUILD && debug ? exposeDriver(game) : undefined), [game, debug]);

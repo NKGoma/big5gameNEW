@@ -22,6 +22,9 @@ export interface Vehicle {
   delay: number;
   /** 0 to 1: brake lights. */
   braking: number;
+  /** Only there on busy fares (v2 PRD §8.3); comes and goes out of the player's sight. */
+  extra: boolean;
+  on: boolean;
   /** The vehicle ahead on the same loop. */
   ahead: Vehicle | null;
   // written by step(), for drawing and for the next step
@@ -37,12 +40,14 @@ const KINDS: readonly VehicleKind[] = ["car", "hatch", "car", "van", "hatch", "s
 export function makeTraffic(): Vehicle[] {
   const rnd = mulberry32(0x7a11);
   const out: Vehicle[] = [];
+  const extras: Vehicle[] = [];
   for (const b of BLOCKS) {
     const loop = ringAround(b, LANE);
     const n = Math.max(2, Math.round(loop.length / SPACING));
     const gap = loop.length / n;
     const start = rnd() * gap;
     const mine: Vehicle[] = [];
+    const second: Vehicle[] = [];
     for (let i = 0; i < n; i++) {
       const kind = KINDS[Math.floor(rnd() * KINDS.length)]!;
       const color = kind === "bus" ? 0xd9705b : COLORS[Math.floor(rnd() * COLORS.length)]!;
@@ -56,15 +61,34 @@ export function makeTraffic(): Vehicle[] {
         halfLength: HALF[kind],
         delay: 0,
         braking: 0,
+        extra: false,
+        on: true,
         ahead: null,
         x: 0,
         y: 0,
         angle: 0,
       });
+      const more = KINDS[(i * 3 + BLOCKS.indexOf(b)) % KINDS.length]!;
+      second.push({
+        ...mine[i]!,
+        id: 0,
+        s0: start + gap * (i + 0.5),
+        kind: more === "bus" ? "van" : more,
+        color: COLORS[(i * 7 + out.length) % COLORS.length]!,
+        halfLength: HALF[more === "bus" ? "van" : more],
+        extra: true,
+        on: false,
+      });
     }
     mine.forEach((v, i) => (v.ahead = mine[(i + 1) % n]!));
     out.push(...mine);
+    extras.push(...second);
   }
+  extras.forEach((v, i) => {
+    v.id = out.length + i;
+    v.ahead = v;
+  });
+  out.push(...extras);
   for (const v of out) place(v, 0);
   return out;
 }
@@ -77,9 +101,16 @@ function place(v: Vehicle, t: number) {
 }
 
 const NEAR = 1500;
+/** Farther than this a vehicle is out of the picture. */
+const UNSEEN = 1250;
 
-export function stepTraffic(all: readonly Vehicle[], cab: Car, t: number, dt: number, tick = 0): void {
+export function stepTraffic(all: readonly Vehicle[], cab: Car, t: number, dt: number, tick = 0, busy = false): void {
   for (const v of all) {
+    if (v.extra && v.on !== busy && Math.hypot(v.x - cab.x, v.y - cab.y) > UNSEEN) {
+      v.on = busy;
+      v.delay = 0;
+    }
+    if (!v.on) continue;
     const near = Math.abs(v.x - cab.x) < NEAR && Math.abs(v.y - cab.y) < NEAR;
     let go = 1.3; // catching up
     if (!near && v.delay === 0 && v.ahead!.delay === 0) continue;

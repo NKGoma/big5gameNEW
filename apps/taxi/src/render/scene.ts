@@ -186,6 +186,12 @@ export function createScene(app: Application, city: City, world: World, view: Sc
   const vehicleSprites = world.traffic.map(vehicleSprite);
   const CUTTER = { kind: "car", color: 0x4f79b8, halfLength: 28 } as const;
   const cutter = vehicleSprite(CUTTER);
+  const QUEUED = [
+    { kind: "hatch", color: 0xd97b66, halfLength: 25 },
+    { kind: "car", color: 0xf4f1e8, halfLength: 28 },
+    { kind: "van", color: 0x8fae7e, halfLength: 32 },
+  ] as const;
+  const queued = QUEUED.map(vehicleSprite);
   const hand = new Sprite(handTex);
   hand.anchor.set(0.5, 1);
   cars.addChild(cabNode.shadow, cabNode.beam, ...cabNode.glow, hand, cabNode.body, cabNode.cabin);
@@ -667,8 +673,9 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     const drawVehicle = (
       s: ReturnType<typeof vehicleSprite>,
       q: Pick<Vehicle, "x" | "y" | "angle" | "braking" | "halfLength">,
+      there = true,
     ) => {
-      const on = inView(q.x, q.y, 90);
+      const on = there && inView(q.x, q.y, 90);
       for (const x of s.all) x.visible = on;
       if (!on) return;
       s.shadow.position.set(q.x + 5, q.y + 6);
@@ -678,7 +685,17 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       s.glow.alpha = q.braking * 0.9;
       for (const x of s.all) x.rotation = q.angle;
     };
-    world.traffic.forEach((q, i) => drawVehicle(vehicleSprites[i]!, q));
+    const cast = view.cutter ? [view.cutter, ...view.queue] : view.queue;
+    world.traffic.forEach((q, i) => {
+      // the script's cars take their place in the lane
+      const free = q.on && !cast.some((x) => Math.hypot(x.x - q.x, x.y - q.y) < 52);
+      drawVehicle(vehicleSprites[i]!, q, free);
+    });
+    queued.forEach((s, i) => {
+      const q = view.queue[i];
+      if (q) drawVehicle(s, { ...QUEUED[i]!, ...q });
+      else if (s.body.visible) for (const x of s.all) x.visible = false;
+    });
     if (view.cutter) drawVehicle(cutter, { ...CUTTER, ...view.cutter });
     else if (cutter.body.visible) for (const x of cutter.all) x.visible = false;
 
@@ -895,14 +912,19 @@ export function createScene(app: Application, city: City, world: World, view: Sc
           else lineG.moveTo(q.x, q.y);
           drawing = true;
         }
-        lineG.stroke({ ...line, color: main ? 0x2f86e8 : 0x9fd0f5, width: main ? 15 : 13, alpha: main ? 0.95 : 0.85 });
+        lineG.stroke({
+          ...line,
+          color: main ? (view.fastLane ? 0x20a98c : 0x2f86e8) : 0x9fd0f5,
+          width: main ? 15 : 13,
+          alpha: main ? 0.95 : 0.85,
+        });
       }
     }
     // arrows run along both lines
     let n = 0;
     for (const { path } of view.lines) {
       const s0 = progress.get(path) ?? 0;
-      const shift = reducedMotion ? 0 : (t * 130) % 110;
+      const shift = reducedMotion ? 0 : (t * (view.fastLane ? 420 : 130)) % 110;
       for (let k = 0; k < 13 && n < arrows.length; k++) {
         const s = Math.ceil(s0 / 110) * 110 + k * 110 + shift;
         if (s > path.length - 40) break;

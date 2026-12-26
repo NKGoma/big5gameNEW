@@ -3,16 +3,20 @@ import { useStore } from "zustand";
 import { HARBOR_RING, landOutline } from "../city/coast.ts";
 import { BOUNDS } from "../city/geometry.ts";
 import { DINER, EDGES, FUEL_STATIONS, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
+import { COPY } from "../copy.ts";
 import type { Game } from "../game.ts";
 import { BIN } from "../shift/shift.ts";
 
-const S = 0.09; // base picture: pixels per city unit
-const PAD = 2600;
+export const BASE_SCALE = 0.09;
+const S = BASE_SCALE; // base picture: pixels per city unit
+export const PAD = 2600;
 const SIZE = 236;
 const SIZE_OFFER = 330;
 
 /** The streets, the coast and nothing else: drawn once. */
-function basePicture(): HTMLCanvasElement {
+let picture: HTMLCanvasElement | null = null;
+export const basePicture = () => (picture ??= drawBase());
+function drawBase(): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = (BOUNDS.x1 - BOUNDS.x0 + PAD * 2) * S;
   c.height = (BOUNDS.y1 - BOUNDS.y0 + PAD * 2) * S;
@@ -216,6 +220,18 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
 
   return (
     <div className={offer ? "minimap minimap--offer" : "minimap"} data-testid="minimap">
+      <button
+        type="button"
+        className="minimap-open"
+        data-testid="map-open"
+        aria-label={COPY.map.open}
+        onClick={(e) => {
+          game.moments.messages.toggle("click");
+          if (e.detail > 0) e.currentTarget.blur();
+        }}
+      >
+        <kbd>M</kbd>
+      </button>
       <canvas ref={canvas} aria-hidden="true" style={{ width: offer ? SIZE_OFFER : SIZE, height: offer ? SIZE_OFFER : SIZE }} />
       {offer && (
         <div className="minimap-labels" ref={labels} aria-label="Two ways to go" role="group">
