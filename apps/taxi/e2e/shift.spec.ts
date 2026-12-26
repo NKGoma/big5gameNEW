@@ -70,7 +70,10 @@ test("the conventional and the open bot get the same tokens, the same end screen
   expect(plain.facets).toMatchObject({ openness: 24, complex: 0, channel: 0, windows: 6 });
   expect(open.facets).toMatchObject({ openness: 24, windows: 6 });
   expect(plain.facets.checking).toBe(0);
-  expect(open.facets.checking).toBe(2); // two looks after each threatening message, none after a hopeful one
+  // two looks after each threatening message, none after a hopeful one. The sped-up city may lag behind the
+  // window's clock where few frames are drawn, so the exact share is tested without a screen (shift.test.ts)
+  expect(ofType(open.events, "traffic_map_open").map((e) => e.payload.fare)).toEqual([2, 2, 6, 6, 9, 9]);
+  expect(open.facets.checking).toBeGreaterThan(0);
   expect(open.facets.channel).toBeGreaterThan(0.8);
   expect(open.facets.svo).toBeGreaterThan(plain.facets.svo + 20);
   expect(open.facets.complex).toBeGreaterThan(0.5);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { FARES, LIGHTS, NEIGHBORS, farePlan, placeAt } from "../city/plan.ts";
-import { FACETS, codeAll } from "../debug/codes.ts";
+import { FACETS, codeAll, summarize } from "../debug/codes.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
 
 const LONG = { timeout: 60_000 };
@@ -362,6 +362,23 @@ describe("the researcher view of a whole shift (v2 PRD §11)", () => {
     const rules = (r: typeof low) => codeAll(r.events).filter((c) => c.facet === "Rules");
     expect(rules(high).every((c) => c.code === 1)).toBe(true);
     expect(rules(low).some((c) => c.code === 0)).toBe(true);
+  });
+});
+
+describe("looking at the traffic map", () => {
+  it("counts two looks after every threatening message and none after a hopeful one as 2", () => {
+    const r = playShift({ habits: () => ({ worries: true }) });
+    const s = summarize(r.events);
+    expect(s.windows.map((w) => [w.fare, w.valence, w.before, w.after])).toEqual([
+      [2, "threat", 0, 2],
+      [4, "hope", 0, 0],
+      [6, "threat", 0, 2],
+      [7, "hope", 0, 0],
+      [9, "threat", 0, 2],
+      [10, "hope", 0, 0],
+    ]);
+    expect(s.checking).toBe(2);
+    expect(summarize(low.events).checking).toBe(0);
   });
 });
 
