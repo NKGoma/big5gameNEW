@@ -1,3 +1,4 @@
+import { mulberry32 } from "@little-worlds/measurement";
 import { RADIO_STATIONS } from "@little-worlds/schema";
 import { describe, expect, it } from "vitest";
 import { startedSession } from "../../test/fixtures.ts";
@@ -5,7 +6,7 @@ import { DINER_DATA, NEWSPAPER } from "../data.ts";
 import { counterbalance } from "../measurement/assign.ts";
 import { createBreak, type Screen } from "./break.ts";
 import { FEEDBACK } from "./feedback.ts";
-import { isOpen, scrambled, solution, turnDial } from "./puzzle.ts";
+import { isOpen, press, solution, startCells } from "./puzzles.ts";
 
 function sitDown(n: number, puzzleMaxMs = 45_000) {
   const { session, time, events } = startedSession();
@@ -163,8 +164,10 @@ describe("a break at the diner", () => {
       t.b.choosePage("ideas");
       t.wait();
       t.b.chooseBox("intricate");
-      if (how === "solve") for (const i of solution(t.b.store.getState().dials)) t.b.turn(i);
-      else t.b.putDown();
+      if (how === "solve") {
+        const { type, intricate } = t.b.data.boxes!;
+        for (const i of solution(type, intricate, t.b.store.getState().cells)) t.b.press(i);
+      } else t.b.putDown();
       expect(t.events("puzzle_end")[0]!.payload).toMatchObject({
         solved: how === "solve",
         end: how === "solve" ? "solved" : "put_down",
@@ -199,13 +202,30 @@ describe("the diner's data", () => {
       expect(Math.abs(words(b.light.text) - words(b.ideas.text))).toBeLessThanOrEqual(6);
     }
   });
-  it("scrambles boxes from the seed, never open at the start, and they can always be opened", () => {
-    for (let seed = 0; seed < 200; seed++)
-      for (const dials of [2, 4]) {
-        const start = scrambled(dials, seed, "x");
-        expect(start).toEqual(scrambled(dials, seed, "x"));
-        expect(isOpen(start)).toBe(false);
-        expect(isOpen(solution(start).reduce((d, i) => turnDial(d, i), start))).toBe(true);
-      }
+  it("has a different kind of box at each break, and every box can be opened in time, whatever the seed", () => {
+    const kinds = Object.values(DINER_DATA.puzzleByBreak);
+    expect(new Set(kinds.map((k) => k.type)).size).toBe(3);
+    for (const { type, simple, intricate } of kinds) {
+      const presses = [simple, intricate].map((spec) => {
+        let most = 0;
+        for (let seed = 0; seed < 60; seed++) {
+          const start = startCells(type, spec, mulberry32(seed));
+          expect(start).toEqual(startCells(type, spec, mulberry32(seed)));
+          expect(isOpen(type, spec, start)).toBe(false);
+          const way = solution(type, spec, start);
+          most = Math.max(most, way.length);
+          expect(
+            isOpen(
+              type,
+              spec,
+              way.reduce((c, i) => press(type, spec, c, i), start),
+            ),
+          ).toBe(true);
+        }
+        return most;
+      });
+      expect(presses[1]).toBeGreaterThan(presses[0]!);
+      expect(presses[1]).toBeLessThanOrEqual(20); // a press every two seconds
+    }
   });
 });

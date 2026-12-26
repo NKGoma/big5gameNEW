@@ -3,7 +3,8 @@ import type { AnyGameEvent, KnownNew, TaxiConfig } from "@little-worlds/schema";
 import baseConfig from "../public/research.config.json" with { type: "json" };
 import * as shared from "../../../scripts/e2e/shared.ts";
 import { COPY } from "../src/copy.ts";
-import { solution } from "../src/diner/dials.ts";
+import dinerData from "../data/diner.json" with { type: "json" };
+import { solution, type BoxSpec, type PuzzleType } from "../src/diner/puzzles.ts";
 
 export { expectCleanLog, ofType } from "../../../scripts/e2e/shared.ts";
 
@@ -115,8 +116,8 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
         n: [shared.testId("diner"), "data-break"],
         fare: [shared.testId("hud"), "data-fare"],
         stage: [shared.testId("hud"), "data-stage"],
+        cells: [shared.testId("puzzle-box"), "data-cells"],
       },
-      each: { dials: ["button.dial", ["data-at"]] },
     });
     if (seen.shown.over) break;
     const n = Number(seen.attr.n);
@@ -157,12 +158,14 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
     else if (screen === "puzzle") {
       if (p.boxes === "put_down") await push(page, p, button(at, COPY.putDown));
       else if (p.boxes !== "wait") {
-        const dials = seen.each.dials!.map((d) => Number(d["data-at"]));
-        // the box may open by itself first (its 60 s run faster too)
-        for (const i of solution(dials)) {
-          const dial = page.locator(`[data-testid="dial-${i}"]`);
-          if (!(await dial.count())) break;
-          await (p.keyboard ? press(page, `[data-testid="dial-${i}"]`, "Enter") : dial.click({ timeout: 2_000 })).catch(() => {});
+        const { type, simple, intricate } = dinerData.puzzleByBreak[String(n) as "2" | "3" | "4"];
+        const spec: BoxSpec = open(n) ? intricate : simple;
+        const cells = seen.attr.cells!.split(",").map(Number);
+        // the box may open by itself first (its 45 s run faster too)
+        for (const i of solution(type as PuzzleType, spec, cells)) {
+          const part = page.locator(`[data-testid="part-${i}"]`);
+          if (!(await part.count())) break;
+          await (p.keyboard ? press(page, `[data-testid="part-${i}"]`, "Enter") : part.click({ timeout: 2_000 })).catch(() => {});
         }
       }
     } else if (screen === "done") await push(page, p, button(at, COPY.backToWork));

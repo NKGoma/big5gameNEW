@@ -74,7 +74,7 @@ class Facets(unittest.TestCase):
         self.assertEqual((r.artistic_mean, r.artistic_n, r.artistic_encountered_n), (0.5, 2, 2))
         self.assertAlmostEqual(r.adventurousness_mean, 2 / 3)
         self.assertEqual((r.adventurousness_n, r.adventurousness_encountered_n, r.route_other_n), (3, 4, 1))
-        self.assertEqual((r.intellect_mean, r.imagination_mean, r.imagination_n), (0.5, 0, 1))
+        self.assertEqual((r.intellect_mean, "dash_mean" in r, "imagination_mean" in r), (0.5, False, False))
         self.assertEqual((r.cab_mean, r.jukebox_mean, r.newspaper_mean, r.puzzle_mean, r.dish_mean), (1, 0, 1, 0, 1))
         # followed the head start: both routes no / yes, the dish yes, the song no, the page yes
         self.assertEqual((r.route_highlight_followed_share, r.dish_highlight_followed_share), (0.5, 1))

@@ -4,6 +4,7 @@ import { HARBOR_RING, landOutline } from "../city/coast.ts";
 import { BOUNDS } from "../city/geometry.ts";
 import { DINER, EDGES, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
 import type { Game } from "../game.ts";
+import { BIN } from "../shift/shift.ts";
 
 const S = 0.09; // base picture: pixels per city unit
 const PAD = 2600;
@@ -45,6 +46,45 @@ function basePicture(): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Streets driven before look a little worn: the same color with light wheel tracks (v2 PRD §5.1), so
+ * that a choice of route does not depend on memory. Draws only what came since the last call.
+ */
+function wornLayer(like: HTMLCanvasElement, driven: Game["shift"]["driven"]) {
+  const c = document.createElement("canvas");
+  c.width = like.width;
+  c.height = like.height;
+  const g = c.getContext("2d")!;
+  g.scale(S, S);
+  g.translate(PAD - BOUNDS.x0, PAD - BOUNDS.y0);
+  g.strokeStyle = "#d8cba6";
+  g.lineWidth = 16;
+  const done = new Map<string, Set<number>>();
+  return {
+    canvas: c,
+    update() {
+      for (const [id, bins] of driven) {
+        let had = done.get(id);
+        if (!had) done.set(id, (had = new Set()));
+        if (had.size === bins.size) continue;
+        const e = EDGES.get(id)!;
+        for (const b of bins) {
+          if (had.has(b)) continue;
+          had.add(b);
+          const p = pointAt(e.pts, e.cum, b * BIN);
+          const q = pointAt(e.pts, e.cum, Math.min(e.length, (b + 1) * BIN));
+          for (const side of [-28, 28]) {
+            g.beginPath();
+            g.moveTo(p.x - Math.sin(p.angle) * side, p.y + Math.cos(p.angle) * side);
+            g.lineTo(q.x - Math.sin(q.angle) * side, q.y + Math.cos(q.angle) * side);
+            g.stroke();
+          }
+        }
+      }
+    },
+  };
+}
+
 function trace(g: CanvasRenderingContext2D, path: Path, from: number) {
   g.beginPath();
   for (let s = from; s <= path.length; s += 60) {
@@ -69,6 +109,7 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
     const g = c?.getContext("2d");
     if (!c || !g) return;
     const base = basePicture();
+    const worn = wornLayer(base, game.shift.driven);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = c.height = SIZE_OFFER * dpr;
     const mid = { x: game.world.car.x, y: game.world.car.y, span: 5000 };
@@ -101,6 +142,8 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       g.fillRect(0, 0, c.width, c.height);
       g.setTransform(k, 0, 0, k, c.width / 2 - mid.x * k, c.height / 2 - mid.y * k);
       g.drawImage(base, BOUNDS.x0 - PAD, BOUNDS.y0 - PAD, base.width / S, base.height / S);
+      worn.update();
+      g.drawImage(worn.canvas, BOUNDS.x0 - PAD, BOUNDS.y0 - PAD, base.width / S, base.height / S);
       const px = dpr / k;
       g.lineCap = g.lineJoin = "round";
       for (const { path, main } of [...game.view.lines].sort((a, b) => Number(a.main) - Number(b.main))) {

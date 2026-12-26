@@ -35,10 +35,10 @@ export function Diner({ at, onLeave }: { at: DinerBreak; onLeave: () => void }) 
           {s.screen === "jukebox" && <Jukebox at={at} picked={s.picked} />}
           {s.screen === "paper" && <Paper at={at} />}
           {s.screen === "boxes" && <Boxes at={at} />}
-          {s.screen === "puzzle" && <Puzzle at={at} dials={s.dials} />}
+          {s.screen === "puzzle" && <Puzzle at={at} />}
           {s.screen === "opened" && (
             <div className="puzzle" data-testid="opened">
-              <PuzzleBox dials={s.dials.map(() => 0)} open />
+              <PuzzleBox type={at.data.boxes!.type} spec={at.data.boxes![s.box!]} cells={s.cells} open />
               <p className="counter-line" role="status">
                 {COPY.opened}
               </p>
@@ -160,11 +160,19 @@ function Paper({ at }: { at: DinerBreak }) {
   );
 }
 
+/** The boxes as they lie on the counter, the same for everyone. */
+const LOOK = {
+  rotation: { simple: [1, 3], intricate: [1, 3, 5, 1] },
+  slider: { simple: [1, 0, 3, 2], intricate: [1, 2, 3, 4, 0, 6, 7, 5, 8] },
+  sequence: { simple: [0, 1, 0, 1, 2, 2], intricate: [0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 1, 1] },
+} as const;
+
 function Boxes({ at }: { at: DinerBreak }) {
+  const { type } = at.data.boxes!;
   const option = (id: BoxKind) => ({
     id,
-    label: COPY.box[id],
-    picture: <PuzzleBox dials={Array.from({ length: at.data.boxes![id].dials }, (_, i) => (i * 2 + 1) % 6)} />,
+    label: COPY.box[type][id],
+    picture: <PuzzleBox type={type} spec={at.data.boxes![id]} cells={LOOK[type][id]} />,
   });
   const { left, right } = at.boxes!;
   return (
@@ -177,14 +185,16 @@ function Boxes({ at }: { at: DinerBreak }) {
   );
 }
 
-function Puzzle({ at, dials }: { at: DinerBreak; dials: number[] }) {
+function Puzzle({ at }: { at: DinerBreak }) {
+  const { cells, box } = useStore(at.store);
+  const { type } = at.data.boxes!;
   const heading = useScreenFocus<HTMLHeadingElement>();
   return (
     <div className="puzzle" data-testid="puzzle">
       <h2 ref={heading} tabIndex={-1} className="counter-line">
-        {COPY.boxHelp}
+        {COPY.boxHelp[type]}
       </h2>
-      <PuzzleBox dials={dials} onTurn={at.turn} />
+      <PuzzleBox type={type} spec={at.data.boxes![box!]} cells={cells} onPress={at.press} />
       <button type="button" className="btn btn--quiet" onClick={at.putDown}>
         {COPY.putDown}
       </button>

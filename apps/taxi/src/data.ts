@@ -13,7 +13,7 @@ const Song = z
   .object({ id: Id, title: Text, artist: Text, file: Text, genre: z.enum(["pop", "jazz", "classical", "folk"]), cover: Text })
   .strict();
 const Page = z.object({ headline: Text, text: Text }).strict();
-const Box = z.object({ dials: z.number().int().min(1).max(6) }).strict();
+const Box = z.object({ size: z.number().int().min(2).max(6), row: z.array(z.number().int().min(0).max(2)).optional() }).strict();
 
 const Riders = z
   .object({
@@ -44,7 +44,10 @@ export const DINER_DATA = z
     firstDish: Id,
     otherDishByBreak: z.object({ "2": Id, "3": Id, "4": Id }).strict(),
     jukebox: z.array(z.object({ break: z.number().int(), conventional: Song, complex: Song }).strict()).length(4),
-    puzzleByBreak: z.record(z.enum(["2", "3", "4"]), z.object({ simple: Box, intricate: Box }).strict()),
+    puzzleByBreak: z.record(
+      z.enum(["2", "3", "4"]),
+      z.object({ type: z.enum(["rotation", "slider", "sequence"]), simple: Box, intricate: Box }).strict(),
+    ),
   })
   .strict()
   .parse(dinerRaw);

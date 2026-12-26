@@ -65,7 +65,7 @@ const REALTIME_BOTS: BotSpec[] = [
   { pid: "trt02", policy: { open: true, think: 2_500, radio: [[1, "3"]] } },
 ];
 
-const FACETS = { artistic: "Artistic", adventurousness: "Adv", intellect: "Intellect", imagination: "Imagination" } as const;
+const FACETS = { artistic: "Artistic", adventurousness: "Adv", intellect: "Intellect" } as const;
 type PageSummary = Record<keyof typeof FACETS | "radio_complex_share", string | null>;
 
 async function runBot(spec: BotSpec, study: string, endpoint: string, speed: number, shots: string | null): Promise<PageSummary> {

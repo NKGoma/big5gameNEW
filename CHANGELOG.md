@@ -1,5 +1,12 @@
 # Changelog
 
+## First Shift S2 — Openness: street signs, worn streets, three kinds of puzzle box
+
+- A plate with the street's name stands where each street leaves a crossing, all over the city and in the same style; `route_choice.signsShown` says whether the fork's plates were on the screen.
+- The minimap shows streets driven before with light wheel tracks in the color of the paper.
+- Puzzle boxes: dials at break 2, sliding tiles at break 3, a row of beads at break 4, each with a small and a larger version under the same rule (`src/diner/puzzles.ts`). Both open by themselves after 45 s.
+- The dashboard item is still offered and logged, but not scored: gone from the facets in the researcher view and the analysis.
+
 ## First Shift S1 — tokens, ten longer fares, calm and busy
 
 - Ten fares over a larger street map: 64 streets, nine matched pairs of routes, rides of about 45–55 s of driving plus the way to the pickup. Breaks after fares 1, 4, 7 and 10, as the script says.

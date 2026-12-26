@@ -2221,7 +2221,7 @@ TAXI_MIN_SOUND_ON = 0.5
 TAXI_MIN_ROUTES = 8
 TAXI_COMPLEX = ("jazz", "classical", "folk")
 TAXI_MUSIC = ("pop", "rock", *TAXI_COMPLEX)
-TAXI_FACETS = ("artistic", "adventurousness", "intellect", "imagination")
+TAXI_FACETS = ("artistic", "adventurousness", "intellect")
 
 FLAG_SOUND_LOW = "sound_low"  # taxi: sound on < 50% of the shift: the radio and jukebox columns are of low quality
 FLAG_ROUTES_MISSING = "routes_missing"  # taxi: fewer than 8 of the 9 route choices encountered
@@ -2230,7 +2230,7 @@ FLAG_DETOUR = "route_untouched_missing"  # taxi: after a detour, a route offered
 # event type -> (probe, facet, the option coded 1)
 TAXI_PROBES = {
     "cab_choice": ("cab", "artistic", "mural"),
-    "dash_choice": ("dash", "imagination", "dragon"),
+    "dash_choice": ("dash", "unscored", "dragon"),
     "route_choice": ("route", "adventurousness", "new"),
     "dish_choice": ("dish", "adventurousness", "new"),
     "jukebox_choice": ("jukebox", "artistic", "complex"),
@@ -2334,7 +2334,7 @@ def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if e["type"] not in TAXI_PROBES:
                 continue
             probe, facet, open_choice = TAXI_PROBES[e["type"]]
-            code = nan() if p["choice"] == "other" else int(p["choice"] == open_choice)
+            code = nan() if p["choice"] == "other" or facet == "unscored" else int(p["choice"] == open_choice)
             r: dict[str, Any] = {
                 "study_id": e["studyId"],
                 "participant_id": e["participantId"],
@@ -2350,7 +2350,7 @@ def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
             if "position" in p:
                 r["chosen_position"] = p["position"]
-                r["open_position"] = p["position"] if code == 1 else {"left": "right", "right": "left"}[p["position"]]
+                r["open_position"] = p["position"] if p["choice"] == open_choice else {"left": "right", "right": "left"}[p["position"]]
             if probe == "route" and (o := offers.get(int(p["fare"]))):
                 r["favored_open"] = int(o["highlighted"] == "new")
                 r["scenic_open"] = int(o["scenic"] == "new")
@@ -2411,7 +2411,9 @@ def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
         row[f"{f}_mean"] = mean(codes({"facet": f}))
         row[f"{f}_n"] = len(codes({"facet": f}))
         row[f"{f}_encountered_n"] = sum(met[p] for p, facet in TAXI_PROBE_FACET.items() if facet == f)
-    for p in TAXI_PROBE_FACET:
+    for p, facet in TAXI_PROBE_FACET.items():
+        if facet == "unscored":
+            continue
         row[f"{p}_mean"] = mean(codes({"probe": p}))
         row[f"{p}_n"] = len(codes({"probe": p}))
     row["route_other_n"] = sum(1 for p in of("route_choice") if p["choice"] == "other")

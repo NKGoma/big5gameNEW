@@ -53,9 +53,7 @@ export function ResearcherSummary({ events }: { events: readonly AnyGameEvent[] 
           <tbody>
             {s.facets.map((f) => (
               <tr key={f.facet} data-testid={`facet-${f.facet}`} data-mean={f.mean ?? ""} data-seen={f.seen}>
-                <th scope="row">
-                  {f.facet === "Adv" ? "Adventurousness" : f.facet === "Imagination" ? "Imagination (side)" : f.facet}
-                </th>
+                <th scope="row">{f.facet === "Adv" ? "Adventurousness" : f.facet}</th>
                 <td>{f.seen}</td>
                 <td>{f.coded}</td>
                 <td>{show.mean(f.mean)}</td>

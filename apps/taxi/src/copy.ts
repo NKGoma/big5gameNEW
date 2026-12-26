@@ -35,8 +35,16 @@ export const COPY = {
   paperRead: "Read this one",
   paperTurn: "Turn to this page",
   boxesPrompt: "Someone left two puzzle boxes on the counter. Want to try one?",
-  box: { simple: "Box with two dials", intricate: "Box with four dials" },
-  boxHelp: "Turn every mark to the top. Each dial also turns the one after it.",
+  box: {
+    rotation: { simple: "Box with two dials", intricate: "Box with four dials" },
+    slider: { simple: "Box with three tiles", intricate: "Box with eight tiles" },
+    sequence: { simple: "Box with six beads", intricate: "Box with fourteen beads" },
+  },
+  boxHelp: {
+    rotation: "Turn every mark to the top. Each dial also turns the one after it.",
+    slider: "Slide the tiles into order. The gap goes last.",
+    sequence: "Make the row of beads go on. Press a loose bead to change its color.",
+  },
   putDown: "Put it down",
   opened: "It clicks open.",
   backToWork: "Back to the cab",

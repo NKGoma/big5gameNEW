@@ -5,13 +5,13 @@ import type { AnyGameEvent, PayloadFor, RadioStation } from "@little-worlds/sche
  * summary import this; participant builds do not contain it. The definitions are those of
  * analysis/compute_metrics.py (--module taxi), which is the one used for research.
  */
-export type Facet = "Artistic" | "Adv" | "Intellect" | "Imagination";
+export type Facet = "Artistic" | "Adv" | "Intellect" | "Not scored";
 export interface Coded {
   seq: number;
   where: string;
   what: string;
   facet: Facet;
-  /** 1 = the more open option, 0 = the other, null = neither (the player took a third street). */
+  /** 1 = the more open option, 0 = the other, null = neither (a third street) or not scored (the dashboard item, v2 PRD §5.2). */
   code: 0 | 1 | null;
 }
 
@@ -29,7 +29,7 @@ export function codeOf(e: AnyGameEvent): Coded | null {
     case "cab_choice":
       return row("Cab", e.payload.choice, "Artistic", bit(e.payload.choice === "mural"));
     case "dash_choice":
-      return row("Dashboard", e.payload.choice, "Imagination", bit(e.payload.choice === "dragon"));
+      return row("Dashboard", e.payload.choice, "Not scored", null);
     case "route_choice": {
       const c = e.payload.choice;
       const what = c === "new" ? "other route" : c === "known" ? "known route" : "neither route";
@@ -62,7 +62,6 @@ const FACET_OF: Record<string, Facet> = {
   dish: "Adv",
   newspaper: "Intellect",
   puzzle: "Intellect",
-  dash: "Imagination",
 };
 
 export interface Summary {
@@ -137,7 +136,7 @@ export function summarize(events: readonly AnyGameEvent[]): Summary {
     .sort((a, b) => a - b);
   return {
     choices,
-    facets: (["Artistic", "Adv", "Intellect", "Imagination"] as const).map((facet) => {
+    facets: (["Artistic", "Adv", "Intellect"] as const).map((facet) => {
       const codes = choices.filter((c) => c.facet === facet && c.code !== null).map((c) => c.code as number);
       return {
         facet,

@@ -614,20 +614,61 @@ label.option:hover {
   background: repeating-linear-gradient(2deg, #b57b4b 0 11px, #ae7445 11px 22px);
   box-shadow: inset 0 -8px 0 #93603a;
 }
-.dial {
+.box-front--slider {
+  display: grid;
+  grid-template-columns: repeat(var(--side), auto);
+}
+.box-front--sequence {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: calc(190px / var(--side));
+  height: calc(140px / var(--side));
+  border-radius: 8px;
+  background: linear-gradient(#f3da94, #e3bd62);
+  box-shadow: inset 0 -4px 0 #c79a41;
+  color: #5a3a1c;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+.tile--gap {
+  background: #7b4c2b;
+  box-shadow: inset 0 4px 0 #623b20;
+}
+.puzzle .tile {
+  width: calc(270px / var(--side));
+  height: calc(210px / var(--side));
+  font-size: 1.7rem;
+}
+.bead {
+  width: 34px;
+  height: 34px;
+}
+.puzzle .bead {
+  width: 48px;
+  height: 48px;
+}
+.puzzle .box:has(.box-front--sequence) {
+  width: 800px;
+}
+.part {
   display: block;
+  font: inherit;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: none;
 }
-button.dial {
+button.part {
   cursor: pointer;
 }
-button.dial:hover {
+button.part:hover {
   filter: brightness(1.07);
 }
-.dial svg {
+.part svg {
   display: block;
 }
 .dial-hand {
@@ -636,7 +677,7 @@ button.dial:hover {
 .puzzle .box {
   width: 420px;
 }
-.puzzle .dial svg {
+.puzzle .part svg {
   width: 92px;
   height: 92px;
 }

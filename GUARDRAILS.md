@@ -376,7 +376,8 @@ The checklist of "First Shift, taxi (Openness)", and:
 
 ### Checklist record
 
-| Milestone | Result                                                                                                                                                                  |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S0        | Script, validator and config only; the game itself is unchanged. The validator passes on the default script and refuses 14 broken ones (tests).                         |
-| S1        | Same tokens on both sets of streets (unit and e2e). Fares and tokens are shown apart; the counter cannot go below zero. The end card names the tokens and nothing else. |
+| Milestone | Result                                                                                                                                                                                               |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0        | Script, validator and config only; the game itself is unchanged. The validator passes on the default script and refuses 14 broken ones (tests).                                                      |
+| S1        | Same tokens on both sets of streets (unit and e2e). Fares and tokens are shown apart; the counter cannot go below zero. The end card names the tokens and nothing else.                              |
+| S2        | Both boxes of each kind follow one rule, open by themselves at 45 s and have the same help text (`diner.test.ts`). Street plates look the same on every street. The copy scan covers the new labels. |

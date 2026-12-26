@@ -34,7 +34,6 @@ test("the conventional and the open bot get the same tokens, the same end screen
       artistic: await mean(page, "Artistic"),
       adventurousness: await mean(page, "Adv"),
       intellect: await mean(page, "Intellect"),
-      imagination: await mean(page, "Imagination"),
       coded: await page.getByTestId("coded-choice").count(),
       complex: Number(await page.getByTestId("radio-complex").getAttribute("data-share")),
     };
@@ -52,7 +51,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
   expect(open.debrief).toBe(plain.debrief);
 
   // 2 car lot + 9 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
-  const codes = (n: string) => ({ artistic: n, adventurousness: n, intellect: n, imagination: n, coded: 25 });
+  const codes = (n: string) => ({ artistic: n, adventurousness: n, intellect: n, coded: 25 });
   expect(plain.facets).toMatchObject({ ...codes("0"), complex: 0 });
   expect(open.facets).toMatchObject(codes("1"));
   expect(open.facets.complex).toBeGreaterThan(0.5);

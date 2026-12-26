@@ -2,13 +2,29 @@
   "note": "First Shift diner (PRD 4.4, 13.1). Dish names, song titles, artists and the puzzle prompt are drafts: TO VERIFY. The first dish is the one every player has eaten; breaks 2-4 each offer it next to one dish that is offered only once.",
   "name": "The Blue Kettle",
   "dishes": [
-    { "id": "eggs_on_toast", "name": "Eggs on toast" },
-    { "id": "berry_pancakes", "name": "Berry pancakes" },
-    { "id": "tomato_soup", "name": "Tomato soup" },
-    { "id": "cheese_omelet", "name": "Cheese omelet" }
+    {
+      "id": "eggs_on_toast",
+      "name": "Eggs on toast"
+    },
+    {
+      "id": "berry_pancakes",
+      "name": "Berry pancakes"
+    },
+    {
+      "id": "tomato_soup",
+      "name": "Tomato soup"
+    },
+    {
+      "id": "cheese_omelet",
+      "name": "Cheese omelet"
+    }
   ],
   "firstDish": "eggs_on_toast",
-  "otherDishByBreak": { "2": "berry_pancakes", "3": "tomato_soup", "4": "cheese_omelet" },
+  "otherDishByBreak": {
+    "2": "berry_pancakes",
+    "3": "tomato_soup",
+    "4": "cheese_omelet"
+  },
   "jukebox": [
     {
       "break": 1,
@@ -88,8 +104,34 @@
     }
   ],
   "puzzleByBreak": {
-    "2": { "simple": { "dials": 2 }, "intricate": { "dials": 4 } },
-    "3": { "simple": { "dials": 2 }, "intricate": { "dials": 4 } },
-    "4": { "simple": { "dials": 2 }, "intricate": { "dials": 4 } }
+    "2": {
+      "type": "rotation",
+      "simple": {
+        "size": 2
+      },
+      "intricate": {
+        "size": 4
+      }
+    },
+    "3": {
+      "type": "slider",
+      "simple": {
+        "size": 2
+      },
+      "intricate": {
+        "size": 3
+      }
+    },
+    "4": {
+      "type": "sequence",
+      "simple": {
+        "size": 2,
+        "row": [0, 1, 0, 1, 0, 1]
+      },
+      "intricate": {
+        "size": 4,
+        "row": [0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 2]
+      }
+    }
   }
 }

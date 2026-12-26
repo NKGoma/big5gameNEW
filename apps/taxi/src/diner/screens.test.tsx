@@ -6,7 +6,7 @@ import { COPY } from "../copy.ts";
 import { counterbalance } from "../measurement/assign.ts";
 import { createBreak } from "./break.ts";
 import { Diner } from "./Diner.tsx";
-import { solution } from "./puzzle.ts";
+import { solution } from "./puzzles.ts";
 
 afterEach(cleanup);
 
@@ -39,9 +39,10 @@ it("walks through a whole break with labels that only name the content", async (
   await userEvent.click(screen.getByRole("button", { name: COPY.paperTurn }));
   await userEvent.click(screen.getAllByRole("button", { name: COPY.paperRead })[0]!);
   act(() => time.advance(1000));
-  await userEvent.click(screen.getByRole("radio", { name: COPY.box.simple }));
+  await userEvent.click(screen.getByRole("radio", { name: COPY.box.rotation.simple }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
-  for (const i of solution(at.store.getState().dials)) await userEvent.click(screen.getByTestId(`dial-${i}`));
+  const { type, simple } = at.data.boxes!;
+  for (const i of solution(type, simple, at.store.getState().cells)) await userEvent.click(screen.getByTestId(`part-${i}`));
   expect(screen.getByText(COPY.opened)).toBeInTheDocument();
   act(() => time.advance(3000));
   await userEvent.click(screen.getByRole("button", { name: COPY.backToWork }));

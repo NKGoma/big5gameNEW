@@ -4,7 +4,7 @@ import { type City, type Mover } from "../city/build.ts";
 import { SHORE, isSea } from "../city/coast.ts";
 import { mix } from "../city/solids.ts";
 import { ROAD_HALF, nearestRoad, progressOn } from "../city/geometry.ts";
-import { DINER, FARES, placeAt, pointAt, type Path } from "../city/plan.ts";
+import { DINER, FARES, NEIGHBORS, NODES, edge, placeAt, pointAt, type Path } from "../city/plan.ts";
 import { CAR, forwardSpeed } from "../sim/car.ts";
 import type { World } from "../sim/world.ts";
 import {
@@ -30,6 +30,8 @@ import type { SceneView } from "./view.ts";
 /** How much of the street the screen shows, top to bottom, standing still; a little more at speed. */
 const VIEW_HEIGHT = 740;
 const VIEW_HEIGHT_FAST = 970;
+/** Where the plate with a street's name stands: this far from the crossing. */
+const PLATE_AT = 190;
 
 const LIGHT = [
   [0, 0xffeccb],
@@ -247,6 +249,39 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     high.addChild(t);
     return { d, t, rotation: Math.cos(d.angle) < -0.02 ? d.angle + Math.PI : d.angle };
   });
+
+  // the name of every street on a plate where it leaves a crossing, on both sides of every choice alike
+  const plates = NODES.flatMap((n) =>
+    NEIGHBORS.get(n)!.map((to) => {
+      const e = edge(n, to);
+      const p = pointAt(e.pts, e.cum, e.a === n ? PLATE_AT : e.length - PLATE_AT);
+      const away = e.a === n ? p.angle : p.angle + Math.PI;
+      const node = new Container();
+      const text = new Text({
+        text: e.street.name,
+        resolution: 3,
+        style: {
+          fontFamily: "Fredoka Variable, Trebuchet MS, sans-serif",
+          fontWeight: "600",
+          fontSize: 21,
+          fill: 0xffffff,
+        },
+      });
+      text.anchor.set(0.5);
+      const half = text.width / 2 + 12;
+      node.addChild(
+        new Graphics()
+          .roundRect(-half, -16, half * 2, 32, 8)
+          .fill(0x2f5f8c)
+          .roundRect(-half + 3, -13, half * 2 - 6, 26, 6)
+          .stroke({ color: 0xffffff, width: 1.6 }),
+        text,
+      );
+      node.visible = false;
+      high.addChild(node);
+      return { node, x: p.x - Math.sin(away) * 104, y: p.y + Math.cos(away) * 104 };
+    }),
+  );
 
   // ---- gulls, pigeons, clouds, waves -------------------------------------------------------------
   const flock = Array.from({ length: 34 }, (_, i) => {
@@ -588,6 +623,11 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       if (!label.visible) continue;
       project(label, d.x, d.y, d.z);
       label.rotation = rotation;
+    }
+
+    for (const q of plates) {
+      q.node.visible = inView(q.x, q.y, 160);
+      if (q.node.visible) project(q.node, q.x, q.y, 46);
     }
 
     // ---- birds

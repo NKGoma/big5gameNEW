@@ -1,10 +1,17 @@
 import type { KnownNew, Side } from "@little-worlds/schema";
-import type { ActivityTracker, Logger, OpportunityTracker, TimerApi } from "@little-worlds/measurement";
+import {
+  hashString,
+  mulberry32,
+  type ActivityTracker,
+  type Logger,
+  type OpportunityTracker,
+  type TimerApi,
+} from "@little-worlds/measurement";
 import { createStore } from "zustand/vanilla";
 import { DINER_DATA, NEWSPAPER, type Song } from "../data.ts";
 import type { Counterbalance } from "../measurement/assign.ts";
 import { FEEDBACK } from "./feedback.ts";
-import { isOpen, scrambled, turnDial } from "./puzzle.ts";
+import { isOpen, press, startCells } from "./puzzles.ts";
 
 /** One break at the diner (PRD §4.4): dish → jukebox → newspaper → puzzle box, always in this order. */
 export type Screen = "meal" | "dish" | "eating" | "jukebox" | "paper" | "boxes" | "puzzle" | "opened" | "done";
@@ -28,7 +35,8 @@ export interface BreakState {
   /** The song or page just confirmed, during the short beat after it. */
   picked: string | null;
   box: BoxKind | null;
-  dials: number[];
+  /** The parts of the box in hand. */
+  cells: number[];
 }
 
 export interface BreakDeps {
@@ -69,7 +77,7 @@ export function createBreak(d: BreakDeps) {
     page: firstPage,
     picked: null,
     box: null,
-    dials: [],
+    cells: [],
   }));
   const set = store.setState;
   const get = store.getState;
@@ -224,22 +232,25 @@ export function createBreak(d: BreakDeps) {
       if (get().screen !== "boxes" || !boxes) return;
       d.logger.log("puzzle_choice", {
         break: n,
-        puzzle: "rotation",
+        puzzle: data.boxes!.type,
         choice,
         position: sideOf(boxes, choice),
         latencyMs: latency(),
       });
       d.sounds.tick();
-      set({ box: choice, dials: scrambled(data.boxes![choice].dials, d.seed, `${n}:${choice}`) });
+      const rnd = mulberry32(hashString(`taxi-puzzle:${n}:${choice}:${d.seed}`));
+      set({ box: choice, cells: startCells(data.boxes!.type, data.boxes![choice], rnd) });
       show("puzzle");
       after(d.puzzleMaxMs, () => endPuzzle("opened_itself"));
     },
-    turn(i: number) {
-      if (get().screen !== "puzzle") return;
-      const dials = turnDial(get().dials, i);
-      set({ dials });
+    press(i: number) {
+      const { screen, box } = get();
+      if (screen !== "puzzle" || !box) return;
+      const { type } = data.boxes!;
+      const cells = press(type, data.boxes![box], get().cells, i);
+      set({ cells });
       d.sounds.tick();
-      if (isOpen(dials)) endPuzzle("solved");
+      if (isOpen(type, data.boxes![box], cells)) endPuzzle("solved");
     },
     putDown: () => endPuzzle("put_down"),
     /** Back to the cab: the jukebox stays behind. */

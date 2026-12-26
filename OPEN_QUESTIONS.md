@@ -724,6 +724,15 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Passenger lines               | Rewritten for ten fares, in `data/fares.json`. Every busy fare opens with “I'm really late!”; no calm fare does.                                                                                                                       |
 | Consent text                  | About 27 minutes, tokens become a bonus, all events were written in advance. Placeholder like before: TO VERIFY with the ethics application.                                                                                           |
 
+### First Shift S2
+
+| Point                   | Choice and reason                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kinds of puzzle         | The PRD's milestone list says four, §5.2 names three ("e.g.") for breaks 2–4: three are built, one per break. Texts and sizes in `data/diner.json` and `src/copy.ts`: TO VERIFY. |
+| Tiles                   | The eight-tile box starts nine random moves from the solution, so that it can be opened within 45 s.                                                                             |
+| Signs at every crossing | Signs only at the forks would point at the choice. With signs everywhere, both streets of a choice look like all others.                                                         |
+| `signsShown`            | True when the cab came within 430 units of the fork before choosing: from there both plates are on the screen at any speed.                                                      |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices
