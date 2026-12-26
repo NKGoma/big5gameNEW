@@ -24,7 +24,7 @@ const FACET_IDS = Object.keys(FACETS) as FacetId[];
 test("the conventional and the open bot get the same tokens, the same end screen and the expected codes", async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(ciTimeout(360_000));
+  test.setTimeout(ciTimeout(360_000, 4)); // a slow CI runner draws a frame or two per second, and the city waits for it
   const run = async (policy: Policy, station: string) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
@@ -97,7 +97,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
     expect(met(["logbook", "litter", "forgotten_item", "fuel"])).toBe(4 + 5 + 3 + 2);
     const breaks = ofType(events, "break_end").map((e) => (e.payload.durationMs * SESSION_SPEED) / 1000);
     expect(breaks).toHaveLength(4);
-    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 105, 105, 105][i]!)).toBeLessThan(4); // a late timer counts double here
+    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 105, 105, 105][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     expect(ofType(events, "phase_start").map((e) => `${e.payload.phase} ${"index" in e.payload ? e.payload.index : ""}`)).toEqual(
@@ -146,6 +146,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
 });
 
 test("a whole session with the keyboard alone, every menu accessible", async ({ page }, testInfo) => {
+  test.setTimeout(ciTimeout(240_000, 4));
   const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk" });
   const checked = new Set<string>();
   const onScreen = async (screen: string) => {
