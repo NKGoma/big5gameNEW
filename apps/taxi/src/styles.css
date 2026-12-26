@@ -463,7 +463,7 @@ body {
 .prompt {
   left: 50%;
   bottom: 24px;
-  transform: translateX(-50%);
+  translate: -50% 0;
   width: min(44vw, 600px);
   padding: 12px 18px 14px;
   border-radius: 18px;
@@ -557,6 +557,99 @@ body {
 }
 .ride-offer {
   width: min(860px, 100%);
+}
+.tip-pool {
+  width: min(960px, 100%);
+}
+.counter.tip-pool .counter-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  gap: 14px;
+}
+.counter.tip-pool h2,
+.counter.tip-pool p {
+  margin: 0;
+}
+.counter.tip-pool p {
+  max-width: 62ch;
+  line-height: 1.45;
+}
+.tip-pool h2 small {
+  font-size: 1rem;
+  font-weight: 400;
+}
+.tip-legend {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin-bottom: 12px;
+}
+.tip-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 4px;
+  background: currentColor;
+  vertical-align: -1px;
+}
+.tip-legend .tip-self {
+  color: #b7791f;
+}
+.tip-legend .tip-other {
+  color: #2f7a7f;
+}
+.tip-options {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+.tip-option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 4px 8px;
+  border: 3px solid #e3d5b4;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+}
+.tip-option input {
+  position: absolute;
+  opacity: 0;
+}
+.tip-option:focus-within {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.tip-option[data-picked="true"] {
+  border-color: var(--ink);
+}
+.tip-coins {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 150px;
+}
+.tip-coins span {
+  width: 24px;
+  border-radius: 6px 6px 3px 3px;
+  background: #e3a73f;
+}
+.tip-coins .tip-other {
+  background: #3f8f94;
+}
+.tip-option b {
+  color: #8a5a12;
+}
+.tip-option > span:last-child {
+  color: #24666a;
 }
 .harbor-scene {
   padding: 0;

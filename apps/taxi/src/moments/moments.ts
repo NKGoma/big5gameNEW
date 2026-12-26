@@ -1,11 +1,14 @@
 import { createActions } from "./actions.ts";
 import { createBackseat } from "./backseat.ts";
 import { createChannel } from "./channel.ts";
+import { createCutOff } from "./cutoff.ts";
 import { createFuel } from "./fuel.ts";
+import { createMoney } from "./money.ts";
 import { createPrompts } from "./prompts.ts";
 import { createRides } from "./rides.ts";
 import { createRules } from "./rules.ts";
 import { createSchedule } from "./schedule.ts";
+import { createStranded } from "./stranded.ts";
 import { createTalk } from "./talk.ts";
 import type { MomentDeps } from "./types.ts";
 
@@ -20,11 +23,17 @@ export function createMoments(d: MomentDeps) {
   const schedule = createSchedule(d.world);
   createTalk(d, schedule, prompts);
   const channel = createChannel(d, schedule, prompts);
+  const stranded = createStranded(d);
+  const money = createMoney(d, prompts);
+  const cutoff = createCutOff(d, schedule, prompts);
   // what is here at the curb comes before what is in the cab
   const [returnItem, tidy] = backseat.actions;
-  actions.add(returnItem, fuel.action, tidy);
+  actions.add(stranded.action, returnItem, fuel.action, tidy);
   d.shift.add(
     rides.system,
+    stranded.system,
+    money.system,
+    cutoff.system,
     backseat.system,
     fuel.system,
     rules.system,
@@ -33,6 +42,6 @@ export function createMoments(d: MomentDeps) {
     prompts.system,
     actions.system,
   );
-  return { actions, backseat, channel, fuel, prompts, rides, rules };
+  return { actions, backseat, channel, fuel, money, prompts, rides, rules };
 }
 export type Moments = ReturnType<typeof createMoments>;

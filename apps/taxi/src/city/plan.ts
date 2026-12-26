@@ -288,6 +288,34 @@ export const OFFICES: readonly Roadside[] = [
 ];
 
 /**
+ * On the way to the pickups of fares 2, 5 and 8 (v2 PRD §7): somebody with heavy bags, a bonus passenger
+ * one block further down the same street, and the spot, two or three blocks on, where either gets out.
+ */
+export const STRANDED: readonly { id: string; person: Place; bonus: Place; drop: Place; looks: readonly [number, number] }[] = [
+  {
+    id: "stranded_1",
+    person: { from: "42", to: "41", f: 0.25 },
+    bonus: { from: "42", to: "41", f: 0.75 },
+    drop: { from: "31", to: "21", f: 0.4 },
+    looks: [4, 8],
+  },
+  {
+    id: "stranded_2",
+    person: { from: "41", to: "31", f: 0.2 },
+    bonus: { from: "41", to: "31", f: 0.65 },
+    drop: { from: "30", to: "40", f: 0.5 },
+    looks: [8, 11],
+  },
+  {
+    id: "stranded_3",
+    person: { from: "31", to: "30", f: 0.15 },
+    bonus: { from: "31", to: "30", f: 0.6 },
+    drop: { from: "30", to: "40", f: 0.75 },
+    looks: [11, 4],
+  },
+];
+
+/**
  * Crossings with traffic lights (v2 PRD §6.5). Both routes of a fare pass three of them after the
  * fork, so a light never makes one of the two slower (tested).
  */

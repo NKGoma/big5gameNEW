@@ -114,7 +114,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   const habits = routes.map((_, fare) => {
     const c = is("conscientious", fare);
     const e = is("social", fare);
-    return { rules: c, fuel: c, tidy: c, returns: c, chats: e, channel: e };
+    return { rules: c, fuel: c, tidy: c, returns: c, chats: e, channel: e, kind: is("kind", fare) };
   });
   await page.evaluate(
     `window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare], (fare) => ${JSON.stringify(habits)}[fare] ?? {})`,
@@ -127,6 +127,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       shown: {
         over: shared.testId("shift-done"),
         ride: shared.testId("ride"),
+        tips: shared.testId("tip-pool"),
         harbor: shared.testId("harbor"),
         scene: shared.testId("harbor-scene"),
       },
@@ -139,12 +140,21 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       },
     });
     if (seen.shown.over) break;
-    const other = seen.shown.ride ? "ride" : seen.shown.harbor ? "harbor" : seen.shown.scene ? "scene" : null;
+    const other = seen.shown.ride
+      ? "ride"
+      : seen.shown.tips
+        ? "tips"
+        : seen.shown.harbor
+          ? "harbor"
+          : seen.shown.scene
+            ? "scene"
+            : null;
     if (other) {
       await p.onScreen?.(other);
       await think();
       const social = is("social", Number(seen.attr.fare));
       if (other === "ride") await choose(page, p, shared.testId("ride"), social ? "group" : "solo");
+      else if (other === "tips") await tipPool(is("kind", 10));
       else if (other === "harbor") await choose(page, p, shared.testId("harbor"), social ? "join" : "home");
       else await push(page, p, button(shared.testId("harbor-scene"), COPY.headHome));
       await page.waitForTimeout(60);
@@ -177,6 +187,30 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
         .catch(() => null);
       if (now === screen) throw err;
     });
+  }
+  /** The six splits: the most even one, or the most for oneself. */
+  async function tipPool(kind: boolean) {
+    const at = shared.testId("tip-pool");
+    await push(page, p, button(at, COPY.tipPool.begin));
+    for (let k = 1; k <= 6; k++) {
+      await page.locator(`${at}[data-order="${k}"]`).waitFor();
+      await p.onScreen?.(`tips ${k}`);
+      await think();
+      const splits = (await page.locator(`${at} input`).evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")!))).map(
+        (x) => x.match(/\d+/g)!.map(Number) as [number, number],
+      );
+      const value = ([self, other]: [number, number]) => (kind ? -Math.abs(self - other) : self);
+      const best = splits.indexOf([...splits].sort((a, b) => value(b) - value(a))[0]!);
+      if (p.keyboard) {
+        await press(page, `${at} input`, "Space");
+        for (let i = 0; i < best; i++) await page.keyboard.press("ArrowRight");
+        await press(page, button(at, COPY.tipPool.confirm), "Enter");
+      } else {
+        await page.locator(`${at} [data-testid="tip-${best}"]`).check({ force: true });
+        await page.locator(button(at, COPY.tipPool.confirm)).click();
+      }
+    }
+    await page.getByTestId("harbor").waitFor();
   }
   async function sit(screen: string, n: number, cells0: string) {
     const at = shared.testId("diner");

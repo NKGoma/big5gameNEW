@@ -34,6 +34,7 @@ export interface GameHooks {
   chime(): void;
   bump(speed: number): void;
   tick(): void;
+  honk(): void;
   voice(id: string): void;
   onBreak(n: number): void;
   onDone(): void;
@@ -69,7 +70,7 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     world,
     view,
     shift,
-    sounds: { tick: hooks.tick, door: hooks.door },
+    sounds: { tick: hooks.tick, door: hooks.door, honk: hooks.honk },
   });
   const step = createStepper(world, config.timeScale, () => game.driver?.());
   const driving = () => ["to_pickup", "boarding", "driving", "dropping", "to_diner"].includes(shift.store.getState().stage);

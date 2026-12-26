@@ -17,6 +17,8 @@ export interface TestPolicy {
   thinkS: number;
   /** Three passengers rather than one. */
   group: boolean;
+  /** Gives the voucher away, and tips evenly. */
+  kind: boolean;
 }
 export const LOW: TestPolicy = {
   pick: () => "known",
@@ -25,14 +27,16 @@ export const LOW: TestPolicy = {
   logbook: () => false,
   thinkS: 2,
   group: false,
+  kind: false,
 };
 export const HIGH: TestPolicy = {
   pick: () => "new",
-  habits: () => ({ rules: true, fuel: true, tidy: true, returns: true, chats: true, channel: true }),
+  habits: () => ({ rules: true, fuel: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
   open: () => true,
   logbook: () => true,
   thinkS: 2,
   group: true,
+  kind: true,
 };
 
 const TICK = 1 / 40;
@@ -58,6 +62,7 @@ export function playShift(
     door: () => sounds.push("door"),
     chime: () => sounds.push("chime"),
     tick: () => sounds.push("tick"),
+    honk: () => sounds.push("honk"),
     bump() {},
     voice: (id) => sounds.push(`voice:${id}`),
     onBreak(n) {
@@ -74,7 +79,7 @@ export function playShift(
         balance: game.balance,
         config,
         sounds: { tick() {}, open() {}, jukebox() {} },
-        onVoucher: () => {},
+        onVoucher: (r) => game.moments.money.voucher(r),
         onEnd() {
           at?.close();
           at = null;
@@ -104,7 +109,7 @@ export function playShift(
     waited += TICK;
     if (waited < p.thinkS || waited - TICK >= p.thinkS) return;
     if (s.screen === "seat") b.chooseSeat(open ? "counter" : "booth");
-    else if (s.screen === "voucher") b.answerVoucher(open ? "give" : "keep");
+    else if (s.screen === "voucher") b.answerVoucher(p.kind ? "give" : "keep");
     else if (s.screen === "meal") b.eatMeal();
     else if (s.screen === "dish") b.chooseDish(open ? b.data.newDish! : DINER_DATA.firstDish);
     else if (s.screen === "jukebox") b.chooseSong(open ? "complex" : "conventional");

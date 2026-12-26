@@ -754,6 +754,16 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | No answer in small talk | PRD §9 gives no time limit. The two answers stay for 10 s (`promptMs`); no answer is missing, not "close".                                                 |
 | Texts                   | Chatter, questions, replies, small talk, harbor lines (`data/channel.json`, `data/smalltalk.json`, `src/copy.ts`): TO VERIFY.                              |
 
+### First Shift S5
+
+| Point                     | Choice and reason                                                                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lift and bonus pickup     | Both ride two to three blocks to the same spot; both add the same two short stops. Nobody has to press anything for the bonus passenger. A light ring marks both on the pavement, so that they are not lost in the crowd. TO VERIFY. |
+| Cutting in                | The other car keeps its distance from the cab whatever the cab does, so nobody has to brake. It waits up to 2 s until the cab rolls. TO VERIFY.                                                                                      |
+| Tip pool on the last card | "Shift done. Tokens: X." shows the counter of the shift; a second line gives the drawn split (tokens for the player and the other participant). TO VERIFY.                                                                           |
+| Payout                    | Tokens of the shift + the drawn split + tokens received, times `tokenEuro`; the first session of each participant counts. TO VERIFY.                                                                                                 |
+| One instrument            | The taxi imports the SVO logic (`evening/dock.ts`, `svo.ts`) and data from `apps/festival` instead of copying them. A shared package would be cleaner, but would touch the festival.                                                 |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices

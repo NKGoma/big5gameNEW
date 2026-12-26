@@ -10,7 +10,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                     | `apps/workshop` | M0–M8 done            |
 | Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)              | `apps/festival` | F0–F8, R-F1–R-F5 done |
 | Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                  | `apps/kite`     | K0–K8, R-K1–R-K4 done |
-| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S4 done     |
+| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S5 done     |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -114,7 +114,11 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
   src/city               the street plan (matched route pairs), geometry, coast, buildings, rerouting
   src/sim                the cab, traffic, pedestrians: fixed steps of 1/120 s, no renderer
   src/render             PixiJS scene (ground, buildings with height, actors, camera); reads the sim, never logs
-  src/shift              fares, passengers, route offers and choices, breaks, earnings (shift.ts)
+  src/shift              fares, passengers, route offers and choices, breaks, tokens (shift.ts); testing.ts: a whole
+                         shift without a screen for the unit tests
+  src/moments            what the script puts along the way, one system each (stranded, money, cutoff, backseat, fuel,
+                         rules, rides, talk, channel); prompts.ts: questions with J/K/L; schedule.ts: `atS`
+  src/end                tip pool (SVO logic and items imported from apps/festival), harbor
   src/hud                stage, HUD, minimap, dashboard with the radio, driving keys
   src/audio, src/ui      radio, jukebox and synthesized car sounds; sound state log; the two-option Choice screen
   src/lib                pauseClock.ts: game time and timers that stand still in a pause
@@ -125,7 +129,7 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
   deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
 analysis/                compute_metrics.py (pandas; --module kite with --events, --consent-compare; --module taxi with --choices), festival_payouts.py
-                         (token ledger -> payout CSV) + sample data
+                         and taxi_payouts.py (token ledger -> payout CSV) + sample data
 scripts/                 shared tooling with --app museum|workshop|festival|kite|taxi: e2e runner + helpers (scripts/e2e),
                          check-deploy, dry-run (dry-run-lib, dry-run-workshop, dry-run-festival, dry-run-kite, dry-run-taxi),
                          build-research (workshop, festival, kite); museum only: validate-manifest, make-placeholders; festival only:

@@ -1,5 +1,13 @@
 # Changelog
 
+## First Shift S5 — Agreeableness: stranded people, short fares, the voucher, the car that cuts in, the tip pool
+
+- Fares 2, 5 and 8: somebody with heavy bags waves on the way to the pickup, and dispatch offers a bonus passenger at the same moment, who waits one block further down the same street. Whoever gets in rides to the same spot with the same stops; the difference is the 8 bonus tokens.
+- Fares 4, 7 and 10: the passenger is 3 tokens short. Both answers get a reply of the same length.
+- The airport voucher asked for at break 2: its 10 tokens arrive at fare 7's drop-off, only if it was kept.
+- Fares 6 and 8: a car cuts in without touching or slowing the cab; three seconds for "Honk" or "Wave".
+- The tip pool before the harbor: the six SVO items of Lantern Night (same data file, order rule and log events), with its disclosure text. `analysis/taxi_payouts.py` assigns recipients and computes the bonus; `festival_payouts.py` lends it the draw (results for Lantern Night unchanged).
+
 ## First Shift S4 — Extraversion: shared rides, seats, the drivers' channel, small talk, the harbor
 
 - Dispatch offers two fare cards before fares 3, 6 and 9: one passenger or three, the same trip and the same pay.

@@ -4,15 +4,22 @@ import { HIGH, LOW, playShift } from "./testing.ts";
 
 const LONG = { timeout: 60_000 };
 
+const low = playShift(LOW); // on the known streets
+const high = playShift(HIGH); // on the new ones
+
 describe("the shift", () => {
   it.each(["known", "new"] as const)("runs from the depot to the end on the %s streets", LONG, (side) => {
-    const r = playShift({ pick: () => side });
+    const r = side === "known" ? low : high;
     expect(r.done).toBe(true);
     expect(r.breakMs).toEqual([120_000, 120_000, 120_000, 120_000]);
-    expect(r.state.tokens).toBe(200);
-    expect(r.sounds.filter((s) => s === "chime")).toHaveLength(10);
+    expect(r.sounds.filter((s) => s === "chime")).toHaveLength(r.of("tokens_update").length);
     expect(r.of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
-    expect(r.of("tokens_update").map((p) => p.total)).toEqual([20, 40, 60, 80, 100, 120, 140, 160, 180, 200]);
+    expect(
+      r
+        .of("tokens_update")
+        .filter((p) => p.reason === "fare")
+        .map((p) => p.fare),
+    ).toEqual(FARES.map((f) => f.fare));
     expect(r.of("route_offer").every((p) => p.knownDriven && p.newUntouched)).toBe(true);
     for (const p of r.of("fare_end").slice(1)) {
       if (side === "new") expect(p.newStreetShare).toBeGreaterThan(0.9);
@@ -49,12 +56,9 @@ describe("the shift", () => {
     const choices = r.of("route_choice");
     expect(choices.find((c) => c.fare === open.fare)!.choice).toBe("other");
     expect(choices).toHaveLength(9);
-    expect(r.state.tokens).toBe(200);
+    expect(r.state.tokens).toBe(low.state.tokens);
   });
 });
-
-const low = playShift(LOW);
-const high = playShift(HIGH);
 
 describe("along the way (v2 PRD §6)", () => {
   it("the shift ends the same whether everything is tidied up or nothing", LONG, () => {
@@ -165,5 +169,69 @@ describe("other people (v2 PRD §9)", () => {
   it("the channel never touches the radio", () => {
     expect(high.of("cb_toggle")).toEqual([{ on: true, source: "key" }]);
     expect(high.events.some((e) => e.type === "radio_change")).toBe(false);
+  });
+});
+
+describe("other people's needs (v2 PRD §7)", () => {
+  it("everyone meets three stranded people, three short passengers, two cars that cut in, one voucher", () => {
+    for (const r of [low, high]) {
+      expect(r.of("stranded_offer").map((p) => p.fare)).toEqual([2, 5, 8]);
+      expect(r.of("short_offer").map((p) => p.fare)).toEqual([4, 7, 10]);
+      expect(r.of("cutoff_offer").map((p) => p.fare)).toEqual([6, 8]);
+      expect(r.of("voucher_offer")).toHaveLength(1);
+      expect(r.sounds.filter((s) => s === "voice:bonus_offer")).toHaveLength(3);
+    }
+    expect(high.of("stranded_choice").map((p) => [p.helped, p.tokensForgone])).toEqual([1, 2, 3].map(() => [true, 8]));
+    expect(low.of("stranded_choice").map((p) => [p.helped, p.tokensForgone])).toEqual([1, 2, 3].map(() => [false, 0]));
+    expect(high.of("cutoff_choice").map((p) => p.choice)).toEqual(["wave", "wave"]);
+    expect(low.of("cutoff_choice").map((p) => p.choice)).toEqual(["honk", "honk"]);
+    expect(low.sounds.filter((s) => s === "honk")).toHaveLength(2);
+  });
+
+  it("helping and driving on: same route, same time to the pickup; the only difference is 8 tokens", () => {
+    const helps = playShift({ habits: () => ({ kind: true }) }, { fares: 2 });
+    const goes = playShift({}, { fares: 2 });
+    const ms = (r: typeof low) => r.of("fare_end")[1]!.approachMs;
+    expect(Math.abs(ms(helps) - ms(goes))).toBeLessThan(4000);
+    expect(goes.state.tokens - helps.state.tokens).toBe(8);
+    expect(goes.of("tokens_update").map((p) => [p.reason, p.change])).toEqual([
+      ["fare", 20],
+      ["bonus_pickup", 8],
+      ["fare", 20],
+    ]);
+    expect(helps.sounds).toContain("voice:bonus_gone");
+    expect(goes.sounds).not.toContain("voice:bonus_gone");
+  });
+
+  it("fare 7 is the same with and without the voucher; its 10 tokens come at the drop-off, only if kept", () => {
+    const f7 = (r: typeof low) => r.of("fare_start")[6]!;
+    expect({ ...f7(high) }).toEqual(f7(low));
+    const vouchers = (r: typeof low) => r.of("tokens_update").filter((p) => p.reason === "voucher");
+    expect(vouchers(high)).toEqual([]);
+    expect(vouchers(low)).toMatchObject([{ fare: 7, change: 10 }]);
+  });
+
+  it("the counter: 200 for the fares, less what was given; it never goes below zero", () => {
+    expect(low.state.tokens).toBe(200 + 24 + 10);
+    expect(high.state.tokens).toBe(200 - 9);
+    for (const r of [low, high]) expect(r.of("tokens_update").every((p) => p.total >= 0)).toBe(true);
+    expect(high.of("fare_end").map((p) => p.tokensPaid)).toEqual([20, 20, 20, 17, 20, 20, 17, 20, 20, 17]);
+  });
+
+  it("a car that cuts in never touches the cab, and no answer within 3 s is 'none'", () => {
+    let nearest = Infinity;
+    const r = playShift(
+      { habits: (f) => ({ silent: f === 6 }) },
+      {
+        fares: 6,
+        onTick: (g) => {
+          const q = g.view.cutter;
+          if (q) nearest = Math.min(nearest, Math.hypot(q.x - g.world.car.x, q.y - g.world.car.y));
+        },
+      },
+    );
+    expect(r.of("cutoff_choice")).toEqual([{ fare: 6, choice: "none", position: null, latencyMs: null }]);
+    expect(nearest).toBeGreaterThan(34); // two car widths
+    expect(r.game.view.cutter).toBeNull();
   });
 });

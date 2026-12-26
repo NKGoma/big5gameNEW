@@ -21,4 +21,5 @@ export interface MomentDeps {
 export interface MomentSounds {
   tick(): void;
   door(): void;
+  honk(): void;
 }

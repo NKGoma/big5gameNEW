@@ -33,6 +33,7 @@ export interface GameAudio {
   chime(): void;
   bump(speed: number): void;
   tick(): void;
+  honk(): void;
   open(): void;
   stop(): void;
 }
@@ -383,6 +384,12 @@ export function createAudio(base: string): GameAudio {
     },
     tick() {
       tone(660, 0, 0.07, 0.3, "triangle", 880);
+    },
+    honk() {
+      for (const at of [0, 0.2]) {
+        tone(392, at, 0.15, 0.4, "square");
+        tone(494, at, 0.15, 0.3, "square");
+      }
     },
     open() {
       tone(520, 0, 0.09, 0.4, "triangle");

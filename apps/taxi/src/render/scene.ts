@@ -26,6 +26,7 @@ import {
 } from "./art.ts";
 import { PALETTE, createGround } from "./ground.ts";
 import { CAMERA_HEIGHT, createSolids } from "./solidsMesh.ts";
+import type { Vehicle } from "../sim/traffic.ts";
 import type { SceneView } from "./view.ts";
 
 /** How much of the street the screen shows, top to bottom, standing still; a little more at speed. */
@@ -103,6 +104,24 @@ export function createScene(app: Application, city: City, world: World, view: Sc
   const cloudTex = bake(softSpot(260, 0x2b2540, 12), 0.25);
   const boxShadow = bake(new Graphics().roundRect(-30, -15, 60, 30, 9).fill({ color: 0x2b2540, alpha: 0.32 }), 1);
   const dotShadow = bake(new Graphics().ellipse(0, 0, 9, 8).fill({ color: 0x2b2540, alpha: 0.26 }), 2);
+  // under someone of the script who waves at the roadside: the same for everybody
+  const ringTex = bake(
+    new Graphics().circle(0, 0, 27).fill({ color: 0xfffaf0, alpha: 0.55 }).stroke({ color: 0xfffaf0, width: 4 }),
+    2,
+  );
+  const bagsTex = bake(
+    new Graphics()
+      .roundRect(-13, -9, 16, 13, 3)
+      .fill(0x8a4f3a)
+      .roundRect(-8, -12, 6, 4, 2)
+      .stroke({ color: 0x5b3426, width: 2 })
+      .roundRect(4, -5, 12, 11, 4)
+      .fill(0x3f7f86)
+      .roundRect(-6, 6, 14, 10, 3)
+      .fill(0xd9a441),
+    2,
+  );
+  const handTex = bake(new Graphics().roundRect(-3.5, -17, 7, 15, 3).fill(0x3f8f94).circle(0, -19, 5).fill(0xd9a077), 2);
   const mark = bake(new Graphics().roundRect(-5, -2.4, 10, 4.8, 2).fill(0x38323f), 2);
   const wave = bake(
     new Graphics()
@@ -149,7 +168,7 @@ export function createScene(app: Application, city: City, world: World, view: Sc
   };
 
   // ---- traffic and people ----------------------------------------------------------------------
-  const vehicleSprites = world.traffic.map((v) => {
+  const vehicleSprite = (v: Pick<Vehicle, "kind" | "color" | "halfLength">) => {
     const t = vehicleTextures(v.kind, v.color);
     const shadow = new Sprite(boxShadow);
     shadow.scale.set(v.halfLength / 28, v.kind === "scooter" ? 0.4 : v.kind === "bus" ? 1.2 : 0.95);
@@ -163,8 +182,13 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       cars.addChild(s);
     }
     return { shadow, body, cabin, glow, all, lift: v.kind === "bus" || v.kind === "van" ? 30 : 17 };
-  });
-  cars.addChild(cabNode.shadow, cabNode.beam, ...cabNode.glow, cabNode.body, cabNode.cabin);
+  };
+  const vehicleSprites = world.traffic.map(vehicleSprite);
+  const CUTTER = { kind: "car", color: 0x4f79b8, halfLength: 28 } as const;
+  const cutter = vehicleSprite(CUTTER);
+  const hand = new Sprite(handTex);
+  hand.anchor.set(0.5, 1);
+  cars.addChild(cabNode.shadow, cabNode.beam, ...cabNode.glow, hand, cabNode.body, cabNode.cabin);
   const walkerSprites = world.walkers.map((w) => {
     const shadow = new Sprite(dotShadow);
     const body = new Sprite(walkFrames[w.look]![0]!);
@@ -176,8 +200,13 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     return { shadow, body, extra, all };
   });
   const guestSprites = Array.from({ length: 6 }, () => {
-    const s = { shadow: new Sprite(dotShadow), body: new Sprite(walkFrames[0]![0]!) };
-    people.addChild(s.shadow, s.body);
+    const s = {
+      shadow: new Sprite(dotShadow),
+      body: new Sprite(walkFrames[0]![0]!),
+      bags: new Sprite(bagsTex),
+      ring: new Sprite(ringTex),
+    };
+    people.addChild(s.ring, s.shadow, s.body, s.bags);
     return s;
   });
 
@@ -628,9 +657,17 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       s.s.alpha = 0.34 * rush * Math.sin(s.p * Math.PI);
     }
 
+    hand.visible = t < view.waveUntil;
+    if (hand.visible) {
+      hand.position.set(c.x + Math.sin(c.heading) * 11, c.y - Math.cos(c.heading) * 11);
+      hand.rotation = c.heading + (reducedMotion ? 0 : Math.sin(t * 13) * 0.5);
+    }
+
     // ---- traffic
-    world.traffic.forEach((q, i) => {
-      const s = vehicleSprites[i]!;
+    const drawVehicle = (
+      s: ReturnType<typeof vehicleSprite>,
+      q: Pick<Vehicle, "x" | "y" | "angle" | "braking" | "halfLength">,
+    ) => {
       const on = inView(q.x, q.y, 90);
       for (const x of s.all) x.visible = on;
       if (!on) return;
@@ -640,7 +677,10 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       s.glow.position.set(q.x - Math.cos(q.angle) * q.halfLength, q.y - Math.sin(q.angle) * q.halfLength);
       s.glow.alpha = q.braking * 0.9;
       for (const x of s.all) x.rotation = q.angle;
-    });
+    };
+    world.traffic.forEach((q, i) => drawVehicle(vehicleSprites[i]!, q));
+    if (view.cutter) drawVehicle(cutter, { ...CUTTER, ...view.cutter });
+    else if (cutter.body.visible) for (const x of cutter.all) x.visible = false;
 
     // ---- people
     world.walkers.forEach((p, i) => {
@@ -669,14 +709,18 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     guestSprites.forEach((s, i) => {
       const g = i < view.guests.length ? view.guests[i] : view.others[i - view.guests.length];
       s.shadow.visible = s.body.visible = g !== undefined;
+      s.ring.visible = i >= view.guests.length && g?.waving === true;
+      s.bags.visible = g?.bags === true && !g.walking;
       if (!g) return;
       s.body.texture =
         walkFrames[g.look % walkFrames.length]![g.walking ? Math.floor(t * 6) % 4 : g.waving ? Math.floor(t * 5) % 2 : 0]!;
       const hopUp = g.waving && !reducedMotion ? Math.abs(Math.sin(t * 4.2 + i)) * 4 : 0;
       s.body.position.set(g.x, g.y - hopUp);
       s.body.rotation = g.angle;
-      s.body.scale.set(1.15);
+      s.body.scale.set(1.3);
       s.shadow.position.set(g.x + 3, g.y + 4);
+      if (s.ring.visible) s.ring.position.set(g.x + (g.bags ? 9 : 0), g.y + 2);
+      if (s.bags.visible) s.bags.position.set(g.x + 24, g.y + 10);
     });
 
     // ---- boats, bathers, smoke, kites

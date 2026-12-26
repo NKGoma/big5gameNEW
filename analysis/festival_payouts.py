@@ -23,7 +23,7 @@ import random
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -109,8 +109,15 @@ def derangement(ids: list[str], seed: int) -> dict[str, str]:
     return {order[i]: order[perm[i]] for i in range(len(order))}
 
 
-def payouts(events: list[dict[str, Any]], seed: int, rate: float | None = None) -> pd.DataFrame:
-    entries = ledger(events)
+def payouts(
+    events: list[dict[str, Any]],
+    seed: int,
+    rate: float | None = None,
+    ledger_of: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] = ledger,
+    columns: list[str] = COLUMNS,
+) -> pd.DataFrame:
+    """`ledger_of` and `columns`: the ledger of another location (taxi_payouts.py)."""
+    entries = ledger_of(events)
     by_study: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in entries:
         by_study[e["study_id"]].append(e)
@@ -139,7 +146,7 @@ def payouts(events: list[dict[str, Any]], seed: int, rate: float | None = None) 
                     "flags": ";".join(flags),
                 }
             )
-    return pd.DataFrame(rows, columns=COLUMNS)
+    return pd.DataFrame(rows, columns=columns)
 
 
 def hash_seed(seed: int, study: str) -> int:

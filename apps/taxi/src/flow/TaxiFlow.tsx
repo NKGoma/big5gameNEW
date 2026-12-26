@@ -9,6 +9,8 @@ import { exposeDriver } from "../debug/expose.ts";
 import { createVoices } from "../audio/voices.ts";
 import { createBreak, twoSides, type DinerBreak } from "../diner/break.ts";
 import { Diner, type LogbookPage } from "../diner/Diner.tsx";
+import { createDock } from "../../../festival/src/evening/dock.ts";
+import { TipPool } from "../end/TipPool.tsx";
 import { HarborOffer, HarborScene, type HarborChoice } from "../end/Harbor.tsx";
 import { createGame, type Game } from "../game.ts";
 import { RideOffer } from "../moments/RideOffer.tsx";
@@ -26,7 +28,8 @@ import { createSoundLog } from "../ui/sound.ts";
 const DEBUG_BUILD = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG === "true";
 const Researcher = DEBUG_BUILD ? lazy(() => import("../debug/Researcher.tsx")) : null;
 
-type Step = "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "harbor" | "harbor_scene" | "over" | "end";
+type Step =
+  "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "tip_pool" | "harbor" | "harbor_scene" | "over" | "end";
 
 const other = (s: Side): Side => (s === "left" ? "right" : "left");
 
@@ -59,13 +62,13 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     audio.attachRadio(r);
     return r;
   });
-  const harborAt = useRef(0);
   const [voices] = useState(() => createVoices(audio, config.timeScale));
   const [game] = useState((): Game => {
     const game = createGame(session, config, {
       door: audio.door,
       chime: audio.chime,
       tick: audio.tick,
+      honk: audio.honk,
       voice: (id) => voices.dispatch(id),
       bump: (speed) => {
         scene.current?.bump(speed);
@@ -85,7 +88,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           balance: game.balance,
           config,
           sounds: audio,
-          onVoucher: () => {},
+          onVoucher: (r) => game.moments.money.voucher(r),
           onEnd: () => {
             setAtDiner(null);
             game.shift.leaveDiner();
@@ -98,16 +101,31 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         setAtDiner({ b, page: logbookPage(game, n) });
       },
       onDone: () => {
+        session.enterPhase("tip_pool");
+        session.logger.log("phase_start", { phase: "tip_pool", index: 1 });
+        setStep("tip_pool");
+      },
+    });
+    voices.attach(game);
+    return game;
+  });
+  const harborAt = useRef(0);
+  const [tips, setTips] = useState<{ self: number; other: number } | null>(null);
+  const [pool] = useState(() =>
+    createDock({
+      logger: session.logger,
+      now: game.clock.now,
+      seed: session.seed,
+      onDone(paid) {
+        setTips(paid);
         session.enterPhase("harbor");
         session.logger.log("phase_start", { phase: "harbor", index: 1 });
         session.opportunities.encounter({ opportunityId: "harbor:1", kind: "harbor", context: {} });
         harborAt.current = game.clock.now();
         setStep("harbor");
       },
-    });
-    voices.attach(game);
-    return game;
-  });
+    }),
+  );
   /** The city stops being heard and the last card shows. */
   const wind = useCallback(() => {
     soundLog.stop();
@@ -244,6 +262,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       )}
       {atDiner && <Diner at={atDiner.b} page={atDiner.page} seed={session.seed} />}
       {step === "shift" && !atDiner && <RideOffer game={game} tokens={config.tokensPerFare} />}
+      {step === "tip_pool" && <TipPool pool={pool} onBegin={() => pool.getState().start()} />}
       {step === "harbor" && (
         <HarborOffer
           sides={twoSides<HarborChoice>("join", "home", game.balance.sides.harbor)}
@@ -264,6 +283,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         <div className="overlay" data-testid="shift-done">
           <div className="card center">
             <p className="intro-line">{COPY.shiftDone(game.shift.store.getState().tokens)}</p>
+            {tips && <p>{COPY.tipPool.paid(tips.self, tips.other)}</p>}
             <button
               type="button"
               className="btn btn--primary btn--large"

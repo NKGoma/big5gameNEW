@@ -21,6 +21,10 @@ export interface SceneView {
   /** The traffic light ahead of the cab. */
   light: Approach | null;
   /** Places with something to do for a while: the lost-and-found box. */
+  /** The car that cuts in. */
+  cutter: { x: number; y: number; angle: number; braking: number } | null;
+  /** Until this city time a hand waves out of the cab's window. */
+  waveUntil: number;
   markers: { kind: "box"; x: number; y: number }[];
 }
 export interface Guest {
@@ -31,6 +35,8 @@ export interface Guest {
   angle: number;
   walking: boolean;
   waving: boolean;
+  /** Heavy bags beside them. */
+  bags?: boolean;
 }
 
 export const emptyView = (cab: Cab): SceneView => ({
@@ -41,5 +47,7 @@ export const emptyView = (cab: Cab): SceneView => ({
   others: [],
   dayTime: 0,
   light: null,
+  cutter: null,
+  waveUntil: -1,
   markers: [],
 });

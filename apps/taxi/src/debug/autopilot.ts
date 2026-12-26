@@ -33,6 +33,8 @@ export interface Habits {
   chats?: boolean;
   /** Turns the drivers' channel on, and answers the questions there. */
   channel?: boolean;
+  /** Helps the person with the bags, is content with 17 tokens, waves. */
+  kind?: boolean;
   /** Leaves every question on the way unanswered. */
   silent?: boolean;
 }
@@ -103,8 +105,9 @@ export function createAutopilot(
         ready &&
         ((ready.id === "tidy" && does.tidy) ||
           (ready.id === "refuel" && does.fuel && momentOf(s.fare, "fuel")) ||
+          (ready.id === "lift" && does.kind) ||
           ready.id === "return_item");
-      if (wanted && ready.id === "tidy") stop = 0;
+      if (wanted && ["tidy", "lift"].includes(ready.id)) stop = 0;
       if (wanted && ready.stopped) moments.actions.use();
     }
     if (moments) {
@@ -113,7 +116,19 @@ export function createAutopilot(
       else if (heardAt < 0) heardAt = world.t;
       else if (!does.silent && world.t - heardAt > 1.2) {
         const has = (id: string) => prompt.options.some((o) => o.id === id);
-        const pick = has("askBack") ? (does.chats ? "askBack" : "close") : prompt.options[0]!.id;
+        const pick = has("askBack")
+          ? does.chats
+            ? "askBack"
+            : "close"
+          : has("accept")
+            ? does.kind
+              ? "accept"
+              : "insist"
+            : has("wave")
+              ? does.kind
+                ? "wave"
+                : "honk"
+              : prompt.options[0]!.id;
         moments.prompts.answer(pick);
         heardAt = -1;
       }

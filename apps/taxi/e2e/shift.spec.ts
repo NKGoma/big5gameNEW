@@ -46,8 +46,11 @@ test("the conventional and the open bot get the same tokens, the same end screen
     () => run({ open: false, boxes: "put_down" }, "pop"),
     () => run({ open: true, traits: { conscientious: true, social: true, kind: true }, radio: [[1, "3"]] }, "pop"),
   );
-  expect(plain.over).toBe("Shift done. Tokens: 200.\n\nHead home");
-  expect(open.over).toBe(plain.over);
+  // the kind bot gave away 24 bonus tokens, 9 of the fares and the voucher; everything else on the last card is alike
+  const last = (x: string) => x.replace(/\d+/g, "#");
+  expect(plain.over).toMatch(/^Shift done\. Tokens: 234\.\n/);
+  expect(open.over).toMatch(/^Shift done\. Tokens: 191\.\n/);
+  expect(last(open.over)).toBe(last(plain.over));
   expect(open.debrief).toBe(plain.debrief);
 
   // 2 car lot + 9 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
@@ -57,8 +60,15 @@ test("the conventional and the open bot get the same tokens, the same end screen
   expect(open.facets.complex).toBeGreaterThan(0.5);
 
   const totals = (events: AnyGameEvent[]) => ofType(events, "tokens_update").map((e) => e.payload);
-  expect(totals(open.events)).toEqual(totals(plain.events));
-  expect(totals(plain.events).at(-1)).toEqual({ fare: 10, change: 20, reason: "fare", total: 200 });
+  const change = (events: AnyGameEvent[], reason: string) =>
+    totals(events)
+      .filter((p) => p.reason === reason)
+      .map((p) => p.change);
+  expect(change(plain.events, "fare")).toEqual(Array(10).fill(20));
+  expect(change(plain.events, "bonus_pickup")).toEqual([8, 8, 8]);
+  expect(change(plain.events, "voucher")).toEqual([10]);
+  expect(change(open.events, "fare")).toEqual([20, 20, 20, 17, 20, 20, 17, 20, 20, 17]);
+  expect(change(open.events, "bonus_pickup").concat(change(open.events, "voucher"))).toEqual([]);
   for (const { events } of [plain, open]) {
     expectCleanLog(events);
     expect(ofType(events, "session_start")[0]!.payload).toMatchObject({ module: "taxi", startStation: "pop" });
@@ -72,7 +82,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     expect(ofType(events, "phase_start").map((e) => `${e.payload.phase} ${"index" in e.payload ? e.payload.index : ""}`)).toEqual(
-      "car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,harbor 1,end 1".split(
+      "car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,tip_pool 1,harbor 1,end 1".split(
         ",",
       ),
     );
@@ -80,7 +90,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
     expect(ofType(events, "perf_sample").length).toBeGreaterThan(0);
   }
   const done = (events: AnyGameEvent[]) => [
-    ofType(events, "logbook_window").filter((e) => e.payload.logbookDone).length,
+    ofType(events, "logbook_window").filter((e) => e.payload.first === "logbook").length,
     ofType(events, "litter_cleaned").length,
     ofType(events, "item_returned").length,
     ofType(events, "fuel_refuel").filter((e) => e.payload.beforeWarning).length,
@@ -94,6 +104,22 @@ test("the conventional and the open bot get the same tokens, the same end screen
   ];
   expect(social(plain.events)).toEqual([0, 0, 0, 0, 0]);
   expect(social(open.events)).toEqual([3, 4, 4, 3, 1]);
+  const kind = (events: AnyGameEvent[]) => [
+    ofType(events, "stranded_choice").filter((e) => e.payload.helped).length,
+    ofType(events, "short_choice").filter((e) => e.payload.choice === "accept").length,
+    ofType(events, "voucher_choice").filter((e) => e.payload.choice === "give").length,
+    ofType(events, "cutoff_choice").filter((e) => e.payload.choice === "wave").length,
+  ];
+  expect(kind(plain.events)).toEqual([0, 0, 0, 0]);
+  expect(kind(open.events)).toEqual([3, 3, 1, 2]);
+  for (const { events } of [plain, open]) {
+    expect(
+      ofType(events, "svo_item_answer")
+        .map((e) => e.payload.item)
+        .sort(),
+    ).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(ofType(events, "svo_paid_item")).toHaveLength(1);
+  }
   expect(done(plain.events)).toEqual([0, 0, 0, 0]);
   expect(done(open.events)).toEqual([4, 5, 3, 2]);
   expect(ofType(plain.events, "radio_change")).toHaveLength(0);
