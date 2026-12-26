@@ -1,3 +1,4 @@
+import type { TimerApi } from "@little-worlds/measurement";
 import { useEffect, useState } from "react";
 import { COPY } from "../copy.ts";
 import { twoOptions, type Two } from "../diner/break.ts";
@@ -63,12 +64,23 @@ const LAMPS = Array.from({ length: 11 }, (_, i) => {
 });
 const SECONDS_PER_LINE = 6.5;
 /** One quiet minute at the harbor. The others talk; nothing is asked and nothing is won. */
-export function HarborScene({ seconds, timeScale, onLeave }: { seconds: number; timeScale: number; onLeave: () => void }) {
+export function HarborScene({
+  seconds,
+  timeScale,
+  timers,
+  onLeave,
+}: {
+  seconds: number;
+  timeScale: number;
+  /** The game's own timers: they stand still in a pause. */
+  timers: TimerApi;
+  onLeave: () => void;
+}) {
   const [i, setI] = useState(-1);
   useEffect(() => {
-    const id = setInterval(() => setI((x) => x + 1), (SECONDS_PER_LINE * 1000) / timeScale);
-    return () => clearInterval(id);
-  }, [timeScale]);
+    const id = timers.setInterval(() => setI((x) => x + 1), (SECONDS_PER_LINE * 1000) / timeScale);
+    return () => timers.clearInterval(id);
+  }, [timeScale, timers]);
   const n = Math.floor(seconds / SECONDS_PER_LINE);
   const line = i >= 0 && i < COPY.harborLines.length ? COPY.harborLines[i]! : null;
   useEffect(() => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## First Shift S7 — Pause and Stop, the end sequence, the researcher view for five traits
+
+- Pause (button, P or Esc) on every screen from the sound check to the harbor: the city, the breaks, the setbacks, the questions, the music and the timers stand still. `pause_open` and `pause_close`.
+- Stop here in the pause menu ends the session normally, with the tokens so far. `session_end` now carries tokens and completed fares.
+- The debug overlay shows each choice with trait, facet and code; things left undone (litter, a forgotten item, fuel) count at the next pickup.
+- The debug summary shows, per trait, the opportunities seen and the raw indicators: radio share, channel share, SVO angle, traffic map openings 20 s before and after each message, keys during setbacks, and driving on busy against calm fares.
+- Browser tests: Pause and Stop in every phase, and the expected codes of all 17 facets for the all-low and the all-high bot.
+
 ## First Shift S6 — Neuroticism: messages, the traffic map, setbacks, busy fares
 
 - Three threatening and three hopeful messages from dispatch, as pairs of the same length, with a voice. After 20 s a plain line follows; on fare 9 a slow stretch of 10 s, on fare 10 an open second lane.

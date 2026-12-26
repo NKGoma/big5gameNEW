@@ -21,6 +21,7 @@ import { attachDrivingKeys } from "../hud/keys.ts";
 import { CarLot } from "../lot/CarLot.tsx";
 import type { Scene } from "../render/scene.ts";
 import { breakScript } from "../script/script.ts";
+import { PauseButton, PauseMenu } from "./Pause.tsx";
 import { SoundControl } from "../ui/SoundControl.tsx";
 import { createSoundLog } from "../ui/sound.ts";
 
@@ -135,6 +136,46 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     setStep("over");
   }, [audio, session, soundLog]);
 
+  const [paused, setPaused] = useState(false);
+  const pause = useCallback(() => {
+    game.pause();
+    audio.hush(true);
+    setPaused(true);
+  }, [audio, game]);
+  const resume = useCallback(() => {
+    game.resume();
+    audio.hush(false);
+    setPaused(false);
+  }, [audio, game]);
+  /** "Stop here": a normal end with the tokens so far. */
+  const stopHere = () => {
+    game.resume();
+    soundLog.stop();
+    audio.stop();
+    setPaused(false);
+    setAtDiner(null);
+    setStep("end");
+    void finishSession(session, finish.setState, "stopped");
+  };
+  const canPause = !["consent", "declined", "over", "end"].includes(step);
+  useEffect(() => {
+    if (!canPause) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.code !== "KeyP" && e.code !== "Escape")) return;
+      e.preventDefault();
+      if (paused) resume();
+      else pause();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [canPause, paused, pause, resume]);
+  const pauseLayer = (
+    <>
+      {canPause && !paused && <PauseButton onPause={pause} />}
+      {paused && <PauseMenu onResume={resume} onStop={stopHere} />}
+    </>
+  );
+
   useEffect(() => {
     const number = (n: number) => {
       const s = radio.stations[n - 1];
@@ -211,97 +252,104 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
             {COPY.soundcheckOk}
           </button>
         </div>
+        {pauseLayer}
       </main>
     );
   return (
     <main className="shift" data-testid="shift" data-step={step}>
-      <CityStage
-        game={game}
-        onFrame={(dt) => {
-          minimap.current?.();
-          audio.drive(game.world, game.driving(), dt);
-          voices.frame(atDiner?.b.store.getState().seat ?? null);
-        }}
-        onScene={onScene}
-      />
-      <Hud game={game} onDraw={onDraw}>
-        <Dashboard radio={radio} item={dash} game={game} />
-      </Hud>
-      {step === "intro" && (
-        <div className="overlay" data-testid="intro">
-          <div className="card center">
-            <p className="intro-line">{COPY.intro}</p>
-            <p>{COPY.tokensLine(Math.round(1 / config.tokenEuro))}</p>
-            <p>{COPY.keys}</p>
-            <button
-              type="button"
-              className="btn btn--primary btn--large"
-              onClick={() => {
-                session.enterPhase("car_lot");
-                session.logger.log("phase_start", { phase: "car_lot", index: 1 });
-                session.opportunities.encounter({ opportunityId: "cab:1", kind: "cab", context: {} });
-                setStep("lot");
-              }}
-            >
-              {COPY.begin}
-            </button>
-          </div>
-        </div>
-      )}
-      {step === "lot" && (
-        <CarLot
-          session={session}
-          sides={game.balance.sides}
-          onCab={(cab) => {
-            audio.tick();
-            game.view.cab = cab;
+      {/* everything but the pause menu: still, and out of reach while it is open */}
+      <div className="shift-all" data-paused={paused} {...(paused ? { inert: "" } : {})}>
+        <CityStage
+          game={game}
+          onFrame={(dt) => {
+            minimap.current?.();
+            audio.drive(game.world, game.driving(), dt);
+            voices.frame(atDiner?.b.store.getState().seat ?? null);
           }}
-          onDash={(item) => {
-            audio.tick();
-            setDash(item);
-            setStep("shift");
-            radio.start();
-            game.shift.start();
-          }}
+          onScene={onScene}
         />
-      )}
-      {atDiner && <Diner at={atDiner.b} page={atDiner.page} seed={session.seed} />}
-      {step === "shift" && !atDiner && <RideOffer game={game} tokens={config.tokensPerFare} />}
-      {step === "tip_pool" && <TipPool pool={pool} onBegin={() => pool.getState().start()} />}
-      {step === "harbor" && (
-        <HarborOffer
-          sides={twoSides<HarborChoice>("join", "home", game.balance.sides.harbor)}
-          onChoose={(choice) => {
-            session.logger.log("harbor_choice", {
-              choice,
-              position: choice === "join" ? game.balance.sides.harbor : other(game.balance.sides.harbor),
-              latencyMs: Math.round(game.clock.now() - harborAt.current),
-            });
-            audio.tick();
-            if (choice === "join") setStep("harbor_scene");
-            else wind();
-          }}
-        />
-      )}
-      {step === "harbor_scene" && <HarborScene seconds={60} timeScale={config.timeScale} onLeave={wind} />}
-      {step === "over" && (
-        <div className="overlay" data-testid="shift-done">
-          <div className="card center">
-            <p className="intro-line">{COPY.shiftDone(game.shift.store.getState().tokens)}</p>
-            {tips && <p>{COPY.tipPool.paid(tips.self, tips.other)}</p>}
-            <button
-              type="button"
-              className="btn btn--primary btn--large"
-              onClick={() => {
-                setStep("end");
-                void finishSession(session, finish.setState);
-              }}
-            >
-              {COPY.headHome}
-            </button>
+        <Hud game={game} onDraw={onDraw}>
+          <Dashboard radio={radio} item={dash} game={game} />
+        </Hud>
+        {step === "intro" && (
+          <div className="overlay" data-testid="intro">
+            <div className="card center">
+              <p className="intro-line">{COPY.intro}</p>
+              <p>{COPY.tokensLine(Math.round(1 / config.tokenEuro))}</p>
+              <p>{COPY.keys}</p>
+              <button
+                type="button"
+                className="btn btn--primary btn--large"
+                onClick={() => {
+                  session.enterPhase("car_lot");
+                  session.logger.log("phase_start", { phase: "car_lot", index: 1 });
+                  session.opportunities.encounter({ opportunityId: "cab:1", kind: "cab", context: {} });
+                  setStep("lot");
+                }}
+              >
+                {COPY.begin}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+        {step === "lot" && (
+          <CarLot
+            session={session}
+            sides={game.balance.sides}
+            onCab={(cab) => {
+              audio.tick();
+              game.view.cab = cab;
+            }}
+            onDash={(item) => {
+              audio.tick();
+              setDash(item);
+              setStep("shift");
+              radio.start();
+              game.shift.start();
+            }}
+          />
+        )}
+        {atDiner && <Diner at={atDiner.b} page={atDiner.page} seed={session.seed} />}
+        {step === "shift" && !atDiner && <RideOffer game={game} tokens={config.tokensPerFare} />}
+        {step === "tip_pool" && <TipPool pool={pool} onBegin={() => pool.getState().start()} />}
+        {step === "harbor" && (
+          <HarborOffer
+            sides={twoSides<HarborChoice>("join", "home", game.balance.sides.harbor)}
+            onChoose={(choice) => {
+              session.logger.log("harbor_choice", {
+                choice,
+                position: choice === "join" ? game.balance.sides.harbor : other(game.balance.sides.harbor),
+                latencyMs: Math.round(game.clock.now() - harborAt.current),
+              });
+              audio.tick();
+              if (choice === "join") setStep("harbor_scene");
+              else wind();
+            }}
+          />
+        )}
+        {step === "harbor_scene" && (
+          <HarborScene seconds={60} timeScale={config.timeScale} timers={game.clock.timers} onLeave={wind} />
+        )}
+        {step === "over" && (
+          <div className="overlay" data-testid="shift-done">
+            <div className="card center">
+              <p className="intro-line">{COPY.shiftDone(game.shift.store.getState().tokens)}</p>
+              {tips && <p>{COPY.tipPool.paid(tips.self, tips.other)}</p>}
+              <button
+                type="button"
+                className="btn btn--primary btn--large"
+                onClick={() => {
+                  setStep("end");
+                  void finishSession(session, finish.setState);
+                }}
+              >
+                {COPY.headHome}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+      {pauseLayer}
       <SoundControl log={soundLog} />
       {researcher(false)}
     </main>

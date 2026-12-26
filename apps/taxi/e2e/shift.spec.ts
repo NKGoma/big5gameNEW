@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { AnyGameEvent } from "@little-worlds/schema";
+import { FACETS, type FacetId } from "../src/debug/codes.ts";
 import { ciTimeout, sideBySide } from "../../../scripts/e2e/shared.ts";
 import {
   SESSION_SPEED,
@@ -18,6 +19,8 @@ test.describe.configure({ timeout: ciTimeout(240_000) });
 
 const mean = (page: Page, facet: string) => page.getByTestId(`facet-${facet}`).getAttribute("data-mean");
 
+const FACET_IDS = Object.keys(FACETS) as FacetId[];
+
 test("the conventional and the open bot get the same tokens, the same end screen and the expected codes", async ({
   browser,
 }, testInfo) => {
@@ -30,11 +33,14 @@ test("the conventional and the open bot get the same tokens, the same end screen
     const over = await playShift(page, policy);
     await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
     const debrief = await page.getByTestId("end").innerText();
+    const all: Record<string, string> = {};
+    for (const id of FACET_IDS) all[id] = (await mean(page, id)) ?? "";
     const facets = {
-      artistic: await mean(page, "Artistic"),
-      adventurousness: await mean(page, "Adv"),
-      intellect: await mean(page, "Intellect"),
-      coded: await page.getByTestId("coded-choice").count(),
+      all,
+      openness: await page.locator('[data-testid="coded-choice"][data-trait="O"]').count(),
+      svo: Number(await page.getByTestId("svo-angle").getAttribute("data-share")),
+      channel: Number(await page.getByTestId("channel-share").getAttribute("data-share")),
+      windows: await page.getByTestId("message-window").count(),
       complex: Number(await page.getByTestId("radio-complex").getAttribute("data-share")),
     };
     const events = await waitForServerEvent(study, (e) => e.type === "session_end");
@@ -53,10 +59,17 @@ test("the conventional and the open bot get the same tokens, the same end screen
   expect(last(open.over)).toBe(last(plain.over));
   expect(open.debrief).toBe(plain.debrief);
 
-  // 2 car lot + 9 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
-  const codes = (n: string) => ({ artistic: n, adventurousness: n, intellect: n, coded: 25 });
-  expect(plain.facets).toMatchObject({ ...codes("0"), complex: 0 });
-  expect(open.facets).toMatchObject(codes("1"));
+  // every facet of the four traits with choices: 0 for the one bot, 1 for the other
+  const codes = (n: string) => Object.fromEntries(FACET_IDS.map((id) => [id, n]));
+  // (nobody replies on a channel that is off; the low bot drives past red lights, but some are green)
+  expect({ ...plain.facets.all, Channel: "0", Rules: "0" }).toEqual(codes("0"));
+  expect({ ...open.facets.all, SelfDiscipline: "1", Rules: "1" }).toEqual(codes("1"));
+  expect(Number(plain.facets.all.Rules)).toBeLessThan(Number(open.facets.all.Rules));
+  // 1 cab + 9 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
+  expect(plain.facets).toMatchObject({ openness: 24, complex: 0, channel: 0, windows: 6 });
+  expect(open.facets).toMatchObject({ openness: 24, windows: 6 });
+  expect(open.facets.channel).toBeGreaterThan(0.8);
+  expect(open.facets.svo).toBeGreaterThan(plain.facets.svo + 20);
   expect(open.facets.complex).toBeGreaterThan(0.5);
 
   const totals = (events: AnyGameEvent[]) => ofType(events, "tokens_update").map((e) => e.payload);
@@ -208,4 +221,76 @@ test("real keys drive the cab, tune the radio and mute the sound; a music file p
   expect(ofType(events, "cb_toggle").map((e) => e.payload)).toEqual([{ on: true, source: "key" }]);
   expect(ofType(events, "traffic_map_open")[0]!.payload.source).toBe("key");
   expect(ofType(events, "traffic_map_close")[0]!.payload.source).toBe("click");
+});
+
+/** The debug build moves the shift on; Pause and Stop are the player's own. */
+const JUMPS = {
+  soundcheck: null,
+  lot: null,
+  shift: null,
+  diner: { fare: 1, stage: "driving" },
+  tips: { fare: 10, stage: "at_diner" },
+  harbor: { fare: 10, stage: "at_diner" },
+} as const;
+
+test("Pause stops everything and Stop ends the session, at every phase", async ({ browser }, testInfo) => {
+  test.setTimeout(ciTimeout(240_000));
+  const run = async (at: keyof typeof JUMPS) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED });
+    if (at === "soundcheck") await page.getByRole("button", { name: "I agree, start" }).click();
+    else {
+      await startShift(page);
+      if (at !== "lot") {
+        for (const option of ["plain", "dice"]) {
+          await page.getByTestId(`option-${option}`).click();
+          await page.getByRole("button", { name: "Choose" }).click();
+        }
+        const jump = JUMPS[at];
+        if (jump?.stage === "at_diner")
+          await page.evaluate(
+            `(() => { const { shift } = window.__taxi.game; shift.store.setState({ stage: "at_diner", fare: 10 }); shift.leaveDiner(); })()`,
+          );
+        else if (at === "diner") await page.evaluate("window.__taxi.drive(() => 'known')");
+        if (at === "harbor") {
+          await page.getByRole("button", { name: "Continue" }).click();
+          for (let k = 1; k <= 6; k++) {
+            await page.locator(`[data-testid="tip-pool"][data-order="${k}"] [data-testid="tip-0"]`).check({ force: true });
+            await page.getByRole("button", { name: "Confirm" }).click();
+          }
+        }
+      }
+    }
+    const here = { shift: "hud", tips: "tip-pool" }[at as string] ?? at;
+    await page.getByTestId(here).waitFor({ timeout: ciTimeout(60_000) });
+    await page.keyboard.press("p");
+    await expect(page.getByTestId("pause-menu")).toBeVisible();
+    const still = () =>
+      page.evaluate("[window.__taxi?.game.world.t, document.querySelector('[data-testid=diner]')?.dataset.screen].join()");
+    const before = await still();
+    await page.waitForTimeout(700); // eight seconds of the game
+    expect(await still()).toBe(before);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+    await page.getByTestId("pause").click();
+    await page.getByTestId("stop").click();
+    await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    expect(ofType(events, "session_end").map((e) => e.payload.reason)).toEqual(["stopped"]);
+    expect(ofType(events, "pause_open")).toHaveLength(2);
+    expect(ofType(events, "pause_close")).toHaveLength(2);
+    expect(events.at(-1)!.type).toBe("session_end");
+    expectCleanLog(events);
+    await ctx.close();
+  };
+  for (const pair of [
+    ["soundcheck", "lot"],
+    ["shift", "tips"],
+    ["harbor", "diner"],
+  ] as const)
+    await sideBySide(
+      () => run(pair[0]),
+      () => run(pair[1]),
+    );
 });

@@ -16,6 +16,9 @@ export class TaxiSession extends MeasurementSession<TaxiConfig> {
   /** Every measured choice the player met: the denominators (PRD §4). */
   readonly opportunities: OpportunityTracker;
 
+  /** Set by the game: what `session_end` says about the shift. */
+  progress: () => { tokens: number; faresCompleted: number } = () => ({ tokens: 0, faresCompleted: 0 });
+
   constructor(init: TaxiSessionInit) {
     const { appVersion, ...rest } = init;
     super({
@@ -31,6 +34,10 @@ export class TaxiSession extends MeasurementSession<TaxiConfig> {
     });
     this.startStation = startStationFor(init.config, this.seed);
     this.opportunities = new OpportunityTracker(this.logger);
+  }
+
+  protected override endFields() {
+    return this.progress();
   }
 
   /** The session's timers (real in the browser, fake in tests). */

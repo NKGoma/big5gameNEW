@@ -1,4 +1,5 @@
 :root {
+  --serif: "Fredoka Variable", "Trebuchet MS", system-ui, sans-serif;
   --ink: #3a3541;
   --paper: #fffaf0;
   --sand: #f6e3c5;
@@ -185,12 +186,14 @@ body {
   bottom: 18px;
   pointer-events: auto;
 }
+/* centered between the small map and the radio */
 .hud-line {
-  left: 50%;
+  left: 280px;
+  right: 386px;
   bottom: 30px;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: min(46vw, 620px);
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 620px;
 }
 .hud-line p {
   margin: 0;
@@ -458,6 +461,43 @@ body {
   height: 10px;
   margin: 6px auto 2px;
   accent-color: var(--gold);
+}
+
+.shift-all {
+  display: contents;
+}
+[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+.pause-button {
+  position: fixed;
+  left: 196px;
+  top: 14px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.taxi-screen .pause-button {
+  left: 18px;
+}
+.pause-menu {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.pause-menu p {
+  margin: 0;
+  max-width: 34ch;
+  text-align: center;
 }
 
 .hud-wait {
@@ -1285,6 +1325,9 @@ button.part:hover {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.95rem;
+}
+.researcher-grid > div > table + table {
+  margin-top: 20px;
 }
 .researcher caption {
   padding: 6px 0;

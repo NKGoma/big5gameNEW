@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { FARES, LIGHTS, NEIGHBORS, farePlan, placeAt } from "../city/plan.ts";
+import { FACETS, codeAll } from "../debug/codes.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
 
 const LONG = { timeout: 60_000 };
@@ -337,5 +338,58 @@ describe("messages, setbacks, busy fares (v2 PRD §8)", () => {
         if (gaps.length > 5) expect(usual).toBeLessThanOrEqual(125);
       }
     }
+  });
+});
+
+describe("the researcher view of a whole shift (v2 PRD §11)", () => {
+  it("codes every opportunity of the all-low and the all-high player as 0 and 1", () => {
+    const want = { SelfDiscipline: 4, Orderliness: 5, Dutifulness: 3, Deliberation: 2, SharedRide: 3, Seat: 4, SmallTalk: 4 };
+    const more = { Stranded: 3, Short: 3, Voucher: 1, CutOff: 2, Adv: 12, Intellect: 7, Artistic: 4 };
+    for (const [r, code] of [
+      [low, 0],
+      [high, 1],
+    ] as const) {
+      const rows = codeAll(r.events);
+      for (const [facet, n] of Object.entries({ ...want, ...more })) {
+        expect(FACETS).toHaveProperty(facet);
+        expect(
+          rows.filter((c) => c.facet === facet).map((c) => c.code),
+          facet,
+        ).toEqual(Array(n).fill(code));
+      }
+    }
+    const rules = (r: typeof low) => codeAll(r.events).filter((c) => c.facet === "Rules");
+    expect(rules(high).every((c) => c.code === 1)).toBe(true);
+    expect(rules(low).some((c) => c.code === 0)).toBe(true);
+  });
+});
+
+describe("the pause menu (v2 PRD §1.8)", () => {
+  it("stops the city, the timers and the setbacks, and changes nothing about them", () => {
+    const pausedAt = new Set<string>();
+    let wait = 0;
+    const r = playShift(
+      {},
+      {
+        fares: 5,
+        onTick(g) {
+          const s = g.shift.store.getState();
+          const jam = g.moments.setbacks.store.getState().now === "jam";
+          const why = jam ? "jam" : g.moments.prompts.store.getState().prompt?.id === "short" ? "short" : s.stage;
+          if (g.clock.paused) {
+            if (--wait <= 0) g.resume();
+          } else if (["jam", "short", "at_diner"].includes(why) && !pausedAt.has(why)) {
+            pausedAt.add(why);
+            g.pause();
+            wait = 40 * 20; // twenty seconds
+          }
+        },
+      },
+    );
+    expect([...pausedAt].sort()).toEqual(["at_diner", "jam", "short"]);
+    expect(r.of("pause_close").every((p) => Math.abs(p.pausedMs - 20_000) < 100)).toBe(true);
+    expect(Math.abs(r.of("setback_end")[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
+    expect(r.breakMs.every((ms) => ms === 120_000)).toBe(true);
+    expect(r.of("short_choice")[0]!.latencyMs).toBeLessThan(3_000);
   });
 });

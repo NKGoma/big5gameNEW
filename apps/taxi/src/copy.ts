@@ -79,6 +79,11 @@ export const COPY = {
   pinballTake: "Go to the pinball machine",
   flipLeft: "Left flipper",
   flipRight: "Right flipper",
+  pause: "Pause",
+  paused: "Paused",
+  resume: "Go on",
+  stop: "Stop here",
+  stopHint: "You can stop at any time. The tokens you have so far stay yours.",
   // on the road
   wait: {
     jam: "Everybody waits here.",

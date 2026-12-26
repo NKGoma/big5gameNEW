@@ -19,6 +19,9 @@ export interface Game {
   moments: Moments;
   /** The game's own time: it stands still in a pause. */
   clock: PauseClock;
+  /** Everything stands still: the city, the timers, the diner. */
+  pause(): void;
+  resume(): void;
   /** One animation frame of `seconds`. */
   tick(seconds: number): void;
   /** Called before every step: a robot driver (tests and dry runs) holds the keys here. */
@@ -72,8 +75,13 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     shift,
     sounds: { tick: hooks.tick, door: hooks.door, honk: hooks.honk },
   });
+  session.progress = () => {
+    const { tokens, delivered } = shift.store.getState();
+    return { tokens, faresCompleted: delivered };
+  };
   const step = createStepper(world, config.timeScale, () => game.driver?.());
-  const driving = () => ["to_pickup", "boarding", "driving", "dropping", "to_diner"].includes(shift.store.getState().stage);
+  const driving = () =>
+    !clock.paused && ["to_pickup", "boarding", "driving", "dropping", "to_diner"].includes(shift.store.getState().stage);
   // Riding along without a key (rolling, a passenger getting in) is not idleness; standing still is.
   let endHold: (() => void) | null = null;
   const game: Game = {
@@ -85,8 +93,18 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     clock,
     driver: null,
     driving,
-    inCab: () => !["ready", "at_diner", "done"].includes(shift.store.getState().stage),
+    inCab: () => !clock.paused && !["ready", "at_diner", "done"].includes(shift.store.getState().stage),
+    pause() {
+      if (clock.paused) return;
+      session.logger.log("pause_open", {});
+      clock.pause();
+      Object.assign(world.input, NO_INPUT);
+    },
+    resume() {
+      if (clock.paused) session.logger.log("pause_close", { pausedMs: Math.round(clock.resume()) });
+    },
     tick(seconds) {
+      if (clock.paused) return;
       if (!driving()) Object.assign(world.input, NO_INPUT);
       step(seconds);
       const riding = driving() && (world.hold || Math.hypot(world.car.vx, world.car.vy) > 8);

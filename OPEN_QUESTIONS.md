@@ -775,6 +775,14 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Recovery                     | Time from the release to the first driving input; 0 when a key was already held, missing after 10 s without one.                                |
 | Busy traffic                 | A second set of cars between the usual ones on every block, which come and go out of sight. TO VERIFY.                                          |
 
+### First Shift S7
+
+| Point                       | Choice and reason                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pausing during a measure    | A pause stops every window and is left out of latencies of timed questions. Pauses are logged but not scored; whether to exclude choices with a pause in between is left to the analysis. TO VERIFY. |
+| Stopped before the tip pool | The player keeps the tokens on the counter and gets nothing from the pool; the payout file flags the session as incomplete. TO VERIFY.                                                               |
+| School zone tolerance       | Up to 3 km/h over the sign still counts as keeping to it. TO VERIFY.                                                                                                                                 |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices

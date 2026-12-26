@@ -34,6 +34,8 @@ export interface GameAudio {
   bump(speed: number): void;
   tick(): void;
   honk(): void;
+  /** A pause: nothing is heard until it is over. */
+  hush(on: boolean): void;
   open(): void;
   stop(): void;
 }
@@ -384,6 +386,9 @@ export function createAudio(base: string): GameAudio {
     },
     tick() {
       tone(660, 0, 0.07, 0.3, "triangle", 880);
+    },
+    hush(on) {
+      if (ctx) void (on ? ctx.suspend() : ctx.resume());
     },
     honk() {
       for (const at of [0, 0.2]) {
