@@ -33,17 +33,19 @@ describe("driving keys", () => {
 });
 
 describe("the head-up display", () => {
-  it("shows the task, the same $15 step per fare and no judgement", () => {
+  it("shows the task, a step per fare and the tokens apart from it", () => {
     const { session } = startedSession();
     const config = testConfig();
-    const hooks = { door() {}, chime() {}, bump() {}, onBreak() {}, onDone() {} };
+    const hooks = { door() {}, chime() {}, bump() {}, voice() {}, onBreak() {}, onDone() {} };
     const game = createGame(session, config, hooks);
     render(<Hud game={game} onDraw={() => {}} />);
     expect(screen.queryByTestId("task")).toBeNull();
     act(() => game.shift.start());
     expect(screen.getByTestId("task").textContent).toContain("Mrs. Okafor");
-    act(() => game.shift.store.setState({ delivered: 3, earnings: 45 }));
+    act(() => game.shift.store.setState({ delivered: 3, tokens: 57, change: 17 }));
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("3");
-    expect(screen.getByTestId("earnings").textContent).toContain("$45");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("10");
+    expect(screen.getByTestId("tokens").textContent).toContain("57");
+    expect(screen.getByTestId("tokens").textContent).toContain("+17");
   });
 });

@@ -7,10 +7,12 @@ import {
   EDGES,
   FARES,
   START,
+  dist,
   drivePath,
   edgeId,
   edgesOf,
   farePlan,
+  nodePoint,
   placeAt,
   routeLength,
   routePath,
@@ -22,17 +24,22 @@ import {
   type Place,
 } from "../city/plan.ts";
 import { reroute } from "../city/reroute.ts";
-import { FARES_DATA, fareText } from "../data.ts";
+import { passengersOf, fareText } from "../data.ts";
 import type { Counterbalance } from "../measurement/assign.ts";
-import type { SceneView } from "../render/view.ts";
+import { createDrivingMeter } from "../measurement/driving.ts";
+import type { Guest, SceneView } from "../render/view.ts";
+import { SCRIPT, fareScript } from "../script/script.ts";
+import { STEP_S } from "../sim/car.ts";
 import { stopped, type World } from "../sim/world.ts";
 
 /**
- * The shift (first shift PRD §3): eight fares, a break at the diner after fares 1, 3, 6 and 8. Runs
- * on the city's fixed steps, so nothing here depends on the frame rate. Everything the player is
- * paid, told or shown after a stop is the same whatever they chose or how they drove.
+ * The shift (v2 PRD §2, §3): ten fares and the breaks at the diner, as `data/shift-script.json` says.
+ * Runs on the city's fixed steps, so nothing here depends on the frame rate. This is the frame:
+ * driving to a pickup, the ride, the drop-off, the pay. What happens on the way (the moments of the
+ * script) lives in systems of their own, which hang on to `ShiftSystem`.
  */
-export type Stage = "ready" | "to_pickup" | "boarding" | "driving" | "dropping" | "to_diner" | "at_diner" | "done";
+export type Stage =
+  "ready" | "offer" | "to_pickup" | "boarding" | "driving" | "paying" | "dropping" | "to_diner" | "at_diner" | "done";
 
 export interface RouteView {
   known: { path: Path; label: string };
@@ -41,31 +48,60 @@ export interface RouteView {
   choice: KnownNew | "other" | null;
 }
 
+export type PassengerGroup = "solo" | "group";
+
 export interface ShiftState {
   stage: Stage;
   fare: number;
+  group: PassengerGroup;
   delivered: number;
-  earnings: number;
-  /** What the player is asked to do ("Pick up Leo at the lido"). */
+  tokens: number;
+  /** What the player is asked to do ("Pick up Leo: Lido"). */
   task: string;
   /** The passenger's line, as a subtitle. */
   line: { who: string; text: string } | null;
+  /** Dispatch on the taxi radio: its own line, with a voice. */
+  dispatch: string | null;
   routes: RouteView | null;
-  /** Shown for a moment after every fare: the same amount every time. */
-  paid: boolean;
+  /** The last change of the token counter, shown for a moment. */
+  change: number | null;
+}
+
+/** What happens on the way hangs on to the shift here. Every part is optional. */
+export interface ShiftSystem {
+  /** Before the drive to a pickup: true holds the shift (the ride offer) until `go()`. */
+  before?(fare: number): boolean;
+  /** On the way to the pickup. */
+  approach?(fare: number): void;
+  /** The passenger is at the cab: what could be done before the pickup is over. */
+  pickup?(fare: number): void;
+  aboard?(fare: number): void;
+  /** The route is chosen (fare 1, which has one route: the ride began). Moments with the passenger count from here. */
+  chosen?(fare: number): void;
+  /** At the destination, before the pay. */
+  arrived?(fare: number): void;
+  /** What this fare's passenger pays: null while that is still being talked about, undefined: no say in it. */
+  pays?(fare: number): number | null | undefined;
+  /** The passenger has paid and gets out. */
+  delivered?(fare: number): void;
+  step?(dt: number): void;
+  /** At the diner, before the break's screens. */
+  parked?(breakNo: number): void;
 }
 
 export interface ShiftSounds {
   door(): void;
   chime(): void;
+  /** Dispatch reads a line aloud (`id`: the voice file). */
+  voice(id: string): void;
 }
 
 export interface ShiftDeps {
   logger: Pick<Logger, "log">;
   opportunities: Pick<OpportunityTracker, "encounter">;
   now: () => number;
-  enterPhase: (phase: "fare" | "break" | "end") => void;
-  config: Pick<TaxiConfig, "breaksAfterFares">;
+  enterPhase: (phase: "fare" | "break") => void;
+  config: Pick<TaxiConfig, "tokensPerFare" | "driving" | "timeScale">;
   balance: Counterbalance;
   world: World;
   view: SceneView;
@@ -76,37 +112,66 @@ export interface ShiftDeps {
 }
 
 /** Seconds of city time for the scripted moments: the same at every stop. */
-export const TIMES = { walkIn: 0.9, boarding: 1.4, walkOut: 2.6, paid: 3, line: 4.2 } as const;
+export const TIMES = { walkIn: 0.9, boarding: 1.4, walkOut: 2.6, paid: 3, line: 4.2, dispatch: 5.5 } as const;
 /** How far into a street counts as having entered it. */
 const ENTERED = 170;
-const BIN = 60;
+/** This close to the fork its street-name signs are on the screen. */
+const SIGNS_SEEN = 430;
+export const BIN = 60;
 const HALF_ZONE = 92;
+
+/** Is the cab in the stopping zone at a place? */
+export function inZone(w: World, p: Place, half = HALF_ZONE): boolean {
+  const q = placeAt(p);
+  const dx = w.car.x - q.x;
+  const dy = w.car.y - q.y;
+  const along = dx * Math.cos(q.angle) + dy * Math.sin(q.angle);
+  const across = -dx * Math.sin(q.angle) + dy * Math.cos(q.angle);
+  return Math.abs(along) < half && Math.abs(across) < ROAD_HALF + 50;
+}
+
+/** A spot on the pavement at a place, `along` further down the street; `side` -1: the left-hand side. */
+export function curb(p: Place, along = 0, side: 1 | -1 = 1) {
+  const q = placeAt(p);
+  return {
+    x: q.x - Math.sin(q.angle) * 98 * side + Math.cos(q.angle) * along,
+    y: q.y + Math.cos(q.angle) * 98 * side + Math.sin(q.angle) * along,
+    angle: q.angle,
+  };
+}
 
 export function createShift(d: ShiftDeps) {
   const { world: w, view } = d;
   const store = createStore<ShiftState>()(() => ({
     stage: "ready",
     fare: 0,
+    group: "solo",
     delivered: 0,
-    earnings: 0,
+    tokens: 0,
     task: "",
     line: null,
+    dispatch: null,
     routes: null,
-    paid: false,
+    change: null,
   }));
   const set = store.setState;
   const get = store.getState;
+  const systems: ShiftSystem[] = [];
 
   let at: Place = START;
   let target: Place = START;
   let since = 0; // city time when the stage began
   let legFrom = 0; // session time when the drive to the pickup began
   let aboardAt = 0; // session time when the passenger got in
+  let rideMs = 0;
   let offeredAt = 0;
+  let signsShown = false;
   let queue: { who: string; text: string; from: number; to: number }[] = [];
-  let paidUntil = -1;
+  let changeUntil = -1;
+  let dispatchUntil = -1;
   let offRouteS = 0;
   let lastBounce = -Infinity;
+  let meter = createDrivingMeter(d.config.driving);
   let guestGoes: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
 
   // which parts of each street the player has driven (all shift long)
@@ -128,6 +193,8 @@ export function createShift(d: ShiftDeps) {
     return out;
   };
   const streetEdges = (f: FarePlan) => edgesOf(f.other!.slice(f.street!.from, f.street!.to + 1)).map((e) => e.id);
+  const passengers = () => passengersOf(get().fare, get().group);
+  const breakAfter = (fare: number) => SCRIPT.breaks.find((b) => b.afterFare === fare)?.break ?? null;
 
   const enter = (stage: Stage) => {
     since = w.t;
@@ -136,13 +203,18 @@ export function createShift(d: ShiftDeps) {
   const say = (who: string, texts: readonly string[], delay = 0) => {
     queue = texts.map((text, i) => ({ who, text, from: w.t + delay + i * TIMES.line, to: w.t + delay + (i + 1) * TIMES.line }));
   };
-  const curb = (p: Place, along = 0) => {
-    const q = placeAt(p);
-    return {
-      x: q.x - Math.sin(q.angle) * 98 + Math.cos(q.angle) * along,
-      y: q.y + Math.cos(q.angle) * 98 + Math.sin(q.angle) * along,
-      angle: q.angle,
-    };
+  const dispatch = (text: string, voice?: string) => {
+    set({ dispatch: text });
+    dispatchUntil = w.t + TIMES.dispatch;
+    if (voice) d.sounds.voice(voice);
+  };
+  /** Every change of the token counter goes through here; it never goes below zero. */
+  const pay = (change: number, reason: "fare" | "bonus_pickup" | "voucher") => {
+    const total = Math.max(0, get().tokens + change);
+    d.logger.log("tokens_update", { fare: get().fare, change: total - get().tokens, reason, total });
+    changeUntil = w.t + TIMES.paid;
+    set({ tokens: total, change });
+    d.sounds.chime();
   };
   const goTo = (place: Place, path: Path) => {
     target = place;
@@ -151,37 +223,65 @@ export function createShift(d: ShiftDeps) {
     view.target = { x: q.x, y: q.y, angle: q.angle };
     offRouteS = 0;
   };
+  /** The passengers of this fare on the pavement: one, or three side by side. */
+  const guestsAt = (x: number, y: number, angle: number, go: Pick<Guest, "walking" | "waving">): Guest[] =>
+    (get().group === "group" ? [0, 1, 2] : [0]).map((i) => ({
+      look: passengers().look + i * 3,
+      x: x + Math.cos(angle + Math.PI / 2) * (i ? (i === 1 ? 24 : -24) : 0),
+      y: y + Math.sin(angle + Math.PI / 2) * (i ? (i === 1 ? 24 : -24) : 0),
+      angle,
+      ...go,
+    }));
 
   function nextFare() {
     const fare = get().fare + 1;
-    const plan = farePlan(fare);
-    const text = fareText(fare);
     d.enterPhase("fare");
     d.logger.log("phase_start", { phase: "fare", index: fare });
     legFrom = d.now();
-    set({ fare, routes: null, task: `Pick up ${text.passenger}: ${text.pickup.label}` });
-    enter("to_pickup");
+    set({ fare, group: "solo", routes: null, task: "" });
     view.dayTime = (fare - 1) / (FARES.length - 1);
+    w.busy = fareScript(fare).type === "busy";
+    enter("offer");
+    w.hold = true;
+    if (!systems.map((s) => s.before?.(fare) ?? false).some(Boolean)) approach("solo");
+  }
+
+  function approach(group: PassengerGroup) {
+    const { fare } = get();
+    const plan = farePlan(fare);
+    set({ group });
+    set({ task: `Pick up ${passengers().passenger}: ${fareText(fare).pickup.label}` });
+    enter("to_pickup");
     goTo(plan.pickup, drivePath(at, plan.approach, plan.pickup));
     const c = curb(plan.pickup);
-    view.guest = { look: fare * 5 + 1, x: c.x, y: c.y, angle: c.angle - Math.PI / 2, walking: false, waving: true };
+    view.guests = guestsAt(c.x, c.y, c.angle - Math.PI / 2, { walking: false, waving: true });
     w.hold = false;
+    for (const s of systems) s.approach?.(fare);
   }
 
   function aboard() {
-    const { fare } = get();
+    const { fare, group } = get();
     const plan = farePlan(fare);
     const text = fareText(fare);
     aboardAt = d.now();
     thisFare = new Map();
-    view.guest = null;
-    d.logger.log("fare_start", { fare, pickupId: text.pickup.id, destinationId: text.destination.id });
-    say(text.passenger, text.pickupLines);
-    set({ task: `Take ${text.passenger} to: ${text.destination.label}` });
+    meter = createDrivingMeter(d.config.driving);
+    view.guests = [];
+    d.logger.log("fare_start", {
+      fare,
+      type: fareScript(fare).type,
+      passengerGroup: group,
+      pickupId: text.pickup.id,
+      destinationId: text.destination.id,
+    });
+    say(passengers().passenger, passengers().pickupLines);
+    set({ task: `Take ${passengers().passenger} to: ${text.destination.label}` });
     enter("driving");
     goTo(plan.destination, routePath(plan, "known"));
     if (plan.other) offer(plan);
     w.hold = false;
+    for (const s of systems) s.aboard?.(fare);
+    if (!plan.other) for (const s of systems) s.chosen?.(fare);
   }
 
   function offer(plan: FarePlan) {
@@ -193,6 +293,7 @@ export function createShift(d: ShiftDeps) {
       { path: other.path, main: highlighted === "new" },
     ];
     offeredAt = d.now();
+    signsShown = false;
     set({ routes: { known, other, highlighted, choice: null } });
     d.logger.log("route_offer", {
       fare: plan.fare,
@@ -213,8 +314,9 @@ export function createShift(d: ShiftDeps) {
   function detectChoice(plan: FarePlan) {
     const routes = get().routes!;
     const r = w.road;
-    if (!r || r.edge.id === edgeId(plan.pickup.from, plan.pickup.to)) return;
     const fork = plan.pickup.to;
+    if (!signsShown && dist(nodePoint(fork), w.car) < SIGNS_SEEN) signsShown = true;
+    if (!r || r.edge.id === edgeId(plan.pickup.from, plan.pickup.to)) return;
     const back = plan.pickup.from;
     const e = r.edge;
     const from = e.a === fork || e.a === back ? r.s : e.b === fork || e.b === back ? e.length - r.s : Infinity;
@@ -225,10 +327,11 @@ export function createShift(d: ShiftDeps) {
         : e.id === edgeId(plan.other![0]!, plan.other![1]!)
           ? "new"
           : "other";
-    d.logger.log("route_choice", { fare: plan.fare, choice, latencyMs: Math.round(d.now() - offeredAt) });
+    d.logger.log("route_choice", { fare: plan.fare, choice, signsShown, latencyMs: Math.round(d.now() - offeredAt) });
     set({ routes: { ...routes, choice } });
-    if (choice === "other") return newWay();
-    view.lines = [{ path: choice === "known" ? routes.known.path : routes.other.path, main: true }];
+    if (choice === "other") newWay();
+    else view.lines = [{ path: choice === "known" ? routes.known.path : routes.other.path, main: true }];
+    for (const s of systems) s.chosen?.(plan.fare);
   }
 
   function newWay() {
@@ -244,73 +347,67 @@ export function createShift(d: ShiftDeps) {
     if (offRouteS > 0.5) newWay();
   }
 
-  const arrived = () => {
-    const q = placeAt(target);
-    const dx = w.car.x - q.x;
-    const dy = w.car.y - q.y;
-    const along = dx * Math.cos(q.angle) + dy * Math.sin(q.angle);
-    const across = -dx * Math.sin(q.angle) + dy * Math.cos(q.angle);
-    return Math.abs(along) < HALF_ZONE && Math.abs(across) < ROAD_HALF + 50;
-  };
+  function arrivedAtDestination() {
+    const { fare } = get();
+    rideMs = Math.round(d.now() - aboardAt);
+    at = farePlan(fare).destination;
+    set({ routes: null, task: "" });
+    view.lines = [];
+    view.target = null;
+    enter("paying");
+    for (const s of systems) s.arrived?.(fare);
+  }
 
-  function delivered() {
+  function paid(tokensPaid: number) {
     const { fare } = get();
     const plan = farePlan(fare);
     const text = fareText(fare);
-    const total = FARES_DATA.earningsPerFare * fare;
     d.logger.log("fare_end", {
       fare,
       pickupId: text.pickup.id,
       destinationId: text.destination.id,
-      durationMs: Math.round(d.now() - aboardAt),
+      durationMs: rideMs,
       approachMs: Math.round(aboardAt - legFrom),
       newStreetShare: plan.street ? Math.round(share(streetEdges(plan), thisFare) * 100) / 100 : null,
+      tokensPaid,
+      driving: meter.read(STEP_S, d.config.timeScale),
     });
-    d.logger.log("earnings_update", { fare, total });
-    say(text.passenger, text.dropoffLines);
+    set({ delivered: fare });
+    pay(tokensPaid, "fare");
+    say(passengers().passenger, passengers().dropoffLines);
     d.sounds.door();
-    d.sounds.chime();
-    paidUntil = w.t + TIMES.paid;
-    at = plan.destination;
-    set({ earnings: total, delivered: fare, routes: null, paid: true, task: "" });
-    view.lines = [];
-    view.target = null;
-    const side = curb(at, 0);
     guestGoes = { from: { x: w.car.x, y: w.car.y }, to: curb(at, 190) };
-    view.guest = { look: fare * 5 + 1, x: w.car.x, y: w.car.y, angle: side.angle, walking: true, waving: false };
+    view.guests = guestsAt(w.car.x, w.car.y, curb(at).angle, { walking: true, waving: false });
     enter("dropping");
+    for (const s of systems) s.delivered?.(fare);
   }
 
   function afterDrop() {
-    view.guest = null;
+    view.guests = [];
     const { fare } = get();
-    const n = (d.config.breaksAfterFares as readonly number[]).indexOf(fare);
-    if (n < 0) return nextFare();
+    if (breakAfter(fare) === null) return nextFare();
     set({ task: "Dispatch: take a break at the diner." });
     enter("to_diner");
     goTo(DINER, drivePath(at, farePlan(fare).toDiner!, DINER));
     w.hold = false;
   }
 
-  /** Guests walk between the curb and the cab. */
-  function moveGuest() {
-    const g = view.guest;
-    if (!g || !guestGoes) return;
-    const k = Math.min(1, (w.t - since) / (get().stage === "boarding" ? TIMES.walkIn : TIMES.walkOut));
+  /** Passengers walk between the curb and the cab. */
+  function moveGuests() {
+    if (view.guests.length === 0 || !guestGoes) return;
+    const boarding = get().stage === "boarding";
+    const k = Math.min(1, (w.t - since) / (boarding ? TIMES.walkIn : TIMES.walkOut));
     const { from, to } = guestGoes;
     // out of the cab first to the curb, then along the pavement
-    const mid = get().stage === "boarding" ? null : curb(at, 20);
+    const mid = boarding ? null : curb(at, 20);
     const [p, q, f] = mid ? (k < 0.4 ? [from, mid, k / 0.4] : [mid, to, (k - 0.4) / 0.6]) : [from, to, k];
-    g.angle = Math.atan2(q.y - p.y, q.x - p.x);
-    g.x = p.x + (q.x - p.x) * f;
-    g.y = p.y + (q.y - p.y) * f;
-    g.walking = true;
-    g.waving = false;
+    const angle = Math.atan2(q.y - p.y, q.x - p.x);
+    view.guests = guestsAt(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, angle, { walking: true, waving: false });
   }
 
   function onStep() {
     const s = get();
-    const dt = 1 / 120;
+    const dt = STEP_S;
     // the street under the wheels
     const r = w.road;
     if (r && r.d < 128) {
@@ -325,31 +422,38 @@ export function createShift(d: ShiftDeps) {
     const line = queue.find((q) => w.t >= q.from && w.t < q.to);
     const shown = line ? { who: line.who, text: line.text } : null;
     if (shown?.text !== s.line?.text) set({ line: shown });
-    if (s.paid && w.t > paidUntil) set({ paid: false });
+    if (s.change !== null && w.t > changeUntil) set({ change: null });
+    if (s.dispatch !== null && w.t > dispatchUntil) set({ dispatch: null });
+    if (s.stage === "driving") meter.step(w.car, w.hold || w.stuck, dt);
+    for (const x of systems) x.step?.(dt);
+    if (get().stage !== s.stage) return;
 
     switch (s.stage) {
       case "to_pickup":
       case "driving":
       case "to_diner":
+        if (w.stuck) break;
         if (!w.hold) {
           if (s.stage === "driving" && s.routes && s.routes.choice === null) detectChoice(farePlan(s.fare));
           else if (w.tick % 30 === 0) followRoute(dt * 30);
-          if (arrived()) w.hold = true;
+          if (inZone(w, target)) w.hold = true;
         } else if (stopped(w)) {
           if (s.stage === "to_pickup") {
             view.target = null;
             view.lines = [];
-            const g = view.guest!;
+            for (const x of systems) x.pickup?.(s.fare);
+            const g = view.guests[0]!;
             guestGoes = { from: { x: g.x, y: g.y }, to: { x: w.car.x, y: w.car.y } };
             enter("boarding");
-          } else if (s.stage === "driving") delivered();
+          } else if (s.stage === "driving") arrivedAtDestination();
           else {
             view.target = null;
             view.lines = [];
             at = DINER;
-            set({ task: "" });
+            set({ task: "", dispatch: null });
             enter("at_diner");
-            const n = (d.config.breaksAfterFares as readonly number[]).indexOf(s.fare) + 1;
+            const n = breakAfter(s.fare)!;
+            for (const x of systems) x.parked?.(n);
             d.enterPhase("break");
             d.logger.log("phase_start", { phase: "break", index: n });
             d.onBreak(n);
@@ -357,15 +461,20 @@ export function createShift(d: ShiftDeps) {
         }
         break;
       case "boarding":
-        moveGuest();
-        if (view.guest && w.t - since > TIMES.walkIn) {
-          view.guest = null;
+        moveGuests();
+        if (view.guests.length > 0 && w.t - since > TIMES.walkIn) {
+          view.guests = [];
           d.sounds.door();
         }
         if (w.t - since > TIMES.boarding) aboard();
         break;
+      case "paying": {
+        const says = systems.map((x) => x.pays?.(s.fare)).filter((x) => x !== undefined);
+        if (!says.includes(null)) paid(says[0] ?? d.config.tokensPerFare);
+        break;
+      }
       case "dropping":
-        moveGuest();
+        moveGuests();
         if (w.t - since > TIMES.walkOut) afterDrop();
         break;
       default:
@@ -378,24 +487,40 @@ export function createShift(d: ShiftDeps) {
   w.onBounce = (speed) => {
     bounced?.(speed);
     const now = d.now();
-    if (now - lastBounce < 1000) return;
+    if (now - lastBounce < 1000 / d.config.timeScale) return;
     lastBounce = now;
+    meter.bounce();
     d.logger.log("wall_bounce", { fare: get().fare });
+  };
+  const bumped = w.onBump;
+  w.onBump = (speed) => {
+    bumped?.(speed);
+    meter.knock();
   };
 
   return {
     store,
+    /** The parts of each street driven so far (`BIN` units each), for the worn look on the map. */
+    driven: driven as ReadonlyMap<string, ReadonlySet<number>>,
+    add: (...s: ShiftSystem[]) => void systems.push(...s),
+    say,
+    dispatch,
+    pay,
+    /** Puts the GPS line back to the current stop, from where the cab is now. */
+    newWay,
     /** The cab leaves the depot. */
     start() {
       if (get().stage === "ready") nextFare();
+    },
+    /** The ride offer is answered: on to the pickup. */
+    go(group: PassengerGroup) {
+      if (get().stage === "offer") approach(group);
     },
     /** The break is over. After the last one the shift ends. */
     leaveDiner() {
       if (get().stage !== "at_diner") return;
       if (get().fare < FARES.length) return nextFare();
       enter("done");
-      d.enterPhase("end");
-      d.logger.log("phase_start", { phase: "end", index: 1 });
       d.onDone();
     },
   };

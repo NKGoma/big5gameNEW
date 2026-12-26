@@ -89,7 +89,7 @@ export async function startShift(page: Page, p: Pick<Policy, "keyboard" | "onScr
   await push(page, as, button(shared.testId("intro"), COPY.begin));
 }
 
-/** The car lot, eight fares driven by the robot driver, four breaks, "Shift done". Returns the end card's words. */
+/** The car lot, ten fares driven by the robot driver, four breaks, "Shift done". Returns the end card's words. */
 export async function playShift(page: Page, p: Policy): Promise<string> {
   const open = (n: number) => (typeof p.open === "function" ? p.open(n) : p.open);
   const think = () => (p.think ? page.waitForTimeout(p.think) : Promise.resolve());
@@ -101,7 +101,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   await p.onScreen?.("dash");
   await think();
   await choose(page, p, shared.testId("dash"), open(1) ? "dragon" : "dice");
-  const routes: KnownNew[] = Array.from({ length: 9 }, (_, fare) => (open(fare) ? "new" : "known"));
+  const routes: KnownNew[] = Array.from({ length: 11 }, (_, fare) => (open(fare) ? "new" : "known"));
   // evaluated as text: tsx wraps functions in a helper the page does not have
   await page.evaluate(`window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare])`);
   const radio = [...(p.radio ?? [])];

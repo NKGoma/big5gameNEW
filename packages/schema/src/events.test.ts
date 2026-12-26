@@ -266,10 +266,30 @@ describe("First Shift events (first shift PRD §7)", () => {
       ["radio_change", { from: "folk", to: "off", source: "key" }],
       ["radio_air", { on: false, station: "off" }],
       ["sound_state", { muted: false, volume: 0.7, audible: null }],
-      ["fare_start", { fare: 1, pickupId: "depot", destinationId: "station" }],
-      ["fare_end", { fare: 1, pickupId: "depot", destinationId: "station", durationMs: 1, approachMs: 0, newStreetShare: null }],
+      ["fare_start", { fare: 1, type: "calm", passengerGroup: "solo", pickupId: "depot", destinationId: "station" }],
+      [
+        "fare_end",
+        {
+          fare: 10,
+          pickupId: "depot",
+          destinationId: "station",
+          durationMs: 1,
+          approachMs: 0,
+          newStreetShare: null,
+          tokensPaid: 17,
+          driving: {
+            ms: 1,
+            wallBounces: 0,
+            hardBrakes: 0,
+            steeringReversals: 0,
+            reversalsPer10s: 0,
+            meanSpeed: 0,
+            maxSpeed: 0,
+          },
+        },
+      ],
       ["route_offer", offer],
-      ["route_choice", { fare: 4, choice: "other", latencyMs: 3000 }],
+      ["route_choice", { fare: 4, choice: "other", signsShown: true, latencyMs: 3000 }],
       ["dish_offer", { break: 2, knownDish: "a", newDish: "b", highlighted: "new", newPosition: "left" }],
       [
         "dish_choice",
@@ -285,10 +305,18 @@ describe("First Shift events (first shift PRD §7)", () => {
         "paper_choice",
         { break: 1, firstOpened: "ideas", lastViewed: "light", choice: "light", position: "left", latencyMs: 9000 },
       ],
-      ["puzzle_choice", { break: 4, choice: "intricate", position: "left", latencyMs: 9000 }],
+      ["puzzle_choice", { break: 4, puzzle: "slider", choice: "intricate", position: "left", latencyMs: 9000 }],
       ["puzzle_end", { break: 4, solved: false, ms: 60_000, end: "opened_itself" }],
       ["wall_bounce", { fare: 0 }],
-      ["earnings_update", { fare: 8, total: 120 }],
+      ["tokens_update", { fare: 8, change: 8, reason: "bonus_pickup", total: 148 }],
+      ["path_sample", { fare: 1, from: 1200, samples: [[0, 10.5, -3, 212, 90]] }],
+      ["traffic_light", { fare: 1, light: "n14", red: true, color: "green", approachSpeed: 300, stopped: true }],
+      ["cutoff_choice", { fare: 6, choice: "none", position: null, latencyMs: null }],
+      ["smalltalk_choice", { fare: 1, id: "talk_1", choice: "askBack", position: "left", latencyMs: 10 }],
+      ["setback_end", { fare: 5, type: "jam", durationMs: 15000, keyPresses: 2, pressesPerS: [2, 0], recoveryMs: 0 }],
+      ["svo_paid_item", { item: 1, self: 10, other: 10 }],
+      ["pause_open", {}],
+      ["session_end", { reason: "stopped", totalMs: 1, activeMs: 1, tokens: 20, faresCompleted: 1 }],
       ["phase_enter", { phase: "car_lot" }],
       ["opportunity_encountered", { opportunityId: "route:4", kind: "route", context: { fare: 4 } }],
     ];
@@ -308,7 +336,9 @@ describe("First Shift events (first shift PRD §7)", () => {
   it("rejects other locations' events, out-of-range fares and breaks, extra fields", () => {
     expect(ok(env("K", "wall_bounce", { fare: 1 }))).toBe(false);
     expect(T("photo_snap", {})).toBe(false);
-    expect(T("route_choice", { fare: 9, choice: "new", latencyMs: 1 })).toBe(false);
+    expect(ok(env("M", "pause_open", {}))).toBe(false);
+    expect(T("tokens_update", { fare: 1, change: -30, reason: "fare", total: -10 })).toBe(false);
+    expect(T("route_choice", { fare: 11, choice: "new", signsShown: true, latencyMs: 1 })).toBe(false);
     expect(T("paper_view", { break: 5, page: "ideas", ms: 1 })).toBe(false);
     expect(T("cab_choice", { choice: "mural", position: "left", latencyMs: 1, score: 1 })).toBe(false);
     expect(T("phase_enter", { phase: "meadow" })).toBe(false);

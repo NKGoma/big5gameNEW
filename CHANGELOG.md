@@ -1,5 +1,14 @@
 # Changelog
 
+## First Shift S1 — tokens, ten longer fares, calm and busy
+
+- Ten fares over a larger street map: 64 streets, nine matched pairs of routes, rides of about 45–55 s of driving plus the way to the pickup. Breaks after fares 1, 4, 7 and 10, as the script says.
+- New places: airport, pottery, stables, Grand Hotel, cinema, planetarium; two fuel stations and two dispatch offices, which get their use in S3.
+- A progress bar counts the fares; a separate counter shows the tokens (20 per fare) and every change of it. The value of a token is on the intro card.
+- Fares are calm or busy; passengers of busy fares are late. Fares 3, 6 and 9 also have lines for a group of three (offered from S4 on).
+- `src/shift/shift.ts` is now the frame of a fare. What happens on the way will hang on to it as systems of its own (`ShiftSystem`). Latencies and timers can run on the game's own time, which stands still in a pause (`src/lib/pauseClock.ts`).
+- Event types for all of v2 in `packages/schema` with their README. `tokens_update` replaces `earnings_update`; `fare_start`, `fare_end`, `route_choice` and `puzzle_choice` have new fields. `session_end` may carry tokens and fares.
+
 ## First Shift S0 — shift script, validator, config
 
 - `docs/first-shift-big5-PRD.md`: First Shift measures all five traits from v2 on.

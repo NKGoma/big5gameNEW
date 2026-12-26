@@ -1,7 +1,7 @@
 import { mulberry32 } from "@little-worlds/measurement";
 import { HARBOR, SHORE, inHarbor, isSea } from "./coast.ts";
 import { BLOCKS, PAVEMENT, nearestRoad, onLoop, ringAround, type Block } from "./geometry.ts";
-import { EDGES, SEA_EDGES, edgeId, placeAt, type NodeId, type Place } from "./plan.ts";
+import { EDGES, FUEL_STATIONS, OFFICES, SEA_EDGES, edgeId, placeAt, type NodeId, type Place, type Roadside } from "./plan.ts";
 import {
   at,
   box,
@@ -97,7 +97,7 @@ const SHOPS = [
   "Yarn",
   "Post",
   "Lamps",
-  "Cinema",
+  "Records",
   "Soap",
   "Noodles",
   "Paints",
@@ -108,22 +108,31 @@ const SHOPS = [
 type Zone = "town" | "old" | "houses" | "park" | "farm" | "woods";
 /** The character of each block, by two of its corners. */
 const ZONES: readonly [NodeId, NodeId, Zone][] = [
-  ["01", "03", "houses"],
-  ["03", "05", "farm"],
+  ["01", "12", "houses"],
+  ["02", "13", "houses"],
+  ["03", "14", "farm"],
+  ["04", "15", "farm"],
   ["11", "22", "old"],
   ["12", "23", "old"],
   ["13", "24", "houses"],
-  ["24", "44", "woods"],
+  ["14", "25", "farm"],
   ["21", "32", "town"],
   ["22", "33", "park"],
+  ["23", "34", "houses"],
+  ["24", "35", "woods"],
   ["30", "41", "town"],
   ["31", "42", "town"],
   ["32", "43", "old"],
+  ["33", "44", "houses"],
+  ["34", "45", "woods"],
   ["40", "51", "town"],
   ["41", "52", "town"],
   ["42", "53", "houses"],
+  ["43", "54", "houses"],
   ["50", "61", "houses"],
   ["51", "62", "houses"],
+  ["52", "63", "houses"],
+  ["53", "64", "farm"],
 ];
 const zoneOf = (b: Block): Zone => ZONES.find(([p, q]) => b.nodes.includes(p) && b.nodes.includes(q) && !b.outer)?.[2] ?? "woods";
 const GRASS: Record<Zone, number> = {
@@ -418,7 +427,7 @@ export function buildCity(): City {
   function landmarks() {
     // the taxi depot, next to where the shift begins
     {
-      const f = stop({ from: "15", to: "14", f: 0.4 });
+      const f = stop({ from: "50", to: "51", f: 0.42 });
       const m = meshAt(f.x, f.y);
       reserve(f, -210, 210, 300);
       poly(rect(f, -210, -4, 210, 300), 0xcbbfae);
@@ -443,7 +452,7 @@ export function buildCity(): City {
     }
     // the railway station, with a train behind it
     {
-      const f = stop({ from: "51", to: "52", f: 0.5 });
+      const f = stop({ from: "14", to: "13", f: 0.5 });
       const m = meshAt(f.x, f.y);
       reserve(f, -330, 330, 420);
       poly(rect(f, -330, -4, 330, 420), 0xd8c9ab);
@@ -469,7 +478,7 @@ export function buildCity(): City {
     }
     // the lido: a pool by the sea front with parasols
     {
-      const f = stop({ from: "50", to: "51", f: 0.4 });
+      const f = stop({ from: "40", to: "50", f: 0.3 });
       reserve(f, -260, 260, 380);
       poly(rect(f, -260, -4, 260, 380), 0xf0dfba);
       poly(rect(f, -170, 90, 170, 270), 0xfaf4e4);
@@ -488,7 +497,7 @@ export function buildCity(): City {
     }
     // the library: steps, columns, a dome
     {
-      const f = stop({ from: "12", to: "13", f: 0.5 });
+      const f = stop({ from: "01", to: "11", f: 0.5 });
       const m = meshAt(f.x, f.y);
       reserve(f, -220, 220, 330);
       poly(rect(f, -220, -4, 220, 330), 0xe3d5b8);
@@ -508,7 +517,7 @@ export function buildCity(): City {
     }
     // the campsite
     {
-      const f = stop({ from: "05", to: "15", f: 0.5 });
+      const f = stop({ from: "54", to: "64", f: 0.5 });
       reserve(f, -330, 330, 420);
       poly(rect(f, -330, -2, 330, 420), 0xa9c47c);
       for (let i = 0; i < 9; i++) {
@@ -525,7 +534,7 @@ export function buildCity(): City {
     }
     // the aquarium: a round hall with a blue dome
     {
-      const f = stop({ from: "41", to: "40", f: 0.5 });
+      const f = stop({ from: "40", to: "41", f: 0.32 });
       const m = meshAt(f.x, f.y);
       reserve(f, -230, 230, 360);
       poly(rect(f, -230, -4, 230, 360), 0xdccdb0);
@@ -552,7 +561,7 @@ export function buildCity(): City {
     }
     // the lighthouse, on the rocks north of the street
     {
-      const f = stop({ from: "60", to: "50", f: 0.35 });
+      const f = stop({ from: "60", to: "50", f: 0.4 });
       const c = at(f, 0, 150);
       const m = meshAt(c[0], c[1]);
       reserve(f, -170, 170, 300);
@@ -576,7 +585,7 @@ export function buildCity(): City {
     }
     // the tearoom's terrace
     {
-      const f = stop({ from: "60", to: "50", f: 0.6 });
+      const f = stop({ from: "03", to: "02", f: 0.5 });
       const m = meshAt(f.x, f.y);
       reserve(f, -170, 170, 240);
       poly(rect(f, -170, -4, 170, 215), 0xe8d6b0);
@@ -627,7 +636,7 @@ export function buildCity(): City {
     }
     // the music school
     {
-      const f = stop({ from: "33", to: "32", f: 0.45 });
+      const f = stop({ from: "61", to: "51", f: 0.45 });
       const m = meshAt(f.x, f.y);
       reserve(f, -180, 180, 290);
       poly(rect(f, -180, -4, 180, 290), 0xbfd08e);
@@ -666,7 +675,7 @@ export function buildCity(): City {
     }
     // the bandstand, in the park
     {
-      const f = stop({ from: "33", to: "23", f: 0.5 });
+      const f = stop({ from: "44", to: "45", f: 0.5 });
       const m = meshAt(f.x, f.y);
       reserve(f, -260, 260, 380);
       poly(rect(f, -46, -4, 46, 120), 0xe8d6b0);
@@ -718,7 +727,7 @@ export function buildCity(): City {
     }
     // the garden plots
     {
-      const f = stop({ from: "14", to: "15", f: 0.45 });
+      const f = stop({ from: "14", to: "04", f: 0.34 });
       reserve(f, -320, 320, 400);
       poly(rect(f, -320, -2, 320, 400), 0xb7cb84);
       for (let i = 0; i < 12; i++) {
@@ -739,7 +748,7 @@ export function buildCity(): City {
     }
     // the beach huts, on the sea side
     {
-      const f = stop({ from: "04", to: "03", f: 0.5 }, -1);
+      const f = stop({ from: "03", to: "04", f: 0.5 });
       reserve(f, -330, 330, 130);
       for (let i = 0; i < 11; i++) {
         const x = -300 + i * 56;
@@ -762,7 +771,7 @@ export function buildCity(): City {
     }
     // the harbor theater
     {
-      const f = stop({ from: "21", to: "31", f: 0.45 });
+      const f = stop({ from: "40", to: "41", f: 0.7 });
       const m = meshAt(f.x, f.y);
       reserve(f, -230, 230, 340);
       poly(rect(f, -230, -4, 230, 340), 0xdccdb0);
@@ -778,7 +787,7 @@ export function buildCity(): City {
     }
     // the diner: chrome, a kettle on the roof, tables outside
     {
-      const f = stop({ from: "31", to: "41", f: 0.5 });
+      const f = stop({ from: "32", to: "42", f: 0.5 });
       const m = meshAt(f.x, f.y);
       reserve(f, -260, 260, 330);
       poly(rect(f, -260, -4, 260, 330), 0xd3c6b2);
@@ -802,6 +811,106 @@ export function buildCity(): City {
       for (const x of [-210, -205, 205]) cafeTable(...at(f, x, x === -205 ? 130 : 60), 0x4f7fa6);
       for (const x of [-180, -130, 130, 180]) parkedCar({ ...f, x: at(f, x, 262)[0], y: at(f, x, 262)[1] });
     }
+    // the airport: a terminal, a tower, a plane on the apron
+    {
+      const f = stop({ from: "24", to: "25", f: 0.5 });
+      const m = meshAt(f.x, f.y);
+      reserve(f, -480, 480, 560);
+      poly(rect(f, -480, -4, 480, 560), 0xc9c6bf);
+      poly(rect(f, -480, 380, 480, 520), 0x8f8a93);
+      for (let x = -450; x < 460; x += 60) poly(rect(f, x, 447, x + 34, 453), 0xfaf4e4);
+      const ring = rect(f, -260, 60, 200, 170);
+      prism(m, ring, 0, 58, 0xe8f1ea, null);
+      windows(m, ring[0]!, ring[1]!, 8, 1, 40, GLASS, 34);
+      flatRoof(m, f, -260, 60, 200, 170, 58, 0xe8f1ea, 0x5b7fa6);
+      shadow(ring, 60);
+      const tower = at(f, 270, 110);
+      cylinder(m, ...tower, 17, 14, 0, 120, 0xf6efe0, null, 10);
+      cylinder(m, ...tower, 30, 34, 120, 146, GLASS, 0xd9604c, 10);
+      shadow(octagon(...tower, 24), 140);
+      label(f, -30, 115, 60, "AIRPORT", 0xffffff, 44);
+      const g: Frame = { x: at(f, -60, 290)[0], y: at(f, -60, 290)[1], angle: f.angle };
+      box(m, g, -96, -13, 86, 13, 12, 38, 0xffffff, 0xf4f1e8);
+      box(m, g, 86, -8, 108, 8, 14, 32, 0x9cc7cf, 0xf4f1e8);
+      box(m, g, -20, -112, 22, 112, 18, 22, 0xe4e9e6, 0xffffff);
+      box(m, g, -96, -40, -74, 40, 34, 38, 0xd9604c, 0xe87a66);
+      box(m, g, -98, -2, -72, 2, 38, 68, 0xd9604c, 0xe87a66);
+      shadow(rect(g, -96, -13, 108, 13), 30);
+      shadow(rect(g, -20, -112, 22, 112), 20);
+    }
+    // four plainer halls, each with its own roof, front and name
+    hall({ from: "15", to: "14", f: 0.5 }, "POTTERY", 0xe8a98f, 0xb9574a, 0xf2d58f);
+    hall({ from: "14", to: "04", f: 0.7 }, "STABLES", 0xc99a68, 0x7b5c44, 0xf7ead0);
+    hall({ from: "40", to: "50", f: 0.7 }, "GRAND HOTEL", 0xf6efe0, 0x5fa8a0, 0xf2d58f);
+    hall({ from: "62", to: "63", f: 0.5 }, "CINEMA", 0xd97b66, 0x5b7fa6, 0xffe9a3);
+    // the planetarium: a dark dome with a few stars
+    {
+      const f = stop({ from: "25", to: "15", f: 0.5 });
+      const m = meshAt(f.x, f.y);
+      reserve(f, -220, 220, 330);
+      poly(rect(f, -220, -4, 220, 330), 0xbfd08e);
+      poly(rect(f, -40, -4, 40, 100), 0xe8d6b0);
+      const c = at(f, 0, 185);
+      cylinder(m, ...c, 112, 112, 0, 44, 0xf3e6c8, 0xe9dfca, 18);
+      dome(m, ...c, 100, 44, 84, 0x3b4a78, 18, 5);
+      for (let i = 0; i < 9; i++)
+        disc(m, c[0] + Math.cos(i * 2.4) * (14 + i * 7), c[1] + Math.sin(i * 2.4) * (14 + i * 7), 3, 128 - i * 5, 0xffe9a3, 5);
+      shadow(octagon(...c, 112), 100);
+      label(f, 0, 40, 1, "PLANETARIUM", 0x3b4a78, 28);
+      for (const x of [-190, 190]) tree(...at(f, x, 46));
+    }
+    for (const p of FUEL_STATIONS) fuelStation(p);
+    for (const p of OFFICES) office(p);
+  }
+
+  function hall(p: Place, name: string, color: number, roof: number, trim: number) {
+    const f = stop(p);
+    const m = meshAt(f.x, f.y);
+    reserve(f, -200, 200, 300);
+    poly(rect(f, -200, -4, 200, 300), 0xdccdb0);
+    const ring = rect(f, -160, 60, 160, 250);
+    prism(m, ring, 0, 76, color, null);
+    ring.forEach((q, i) => windows(m, q, ring[(i + 1) % 4]!, 8, 2, 34, DARK_GLASS, 40));
+    pitchedRoof(m, f, -160, 60, 160, 250, 76, 40, roof, color, true, 40);
+    box(m, f, -52, 40, 52, 64, 34, 44, trim, shade(trim, 1.05));
+    shadow(ring, 96);
+    label(f, 0, 30, 1, name, 0x6b4a36, 28);
+    for (const x of [-180, 180]) tree(...at(f, x, 34), 24);
+  }
+
+  /** A roof over two pumps at the curb (v2 PRD §6.4). */
+  function fuelStation({ side, ...p }: Roadside) {
+    const f = stop(p, side);
+    const m = meshAt(f.x, f.y);
+    reserve(f, -190, 190, 260);
+    poly(rect(f, -190, -24, 190, 260), 0xb9b3ab);
+    prism(m, rect(f, -90, 150, 120, 240), 0, 40, 0xf6efe0, null);
+    windows(m, at(f, -90, 150), at(f, 120, 150), 2, 1, 38, GLASS, 34);
+    flatRoof(m, f, -90, 150, 120, 240, 40, 0xf6efe0, 0xe3a73f);
+    shadow(rect(f, -90, 150, 120, 240), 44);
+    for (const x of [-60, 60]) {
+      box(m, f, x - 9, 26, x + 9, 44, 0, 30, 0xd9604c, 0xfaf4e4);
+      cylinder(m, ...at(f, x, 78), 4, 4, 0, 66, 0xe4e9e6, null, 6);
+    }
+    box(m, f, -130, 40, 130, 116, 66, 76, 0xe3a73f, 0xefbf55);
+    shadow(rect(f, -130, 40, 130, 116), 70);
+    label(f, 0, 78, 77, "FUEL", 0xffffff, 44);
+  }
+
+  /** A dispatch office with the lost-and-found box at its door (v2 PRD §6.3). */
+  function office({ side, ...p }: Roadside) {
+    const f = stop(p, side);
+    const m = meshAt(f.x, f.y);
+    reserve(f, -150, 150, 220);
+    poly(rect(f, -150, -4, 150, 220), 0xcbbfae);
+    prism(m, rect(f, -110, 60, 110, 180), 0, 50, 0xf7ead0, null);
+    windows(m, at(f, -110, 60), at(f, 110, 60), 4, 1, 40, GLASS, 34);
+    flatRoof(m, f, -110, 60, 110, 180, 50, 0xf7ead0, 0xe3a73f);
+    shadow(rect(f, -110, 60, 110, 180), 54);
+    label(f, 0, 120, 51, "DISPATCH", 0x4b3b33, 32);
+    box(m, f, -24, 6, 24, 34, 0, 26, 0x4f7f9b, 0x5b8fc0);
+    label(f, 0, 20, 27, "LOST & FOUND", 0xffffff, 9);
+    parkedCar({ ...f, x: at(f, 124, 110)[0], y: at(f, 124, 110)[1] });
   }
 
   function blocks() {
@@ -1103,7 +1212,7 @@ export function buildCity(): City {
     for (let i = 0; i < 7; i++) {
       // buoys and boats out in the basin
       const c = center(HARBOR);
-      const x = c[0] - 900 + i * 300;
+      const x = c[0] - 1200 + i * 400;
       const y = c[1] + Math.sin(i * 2.1) * 260;
       city.movers.push({ kind: i % 3 === 1 ? "boat" : "sailboat", x, y, angle: i * 1.1, color: AWNINGS[i % 6]!, phase: i });
     }

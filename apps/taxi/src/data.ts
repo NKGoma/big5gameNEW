@@ -1,4 +1,4 @@
-import { RadioFileSchema } from "@little-worlds/schema";
+import { RadioFileSchema, TAXI_FARES } from "@little-worlds/schema";
 import { z } from "zod";
 import dinerRaw from "../data/diner.json";
 import faresRaw from "../data/fares.json";
@@ -15,24 +15,23 @@ const Song = z
 const Page = z.object({ headline: Text, text: Text }).strict();
 const Box = z.object({ dials: z.number().int().min(1).max(6) }).strict();
 
+const Riders = z
+  .object({
+    passenger: Text,
+    look: z.number().int().min(0),
+    pickupLines: z.array(Text).min(1).max(2),
+    dropoffLines: z.array(Text).min(1).max(2),
+  })
+  .strict();
+
 export const FARES_DATA = z
   .object({
     note: Text,
-    earningsPerFare: z.number().positive(),
     fares: z
       .array(
-        z
-          .object({
-            fare: z.number().int(),
-            passenger: Text,
-            pickup: Spot,
-            destination: Spot,
-            pickupLines: z.array(Text).min(1).max(2),
-            dropoffLines: z.array(Text).min(1).max(2),
-          })
-          .strict(),
+        z.object({ fare: z.number().int(), pickup: Spot, destination: Spot, solo: Riders, group: Riders.optional() }).strict(),
       )
-      .length(8),
+      .length(TAXI_FARES),
   })
   .strict()
   .parse(faresRaw);
@@ -62,5 +61,9 @@ export const NEWSPAPER = z
 export const RADIO = RadioFileSchema.parse(radioRaw);
 
 export const fareText = (fare: number) => FARES_DATA.fares[fare - 1]!;
-export const TOTAL_EARNINGS = FARES_DATA.earningsPerFare * FARES_DATA.fares.length;
+/** Who rides on a fare: one passenger, or the group of three (fares with a ride offer). */
+export const passengersOf = (fare: number, group: "solo" | "group") => {
+  const f = fareText(fare);
+  return (group === "group" ? f.group : undefined) ?? f.solo;
+};
 export type Song = z.infer<typeof Song>;

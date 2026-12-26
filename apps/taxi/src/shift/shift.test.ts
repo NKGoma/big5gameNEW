@@ -1,10 +1,10 @@
 import { eventProblem } from "./testing.ts";
 import { describe, expect, it } from "vitest";
 import { FARES, NEIGHBORS, START, farePlan, placeAt } from "../city/plan.ts";
-import { TOTAL_EARNINGS } from "../data.ts";
 import { createAutopilot } from "../debug/autopilot.ts";
 import { counterbalance } from "../measurement/assign.ts";
 import { emptyView } from "../render/view.ts";
+import { testConfig } from "../../test/fixtures.ts";
 import { createWorld, stepWorld } from "../sim/world.ts";
 import { createShift } from "./shift.ts";
 
@@ -23,11 +23,11 @@ function runShift(pick: (fare: number) => "known" | "new", seed = 7, detourOn = 
     opportunities: { encounter: ((e: { opportunityId: string }) => log.push({ type: "opportunity", payload: e })) as never },
     now,
     enterPhase: () => {},
-    config: { breaksAfterFares: [1, 3, 6, 8] },
+    config: testConfig(),
     balance: counterbalance(seed),
     world,
     view,
-    sounds: { door: () => {}, chime: () => chimes.push(world.t) },
+    sounds: { door: () => {}, chime: () => chimes.push(world.t), voice: () => {} },
     onBreak: (n) => breaks.push(n),
     onDone: () => (done = true),
   });
@@ -35,7 +35,7 @@ function runShift(pick: (fare: number) => "known" | "new", seed = 7, detourOn = 
   const drive = createAutopilot(world, view, shift, pick);
   let steps = 0;
   const thirdWay = new Set<number>();
-  while (!done && steps++ < 120 * 60 * 20) {
+  while (!done && steps++ < 120 * 60 * 30) {
     if (shift.store.getState().stage === "at_diner") shift.leaveDiner();
     drive();
     const s = shift.store.getState();
@@ -58,15 +58,20 @@ describe("the shift", () => {
     const r = runShift(() => side);
     expect(r.done).toBe(true);
     expect(r.breaks).toEqual([1, 2, 3, 4]);
-    expect(r.state.earnings).toBe(TOTAL_EARNINGS);
-    expect(r.chimes).toHaveLength(8);
+    expect(r.state.tokens).toBe(200);
+    expect(r.chimes).toHaveLength(10);
     const of = (t: string) => r.log.filter((e) => e.type === t).map((e) => e.payload);
-    expect(of("route_choice").map((p) => p.choice)).toEqual(Array(7).fill(side));
-    expect(of("earnings_update").map((p) => p.total)).toEqual([15, 30, 45, 60, 75, 90, 105, 120]);
+    expect(of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
+    expect(of("tokens_update").map((p) => p.total)).toEqual([20, 40, 60, 80, 100, 120, 140, 160, 180, 200]);
     expect(of("route_offer").every((p) => p.knownDriven && p.newUntouched)).toBe(true);
     for (const p of of("fare_end").slice(1)) {
       if (side === "new") expect(p.newStreetShare).toBeGreaterThan(0.9);
       else expect(p.newStreetShare).toBeLessThan(0.1);
+    }
+    expect(of("route_choice").every((p) => p.signsShown)).toBe(true);
+    for (const p of of("fare_end")) {
+      expect(p.durationMs).toBeGreaterThan(30_000);
+      expect(p.driving).toMatchObject({ wallBounces: 0 });
     }
     for (const e of r.log) if (e.type !== "opportunity") expect(eventProblem(e.type, e.payload)).toBeNull();
     console.info(`driving time on the ${side} streets: ${r.minutes.toFixed(1)} min`);
@@ -78,13 +83,13 @@ describe("the shift", () => {
     expect(r.done).toBe(true);
     const choices = r.log.filter((e) => e.type === "route_choice").map((e) => e.payload);
     expect(choices.find((c) => c.fare === open.fare)!.choice).toBe("other");
-    expect(choices).toHaveLength(7);
-    expect(r.state.earnings).toBe(TOTAL_EARNINGS);
+    expect(choices).toHaveLength(9);
+    expect(r.state.tokens).toBe(200);
   });
 
   it("pays and tells every player the same", { timeout: 30000 }, () => {
     const mixed = runShift((f) => (f % 2 ? "new" : "known"), 11);
     expect(mixed.done).toBe(true);
-    expect(mixed.state.earnings).toBe(TOTAL_EARNINGS);
+    expect(mixed.state.tokens).toBe(200);
   });
 });

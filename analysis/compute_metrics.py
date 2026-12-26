@@ -192,7 +192,45 @@ TAXI_TYPES = frozenset(
         "puzzle_choice",
         "puzzle_end",
         "wall_bounce",
-        "earnings_update",
+        "tokens_update",
+        "path_sample",
+        "dispatch_call",
+        "logbook_window",
+        "litter_offer",
+        "litter_cleaned",
+        "item_offer",
+        "item_returned",
+        "fuel_offer",
+        "fuel_refuel",
+        "fuel_warning",
+        "traffic_light",
+        "school_zone",
+        "stranded_offer",
+        "stranded_choice",
+        "short_offer",
+        "short_choice",
+        "voucher_offer",
+        "voucher_choice",
+        "cutoff_offer",
+        "cutoff_choice",
+        "message_shown",
+        "message_resolve",
+        "traffic_map_open",
+        "traffic_map_close",
+        "setback_start",
+        "setback_end",
+        "shared_offer",
+        "shared_choice",
+        "seat_choice",
+        "cb_toggle",
+        "cb_question",
+        "cb_reply",
+        "smalltalk_offer",
+        "smalltalk_choice",
+        "harbor_choice",
+        "break_end",
+        "pause_open",
+        "pause_close",
     }
 )
 
@@ -202,8 +240,10 @@ LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_re
 # Wind Traveller events from before the photo journey (the travel journal and the Picture button):
 # still read, no longer in the schema
 LEGACY_KITE_TYPES = frozenset({"picture_capture", "journal_view"})
+# First Shift v1 (before the five-trait version): replaced by tokens_update
+LEGACY_TAXI_TYPES = frozenset({"earnings_update"})
 
-KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | TAXI_TYPES | frozenset(
+KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | TAXI_TYPES | LEGACY_TAXI_TYPES | frozenset(
     {
         "session_start",
         "device_info",
@@ -2178,13 +2218,13 @@ def kite_consent_comparison(table: pd.DataFrame) -> pd.DataFrame:
 
 TAXI_MAX_IDLE_SHARE = 0.3
 TAXI_MIN_SOUND_ON = 0.5
-TAXI_MIN_ROUTES = 6
+TAXI_MIN_ROUTES = 8
 TAXI_COMPLEX = ("jazz", "classical", "folk")
 TAXI_MUSIC = ("pop", "rock", *TAXI_COMPLEX)
 TAXI_FACETS = ("artistic", "adventurousness", "intellect", "imagination")
 
 FLAG_SOUND_LOW = "sound_low"  # taxi: sound on < 50% of the shift: the radio and jukebox columns are of low quality
-FLAG_ROUTES_MISSING = "routes_missing"  # taxi: fewer than 6 of the 7 route choices encountered
+FLAG_ROUTES_MISSING = "routes_missing"  # taxi: fewer than 8 of the 9 route choices encountered
 FLAG_DETOUR = "route_untouched_missing"  # taxi: after a detour, a route offered as not yet driven had been driven
 
 # event type -> (probe, facet, the option coded 1)
@@ -2424,8 +2464,8 @@ def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row["puzzle_ms_mean"] = mean(float(p["ms"]) for p in ends)
     for page in ("light", "ideas"):
         row[f"paper_{page}_ms"] = sum(float(p["ms"]) for p in of("paper_view") if p["page"] == page)
-    earned = of("earnings_update")
-    row["earnings_total"] = earned[-1]["total"] if earned else nan()
+    earned = of("tokens_update") or of("earnings_update")
+    row["tokens_total"] = earned[-1]["total"] if earned else nan()
 
     total_ms = sum(s.total_ms() for s in sessions)
     active_ms = sum(s.active_ms() for s in sessions)

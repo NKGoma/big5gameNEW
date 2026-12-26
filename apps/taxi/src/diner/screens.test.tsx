@@ -21,7 +21,7 @@ it("walks through a whole break with labels that only name the content", async (
     now: () => session.now(),
     timers: session.clockTimers,
     balance: counterbalance(session.seed),
-    puzzleMaxMs: 60_000,
+    puzzleMaxMs: 45_000,
     timeScale: 1,
     sounds: { tick() {}, open() {}, jukebox() {} },
   });

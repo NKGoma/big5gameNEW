@@ -2,9 +2,9 @@ import { z } from "zod";
 import { DeviceClassSchema, SafeIdSchema } from "./config.ts";
 
 /**
- * First Shift (taxi), Openness prototype (docs/first-shift-openness-PRD.md). The player drives
- * eight fares through a small seaside city and takes four breaks at the diner. Every measured
- * choice has a more open option (1) and another (0); both give the same feedback, time and progress.
+ * First Shift (taxi), all five traits (docs/first-shift-big5-PRD.md, on top of the Openness
+ * prototype, docs/first-shift-openness-PRD.md). The player drives ten fares through a small seaside
+ * city and takes four breaks at the diner. What happens when is in `data/shift-script.json`.
  */
 export const TaxiModeSchema = z.literal("T");
 
@@ -12,10 +12,10 @@ export const RADIO_STATIONS = ["pop", "rock", "jazz", "classical", "folk", "talk
 export const RadioStationSchema = z.enum(RADIO_STATIONS);
 export type RadioStation = z.infer<typeof RadioStationSchema>;
 
-export const TAXI_STAGE_PHASES = ["car_lot", "fare", "break", "end"] as const;
+export const TAXI_STAGE_PHASES = ["car_lot", "fare", "break", "tip_pool", "harbor", "end"] as const;
 export type TaxiStagePhase = (typeof TAXI_STAGE_PHASES)[number];
 
-export const TAXI_FARES = 8;
+export const TAXI_FARES = 10;
 export const TAXI_BREAKS = 4;
 
 /** Which side a chosen option was on (left/right order is seeded per participant). */
@@ -36,12 +36,10 @@ export const TaxiConfigSchema = z.object({
   studyId: SafeIdSchema,
   consentVersion: z.string().min(1),
   showConsent: z.boolean(),
-  /** Eight fares; the street map holds exactly eight matched routes. */
+  /** Ten fares; the street map holds the matched routes of exactly these. The breaks are in the script. */
   fares: z.literal(TAXI_FARES),
-  /** A break after the drop-off of these fares (the diner legs of the street map: 1, 3, 6, 8). */
-  breaksAfterFares: z.tuple([z.literal(1), z.literal(3), z.literal(6), z.literal(8)]),
   /** Both puzzle boxes open by themselves after this long at most. */
-  puzzleMaxMs: z.number().int().positive().max(60_000),
+  puzzleMaxMs: z.number().int().positive().max(45_000),
   /** The two routes of a fare may differ by this share of their length at most. */
   routeLengthTolerance: z.number().positive().max(0.05),
   /** First Shift v2 (docs/first-shift-big5-PRD.md §14). What happens when is in `script`, not here. */

@@ -195,7 +195,7 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
         const same = computed == null ? !onPage : !!onPage && Math.abs(Number(onPage) - Number(computed)) < 0.01;
         if (!same) throw new Error(`${row.participant_id}: ${k} is ${onPage} on the page and ${computed} in the analysis`);
       }
-      if (row.earnings_total !== 120) throw new Error(`${row.participant_id}: earnings ${row.earnings_total}`);
+      if (row.tokens_total !== 200) throw new Error(`${row.participant_id}: tokens ${row.tokens_total}`);
       const show = [
         "artistic_mean",
         "adventurousness_mean",

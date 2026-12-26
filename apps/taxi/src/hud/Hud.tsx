@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { COPY } from "../copy.ts";
-import { FARES_DATA } from "../data.ts";
+import { FARES } from "../city/plan.ts";
 import type { Game } from "../game.ts";
 import { Minimap } from "./Minimap.tsx";
 
-/** What to do now, the earnings bar, the passenger's words, the map and the dashboard (children). */
+/** What to do now, the fares done, the tokens, the passenger's words, the map and the dashboard (children). */
 export function Hud({
   game,
   onDraw,
@@ -20,10 +20,18 @@ export function Hud({
   return (
     <div className="hud" data-testid="hud" data-stage={s.stage} data-fare={s.fare}>
       <div className="hud-top">
-        <Earnings delivered={s.delivered} total={s.earnings} paid={s.paid} />
+        <div className="hud-money">
+          <Fares delivered={s.delivered} />
+          <Tokens total={s.tokens} change={s.change} />
+        </div>
         {!away && s.task && (
           <p className="hud-task" data-testid="task" aria-live="polite" key={s.task}>
             {s.task}
+          </p>
+        )}
+        {!away && s.dispatch && (
+          <p className="hud-dispatch" data-testid="dispatch" aria-live="polite" key={s.dispatch}>
+            <b>{COPY.dispatch}</b> {s.dispatch}
           </p>
         )}
       </div>
@@ -47,29 +55,42 @@ export function Hud({
   );
 }
 
-/** Every fare fills one step of the bar: the same step and the same sum for everyone (PRD §2). */
-export function Earnings({ delivered, total, paid }: { delivered: number; total: number; paid: boolean }) {
-  const n = FARES_DATA.fares.length;
+/** Every delivered fare fills one step of the bar: the same steps for everyone (v2 PRD §4). */
+export function Fares({ delivered }: { delivered: number }) {
+  const n = FARES.length;
   return (
-    <div className="earnings" data-testid="earnings" data-total={total}>
-      <span className="earnings-label">Shift earnings</span>
+    <div className="fares" data-testid="fares">
+      <span className="fares-label">{COPY.fares}</span>
       <div
-        className="earnings-bar"
+        className="fares-bar"
         role="progressbar"
-        aria-label="Shift earnings"
+        aria-label={COPY.fares}
         aria-valuemin={0}
         aria-valuemax={n}
         aria-valuenow={delivered}
-        aria-valuetext={`$${total}`}
+        aria-valuetext={`${delivered} of ${n}`}
       >
         {Array.from({ length: n }, (_, i) => (
           <i key={i} className={i < delivered ? "on" : ""} />
         ))}
       </div>
-      <b className="earnings-total">${total}</b>
-      {paid && (
-        <span className="earnings-plus" aria-hidden="true">
-          +${FARES_DATA.earningsPerFare}
+    </div>
+  );
+}
+
+/** The money, apart from the fares: a number, and each change of it for a moment. */
+export function Tokens({ total, change }: { total: number; change: number | null }) {
+  return (
+    <div className="tokens" data-testid="tokens" data-total={total}>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10.5" fill="#f6c544" stroke="#b98a1f" strokeWidth="2" />
+        <circle cx="12" cy="12" r="6" fill="none" stroke="#b98a1f" strokeWidth="1.6" />
+      </svg>
+      <span>{COPY.tokens}</span>
+      <b>{total}</b>
+      {change !== null && change !== 0 && (
+        <span className="tokens-change" aria-hidden="true" key={total}>
+          {change > 0 ? `+${change}` : `−${-change}`}
         </span>
       )}
     </div>

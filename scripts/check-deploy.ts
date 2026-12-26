@@ -274,7 +274,7 @@ export function checkTaxi(input: {
     if (c.seedPolicy === "session")
       warnings.push('seedPolicy is "session": a reload would draw the counterbalancing again; confirm');
     if (c.idleThresholdMs === 20000) warnings.push("idleThresholdMs is the PRD default (20000); confirm");
-    if (c.puzzleMaxMs === 60000) warnings.push("puzzleMaxMs is the PRD default (60000); confirm");
+    if (c.puzzleMaxMs === 45000) warnings.push("puzzleMaxMs is the PRD default (45000); confirm");
     if (!c.driving.confirmed)
       warnings.push("driving: thresholds for hard brakes and steering reversals are not confirmed yet (v2 PRD §17.4)");
   }

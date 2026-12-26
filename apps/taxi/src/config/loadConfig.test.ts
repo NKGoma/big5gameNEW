@@ -9,9 +9,19 @@ describe("research.config.json", () => {
     const { config } = resolveConfig(base, q(""), false);
     expect(config).toMatchObject({
       mode: "T",
-      fares: 8,
-      breaksAfterFares: [1, 3, 6, 8],
-      puzzleMaxMs: 60_000,
+      fares: 10,
+      script: "data/shift-script.json",
+      breakMs: 120_000,
+      logbookWindowMs: 30_000,
+      tokensPerFare: 20,
+      tokenEuro: 0.05,
+      strandedBonus: 8,
+      shortOfMoney: 3,
+      voucherTokens: 10,
+      messageWindowMs: 20_000,
+      setbackMs: { jam: 15_000, flat: 8000 },
+      pathSampleHz: 10,
+      puzzleMaxMs: 45_000,
       routeLengthTolerance: 0.05,
       radioStations: ["pop", "rock", "jazz", "classical", "folk", "talk", "off"],
       startStationPolicy: "counterbalanced",
@@ -21,10 +31,10 @@ describe("research.config.json", () => {
     });
   });
 
-  it("refuses a puzzle box that stays shut longer than 60 s and other fares or breaks", () => {
-    expect(() => resolveConfig({ ...base, puzzleMaxMs: 60_001 }, q(""), false)).toThrow(/invalid/);
+  it("refuses a puzzle box that stays shut longer than 45 s, a setback over 15 s and another number of fares", () => {
+    expect(() => resolveConfig({ ...base, puzzleMaxMs: 45_001 }, q(""), false)).toThrow(/invalid/);
     expect(() => resolveConfig({ ...base, fares: 7 }, q(""), false)).toThrow(/invalid/);
-    expect(() => resolveConfig({ ...base, breaksAfterFares: [1, 2, 6, 8] }, q(""), false)).toThrow(/invalid/);
+    expect(() => resolveConfig({ ...base, setbackMs: { jam: 15_001, flat: 8000 } }, q(""), false)).toThrow(/invalid/);
   });
 
   it("URL switches: pid, study, debug, speed, station; the last three only where debugging is allowed", () => {

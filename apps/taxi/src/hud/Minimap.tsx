@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { HARBOR_RING, landOutline } from "../city/coast.ts";
 import { BOUNDS } from "../city/geometry.ts";
-import { DINER, EDGES, FARES, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
+import { DINER, EDGES, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
 import type { Game } from "../game.ts";
 
 const S = 0.09; // base picture: pixels per city unit
-const PAD = 2400;
+const PAD = 2600;
 const SIZE = 236;
 const SIZE_OFFER = 330;
 
@@ -71,7 +71,7 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
     const base = basePicture();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = c.height = SIZE_OFFER * dpr;
-    const mid = { x: game.world.car.x, y: game.world.car.y, span: 4200 };
+    const mid = { x: game.world.car.x, y: game.world.car.y, span: 5000 };
     let last = 0;
     onDraw(() => {
       const now = performance.now();
@@ -81,7 +81,7 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       const { car } = game.world;
       const { routes } = game.shift.store.getState();
       const open = routes !== null && routes.choice === null;
-      let want = { x: car.x, y: car.y, span: 4200 };
+      let want = { x: car.x, y: car.y, span: 5000 };
       if (open) {
         let [x0, y0, x1, y1] = [car.x, car.y, car.x, car.y];
         for (const p of [...routes.known.path.pts, ...routes.other.path.pts]) {
@@ -203,4 +203,3 @@ function labelSpot(fare: number, which: "known" | "new"): { x: number; y: number
   }
   return pointAt(own[0]!.pts, own[0]!.cum, 0);
 }
-export const FARE_COUNT = FARES.length;

@@ -18,7 +18,7 @@ test.describe.configure({ timeout: ciTimeout(240_000) });
 
 const mean = (page: Page, facet: string) => page.getByTestId(`facet-${facet}`).getAttribute("data-mean");
 
-test("the conventional and the open bot get the same earnings, the same end screen and the expected codes", async ({
+test("the conventional and the open bot get the same tokens, the same end screen and the expected codes", async ({
   browser,
 }, testInfo) => {
   test.setTimeout(ciTimeout(360_000));
@@ -47,32 +47,29 @@ test("the conventional and the open bot get the same earnings, the same end scre
     () => run({ open: false, boxes: "put_down" }, "pop"),
     () => run({ open: true, radio: [[1, "3"]] }, "pop"),
   );
-  expect(plain.over).toBe("Shift done. Earnings: $120.\n\nHead home");
+  expect(plain.over).toBe("Shift done. Tokens: 200.\n\nHead home");
   expect(open.over).toBe(plain.over);
   expect(open.debrief).toBe(plain.debrief);
 
-  // 2 car lot + 7 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
-  const codes = (n: string) => ({ artistic: n, adventurousness: n, intellect: n, imagination: n, coded: 23 });
+  // 2 car lot + 9 routes + 3 dishes + 4 songs + 4 pages + 3 boxes
+  const codes = (n: string) => ({ artistic: n, adventurousness: n, intellect: n, imagination: n, coded: 25 });
   expect(plain.facets).toMatchObject({ ...codes("0"), complex: 0 });
   expect(open.facets).toMatchObject(codes("1"));
   expect(open.facets.complex).toBeGreaterThan(0.5);
 
-  const totals = (events: AnyGameEvent[]) => ofType(events, "earnings_update").map((e) => e.payload);
+  const totals = (events: AnyGameEvent[]) => ofType(events, "tokens_update").map((e) => e.payload);
   expect(totals(open.events)).toEqual(totals(plain.events));
-  expect(totals(plain.events).at(-1)).toEqual({ fare: 8, total: 120 });
+  expect(totals(plain.events).at(-1)).toEqual({ fare: 10, change: 20, reason: "fare", total: 200 });
   for (const { events } of [plain, open]) {
     expectCleanLog(events);
     expect(ofType(events, "session_start")[0]!.payload).toMatchObject({ module: "taxi", startStation: "pop" });
-    expect(ofType(events, "opportunity_encountered")).toHaveLength(23);
-    expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(ofType(events, "opportunity_encountered")).toHaveLength(25);
+    expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     expect(ofType(events, "phase_start").map((e) => `${e.payload.phase} ${"index" in e.payload ? e.payload.index : ""}`)).toEqual(
-      ["car_lot 1", "fare 1", "break 1", "fare 2", "fare 3", "break 2", "fare 4", "fare 5", "fare 6", "break 3"].concat([
-        "fare 7",
-        "fare 8",
-        "break 4",
-        "end 1",
-      ]),
+      "car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,end 1".split(
+        ",",
+      ),
     );
     expect(ofType(events, "session_end")[0]!.payload.reason).toBe("finish");
     expect(ofType(events, "perf_sample").length).toBeGreaterThan(0);
@@ -99,6 +96,8 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
   expect(ofType(events, "route_choice").map((e) => e.payload.choice)).toEqual([
+    "new",
+    "known",
     "new",
     "known",
     "new",

@@ -66,7 +66,12 @@ body {
   align-items: center;
   gap: 8px;
 }
-.earnings {
+.hud-money {
+  display: flex;
+  gap: 10px;
+}
+.fares,
+.tokens {
   position: relative;
   display: flex;
   align-items: center;
@@ -76,22 +81,22 @@ body {
   background: var(--paper);
   box-shadow: 0 3px 0 rgb(58 53 65 / 22%);
 }
-.earnings-label {
+.fares-label {
   font-size: 0.95rem;
 }
-.earnings-bar {
+.fares-bar {
   display: flex;
   gap: 4px;
 }
-.earnings-bar i {
-  width: 30px;
+.fares-bar i {
+  width: 24px;
   height: 14px;
   border-radius: 5px;
   background: #e6dcc4;
   overflow: hidden;
   position: relative;
 }
-.earnings-bar i::after {
+.fares-bar i::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -101,15 +106,33 @@ body {
   transform-origin: left;
   transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1);
 }
-.earnings-bar i.on::after {
+.fares-bar i.on::after {
   transform: none;
 }
-.earnings-total {
-  min-width: 2.6em;
-  font-size: 1.15rem;
+.tokens {
+  gap: 8px;
+}
+.tokens b {
+  min-width: 2em;
+  font-size: 1.25rem;
   text-align: right;
 }
-.earnings-plus {
+.hud-dispatch {
+  margin: 0;
+  max-width: min(52vw, 640px);
+  padding: 7px 16px;
+  border-radius: 12px;
+  background: #20332f;
+  color: #d8f7e8;
+  font-size: 1.1rem;
+  animation: drop 0.35s ease-out;
+}
+.hud-dispatch b {
+  margin-right: 6px;
+  color: #a9f0cd;
+  font-weight: 600;
+}
+.tokens-change {
   position: absolute;
   right: 14px;
   top: 100%;
@@ -213,13 +236,13 @@ body {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  .earnings-plus,
+  .tokens-change,
   .hud-task,
   .hud-line p {
     animation: none;
   }
   .minimap canvas,
-  .earnings-bar i::after {
+  .fares-bar i::after {
     transition: none;
   }
 }

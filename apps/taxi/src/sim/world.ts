@@ -18,6 +18,10 @@ export interface World {
   input: Input;
   /** The game stops the cab here (pickups, drop-offs, the diner). */
   hold: boolean;
+  /** Something on the way keeps the cab where it is (a setback, a five-second task). */
+  stuck: boolean;
+  /** Busy fares have more traffic (v2 PRD §8.3). */
+  busy: boolean;
   road: OnRoad | null;
   /** Called after every step. */
   onStep: ((w: World) => void) | null;
@@ -36,6 +40,8 @@ export function createWorld(at: { x: number; y: number; angle: number }): World 
     walkers: makeWalkers(),
     input: { ...NO_INPUT },
     hold: false,
+    stuck: false,
+    busy: false,
     road: nearestRoad(at.x, at.y),
     onStep: null,
     onBounce: null,
@@ -46,7 +52,7 @@ export function createWorld(at: { x: number; y: number; angle: number }): World 
 export function stepWorld(w: World, dt = STEP_S): void {
   w.t += dt;
   w.tick++;
-  const { hit, road } = stepCar(w.car, w.input, dt, w.hold);
+  const { hit, road } = stepCar(w.car, w.input, dt, w.hold || w.stuck);
   w.road = road;
   if (hit > 55) w.onBounce?.(hit);
   stepTraffic(w.traffic, w.car, w.t, dt, w.tick);

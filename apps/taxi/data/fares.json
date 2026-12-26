@@ -1,70 +1,196 @@
 {
-  "note": "First Shift fares (PRD 2, 13.1). Names, places and lines are drafts written for the game: TO VERIFY. The lines are the same for every player; no line mentions the way driven, a station or any other choice.",
-  "earningsPerFare": 15,
+  "note": "First Shift fares (v2 PRD 2, 3, 9, 17.2). Names, places and lines are drafts written for the game: TO VERIFY. The lines are the same for every player; no line mentions the way driven, a station or any other choice. Fares 3, 6 and 9 have a second passenger set for the shared ride, with lines of the same length.",
   "fares": [
     {
       "fare": 1,
-      "passenger": "Mrs. Okafor",
-      "pickup": { "id": "depot", "label": "Taxi depot" },
-      "destination": { "id": "station", "label": "Railway station" },
-      "pickupLines": ["Good morning! The railway station, please.", "My sister's train is nearly in."],
-      "dropoffLines": ["Here we are. I can see her waving already. Thank you!"]
+      "pickup": {
+        "id": "depot",
+        "label": "Taxi depot"
+      },
+      "destination": {
+        "id": "station",
+        "label": "Railway station"
+      },
+      "solo": {
+        "passenger": "Mrs. Okafor",
+        "look": 0,
+        "pickupLines": ["Good morning! The railway station, please.", "My sister's train is nearly in."],
+        "dropoffLines": ["Here we are. I can see her waving already. Thank you!"]
+      }
     },
     {
       "fare": 2,
-      "passenger": "Leo",
-      "pickup": { "id": "lido", "label": "Lido" },
-      "destination": { "id": "library", "label": "Library" },
-      "pickupLines": ["To the library, please.", "I've got sand in every one of these books."],
-      "dropoffLines": ["Thank you! Let's see if the librarian notices."]
+      "pickup": {
+        "id": "fish_market",
+        "label": "Fish market"
+      },
+      "destination": {
+        "id": "campsite",
+        "label": "Campsite"
+      },
+      "solo": {
+        "passenger": "Leo",
+        "look": 1,
+        "pickupLines": ["To the campsite, please. I'm really late!", "The soup is on the stove, and I have the fish."],
+        "dropoffLines": ["Thank you! I can smell the onions from here."]
+      }
     },
     {
       "fare": 3,
-      "passenger": "Rosa and Biscuit",
-      "pickup": { "id": "campsite", "label": "Campsite" },
-      "destination": { "id": "aquarium", "label": "Aquarium" },
-      "pickupLines": ["The aquarium, please.", "Biscuit likes to look at the otters."],
-      "dropoffLines": ["He's wagging. That means thank you."]
+      "pickup": {
+        "id": "music_school",
+        "label": "Music school"
+      },
+      "destination": {
+        "id": "garden_plots",
+        "label": "Garden plots"
+      },
+      "solo": {
+        "passenger": "Amira",
+        "look": 2,
+        "pickupLines": ["The garden plots, please.", "The cello comes too. The tomatoes like it."],
+        "dropoffLines": ["Thank you! They're leaning over already, look."]
+      },
+      "group": {
+        "passenger": "The brass trio",
+        "look": 4,
+        "pickupLines": ["The garden plots, please! All three of us.", "And the tuba. Mind the tuba!"],
+        "dropoffLines": ["Thank you! We'll play one for the tomatoes."]
+      }
     },
     {
       "fare": 4,
-      "passenger": "Mr. Lindqvist",
-      "pickup": { "id": "lighthouse", "label": "Lighthouse" },
-      "destination": { "id": "fish_market", "label": "Fish market" },
-      "pickupLines": ["The fish market, please.", "It's soup night at the lighthouse."],
-      "dropoffLines": ["I can smell the smoked herring from here. Thank you!"]
+      "pickup": {
+        "id": "library",
+        "label": "Library"
+      },
+      "destination": {
+        "id": "bandstand",
+        "label": "Bandstand"
+      },
+      "solo": {
+        "passenger": "Tom",
+        "look": 5,
+        "pickupLines": ["To the bandstand, please. I'm really late!", "I have the last page of the march in my bag."],
+        "dropoffLines": ["They've started without it. Thank you!"]
+      }
     },
     {
       "fare": 5,
-      "passenger": "Amira",
-      "pickup": { "id": "music_school", "label": "Music school" },
-      "destination": { "id": "boat_club", "label": "Boat club" },
-      "pickupLines": ["The boat club, please.", "Yes, the cello comes too. The seals like it."],
-      "dropoffLines": ["Thank you! I'll wave to you from the water."]
+      "pickup": {
+        "id": "aquarium",
+        "label": "Aquarium"
+      },
+      "destination": {
+        "id": "beach_huts",
+        "label": "Beach huts"
+      },
+      "solo": {
+        "passenger": "Rosa and Biscuit",
+        "look": 6,
+        "pickupLines": ["The beach huts, please.", "Biscuit has seen the otters. Now he wants to swim."],
+        "dropoffLines": ["He's wagging. That means thank you."]
+      }
     },
     {
       "fare": 6,
-      "passenger": "Tom",
-      "pickup": { "id": "tearoom", "label": "Tearoom" },
-      "destination": { "id": "bandstand", "label": "Bandstand" },
-      "pickupLines": ["To the bandstand, please.", "These scones are still warm."],
-      "dropoffLines": ["Now your whole cab smells of butter. Thank you!"]
+      "pickup": {
+        "id": "pottery",
+        "label": "Pottery"
+      },
+      "destination": {
+        "id": "lido",
+        "label": "Lido"
+      },
+      "solo": {
+        "passenger": "Mr. Lindqvist",
+        "look": 7,
+        "pickupLines": ["The lido, please.", "I made a jug. It leaks, so I'll water the palms with it."],
+        "dropoffLines": ["Here we are. Thank you, from me and the palms!"]
+      },
+      "group": {
+        "passenger": "The Sunday swimmers",
+        "look": 8,
+        "pickupLines": ["The lido, please! All three of us.", "We each made a bowl. They don't match at all."],
+        "dropoffLines": ["Here we are. Thank you, from all three!"]
+      }
     },
     {
       "fare": 7,
-      "passenger": "Captain Duarte",
-      "pickup": { "id": "ferry", "label": "Ferry landing" },
-      "destination": { "id": "allotments", "label": "Garden plots" },
-      "pickupLines": ["The garden plots, please.", "Three weeks at sea, and I dreamed of my tomatoes."],
-      "dropoffLines": ["Look at them, red as a buoy. Thank you!"]
+      "pickup": {
+        "id": "lighthouse",
+        "label": "Lighthouse"
+      },
+      "destination": {
+        "id": "airport",
+        "label": "Airport"
+      },
+      "solo": {
+        "passenger": "Captain Duarte",
+        "look": 9,
+        "pickupLines": ["The airport, please. I'm really late!", "Three weeks at sea, and now I'm flying home."],
+        "dropoffLines": ["There's my plane, white as a gull. Thank you!"]
+      }
     },
     {
       "fare": 8,
-      "passenger": "Nina and Pip",
-      "pickup": { "id": "beach_huts", "label": "Beach huts" },
-      "destination": { "id": "theater", "label": "Harbor theater" },
-      "pickupLines": ["The theater, please.", "Pip is a lobster in tonight's play."],
-      "dropoffLines": ["Claws up, Pip! Thank you."]
+      "pickup": {
+        "id": "theater",
+        "label": "Harbor theater"
+      },
+      "destination": {
+        "id": "stables",
+        "label": "Stables"
+      },
+      "solo": {
+        "passenger": "Nina and Pip",
+        "look": 10,
+        "pickupLines": ["The stables, please.", "Pip was a lobster in the play. Now he'd like a pony."],
+        "dropoffLines": ["Claws down, Pip! Thank you."]
+      }
+    },
+    {
+      "fare": 9,
+      "pickup": {
+        "id": "tearoom",
+        "label": "Tearoom"
+      },
+      "destination": {
+        "id": "hotel",
+        "label": "Grand Hotel"
+      },
+      "solo": {
+        "passenger": "Mr. Abara",
+        "look": 3,
+        "pickupLines": ["The Grand Hotel, please. I'm really late!", "These scones are still warm, and they should stay so."],
+        "dropoffLines": ["Now your whole cab smells of butter. Thank you!"]
+      },
+      "group": {
+        "passenger": "The night cooks",
+        "look": 11,
+        "pickupLines": [
+          "The Grand Hotel, please! We're really late!",
+          "Dinner is for ninety, and the three of us have the flour."
+        ],
+        "dropoffLines": ["Now your whole cab is a bit floury. Thank you!"]
+      }
+    },
+    {
+      "fare": 10,
+      "pickup": {
+        "id": "cinema",
+        "label": "Cinema"
+      },
+      "destination": {
+        "id": "planetarium",
+        "label": "Planetarium"
+      },
+      "solo": {
+        "passenger": "Ines",
+        "look": 1,
+        "pickupLines": ["The planetarium, please.", "I've seen the film about the moon. Now I want to check."],
+        "dropoffLines": ["It's up already, look. Thank you!"]
+      }
     }
   ]
 }

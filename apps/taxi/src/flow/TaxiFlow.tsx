@@ -5,7 +5,6 @@ import { createAudio } from "../audio/audio.ts";
 import { createRadio } from "../audio/radio.ts";
 import { useTaxi } from "../config/AppContext.tsx";
 import { COPY } from "../copy.ts";
-import { TOTAL_EARNINGS } from "../data.ts";
 import { exposeDriver } from "../debug/expose.ts";
 import { createBreak, type DinerBreak } from "../diner/break.ts";
 import { Diner } from "../diner/Diner.tsx";
@@ -47,6 +46,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     createGame(session, config, {
       door: audio.door,
       chime: audio.chime,
+      voice: () => {},
       bump: (speed) => {
         scene.current?.bump(speed);
         audio.bump(speed);
@@ -72,6 +72,8 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       onDone: () => {
         soundLog.stop();
         audio.stop();
+        session.enterPhase("end");
+        session.logger.log("phase_start", { phase: "end", index: 1 });
         setStep("over");
       },
     }),
@@ -159,6 +161,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         <div className="overlay" data-testid="intro">
           <div className="card center">
             <p className="intro-line">{COPY.intro}</p>
+            <p>{COPY.tokensLine(Math.round(1 / config.tokenEuro))}</p>
             <p>{COPY.keys}</p>
             <button
               type="button"
@@ -205,7 +208,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       {step === "over" && (
         <div className="overlay" data-testid="shift-done">
           <div className="card center">
-            <p className="intro-line">{COPY.shiftDone(TOTAL_EARNINGS)}</p>
+            <p className="intro-line">{COPY.shiftDone(game.shift.store.getState().tokens)}</p>
             <button
               type="button"
               className="btn btn--primary btn--large"

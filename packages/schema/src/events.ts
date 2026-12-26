@@ -81,7 +81,7 @@ export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] a
  */
 export const FESTIVAL_PHASES = ["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"] as const;
 export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "postcard", "end"] as const;
-export const TAXI_PHASES = ["intro", "soundcheck", "car_lot", "fare", "break", "end"] as const;
+export const TAXI_PHASES = ["intro", "soundcheck", "car_lot", "fare", "break", "tip_pool", "harbor", "end"] as const;
 export const PHASES = [
   "intro",
   "rating",
@@ -107,6 +107,8 @@ export const PHASES = [
   "fare",
   "break",
   "end",
+  "tip_pool",
+  "harbor",
 ] as const;
 export const PhaseSchema = z.enum(PHASES);
 export type Phase = z.infer<typeof PhaseSchema>;
@@ -172,6 +174,9 @@ export type SoundState = z.infer<typeof SoundStateSchema>;
 
 const FareNo = z.number().int().min(1).max(TAXI_FARES);
 const BreakNo = z.number().int().min(1).max(TAXI_BREAKS);
+const Tokens = z.number().int().min(0);
+const ItemSchema = z.enum(["umbrella", "phone", "scarf"]);
+const PuzzleTypeSchema = z.enum(["rotation", "slider", "sequence"]);
 
 /** One zod schema per event type. Payloads are strict: unknown keys are errors. */
 /** The six wonders of the photo journey (apps/kite/src/camera/subjects.ts). */
@@ -738,8 +743,21 @@ export const PayloadSchemas = {
   /** On every change and every 10 s. `audible`: the page's audio output is running (null: no audio output). */
   sound_state: z.object({ muted: z.boolean(), volume: z.number().min(0).max(1), audible: z.boolean().nullable() }).strict(),
   /** A fare begins when its passenger is aboard and ends at the drop-off. */
-  fare_start: z.object({ fare: FareNo, pickupId: TaxiIdSchema, destinationId: TaxiIdSchema }).strict(),
-  /** Additive: `approachMs`, the drive to the pickup before it; `newStreetShare`, how much of the fare's not-yet-driven street was driven. */
+  fare_start: z
+    .object({
+      fare: FareNo,
+      type: z.enum(["calm", "busy"]),
+      passengerGroup: z.enum(["solo", "group"]),
+      pickupId: TaxiIdSchema,
+      destinationId: TaxiIdSchema,
+    })
+    .strict(),
+  /**
+   * `driving`: from the boarding to the drop-off, without standing still in a setback
+   * (thresholds: `config.driving`; speeds in map units per second, about 12 units per meter).
+   * Additive: `approachMs`, the drive to the pickup before it; `newStreetShare`, how much of the
+   * fare's not-yet-driven street was driven.
+   */
   fare_end: z
     .object({
       fare: FareNo,
@@ -748,10 +766,22 @@ export const PayloadSchemas = {
       durationMs: Ms,
       approachMs: Ms,
       newStreetShare: z.number().min(0).max(1).nullable(),
+      tokensPaid: Tokens,
+      driving: z
+        .object({
+          ms: Ms,
+          wallBounces: Count,
+          hardBrakes: Count,
+          steeringReversals: Count,
+          reversalsPer10s: z.number().min(0),
+          meanSpeed: z.number().min(0),
+          maxSpeed: z.number().min(0),
+        })
+        .strict(),
     })
     .strict(),
   /**
-   * The two route lines appear (fares 2–8). Additive: `straightAhead`, the route that needs no turn
+   * The two route lines appear (fares 2–10). Additive: `straightAhead`, the route that needs no turn
    * at the fork; lengths in map units; `knownDriven`: every street of the known route has been
    * driven; `newUntouched`: the other route's street has not (false after a detour).
    */
@@ -770,7 +800,10 @@ export const PayloadSchemas = {
     })
     .strict(),
   /** The first street entered after the fork. */
-  route_choice: z.object({ fare: FareNo, choice: z.enum(["known", "new", "other"]), latencyMs: Ms }).strict(),
+  /** `signsShown`: the street-name signs at the fork were on the screen before the choice. */
+  route_choice: z
+    .object({ fare: FareNo, choice: z.enum(["known", "new", "other"]), signsShown: z.boolean(), latencyMs: Ms })
+    .strict(),
   dish_offer: z
     .object({
       break: BreakNo,
@@ -824,7 +857,13 @@ export const PayloadSchemas = {
     })
     .strict(),
   puzzle_choice: z
-    .object({ break: BreakNo, choice: z.enum(["simple", "intricate"]), position: SideSchema, latencyMs: Ms })
+    .object({
+      break: BreakNo,
+      puzzle: PuzzleTypeSchema,
+      choice: z.enum(["simple", "intricate"]),
+      position: SideSchema,
+      latencyMs: Ms,
+    })
     .strict(),
   /** Never scored. Additive: `end`, how it ended (the player's last step, by itself, or put down). */
   puzzle_end: z
@@ -832,8 +871,162 @@ export const PayloadSchemas = {
     .strict(),
   /** Covariate, at most one per second. `fare` 0: before the first fare. */
   wall_bounce: z.object({ fare: z.number().int().min(0).max(TAXI_FARES) }).strict(),
-  /** The same amount for every fare, whatever was chosen. */
-  earnings_update: z.object({ fare: FareNo, total: z.number().min(0) }).strict(),
+  /** Every change of the token counter. It never goes below zero. `fare` 0: before the first fare. */
+  tokens_update: z
+    .object({
+      fare: z.number().int().min(0).max(TAXI_FARES),
+      change: z.number().int(),
+      /** `fare`: what the passenger paid. */
+      reason: z.enum(["fare", "bonus_pickup", "voucher"]),
+      total: Tokens,
+    })
+    .strict(),
+  /** Batched at `config.pathSampleHz`: [ms since `from` (session time), x, y, speed, heading in degrees]. */
+  path_sample: z
+    .object({
+      fare: z.number().int().min(0).max(TAXI_FARES),
+      from: Ms,
+      samples: z
+        .array(z.tuple([z.number().int().min(0), z.number(), z.number(), z.number().min(0), z.number()]))
+        .min(1)
+        .max(600),
+    })
+    .strict(),
+  /** One dispatch call that has nothing to do with any measure, mid-drive on busy fares. */
+  dispatch_call: z.object({ fare: FareNo, id: TaxiIdSchema }).strict(),
+
+  // Conscientiousness (v2 PRD §6)
+  /**
+   * The end of every break: the logbook and the pinball machine. `logbookDone`: all fields confirmed.
+   * `compressedMs`: how much earlier the puzzle had to end so that the window kept its full time.
+   */
+  logbook_window: z
+    .object({
+      break: BreakNo,
+      logbookDone: z.boolean(),
+      fieldsConfirmed: Count,
+      logbookMs: Ms,
+      pinballMs: Ms,
+      first: z.enum(["logbook", "pinball"]).nullable(),
+      logbookPosition: SideSchema,
+      windowMs: Ms,
+      compressedMs: Ms,
+    })
+    .strict(),
+  litter_offer: z.object({ fare: FareNo }).strict(),
+  litter_cleaned: z.object({ fare: FareNo, latencyMs: Ms }).strict(),
+  item_offer: z.object({ fare: FareNo, item: ItemSchema, office: TaxiIdSchema }).strict(),
+  /** `detourMs`: from the drop-off to the lost-and-found box. */
+  item_returned: z.object({ fare: FareNo, item: ItemSchema, office: TaxiIdSchema, detourMs: Ms }).strict(),
+  /** The station came into view on the way to the pickup. `level`: the gauge, 0 to 1. */
+  fuel_offer: z.object({ fare: FareNo, station: TaxiIdSchema, level: z.number().min(0).max(1) }).strict(),
+  fuel_refuel: z.object({ fare: FareNo, station: TaxiIdSchema, beforeWarning: z.boolean() }).strict(),
+  fuel_warning: z.object({ fare: FareNo }).strict(),
+  /** One crossing with lights, logged when the cab has passed it. `color`: when the cab drove over the line. */
+  traffic_light: z
+    .object({
+      fare: FareNo,
+      light: TaxiIdSchema,
+      /** The light turned red ahead of the cab (else it stayed green). */
+      red: z.boolean(),
+      color: z.enum(["green", "amber", "red"]),
+      approachSpeed: z.number().min(0),
+      stopped: z.boolean(),
+    })
+    .strict(),
+  school_zone: z.object({ fare: FareNo, zone: TaxiIdSchema, limit: z.number().positive(), maxSpeed: z.number().min(0) }).strict(),
+
+  // Agreeableness (v2 PRD §7)
+  stranded_offer: z.object({ fare: FareNo, id: TaxiIdSchema, bonus: Tokens }).strict(),
+  stranded_choice: z
+    .object({ fare: FareNo, id: TaxiIdSchema, helped: z.boolean(), tokensForgone: Tokens, latencyMs: Ms })
+    .strict(),
+  short_offer: z.object({ fare: FareNo, short: Tokens, acceptPosition: SideSchema }).strict(),
+  short_choice: z
+    .object({ fare: FareNo, choice: z.enum(["accept", "insist"]), tokensForgone: Tokens, position: SideSchema, latencyMs: Ms })
+    .strict(),
+  voucher_offer: z.object({ break: BreakNo, tokens: Tokens, givePosition: SideSchema }).strict(),
+  voucher_choice: z
+    .object({ break: BreakNo, choice: z.enum(["give", "keep"]), tokensForgone: Tokens, position: SideSchema, latencyMs: Ms })
+    .strict(),
+  cutoff_offer: z.object({ fare: FareNo, wavePosition: SideSchema }).strict(),
+  /** `none`: no reply within the prompt's 3 s; counts as missing. */
+  cutoff_choice: z
+    .object({
+      fare: FareNo,
+      choice: z.enum(["honk", "wave", "none"]),
+      position: SideSchema.nullable(),
+      latencyMs: Ms.nullable(),
+    })
+    .strict(),
+
+  // Neuroticism (v2 PRD §8)
+  message_shown: z
+    .object({
+      fare: FareNo,
+      valence: z.enum(["threat", "hope"]),
+      pair: TaxiIdSchema,
+      landmark: TaxiIdSchema,
+      textId: TaxiIdSchema,
+    })
+    .strict(),
+  /** `early`: the ride ended before the message's time was up. */
+  message_resolve: z
+    .object({
+      fare: FareNo,
+      textId: TaxiIdSchema,
+      outcome: z.enum(["line", "slow_stretch", "fast_lane"]),
+      early: z.boolean(),
+    })
+    .strict(),
+  traffic_map_open: z.object({ fare: FareNo, source: z.enum(["key", "click"]) }).strict(),
+  traffic_map_close: z.object({ fare: FareNo, source: z.enum(["key", "click", "stop"]), openMs: Ms }).strict(),
+  setback_start: z.object({ fare: FareNo, type: z.enum(["jam", "flat"]), plannedMs: Ms }).strict(),
+  /**
+   * Logged with the first driving input after the release (or 10 s later). `keyPresses`: all driving
+   * keys pressed while stuck; `pressesPerS`: second by second. `recoveryMs`: from the release to that
+   * input; 0 when a key was already held; null: none within 10 s.
+   */
+  setback_end: z
+    .object({
+      fare: FareNo,
+      type: z.enum(["jam", "flat"]),
+      durationMs: Ms,
+      keyPresses: Count,
+      pressesPerS: z.array(Count).max(20),
+      recoveryMs: Ms.nullable(),
+    })
+    .strict(),
+
+  // Extraversion (v2 PRD §9)
+  shared_offer: z.object({ fare: FareNo, groupPosition: SideSchema }).strict(),
+  shared_choice: z.object({ fare: FareNo, choice: z.enum(["group", "solo"]), position: SideSchema, latencyMs: Ms }).strict(),
+  seat_choice: z.object({ break: BreakNo, choice: z.enum(["counter", "booth"]), position: SideSchema, latencyMs: Ms }).strict(),
+  cb_toggle: z.object({ on: z.boolean(), source: z.enum(["key", "click"]) }).strict(),
+  /** A driver asked something. `listening`: the channel was on, so the replies could be seen. */
+  cb_question: z.object({ fare: FareNo, question: TaxiIdSchema, listening: z.boolean() }).strict(),
+  cb_reply: z
+    .object({
+      fare: FareNo,
+      question: TaxiIdSchema,
+      reply: z.number().int().min(0).max(2).nullable(),
+      latencyMs: Ms.nullable(),
+    })
+    .strict(),
+  smalltalk_offer: z.object({ fare: FareNo, id: TaxiIdSchema, askPosition: SideSchema }).strict(),
+  /** `none`: the prompt went away unanswered; counts as missing. */
+  smalltalk_choice: z
+    .object({
+      fare: FareNo,
+      id: TaxiIdSchema,
+      choice: z.enum(["askBack", "close", "none"]),
+      position: SideSchema.nullable(),
+      latencyMs: Ms.nullable(),
+    })
+    .strict(),
+  harbor_choice: z.object({ choice: z.enum(["join", "home"]), position: SideSchema, latencyMs: Ms }).strict(),
+  /** Every break lasts `config.breakMs`. `reached`: the last item on the counter before the window. */
+  break_end: z.object({ break: BreakNo, durationMs: Ms, reached: TaxiIdSchema }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -846,7 +1039,16 @@ export const PayloadSchemas = {
     .object({ medianFps: z.number().min(0), frames: z.number().int().min(1), windowMs: z.number().int().min(1) })
     .strict(),
   /** "stopped": the player chose Stop in the pause menu (wind traveller PRD §12.6), a normal end. */
-  session_end: z.object({ reason: z.enum(["finish", "pagehide", "stopped"]), totalMs: Ms, activeMs: Ms }).strict(),
+  session_end: z
+    .object({
+      reason: z.enum(["finish", "pagehide", "stopped"]),
+      totalMs: Ms,
+      activeMs: Ms,
+      /** First Shift only: the tokens on the counter (without the tip pool) and the fares delivered. */
+      tokens: z.number().int().min(0).optional(),
+      faresCompleted: z.number().int().min(0).optional(),
+    })
+    .strict(),
 } as const;
 
 export type EventType = keyof typeof PayloadSchemas;
@@ -871,6 +1073,16 @@ export const SHARED_EVENT_TYPES = [
   "sound_toggle",
   "perf_sample",
 ] as const satisfies readonly EventType[];
+
+/** Events that a few locations log, each in its own way (`modeConsistencyProblem` checks the mode). */
+export const EVENT_OWNERS: Partial<Record<EventType, readonly Module[]>> = {
+  phase_start: ["festival", "taxi"],
+  svo_item_shown: ["festival", "taxi"],
+  svo_item_answer: ["festival", "taxi"],
+  svo_paid_item: ["festival", "taxi"],
+  pause_open: ["kite", "taxi"],
+  pause_close: ["kite", "taxi"],
+};
 
 export const WORKSHOP_EVENT_TYPES = [
   "station_enter",
@@ -983,7 +1195,43 @@ export const TAXI_EVENT_TYPES = [
   "puzzle_choice",
   "puzzle_end",
   "wall_bounce",
-  "earnings_update",
+  "tokens_update",
+  "path_sample",
+  "dispatch_call",
+  "logbook_window",
+  "litter_offer",
+  "litter_cleaned",
+  "item_offer",
+  "item_returned",
+  "fuel_offer",
+  "fuel_refuel",
+  "fuel_warning",
+  "traffic_light",
+  "school_zone",
+  "stranded_offer",
+  "stranded_choice",
+  "short_offer",
+  "short_choice",
+  "voucher_offer",
+  "voucher_choice",
+  "cutoff_offer",
+  "cutoff_choice",
+  "message_shown",
+  "message_resolve",
+  "traffic_map_open",
+  "traffic_map_close",
+  "setback_start",
+  "setback_end",
+  "shared_offer",
+  "shared_choice",
+  "seat_choice",
+  "cb_toggle",
+  "cb_question",
+  "cb_reply",
+  "smalltalk_offer",
+  "smalltalk_choice",
+  "harbor_choice",
+  "break_end",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */
@@ -1040,7 +1288,8 @@ export function modeConsistencyProblem(e: { mode: EnvelopeMode; type: EventType;
     return null;
   }
   const owner = moduleOfEventType(e.type);
-  if (owner !== "shared" && owner !== module) return `${e.type} is a ${owner} event but mode ${e.mode} is ${module}`;
+  if (owner !== "shared" && owner !== module && !EVENT_OWNERS[e.type]?.includes(module))
+    return `${e.type} is a ${owner} event but mode ${e.mode} is ${module}`;
   const p = e.payload as { module?: Module; phase?: Phase };
   if (e.type === "session_start" && (p.module ?? "museum") !== module) {
     return `session_start.module ${p.module ?? "(none: museum)"} does not match mode ${e.mode}`;

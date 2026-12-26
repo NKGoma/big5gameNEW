@@ -222,7 +222,13 @@ export function createBreak(d: BreakDeps) {
     },
     chooseBox(choice: BoxKind) {
       if (get().screen !== "boxes" || !boxes) return;
-      d.logger.log("puzzle_choice", { break: n, choice, position: sideOf(boxes, choice), latencyMs: latency() });
+      d.logger.log("puzzle_choice", {
+        break: n,
+        puzzle: "rotation",
+        choice,
+        position: sideOf(boxes, choice),
+        latencyMs: latency(),
+      });
       d.sounds.tick();
       set({ box: choice, dials: scrambled(data.boxes![choice].dials, d.seed, `${n}:${choice}`) });
       show("puzzle");

@@ -6,11 +6,11 @@ describe("the researcher view", () => {
   it("codes the more open option 1, the other 0, and a third street neither", () => {
     const { session, events } = startedSession();
     const route = (fare: number, choice: "known" | "new" | "other") =>
-      session.logger.log("route_choice", { fare, choice, latencyMs: 100 });
+      session.logger.log("route_choice", { fare, choice, signsShown: true, latencyMs: 100 });
     route(4, "new");
     route(5, "known");
     route(6, "other");
-    session.logger.log("puzzle_choice", { break: 2, choice: "intricate", position: "left", latencyMs: 100 });
+    session.logger.log("puzzle_choice", { break: 2, puzzle: "slider", choice: "intricate", position: "left", latencyMs: 100 });
     const rows = events()
       .map(codeOf)
       .filter((c) => c !== null);

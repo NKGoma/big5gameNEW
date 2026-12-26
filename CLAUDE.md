@@ -10,7 +10,7 @@ shared architecture and study design. Then read the PRD of the location you are 
 | Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                     | `apps/workshop` | M0–M8 done            |
 | Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)              | `apps/festival` | F0–F8, R-F1–R-F5 done |
 | Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                  | `apps/kite`     | K0–K8, R-K1–R-K4 done |
-| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0 done        |
+| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S1 done     |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -117,6 +117,7 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
   src/shift              fares, passengers, route offers and choices, breaks, earnings (shift.ts)
   src/hud                stage, HUD, minimap, dashboard with the radio, driving keys
   src/audio, src/ui      radio, jukebox and synthesized car sounds; sound state log; the two-option Choice screen
+  src/lib                pauseClock.ts: game time and timers that stand still in a pause
   src/lot, src/diner     car lot; diner break (one table of waiting times for all options: feedback.ts)
   src/debug              only with debug=1, not in participant builds: codes and researcher summary, robot driver
   data/                  fares, diner, newspaper, radio, audio loudness (all TO VERIFY)

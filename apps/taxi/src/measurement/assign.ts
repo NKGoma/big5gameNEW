@@ -28,7 +28,7 @@ function half<T>(salt: string, seed: number, n: number, a: T, b: T): T[] {
 export interface Counterbalance {
   /** Side of the option coded 1 in each choice. */
   sides: { cab: Side; dash: Side; dish: Side[]; jukebox: Side[]; paper: Side[]; puzzle: Side[] };
-  /** Fares 2–8 (index 0 is fare 2): which route the GPS draws as the main line. */
+  /** Fares 2–10 (index 0 is fare 2): which route the GPS draws as the main line. */
   routeHighlight: KnownNew[];
   /** Breaks 2–4 (index 0 is break 2): which dish is "Today's pick". */
   dishHighlight: KnownNew[];
@@ -50,7 +50,7 @@ export function counterbalance(seed: number): Counterbalance {
       paper: half<Side>("side-paper", seed, 4, "left", "right"),
       puzzle: half<Side>("side-puzzle", seed, 3, "left", "right"),
     },
-    routeHighlight: half<KnownNew>("route-highlight", seed, 7, "known", "new"),
+    routeHighlight: half<KnownNew>("route-highlight", seed, 9, "known", "new"),
     dishHighlight: half<KnownNew>("dish-highlight", seed, 3, "known", "new"),
     jukeboxPreset: half("jukebox-preset", seed, 4, "conventional" as const, "complex" as const),
     paperFirst: Array.from({ length: 4 }, (_, i) => ((i % 2 === 0) === ideasFirst ? "ideas" : "light")),

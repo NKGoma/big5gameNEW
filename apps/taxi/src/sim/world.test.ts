@@ -186,7 +186,7 @@ describe("nothing can go wrong (guardrail 5)", () => {
 
 describe("the whole shift can be driven", () => {
   it.each(["known", "new"] as const)(
-    "by the %s routes: under 75 s per fare with its approach, the diner within 30 s",
+    "by the %s routes: under 100 s per fare with its approach, the diner within 45 s",
     (which) => {
       {
         const w = createWorld(placeAt(START));
@@ -199,13 +199,13 @@ describe("the whole shift can be driven", () => {
           at = f.destination;
           if (f.toDiner) {
             const d = driveAlong(w, drivePath(at, f.toDiner, DINER));
-            expect(d, `diner after ${f.fare}`).toBeLessThan(30);
+            expect(d, `diner after ${f.fare}`).toBeLessThan(45);
             at = DINER;
           }
         }
         for (const t of times) {
-          expect(t).toBeGreaterThan(20);
-          expect(t).toBeLessThan(75);
+          expect(t).toBeGreaterThan(40);
+          expect(t).toBeLessThan(100);
         }
         w.hold = true;
         run(w, 2);

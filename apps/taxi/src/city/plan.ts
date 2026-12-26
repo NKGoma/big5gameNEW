@@ -1,10 +1,11 @@
 /**
- * The street map (first shift PRD §2, §4.3). A bent grid: every crossing is named by its column and
- * row ("31"), every street between two crossings is an edge. Both routes of a fare always run
- * towards the destination (no shortcut), and the itinerary below was searched for so that
+ * The street map (first shift PRD §2, §4.3; v2 PRD §2, §5.1). A bent grid: every crossing is named
+ * by its column and row ("31"), every street between two crossings is an edge. Both routes of a fare
+ * always run towards the destination (no shortcut), and the itinerary of ten fares was searched for so that
  * - the known route only uses streets that every player has driven by then, whatever they chose;
  * - the other route has exactly one street nobody has driven yet, offered on that fare only;
- * - the two lengths match (tested: ±5%) and the sea is on the not-yet-driven route on 4 of 7 fares.
+ * - the two lengths match (tested: ±5%), the sea and the way straight ahead are split evenly;
+ * - both routes pass the same number of traffic lights, and no school zone (`LIGHTS`, `SCHOOL_ZONES`).
  * Pure data and geometry: the same city for every player.
  */
 export interface Pt {
@@ -12,8 +13,8 @@ export interface Pt {
   y: number;
 }
 
-const COLS = [0, 1900, 3900, 5800, 7800, 9700, 11600];
-const ROWS = [0, 1600, 3200, 4900, 6500, 8100];
+const COLS = [0, 2470, 5070, 7540, 10140, 12610, 15080];
+const ROWS = [0, 2080, 4160, 6370, 8450, 10530];
 
 /** Bends the grid, so that streets curve and no two corners are alike. */
 export function bend(p: Pt): Pt {
@@ -35,24 +36,34 @@ export interface Street {
 
 /** Street names (TO VERIFY): none says anything about the way being known or not. */
 export const STREETS: readonly Street[] = [
-  { id: "harbor", name: "Harbor Road", nodes: ["11", "21", "31", "41", "51", "61"] },
+  { id: "harbor", name: "Harbor Road", nodes: ["11", "21", "31", "41"] },
   { id: "mill", name: "Mill Road", nodes: ["11", "12", "13", "14", "15"] },
-  { id: "station", name: "Station Road", nodes: ["50", "51", "52"] },
+  { id: "station", name: "Station Road", nodes: ["50", "51", "52", "53", "54"] },
   { id: "parade", name: "North Parade", nodes: ["30", "40", "50", "60"] },
-  { id: "pier", name: "Pier Street", nodes: ["40", "41"] },
-  { id: "market", name: "Market Street", nodes: ["52", "42", "32"] },
-  { id: "chapel", name: "Chapel Street", nodes: ["30", "31", "32", "33"] },
-  { id: "school", name: "School Lane", nodes: ["13", "23", "33"] },
-  { id: "bridge", name: "Bridge Street", nodes: ["23", "22", "21"] },
-  { id: "camp", name: "Camp Road", nodes: ["13", "03", "04", "05", "15"] },
-  { id: "beacon", name: "Beacon Road", nodes: ["61", "60"] },
-  { id: "lantern", name: "Lantern Lane", nodes: ["32", "22", "12"] },
-  { id: "orchard", name: "Orchard Road", nodes: ["15", "25", "35", "45", "44", "43", "42", "41"] },
   { id: "breakwater", name: "Breakwater Road", nodes: ["30", "20", "10", "11"] },
-  { id: "cliff", name: "Cliff Road", nodes: ["52", "62", "61"] },
-  { id: "garden", name: "Garden Street", nodes: ["52", "53", "43", "33"] },
-  { id: "weaver", name: "Weaver Street", nodes: ["23", "24", "14"] },
-  { id: "dune", name: "Dune Road", nodes: ["03", "02", "01", "11"] },
+  { id: "pier", name: "Pier Street", nodes: ["40", "41", "42"] },
+  { id: "market", name: "Market Street", nodes: ["42", "32", "22", "12"] },
+  { id: "camp", name: "Camp Road", nodes: ["11", "01", "02", "03", "04", "05", "15"] },
+  { id: "hill", name: "Hill Road", nodes: ["04", "14", "24", "34", "44", "54", "64"] },
+  { id: "beacon", name: "Beacon Road", nodes: ["51", "61", "60"] },
+  { id: "shore", name: "Shore Road", nodes: ["61", "62", "63", "64"] },
+  { id: "chapel", name: "Chapel Street", nodes: ["32", "33", "34", "35"] },
+  { id: "field", name: "Field Road", nodes: ["15", "25", "35", "45"] },
+  { id: "school", name: "School Lane", nodes: ["13", "23", "33"] },
+  { id: "ferry", name: "Ferry Street", nodes: ["30", "31"] },
+  { id: "brook", name: "Brook Lane", nodes: ["44", "45"] },
+  { id: "linden", name: "Linden Street", nodes: ["24", "25"] },
+  { id: "vine", name: "Vine Street", nodes: ["62", "52"] },
+  // each of these is kept for one fare's choice
+  { id: "garden", name: "Garden Street", nodes: ["42", "52"] },
+  { id: "lantern", name: "Lantern Lane", nodes: ["51", "41"] },
+  { id: "canal", name: "Canal Street", nodes: ["42", "43", "44"] },
+  { id: "orchard", name: "Orchard Road", nodes: ["13", "03"] },
+  { id: "weaver", name: "Weaver Street", nodes: ["32", "31"] },
+  { id: "bridge", name: "Bridge Street", nodes: ["22", "23", "24"] },
+  { id: "tower", name: "Tower Street", nodes: ["21", "22"] },
+  { id: "dune", name: "Dune Road", nodes: ["02", "12"] },
+  { id: "cliff", name: "Cliff Road", nodes: ["63", "53", "43", "33"] },
 ];
 
 export const edgeId = (a: NodeId, b: NodeId): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -154,90 +165,155 @@ export interface FarePlan {
   toDiner: NodeId[] | null;
 }
 
-export const START: Place = { from: "15", to: "14", f: 0.12 };
-export const DINER: Place = { from: "31", to: "41", f: 0.5 };
+export const START: Place = { from: "50", to: "51", f: 0.2 };
+export const DINER: Place = { from: "32", to: "42", f: 0.5 };
 
 export const FARES: readonly FarePlan[] = [
   {
     fare: 1,
     approach: [],
-    pickup: { from: "15", to: "14", f: 0.55 },
-    known: ["14", "13", "12", "11", "21", "31", "41", "51"],
+    pickup: { from: "50", to: "51", f: 0.55 },
+    known: ["51", "52", "53", "54", "44", "34", "24", "14"],
     other: null,
     street: null,
-    destination: { from: "51", to: "52", f: 0.5 },
-    toDiner: ["52", "42", "32", "31"],
+    destination: { from: "14", to: "13", f: 0.5 },
+    toDiner: ["13", "12", "22", "32"],
   },
   {
     fare: 2,
-    approach: ["41", "40", "50"],
-    pickup: { from: "50", to: "51", f: 0.4 },
-    known: ["51", "41", "31", "21", "11", "12"],
-    other: ["51", "52", "42", "32", "22", "12"],
-    street: { id: "lantern", from: 3, to: 5 },
-    destination: { from: "12", to: "13", f: 0.5 },
+    approach: ["42", "41", "31", "21", "11"],
+    pickup: { from: "11", to: "12", f: 0.5 },
+    known: ["12", "13", "14", "24", "34", "44", "54"],
+    other: ["12", "22", "32", "42", "52", "53", "54"],
+    street: { id: "garden", from: 3, to: 4 },
+    destination: { from: "54", to: "64", f: 0.5 },
     toDiner: null,
   },
   {
     fare: 3,
-    approach: ["13", "03", "04", "05"],
-    pickup: { from: "05", to: "15", f: 0.5 },
-    known: ["15", "14", "13", "12", "11", "21", "31", "41"],
-    other: ["15", "25", "35", "45", "44", "43", "42", "41"],
-    street: { id: "orchard", from: 0, to: 7 },
-    destination: { from: "41", to: "40", f: 0.5 },
-    toDiner: ["40", "30", "31"],
-  },
-  {
-    fare: 4,
-    approach: ["41", "51", "61", "60"],
-    pickup: { from: "60", to: "50", f: 0.35 },
-    known: ["50", "51", "41", "31", "21", "11"],
-    other: ["50", "40", "30", "20", "10", "11"],
-    street: { id: "breakwater", from: 2, to: 5 },
-    destination: { from: "11", to: "12", f: 0.5 },
+    approach: ["64", "63", "62", "61"],
+    pickup: { from: "61", to: "51", f: 0.45 },
+    known: ["51", "52", "53", "54", "44", "34", "24", "14"],
+    other: ["51", "41", "31", "21", "11", "12", "13", "14"],
+    street: { id: "lantern", from: 0, to: 1 },
+    destination: { from: "14", to: "04", f: 0.34 },
     toDiner: null,
   },
   {
+    fare: 4,
+    approach: ["04", "03", "02", "01"],
+    pickup: { from: "01", to: "11", f: 0.5 },
+    known: ["11", "12", "13", "14", "24", "34", "44"],
+    other: ["11", "21", "31", "41", "42", "43", "44"],
+    street: { id: "canal", from: 4, to: 6 },
+    destination: { from: "44", to: "45", f: 0.5 },
+    toDiner: ["45", "35", "34", "33", "32"],
+  },
+  {
     fare: 5,
-    approach: ["12", "13", "23", "33"],
-    pickup: { from: "33", to: "32", f: 0.45 },
-    known: ["32", "31", "41", "51", "61"],
-    other: ["32", "42", "52", "62", "61"],
-    street: { id: "cliff", from: 2, to: 4 },
-    destination: { from: "61", to: "60", f: 0.5 },
+    approach: ["42", "41", "31", "30", "40"],
+    pickup: { from: "40", to: "41", f: 0.32 },
+    known: ["41", "31", "21", "11", "01", "02", "03"],
+    other: ["41", "42", "32", "22", "12", "13", "03"],
+    street: { id: "orchard", from: 5, to: 6 },
+    destination: { from: "03", to: "04", f: 0.5 },
     toDiner: null,
   },
   {
     fare: 6,
-    approach: ["60"],
-    pickup: { from: "60", to: "50", f: 0.6 },
-    known: ["50", "40", "30", "31", "32", "33"],
-    other: ["50", "51", "52", "53", "43", "33"],
-    street: { id: "garden", from: 2, to: 5 },
-    destination: { from: "33", to: "23", f: 0.5 },
-    toDiner: ["23", "22", "21", "31"],
-  },
-  {
-    fare: 7,
-    approach: ["41", "40", "30"],
-    pickup: { from: "30", to: "31", f: 0.45 },
-    known: ["31", "32", "33", "23", "13", "14"],
-    other: ["31", "21", "22", "23", "24", "14"],
-    street: { id: "weaver", from: 3, to: 5 },
-    destination: { from: "14", to: "15", f: 0.45 },
+    approach: ["04", "05", "15"],
+    pickup: { from: "15", to: "14", f: 0.5 },
+    known: ["14", "13", "12", "11", "21", "31", "41", "40"],
+    other: ["14", "24", "34", "33", "32", "31", "30", "40"],
+    street: { id: "weaver", from: 4, to: 5 },
+    destination: { from: "40", to: "50", f: 0.3 },
     toDiner: null,
   },
   {
-    fare: 8,
-    approach: ["15", "05", "04"],
-    pickup: { from: "04", to: "03", f: 0.5 },
-    known: ["03", "13", "23", "22", "21"],
-    other: ["03", "02", "01", "11", "21"],
-    street: { id: "dune", from: 0, to: 3 },
-    destination: { from: "21", to: "31", f: 0.45 },
-    toDiner: ["31"],
+    fare: 7,
+    approach: ["50", "51", "61", "60"],
+    pickup: { from: "60", to: "50", f: 0.4 },
+    known: ["50", "51", "52", "53", "54", "44", "34", "24"],
+    other: ["50", "40", "41", "42", "32", "22", "23", "24"],
+    street: { id: "bridge", from: 5, to: 7 },
+    destination: { from: "24", to: "25", f: 0.5 },
+    toDiner: ["25", "35", "34", "33", "32"],
   },
+  {
+    fare: 8,
+    approach: ["42", "41", "31", "30", "40"],
+    pickup: { from: "40", to: "41", f: 0.7 },
+    known: ["41", "42", "32", "33", "34", "24", "14"],
+    other: ["41", "31", "21", "22", "12", "13", "14"],
+    street: { id: "tower", from: 2, to: 3 },
+    destination: { from: "14", to: "04", f: 0.7 },
+    toDiner: null,
+  },
+  {
+    fare: 9,
+    approach: ["04", "03"],
+    pickup: { from: "03", to: "02", f: 0.5 },
+    known: ["02", "01", "11", "21", "31", "30", "40"],
+    other: ["02", "12", "22", "32", "42", "41", "40"],
+    street: { id: "dune", from: 0, to: 1 },
+    destination: { from: "40", to: "50", f: 0.7 },
+    toDiner: null,
+  },
+  {
+    fare: 10,
+    approach: ["50", "51", "61", "62"],
+    pickup: { from: "62", to: "63", f: 0.5 },
+    known: ["63", "64", "54", "44", "34", "35", "25"],
+    other: ["63", "53", "43", "33", "34", "24", "25"],
+    street: { id: "cliff", from: 0, to: 3 },
+    destination: { from: "25", to: "15", f: 0.5 },
+    toDiner: ["15", "14", "13", "12", "22", "32"],
+  },
+];
+
+/** A place at the curb with something to stop for: `side` 1 is the right-hand side when driving from `from` to `to`. */
+export interface Roadside extends Place {
+  id: string;
+  side: 1 | -1;
+}
+/** Fuel stations on the way to the pickups of fares 2 and 4 (v2 PRD §6.4). */
+export const FUEL_STATIONS: readonly Roadside[] = [
+  { id: "fuel_1", from: "21", to: "11", f: 0.5, side: -1 },
+  { id: "fuel_2", from: "04", to: "03", f: 0.5, side: 1 },
+];
+/** The two dispatch offices with a lost-and-found box: off the way to the pickups of fares 4, 7 and 10 (v2 PRD §6.3). */
+export const OFFICES: readonly Roadside[] = [
+  { id: "office_1", from: "04", to: "05", f: 0.36, side: -1 },
+  { id: "office_2", from: "51", to: "52", f: 0.36, side: 1 },
+];
+
+/**
+ * Crossings with traffic lights (v2 PRD §6.5). Both routes of a fare pass three of them after the
+ * fork, so a light never makes one of the two slower (tested).
+ */
+export const LIGHTS: ReadonlySet<NodeId> = new Set([
+  "02",
+  "11",
+  "12",
+  "14",
+  "21",
+  "22",
+  "23",
+  "30",
+  "33",
+  "34",
+  "35",
+  "42",
+  "43",
+  "44",
+  "52",
+]);
+
+/** School zones: on streets everybody drives between stops, never on a route of a choice (tested). */
+export const SCHOOL_ZONES: readonly { id: string; at: [NodeId, NodeId]; from: number; to: number }[] = [
+  { id: "zone_camp", at: ["05", "15"], from: 0.25, to: 0.7 },
+  { id: "zone_beacon", at: ["51", "61"], from: 0.2, to: 0.7 },
+  { id: "zone_field", at: ["35", "45"], from: 0.25, to: 0.7 },
 ];
 
 export const farePlan = (fare: number): FarePlan => FARES[fare - 1]!;

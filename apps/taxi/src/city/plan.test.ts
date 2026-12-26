@@ -4,8 +4,10 @@ import {
   DINER,
   EDGES,
   FARES,
+  LIGHTS,
   NEIGHBORS,
   NODES,
+  SCHOOL_ZONES,
   START,
   edgeId,
   edgesOf,
@@ -25,9 +27,9 @@ const placeEdge = (p: Place) => edgeId(p.from, p.to);
 const ids = (nodes: readonly NodeId[]) => edgesOf(nodes).map((e) => e.id);
 
 describe("the route pairs (PRD §4.3, §10)", () => {
-  it("seven fares offer two routes; fare 1 has one fixed route", () => {
-    expect(FARES.map((f) => f.fare)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(choices.map((f) => f.fare)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  it("nine fares offer two routes; fare 1 has one fixed route", () => {
+    expect(FARES.map((f) => f.fare)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(choices.map((f) => f.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it("lengths match within the configured tolerance, from the fork and from the pickup", () => {
@@ -105,12 +107,25 @@ describe("the route pairs (PRD §4.3, §10)", () => {
       for (const e of offered) expect(driven.has(e), `fare ${f.fare}: ${e}`).toBe(false);
     }
     expect(at).toBe(DINER);
-    expect(new Set(choices.map((f) => f.street!.id)).size).toBe(7);
+    expect(new Set(choices.map((f) => f.street!.id)).size).toBe(9);
   });
 
   it("the sea view and the way straight ahead are split about evenly between the two", () => {
-    expect([3, 4]).toContain(choices.filter((f) => scenicSide(f) === "new").length);
-    expect([3, 4]).toContain(choices.filter((f) => straightSide(f) === "new").length);
+    expect([4, 5]).toContain(choices.filter((f) => scenicSide(f) === "new").length);
+    expect([4, 5]).toContain(choices.filter((f) => straightSide(f) === "new").length);
+  });
+
+  it("both pass as many traffic lights (three after the fork) and no school zone", () => {
+    const zones = SCHOOL_ZONES.map((z) => edgeId(...z.at));
+    for (const f of choices)
+      for (const r of [f.known, f.other!]) {
+        expect(
+          r.slice(1, -1).filter((n) => LIGHTS.has(n)),
+          `fare ${f.fare}`,
+        ).toHaveLength(3);
+        for (const e of ids(r)) expect(zones, `fare ${f.fare}`).not.toContain(e);
+      }
+    expect(LIGHTS.size).toBe(15);
   });
 
   it("each route is shown with its own street name", () => {
@@ -129,11 +144,13 @@ describe("the itinerary", () => {
       const leg = drivePath(at, f.approach, f.pickup);
       const fare = routePath(f, "known");
       expect(leg.length).toBeGreaterThan(200);
-      // 45-75 s from one stop to the next at about 300 px/s, with the drive to the pickup
-      expect((leg.length + fare.length) / 300, `fare ${f.fare}`).toBeLessThan(75);
+      // 70-90 s with the drive to the pickup, about 10 s of it standing (lights, moments)
+      const s = 10 + (leg.length + fare.length) / 340;
+      if (f.fare > 1) expect(s, `fare ${f.fare}`).toBeGreaterThan(65);
+      expect(s, `fare ${f.fare}`).toBeLessThan(98);
       at = f.destination;
       if (f.toDiner) {
-        expect(drivePath(at, f.toDiner, DINER).length / 300, `diner after ${f.fare}`).toBeLessThan(30);
+        expect(drivePath(at, f.toDiner, DINER).length / 300, `diner after ${f.fare}`).toBeLessThan(50);
         at = DINER;
       }
     }

@@ -11,8 +11,10 @@ export interface SceneView {
   lines: { path: Path; main: boolean }[];
   /** The stop to drive to. */
   target: { x: number; y: number; angle: number } | null;
-  /** The passenger outside the cab. */
-  guest: Guest | null;
+  /** This fare's passengers while they are outside the cab. */
+  guests: Guest[];
+  /** Other people of the script at the roadside. */
+  others: Guest[];
   /** 0 (morning) to 1 (evening): by the number of fares driven, the same for every player. */
   dayTime: number;
 }
@@ -26,4 +28,4 @@ export interface Guest {
   waving: boolean;
 }
 
-export const emptyView = (cab: Cab): SceneView => ({ cab, lines: [], target: null, guest: null, dayTime: 0 });
+export const emptyView = (cab: Cab): SceneView => ({ cab, lines: [], target: null, guests: [], others: [], dayTime: 0 });

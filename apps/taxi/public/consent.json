@@ -3,15 +3,16 @@
   "placeholder": true,
   "title": "Before you begin",
   "paragraphs": [
-    "This is a short study in which you play a small driving game in your web browser, for about 15 minutes. The game records how you interact with it (for example which keys and buttons you press and when). No name or contact details are collected.",
+    "This is a short study in which you play a small driving game in your web browser, for about 27 minutes. The game records how you interact with it (for example which keys and buttons you press and when). No name or contact details are collected.",
     "Sound is part of the game: it has music and a car radio. Please use headphones or speakers at a comfortable volume. The game records whether its sound is on.",
+    "During the game you collect tokens. After the study they are paid out as a real bonus. The game shows how much a token is worth.",
     "Taking part is voluntary. You can stop at any time by closing this window."
   ],
   "agreeLabel": "I agree, start",
   "declineLabel": "No, thanks",
   "debrief": [
     "Thank you for taking part.",
-    "Everyone drove the same city, met the same passengers and earned the same amount.",
+    "Everyone met the same passengers in the same city. All events along the way were written in advance and were the same for everyone, whatever they did.",
     "This game does not give individual feedback about you."
   ]
 }

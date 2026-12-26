@@ -715,6 +715,15 @@ where the PRD is silent (PRD §0.2: the option that changes player behavior leas
 | Spacing                | The validator also keeps prompts apart (small talk 10 s, cut-off 3 s, channel question 10 s, calls and messages 4 s) and keeps setbacks away from messages, so that map openings mean the message. |
 | Busy share             | Threats and hopes are each on two busy fares and one calm fare. The validator keeps it so.                                                                                                         |
 
+### First Shift S1
+
+| Point                         | Choice and reason                                                                                                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Length of a fare              | 65–98 s with the way to the pickup for a driver at the bots' speed; the ride alone is 45–55 s. Longer rides would need a map so large that the town looks empty. A person who has to find the way needs longer; check in the playtest. |
+| Which streets the choices use | No scored street is touched before its fare on any scripted way, detours of later milestones included (`plan.test.ts`).                                                                                                                |
+| Passenger lines               | Rewritten for ten fares, in `data/fares.json`. Every busy fare opens with “I'm really late!”; no calm fare does.                                                                                                                       |
+| Consent text                  | About 27 minutes, tokens become a bonus, all events were written in advance. Placeholder like before: TO VERIFY with the ethics application.                                                                                           |
+
 ## First Shift (taxi)
 
 Research decisions (`TO VERIFY` in `docs/first-shift-openness-PRD.md` §13) and implementation choices

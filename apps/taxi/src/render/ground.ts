@@ -187,7 +187,7 @@ function southMeadow(): Pt[] {
   const a = nodePoint("05");
   const b = nodePoint("62");
   const line: Pt[] = [];
-  const nodes: NodeId[] = ["05", "15", "25", "35", "45", "44", "43", "53", "52", "62"];
+  const nodes: NodeId[] = ["05", "15", "25", "35", "45", "44", "54", "64", "63", "62"];
   for (let i = 1; i < nodes.length; i++) {
     const e = edge(nodes[i - 1]!, nodes[i]!);
     line.push(...(e.a === nodes[i - 1] ? e.pts : [...e.pts].reverse()));
@@ -197,8 +197,8 @@ function southMeadow(): Pt[] {
     ...line,
     { x: b.x + 170, y: b.y + 60 },
     { x: b.x + 260, y: b.y + 900 },
-    { x: b.x + 260, y: 14000 },
-    { x: a.x - 700, y: 14000 },
+    { x: b.x + 260, y: 18000 },
+    { x: a.x - 700, y: 18000 },
     { x: a.x - 320, y: a.y + 700 },
   ];
 }

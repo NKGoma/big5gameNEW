@@ -22,7 +22,7 @@ describe("counterbalancing (PRD §4)", () => {
   it("within a session: about half of the highlights and presets on each option", () => {
     for (const x of seeds.slice(0, 300)) {
       const c = counterbalance(x);
-      expect([3, 4]).toContain(c.routeHighlight.filter((h) => h === "new").length);
+      expect([4, 5]).toContain(c.routeHighlight.filter((h) => h === "new").length);
       expect([1, 2]).toContain(c.dishHighlight.filter((h) => h === "new").length);
       expect(c.jukeboxPreset.filter((h) => h === "complex")).toHaveLength(2);
       expect(c.sides.jukebox.filter((h) => h === "left")).toHaveLength(2);
@@ -37,7 +37,7 @@ describe("counterbalancing (PRD §4)", () => {
     expect(share(cs, (c) => c.sides.cab === "left")).toBeCloseTo(0.5, 1);
     expect(share(cs, (c) => c.sides.dash === "left")).toBeCloseTo(0.5, 1);
     expect(share(cs, (c) => c.paperFirst[0] === "ideas")).toBeCloseTo(0.5, 1);
-    for (let i = 0; i < 7; i++) expect(share(cs, (c) => c.routeHighlight[i] === "new")).toBeCloseTo(0.5, 1);
+    for (let i = 0; i < 9; i++) expect(share(cs, (c) => c.routeHighlight[i] === "new")).toBeCloseTo(0.5, 1);
     for (let i = 0; i < 3; i++) {
       expect(share(cs, (c) => c.dishHighlight[i] === "new")).toBeCloseTo(0.5, 1);
       expect(share(cs, (c) => c.sides.puzzle[i] === "left")).toBeCloseTo(0.5, 1);

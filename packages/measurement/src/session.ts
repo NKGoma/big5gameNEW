@@ -161,6 +161,11 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
   protected beforeEnd(): void {}
 
   /** Ends the session: closes what is open, logs session_end, stops tracking. */
+  /** What a location adds to `session_end` (First Shift: tokens and fares). */
+  protected endFields(): Pick<PayloadFor<"session_end">, "tokens" | "faresCompleted"> {
+    return {};
+  }
+
   end(reason: EndReason): void {
     if (this.ended) return;
     this.beforeEnd();
@@ -168,7 +173,7 @@ export class MeasurementSession<C extends MeasurementConfig = MeasurementConfig>
     this.perf?.stop();
     const totalMs = Math.round(this.logger.now());
     const activeMs = Math.round(this.activity.activeMsBetween(0, totalMs));
-    this.logger.log("session_end", { reason, totalMs, activeMs });
+    this.logger.log("session_end", { reason, totalMs, activeMs, ...this.endFields() });
     // After "finish" or "stopped" nothing more is logged. After "pagehide" the page may come back
     // from the back/forward cache, in which case resume() continues the same session (seq continues).
     if (reason !== "pagehide") this.logger.close();

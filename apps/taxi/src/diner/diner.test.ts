@@ -7,7 +7,7 @@ import { createBreak, type Screen } from "./break.ts";
 import { FEEDBACK } from "./feedback.ts";
 import { isOpen, scrambled, solution, turnDial } from "./puzzle.ts";
 
-function sitDown(n: number, puzzleMaxMs = 60_000) {
+function sitDown(n: number, puzzleMaxMs = 45_000) {
   const { session, time, events } = startedSession();
   const sounds: string[] = [];
   const b = createBreak({
@@ -139,7 +139,7 @@ describe("a break at the diner", () => {
     });
   });
 
-  it.each(["simple", "intricate"] as const)("the %s box opens by itself after 60 s", (box) => {
+  it.each(["simple", "intricate"] as const)("the %s box opens by itself after 45 s", (box) => {
     const t = sitDown(3);
     t.b.chooseDish("eggs_on_toast");
     t.wait();
@@ -148,9 +148,9 @@ describe("a break at the diner", () => {
     t.b.choosePage("light");
     t.wait();
     t.b.chooseBox(box);
-    expect(t.wait()).toBe(60_000);
+    expect(t.wait()).toBe(45_000);
     expect(t.screen()).toBe("opened");
-    expect(t.events("puzzle_end")[0]!.payload).toEqual({ break: 3, solved: false, ms: 60_000, end: "opened_itself" });
+    expect(t.events("puzzle_end")[0]!.payload).toEqual({ break: 3, solved: false, ms: 45_000, end: "opened_itself" });
   });
 
   it("can be solved or put down at any time", () => {

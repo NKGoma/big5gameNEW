@@ -172,8 +172,11 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     for (const s of all) s.visible = false;
     return { shadow, body, extra, all };
   });
-  const guestSprites = { shadow: new Sprite(dotShadow), body: new Sprite(walkFrames[0]![0]!) };
-  people.addChild(guestSprites.shadow, guestSprites.body);
+  const guestSprites = Array.from({ length: 6 }, () => {
+    const s = { shadow: new Sprite(dotShadow), body: new Sprite(walkFrames[0]![0]!) };
+    people.addChild(s.shadow, s.body);
+    return s;
+  });
 
   // ---- things with a small loop of their own ---------------------------------------------------
   const movers = city.movers.map((m) => makeMover(m)).filter((m) => m !== null);
@@ -534,17 +537,18 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       } else if (p.extra === "balloon") project(s.extra!, p.x + Math.sin(t * 1.3 + p.id) * 3, p.y, 52, 1.15);
       else if (p.extra === "umbrella" && s.extra) s.extra.visible = false;
     });
-    const g = view.guest;
-    guestSprites.shadow.visible = guestSprites.body.visible = g !== null;
-    if (g) {
-      guestSprites.body.texture =
+    guestSprites.forEach((s, i) => {
+      const g = i < view.guests.length ? view.guests[i] : view.others[i - view.guests.length];
+      s.shadow.visible = s.body.visible = g !== undefined;
+      if (!g) return;
+      s.body.texture =
         walkFrames[g.look % walkFrames.length]![g.walking ? Math.floor(t * 6) % 4 : g.waving ? Math.floor(t * 5) % 2 : 0]!;
-      const hopUp = g.waving && !reducedMotion ? Math.abs(Math.sin(t * 4.2)) * 4 : 0;
-      guestSprites.body.position.set(g.x, g.y - hopUp);
-      guestSprites.body.rotation = g.angle;
-      guestSprites.body.scale.set(1.15);
-      guestSprites.shadow.position.set(g.x + 3, g.y + 4);
-    }
+      const hopUp = g.waving && !reducedMotion ? Math.abs(Math.sin(t * 4.2 + i)) * 4 : 0;
+      s.body.position.set(g.x, g.y - hopUp);
+      s.body.rotation = g.angle;
+      s.body.scale.set(1.15);
+      s.shadow.position.set(g.x + 3, g.y + 4);
+    });
 
     // ---- boats, bathers, smoke, kites
     for (const { m, s } of movers) {

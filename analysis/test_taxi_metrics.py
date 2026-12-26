@@ -138,14 +138,14 @@ class RadioTime(unittest.TestCase):
 class Quality(unittest.TestCase):
     def test_a_complete_shift_has_no_flags(self):
         log = shift()
-        for f in range(2, 9):
+        for f in range(2, 11):
             log.route(30_000 * f, f, "known")
             log.add(30_000 * f + 20_000, "fare_end", fare=f, pickupId="p", destinationId="d", durationMs=20_000, approachMs=3_000, newStreetShare=0.0)
-        log.add(200_000, "wall_bounce", fare=5).add(270_000, "earnings_update", fare=8, total=120)
+        log.add(200_000, "wall_bounce", fare=5).add(330_000, "tokens_update", fare=10, change=20, reason="fare", total=200)
         log.add(100_000, "perf_sample", medianFps=60, frames=600, windowMs=10_000)
-        r = row(log.end(280_000))
+        r = row(log.end(340_000))
         self.assertEqual(r.quality_flags, "")
-        self.assertEqual((r.route_n, r.fares_completed, r.fare_ms_mean, r.wall_bounces_n, r.earnings_total, r.low_fps), (7, 7, 20_000, 1, 120, 0))
+        self.assertEqual((r.route_n, r.fares_completed, r.fare_ms_mean, r.wall_bounces_n, r.tokens_total, r.low_fps), (9, 9, 20_000, 1, 200, 0))
 
     def test_flags(self):
         log = TaxiLog(time_scale=4)

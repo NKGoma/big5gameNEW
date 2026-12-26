@@ -1,4 +1,4 @@
-/** Every fixed line of First Shift (PRD §3–§5; all TO VERIFY). Passenger lines, dishes and the newspaper are in data/. */
+/** Every fixed line of First Shift (all TO VERIFY). Passenger lines, dishes and the newspaper are in data/. */
 export const COPY = {
   title: "First Shift",
   soundcheckTitle: "Sound check",
@@ -6,12 +6,16 @@ export const COPY = {
   soundcheckPlay: "Play a sound",
   soundcheckOk: "I can hear it",
   soundcheckSkip: "Go on without sound",
-  intro: "Your first shift. Eight fares, then you're done. Drive safe and enjoy the city.",
+  intro: "Your first shift. Ten fares, then you're done. Enjoy the city.",
+  tokensLine: (perEuro: number) => `Tokens become a real bonus: ${perEuro} tokens = €1.`,
+  fares: "Fares",
+  tokens: "Tokens",
+  dispatch: "Dispatch",
   keys: "Drive with the arrow keys or W A S D. Space is the handbrake. Keys 1 to 7 work the radio.",
   begin: "Start the shift",
   sound: "Sound",
   volume: "Volume",
-  shiftDone: (total: number) => `Shift done. Earnings: $${total}.`,
+  shiftDone: (total: number) => `Shift done. Tokens: ${total}.`,
   headHome: "Head home",
   // car lot (PRD §4.1)
   cabPrompt: "Pick your cab. They drive the same.",
