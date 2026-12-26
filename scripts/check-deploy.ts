@@ -238,7 +238,7 @@ export function checkKite(input: {
 }
 
 /** First Shift's data files with a `note` (TO VERIFY until the research team confirms them). */
-const TAXI_DATA = ["radio.json", "newspaper.json", "fares.json", "diner.json"];
+const TAXI_DATA = ["radio.json", "newspaper.json", "fares.json", "diner.json", "shift-script.json"];
 
 /**
  * First Shift (first shift PRD §8, §11): the research settings in `deploy/`. The start station is
@@ -275,6 +275,8 @@ export function checkTaxi(input: {
       warnings.push('seedPolicy is "session": a reload would draw the counterbalancing again; confirm');
     if (c.idleThresholdMs === 20000) warnings.push("idleThresholdMs is the PRD default (20000); confirm");
     if (c.puzzleMaxMs === 60000) warnings.push("puzzleMaxMs is the PRD default (60000); confirm");
+    if (!c.driving.confirmed)
+      warnings.push("driving: thresholds for hard brakes and steering reversals are not confirmed yet (v2 PRD §17.4)");
   }
   if (consent.success) {
     consentChecks(consent, errors, warnings);

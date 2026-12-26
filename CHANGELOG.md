@@ -1,5 +1,15 @@
 # Changelog
 
+## First Shift S0 — shift script, validator, config
+
+- `docs/first-shift-big5-PRD.md`: First Shift measures all five traits from v2 on.
+- `apps/taxi/data/shift-script.json` holds everything scripted in the shift: fares, moments, breaks,
+  channel questions, the end. Shapes are checked by `packages/schema/src/taxi-script.ts`; the scheduling
+  rules and counts by `apps/taxi/src/script/validate.ts`, in the tests and whenever the script is read.
+- Config: length of breaks and of the logbook window, token amounts, setbacks, message window, path
+  sampling, driving thresholds.
+- GUARDRAILS.md: "First Shift v2".
+
 ## First Shift T7 — polish, bots, playtest build
 
 - Driving: a tap at speed is now a small correction (2.6° instead of 5.5° for 60 ms) and a held key

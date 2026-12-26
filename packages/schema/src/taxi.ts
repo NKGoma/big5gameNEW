@@ -44,6 +44,31 @@ export const TaxiConfigSchema = z.object({
   puzzleMaxMs: z.number().int().positive().max(60_000),
   /** The two routes of a fare may differ by this share of their length at most. */
   routeLengthTolerance: z.number().positive().max(0.05),
+  /** First Shift v2 (docs/first-shift-big5-PRD.md §14). What happens when is in `script`, not here. */
+  script: z.literal("data/shift-script.json"),
+  /** Every break lasts this long, whatever the player does. */
+  breakMs: z.number().int().min(60_000),
+  /** The logbook and the pinball machine are there for the last part of every break. */
+  logbookWindowMs: z.number().int().positive(),
+  tokensPerFare: z.number().int().positive(),
+  /** What a token is worth in euros. TO VERIFY. */
+  tokenEuro: z.number().positive(),
+  strandedBonus: z.number().int().positive(),
+  shortOfMoney: z.number().int().positive(),
+  voucherTokens: z.number().int().positive(),
+  /** Map openings are counted this long before and after a message; then the message resolves. */
+  messageWindowMs: z.number().int().positive(),
+  /** How long the cab stands still. No setback lasts longer than 15 s (GUARDRAILS.md). */
+  setbackMs: z.object({ jam: z.number().int().positive().max(15_000), flat: z.number().int().positive().max(15_000) }),
+  pathSampleHz: z.number().positive().max(60),
+  driving: z.object({
+    /** Slowing down by at least this much counts as a hard brake (px/s²; full brake 820). TO VERIFY. */
+    hardBrakeDecel: z.number().positive(),
+    /** The cab turned by at least this much one way, then the other way: one steering reversal. TO VERIFY. */
+    steeringReversalDeg: z.number().positive(),
+    /** Set to true once the thresholds are settled after the pilot. */
+    confirmed: z.boolean(),
+  }),
   radioStations: z.array(RadioStationSchema).min(2),
   /** "counterbalanced": half start on Pop, half on Jazz, Classical or Folk (seeded); or a fixed station. */
   startStationPolicy: z.union([z.literal("counterbalanced"), RadioStationSchema]),

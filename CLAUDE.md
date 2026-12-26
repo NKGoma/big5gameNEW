@@ -4,13 +4,13 @@ Read [`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) firs
 reference above all location PRDs: research question, design principles, universal guardrails,
 shared architecture and study design. Then read the PRD of the location you are working on.
 
-| Location                         | Trait                       | Spec                                                                                                                                | Code            | Status                |
-| -------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------- |
-| Tiny Museum                      | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                                                                                | `apps/museum`   | M0–M8 done            |
-| Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                        | `apps/workshop` | M0–M8 done            |
-| Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md) | `apps/festival` | F0–F8, R-F1–R-F5 done |
-| Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)     | `apps/kite`     | K0–K8, R-K1–R-K4 done |
-| First Shift (taxi)               | Openness (prototype)        | [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md)                                                              | `apps/taxi`     | T0–T7 done            |
+| Location                         | Trait                       | Spec                                                                                                                                             | Code            | Status                |
+| -------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | --------------------- |
+| Tiny Museum                      | Openness                    | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                                                                                             | `apps/museum`   | M0–M8 done            |
+| Little Workshop                  | Conscientiousness           | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                     | `apps/workshop` | M0–M8 done            |
+| Lantern Festival (Lantern Night) | Extraversion, Agreeableness | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)              | `apps/festival` | F0–F8, R-F1–R-F5 done |
+| Wind Traveller (Kite Island)     | Neuroticism                 | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                  | `apps/kite`     | K0–K8, R-K1–R-K4 done |
+| First Shift (taxi)               | All five (v2; v1: Openness) | [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md), on top of [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0 done        |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -110,6 +110,7 @@ apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
   deploy/                production research.config.json + consent.json (version randomized; TO_VERIFY)
 apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openness prototype
   src/measurement        TaxiSession (module "taxi"), seeded counterbalancing (assign.ts)
+  src/script             the shift script (data/shift-script.json) and its validator (scheduling rules of the v2 PRD)
   src/city               the street plan (matched route pairs), geometry, coast, buildings, rerouting
   src/sim                the cab, traffic, pedestrians: fixed steps of 1/120 s, no renderer
   src/render             PixiJS scene (ground, buildings with height, actors, camera); reads the sim, never logs

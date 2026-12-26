@@ -346,3 +346,36 @@ with the mouse for the menus and once with the keyboard only, then tick:
 | T4, T5    | Both options of every diner choice give the same screens, sounds and times, both boxes open at 60 s (`diner.test.ts`). Nothing is selected at first. Copy scan passes. Flag: the PRD's prompt "A regular left …" contains a banned word; the rule wins and the prompt is changed.                                                                                                                                                                                                                     |
 | T6        | The researcher view needs `debug=1` and is compiled out of participant builds. A bot that always takes the open option and one that never does get the same earnings, the same end card and the same debrief (e2e).                                                                                                                                                                                                                                                                                   |
 | T7        | All ten points checked: equal end (e2e), matched routes, seeded balance, copy scan, equal feedback, 60 s boxes, soft walls and nobody hit (unit tests), no researcher view without `debug=1` (e2e; searched the participant build), reduced motion (no shake, no wind streaks, fewer smoke puffs; by reading the code), keyboard-only session with axe on every menu (e2e). Both cabs use the same driving numbers. Not done: a whole shift played by a person; the bots' drive is no measure of fun. |
+
+## First Shift v2 (five traits)
+
+From `docs/first-shift-big5-PRD.md` §1. The rules of "First Shift, taxi (Openness)" stay, except its
+rule 3: Agreeableness choices now cost tokens. Two of these rules narrow a universal guardrail; the
+research team set them in the PRD, and both are flagged in `OPEN_QUESTIONS.md` ("Flags, v2").
+
+1. **Same cost, same feedback, except where the cost is the measure.** Openness, Extraversion and Neuroticism choices cost the same either way and get identical feedback. The logbook costs fun time; Agreeableness choices cost real tokens. Speed and time on the road never pay: the shift ends after fare 10, not at a clock.
+2. **Content, not labels.** No option, prompt or line uses: new, usual, regular, easy, hard, kind, generous, social, safe, brave, creative, boring, adventurous (copy scan, which also refuses "fail", "too slow", "missed" and "rating").
+3. **No ratings.** Passengers never rate the driver; nobody comments on a choice; no praise, scores or personality feedback to participants.
+4. **No trait against trait, and access parity.** No choice changes access to another trait's measures. Both diner seats reach every break item. Shared and solo fares have the same forks, litter schedule and distance. Detours (lift, lost-and-found, fuel) run on known streets and never create a scored fork. The drivers' channel plays on top of the music and never replaces a station.
+5. **Fixed script.** Every player meets the same fares, events and breaks in the same order (`apps/taxi/data/shift-script.json`, checked by `src/script/validate.ts`). An opportunity is logged when it is actually shown.
+6. **Counterbalanced.** Positions, presets, highlights and the start station are seeded per participant and logged.
+7. **Honest money.** A progress bar counts fares. A separate token counter shows money, never below zero; every cost is shown as a number. Tokens become a real bonus. The tip-pool partner is a real participant, assigned offline. No fake people.
+8. **Mild.** No setback lasts longer than 15 seconds; nothing is lost; Pause and Stop are always there; the debrief says all events were scripted and the same for everyone.
+
+### Manual checklist (run before closing every milestone)
+
+The checklist of "First Shift, taxi (Openness)", and:
+
+- [ ] The script validator passes (`src/script/script.test.ts`); an edited script that breaks a rule stops the build.
+- [ ] A shift that always takes one side and one that always takes the other differ only in tokens, and only by the shown costs.
+- [ ] Every cost in tokens is on the screen as a number before the choice.
+- [ ] Both seats, both kinds of ride and every detour leave forks, break items and later fares as they are.
+- [ ] No setback longer than 15 s; the tank never runs empty; an item left behind vanishes without a word.
+- [ ] Pause and Stop work on every screen; Stop leads to the same debrief.
+- [ ] No banned word (copy scan).
+
+### Checklist record
+
+| Milestone | Result                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0        | Script, validator and config only; the game itself is unchanged. The validator passes on the default script and refuses 14 broken ones (tests). |
