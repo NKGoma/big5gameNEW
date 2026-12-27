@@ -3,6 +3,8 @@
 ## First Shift Robin R6 — Real-time run
 
 - Robin's events keep their fare whatever the speed of the driver. In the first real-time run one of them did not fit between the flat tire and the drop-off of fare 8 by a tenth of a second, waited a minute and pushed the next one on. Now 8 seconds before a stop are enough (still 10 from everything else). Tested with a very slow and a flat-out driver. `robin_late_ms_max` in the analysis.
+- **Bills are owed** (researcher's decision). A payment that is turned down or undone comes back at the next stop, and the player pays the same amount by hand. The garage's 14 tokens come back and the right 12 are paid, so those 2 tokens are all that can be saved. A bill unanswered twice is paid by hand too. A test takes all six bills through 20 ways of answering, turning down and undoing them, in changing combinations; the dry run checks the total of every robot.
+- `approachMs` (the drive to the pickup) no longer loses the time that a task by hand takes at the drop-off. Only a stay at the pickup itself is left out, as intended.
 - The browser tests hold on slow CI runners (also two of Lantern Night's; no change to that game).
 
 ## First Shift Robin R5 — Delegation in the debug view and the analysis
@@ -22,7 +24,7 @@ One entry for four milestones: the phone, the settings, the events and the decis
 - **R4, keep or remove.** Before the last fare: "Keep Robin" or "Remove Robin", then "Would you keep Robin if it cost 20 tokens?" (hypothetical). The last fare has two more tasks, for Robin or for the player.
 - Delegation is a construct of its own: no Robin event is coded as a trait, in the debug view, in the analysis or in the models (tests).
 - The pause is on Escape and the Pause button; P is Robin's list now.
-- 17 new event types (`robin_*`) and three reasons for a change of tokens. The driver's own bills come to 36 tokens in a shift, whoever pays them.
+- 17 new event types (`robin_*`) and three reasons for a change of tokens. The driver's own bills come to 36 tokens in a shift, whoever pays them (34 if the garage's mistake is undone).
 - The debrief says that Robin is not a real assistant and that Mia, Rosa, Sam and Leo are invented.
 
 ## First Shift Robin R0 — Changes to the shift (PRD v3 §2)

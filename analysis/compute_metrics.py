@@ -2757,8 +2757,9 @@ def taxi_delegation(of, halves: bool = False) -> dict[str, Any]:  # noqa: ANN001
     row["robin_wtp_20"] = int(wtp[0]["wouldKeepAt20"]) if wtp else nan()
     row["robin_wtp_latency_ms"] = float(wtp[0]["latencyMs"]) if wtp else nan()
     row["robin_wtp_first_button"] = wtp[0]["buttonOrder"][0] if wtp else None
+    did = {p["task"]: p["by"] for p in of("robin_fare10_task")}  # who did it in the end: an undone bill is paid by hand
     for by in ("robin", "player", "nobody"):
-        row[f"robin_fare10_{by}_n"] = sum(1 for p in of("robin_fare10_task") if p["by"] == by)
+        row[f"robin_fare10_{by}_n"] = sum(1 for b in did.values() if b == by)
 
     # ---- per event, by its number in the PRD: how it came, the answer, and whether it was undone
     by_n = {e["n"]: e for e in ev}

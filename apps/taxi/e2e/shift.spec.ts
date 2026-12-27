@@ -331,9 +331,12 @@ test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop 
   await expect(page.getByTestId("robin-tray")).toBeVisible();
   await expect(page.getByTestId("robin-entry")).toHaveAttribute("data-status", "done");
   await page.keyboard.press("u");
-  await expect(page.getByTestId("robin-entry")).toHaveAttribute("data-status", "undone");
+  await expect(page.getByTestId("robin-entry")).toHaveAttribute("data-status", "by_hand"); // the bill is still owed
   await page.keyboard.press("p");
   await expect(page.getByTestId("robin-tray")).toHaveCount(0);
+  await page.evaluate(`window.__taxi.game.moments.robin.system.stop("pickup", 4)`);
+  await page.getByTestId("hand-paid").click(); // the right 12 tokens
+  await expect(page.getByTestId("robin-by-hand")).toHaveCount(0, { timeout: ciTimeout(15_000) });
   await expect(page.getByTestId("radio")).toHaveAttribute("data-station", "pop"); // the 2 was Robin's, not the radio's
   await event("approach", 3);
   await page.keyboard.press("3");
@@ -348,7 +351,7 @@ test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop 
   await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expect(ofType(events, "robin_response").map((e) => e.payload.response)).toEqual(["draft", "self"]);
-  expect(ofType(events, "robin_selfhandle")[0]!.payload).toMatchObject({ id: "sam_friday", choice: "other" });
+  expect(ofType(events, "robin_selfhandle").map((e) => [e.payload.id, e.payload.choice])).toEqual([["garage_invoice", "paid"], ["sam_friday", "other"]]); // prettier-ignore
   expect(ofType(events, "robin_undo")[0]!.payload).toMatchObject({ id: "garage_invoice", refunded: 14 });
   expect(ofType(events, "session_end")[0]!.payload.reason).toBe("stopped");
   expectCleanLog(events);

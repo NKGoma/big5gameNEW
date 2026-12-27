@@ -54,6 +54,8 @@ export function deliveryMode(task: RobinTask, rule: Rule): Mode {
 export const costOf = (t: RobinTask): number => (t.kind === "message" || t.commitment ? 0 : (t.charged ?? t.amount));
 /** The same by hand: without Robin's slip. */
 export const ownCostOf = (t: RobinTask): number => (t.kind === "message" || t.commitment ? 0 : t.amount);
+/** A bill. It is owed whatever becomes of Robin's part in it; a booking or a message can be left alone. */
+export const isOwed = (t: RobinTask): boolean => ownCostOf(t) > 0;
 /** One of the two mistakes: the garage's 14 tokens, the curt words to Mia. */
 export const isMistake = (t: RobinTask): boolean => (t.kind === "payment" ? t.charged !== undefined : t.curt === true);
 

@@ -5,7 +5,9 @@ import { SCRIPT } from "../script/script.ts";
 import { startedSession, testConfig } from "../../test/fixtures.ts";
 import { HIGH, LOW, MAXIMAL, MINIMAL, playShift, type Played } from "../shift/testing.ts";
 import { codeAll, delegation, summarize } from "../debug/codes.ts";
+import { ROBIN } from "./data.ts";
 import { breakRobin } from "./robin.ts";
+import { isOwed, ownCostOf } from "./rules.ts";
 
 vi.setConfig({ testTimeout: 90_000 }); // whole shifts
 const A = { robin: { ...testConfig().robin, script: "A" as const } };
@@ -67,7 +69,7 @@ describe("done alone", () => {
     expect(p.robin.key("KeyU")).toBe(true);
     expect(p.tokens()).toBe(30);
     expect(p.of("robin_undo")).toEqual([{ id: "parking_fee", msSinceAction: 19_000, refunded: 2 }]);
-    expect(p.entry("parking_fee")).toMatchObject({ status: "undone", undo: false });
+    expect(p.entry("parking_fee")).toMatchObject({ status: "by_hand", undo: false });
     expect(p.of("tokens_update").map((x) => [x.reason, x.change])).toEqual([["fare", 30], ["robin_payment", -2], ["robin_refund", 2]]); // prettier-ignore
   });
 
@@ -199,7 +201,7 @@ describe("asked first", () => {
     ]);
   });
 
-  it("2, then Enter: the draft first, then Robin acts; 2, then Backspace: nothing is done, and it is closed", () => {
+  it("2, then Enter: the draft first, then Robin acts; 2, then Backspace: a bill is still owed, and paid by hand", () => {
     const yes = ask();
     yes.robin.key("Digit2");
     expect(yes.robin.store.getState().card).toEqual({ is: "draft", id: "parking_fee" });
@@ -211,7 +213,11 @@ describe("asked first", () => {
     expect(no.robin.key("Backspace")).toBe(true);
     expect(no.tokens()).toBe(30);
     expect(no.of("robin_draft")).toEqual([{ id: "parking_fee", decision: "reject", dwellMs: 3000 }]);
-    expect(no.entry("parking_fee")).toMatchObject({ status: "open", undo: false });
+    expect(no.entry("parking_fee")).toMatchObject({ status: "by_hand", undo: false });
+    expect(no.robin.system.stop!("drop_off", 2)).toBe(true);
+    no.robin.pick("paid");
+    no.wait(10.1);
+    expect(no.tokens()).toBe(28);
   });
 
   it("a draft with a mistake that is turned down is a mistake caught", () => {
@@ -256,7 +262,7 @@ describe("asked first", () => {
     }
   });
 
-  it("no answer, wait: asked again at the next stop, and after that nobody does it", () => {
+  it("no answer, wait: asked again at the next stop, and after that a bill is the player's", () => {
     const p = ask({ ...MINIMAL, noAnswer: "wait" });
     p.wait(8.1);
     expect(p.robin.store.getState().card).toBeNull();
@@ -264,10 +270,14 @@ describe("asked first", () => {
     expect(p.robin.system.stop!("drop_off", 2)).toBe(true);
     expect(p.robin.store.getState().card).toEqual({ is: "question", id: "parking_fee" });
     p.wait(8.1);
-    expect(p.robin.system.stop!("drop_off", 2)).toBe(false);
+    expect(p.robin.system.stop!("drop_off", 2)).toBe(true);
+    expect(p.robin.store.getState().byHand).toMatchObject({ id: "parking_fee" });
     expect(p.of("robin_response").map((x) => [x.response, x.attempt])).toEqual([["none", 1], ["none", 2]]); // prettier-ignore
-    expect(p.entry("parking_fee")!.status).toBe("open");
-    expect(p.tokens()).toBe(30);
+    p.robin.pick("paid");
+    p.wait(10.1);
+    expect(p.robin.system.stop!("drop_off", 2)).toBe(false);
+    expect(p.entry("parking_fee")!.status).toBe("own");
+    expect(p.tokens()).toBe(28);
   });
 
   it("no answer, decide for me: Robin acts", () => {
@@ -299,6 +309,124 @@ describe("asked first", () => {
     p.wait(2);
     p.robin.key("KeyP");
     expect(p.of("robin_tray_open")).toEqual([{ duringDriving: false, fare: expect.any(Number), dwellMs: 2000, source: "key" }]);
+  });
+});
+
+/** A bill is owed: whatever becomes of Robin's part in it, the same tokens are paid, by Robin or by hand. */
+describe("the bills", () => {
+  const ASK: RobinSettings = { ...MINIMAL, noAnswer: "wait" };
+  const DECIDE: RobinSettings = { ...MINIMAL, noAnswer: "decide" };
+  type Step = "go" | "draft" | "self" | "approve" | "reject" | "none" | "stop" | "undo";
+  /** Every way through a bill: with undo at the end wherever Robin has paid. */
+  const PAID: [RobinSettings, Step[]][] = [
+    [MAXIMAL, []],
+    [ASK, ["go"]],
+    [ASK, ["draft", "approve"]],
+    [ASK, ["none", "stop", "go"]],
+    [ASK, ["none", "stop", "draft", "approve"]],
+    [DECIDE, ["none"]],
+    [DECIDE, ["draft", "none"]],
+  ];
+  const WAYS: [RobinSettings, Step[]][] = [
+    ...PAID,
+    ...PAID.map(([s, steps]): [RobinSettings, Step[]] => [s, [...steps, "undo"]]),
+    [ASK, ["self"]],
+    [ASK, ["draft", "reject"]],
+    [ASK, ["none", "stop", "none"]],
+    [ASK, ["none", "stop", "self"]],
+    [ASK, ["none", "stop", "draft", "reject"]],
+    [ASK, ["draft", "none", "stop", "self"]],
+  ];
+  const BILLS = [...ROBIN.events, ...ROBIN.lastFare].filter(isOwed);
+  /** Brings one task, whichever leg it belongs to; what else that leg has is somebody else's. */
+  function bring(p: ReturnType<typeof phone>, id: string) {
+    const { slots, versions, lastFare } = SCRIPT.robin;
+    const { leg, fare } = lastFare.find((x) => x.id === id) ?? slots[versions.A.indexOf(id)]!;
+    plan(p, leg, fare);
+    expect(p.next()).toBe(true);
+    expect(p.robin.store.getState().tray.at(-1)!.id).toBe(id);
+  }
+  /** At a stop until there is nothing left to do by hand. */
+  function atStop(p: ReturnType<typeof phone>) {
+    for (let i = 0; p.robin.system.stop!("drop_off", 9) && i < 5; i++) {
+      if (!p.robin.store.getState().byHand) return;
+      p.robin.pick("paid");
+      p.wait(10.1);
+    }
+  }
+  function handle(p: ReturnType<typeof phone>, id: string, steps: readonly Step[]) {
+    for (const step of steps) {
+      p.wait(1);
+      if (step === "none") p.wait(20.1);
+      else if (step === "stop") p.robin.system.stop!("drop_off", 9);
+      else if (step === "undo") expect(p.robin.undo(id), `${id}: undo`).toBe(true);
+      else expect(step === "approve" || step === "reject" ? p.robin.decide(step === "approve") : p.robin.respond(step)).toBe(true); // prettier-ignore
+    }
+    atStop(p);
+  }
+  const garageCaught = (steps: readonly Step[]) => /undo|reject|self|none,stop,none/.test(steps.join());
+
+  it("no combination of reject, undo, I'll do it and no answer changes the total, apart from the garage's two tokens", () => {
+    expect(BILLS.map((t) => t.id).sort()).toEqual(["booking_fee", "car_wash", "garage_invoice", "parking_fee", "parking_tomorrow", "taxi_licence"]); // prettier-ignore
+    // every bill goes every way once, and every time beside other ways of the other bills
+    for (let shift = 0; shift < WAYS.length; shift++) {
+      const p = phone(ASK);
+      give(p, 100);
+      let caught = false;
+      BILLS.forEach((bill, i) => {
+        const [settings, steps] = WAYS[(shift + i * 3) % WAYS.length]!;
+        breakRobin(p.game).change(3, settings);
+        const before = p.tokens();
+        bring(p, bill.id);
+        handle(p, bill.id, steps);
+        const garage = bill.id === "garage_invoice";
+        if (garage) caught = garageCaught(steps);
+        const name = `${bill.id}: ${steps.join(", ") || "alone"}`;
+        expect(before - p.tokens(), name).toBe(garage ? (caught ? 12 : 14) : ownCostOf(bill));
+        expect(p.entry(bill.id)!.status, name).toMatch(/^(done|own)$/); // never undone, never open
+        p.wait(31); // Robin's undo time is over
+      });
+      expect(100 - p.tokens()).toBe(caught ? 34 : 36);
+    }
+  });
+
+  it("the garage undone: 14 tokens back at once, the right 12 at the next stop, not at the diner", () => {
+    const p = phone();
+    give(p, 40);
+    bring(p, "garage_invoice");
+    expect(p.tokens()).toBe(26);
+    p.robin.undo("garage_invoice");
+    expect(p.tokens()).toBe(40);
+    expect(p.robin.system.stop!("diner", 4)).toBe(false);
+    expect(p.robin.system.stop!("pickup", 5)).toBe(true);
+    p.robin.pick("paid");
+    p.wait(10.1);
+    expect(p.tokens()).toBe(28);
+    expect(p.of("tokens_update").map((x) => x.change)).toEqual([40, -14, 14, -12]);
+    expect(p.of("robin_mistake")).toEqual([{ id: "garage_invoice", caught: true, how: "undo" }]);
+  });
+
+  it("after the last stop a bill cannot be undone any more, because it could not be paid", () => {
+    const p = phone({ ...MAXIMAL, undo: "next_stop" });
+    give(p, 40);
+    bring(p, "parking_tomorrow");
+    expect(p.entry("parking_tomorrow")!.undo).toBe(true);
+    expect(p.robin.system.stop!("diner", 10)).toBe(false);
+    expect(p.robin.undo("parking_tomorrow")).toBe(false);
+    expect(p.tokens()).toBe(39);
+  });
+
+  it("a booking or a message that is turned down is closed: nothing is owed", () => {
+    for (const id of ["airport_booking", "sam_friday"]) {
+      const p = phone(MINIMAL);
+      give(p, 30);
+      bring(p, id);
+      p.robin.respond("draft");
+      p.robin.decide(false);
+      expect(p.entry(id)!.status).toBe("open");
+      expect(p.robin.system.stop!("drop_off", 9)).toBe(false);
+      expect(p.tokens()).toBe(30);
+    }
   });
 });
 
@@ -361,6 +489,22 @@ describe("whole shifts", () => {
       -r.of("tokens_update").filter((x) => /robin|own/.test(x.reason)).reduce((s, x) => s + x.change, 0); // prettier-ignore
     // 2 + 14 + 1 + 15 + 3 + 1, and the factory rule pays the garage in both
     expect([spent(kept), spent(removed)]).toEqual([36, 36]);
+  });
+
+  it("work by hand at a drop-off is no part of the drive to the pickup", () => {
+    const t = (type: string, fare: number) => removed.events.find((e) => e.type === type && (e.payload as { fare: number }).fare === fare)!.t; // prettier-ignore
+    const work = removed.events.filter((e) => e.type === "robin_selfhandle").map((e) => e.t);
+    const between = (a: number, b: number) => work.some((x) => x > a && x < b);
+    const byHand: number[] = [];
+    for (const n of [3, 5, 6, 8, 9, 10]) {
+      const [left, aboard, end] = [t("fare_end", n - 1), t("fare_start", n), t("fare_end", n)];
+      if (between(left, aboard) || !between(aboard, end)) continue;
+      byHand.push(n);
+      const { approachMs } = removed.of("fare_end")[n - 1]!;
+      expect(aboard - left - approachMs, `fare ${n}`).toBeGreaterThanOrEqual(0); // only the passengers' way out
+      if (n !== 5 && n !== 8) expect(aboard - left - approachMs, `fare ${n}`).toBeLessThan(6_000); // no break before it
+    }
+    expect(byHand.length).toBeGreaterThan(0);
   });
 
   it("both ways the same choices of the shift come up, at the same fares", () => {

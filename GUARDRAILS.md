@@ -412,7 +412,7 @@ The checklist of "First Shift, taxi (Openness)", and:
 From `docs/first-shift-v3-robin-PRD.md` §1. The rules of the two First Shift sections above stay; the token
 counter exception holds for Robin's bills too.
 
-1. **Same cost, same feedback, except where the cost is the measure.** Robin's costs are the driver's own: about 10 seconds for a task done by hand, 2 tokens if the garage mistake isn't undone. Keeping Robin is free.
+1. **Same cost, same feedback, except where the cost is the measure.** Robin's costs are the driver's own: about 10 seconds for a task done by hand, 2 tokens if the garage mistake isn't undone. Keeping Robin is free. Bills are owed: turned down, undone or not answered, a bill is paid by hand at the next stop, so handling it one way or another never saves tokens, apart from the garage's 2.
 2. **Delegation is a separate construct.** No Robin measure enters any Big Five indicator or model; no Big Five measure enters a delegation score.
 3. **Robin never offers a Big Five task:** no logbook, lost-and-found, tips, route choice, helping, cleaning.
 4. **Robin's money tasks are the driver's own costs**, never giving to others.

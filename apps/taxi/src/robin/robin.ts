@@ -6,13 +6,13 @@ import type { ShiftSystem } from "../shift/shift.ts";
 import type { MomentDeps } from "../moments/types.ts";
 import { ROBIN, askVoice, doneVoice, robinTask } from "./data.ts";
 import type { Pace } from "./pace.ts";
-import { costOf, deliveryMode, isMistake, ownCostOf, ruleOf, sameSettings, type Rule } from "./rules.ts";
+import { costOf, deliveryMode, isMistake, isOwed, ownCostOf, ruleOf, sameSettings, type Rule } from "./rules.ts";
 
 export type Response = "go" | "draft" | "self";
 export const RESPONSES: readonly Response[] = ["go", "draft", "self"];
 /**
  * What became of a task: Robin asks; will ask again or the player will do it, at the next stop; Robin did
- * it; it was undone; the player did it; nobody did.
+ * it; it was undone; the player did it; nobody did. A bill is owed: it never ends as undone or not done.
  */
 export type Status = "asking" | "ask_again" | "by_hand" | "done" | "undone" | "own" | "open";
 export interface Entry {
@@ -64,7 +64,7 @@ interface Plan {
   scored: boolean;
 }
 interface Action {
-  t: number;
+  plan: Plan;
   /** Session time. */
   now: number;
   paid: number;
@@ -153,7 +153,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
     const r = rule();
     const cost = costOf(task);
     const paid = cost > 0 ? -d.shift.pay(-cost, "robin_payment") : 0;
-    actions.set(task.id, { t: w.t, now: d.now(), paid, undoUntil: r.undoS === null ? null : w.t + r.undoS });
+    actions.set(task.id, { plan: p, now: d.now(), paid, undoUntil: r.undoS === null ? null : w.t + r.undoS });
     mark(task.id, "done", true);
     lastTask(p, "robin", ms(shownAt));
     if (r.reports === "every") {
@@ -165,7 +165,15 @@ export function createRobin(d: MomentDeps, pace: Pace) {
       if (r.reports === "breaks") unreported.push(task.id);
     }
   }
+  /** The player does it at the next stop, or here if the cab stands at one. */
+  function toHand(plan: Plan) {
+    atStops.unshift({ plan, as: "self" });
+    mark(plan.task.id, "by_hand");
+    showCard(null);
+  }
+  /** Robin does not do it. A bill is still owed; anything else is closed. */
   function nobody(p: Plan) {
+    if (isOwed(p.task)) return toHand(p);
     mark(p.task.id, "open");
     settle(p.task, false, "none");
     lastTask(p, "nobody", ms(shownAt));
@@ -237,11 +245,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
     }
     open = null;
     if (response === "go") act(plan, false);
-    else {
-      atStops.unshift({ plan, as: "self" });
-      mark(plan.task.id, "by_hand");
-      showCard(null);
-    }
+    else toHand(plan);
     return true;
   }
   function decide(approve: boolean): boolean {
@@ -254,7 +258,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
     else {
       settle(plan.task, true, "reject");
       nobody(plan);
-      note(plan.task, COPY.robin.rejected[plan.task.kind]);
+      note(plan.task, isOwed(plan.task) ? COPY.robin.stillOwed : COPY.robin.rejected[plan.task.kind]);
     }
     return true;
   }
@@ -270,7 +274,8 @@ export function createRobin(d: MomentDeps, pace: Pace) {
     d.sounds.tick();
     if (a.paid > 0) d.shift.pay(a.paid, "robin_refund");
     log("robin_undo", { id, msSinceAction: ms(a.now), refunded: a.paid });
-    change(id, { status: "undone", undo: false });
+    if (isOwed(t)) toHand(a.plan);
+    else change(id, { status: "undone", undo: false });
     settle(t, true, "undo");
     unreported = unreported.filter((x) => x !== id);
     if (t.kind === "message") note(t, COPY.robin.corrected(t.to, ROBIN.correction));
@@ -329,6 +334,10 @@ export function createRobin(d: MomentDeps, pace: Pace) {
   /** Undo windows that last until the next stop close here. */
   function closeWindows(all = false) {
     for (const e of get().tray) if (e.undo && (all || actions.get(e.id)!.undoUntil === null)) windowOver(e.id);
+  }
+  /** After the last stop there is no later one to pay a bill at. */
+  function closeBills() {
+    for (const e of get().tray) if (e.undo && isOwed(robinTask(e.id))) windowOver(e.id);
   }
   function windowOver(id: string) {
     change(id, { undo: false });
@@ -391,6 +400,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
         set({ ask: "keep" });
         return true;
       }
+      if (last) closeBills();
       return false;
     },
     parked() {

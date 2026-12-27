@@ -348,7 +348,7 @@ export function RobinReport({ game }: { game: Game }) {
           const e = tray.find((x) => x.id === id)!;
           return (
             <li key={id} data-status={e.status}>
-              <span>{e.status === "undone" ? `${robinTask(id).title}: ${T.status.undone}` : robinTask(id).done}</span>
+              <span>{e.status === "done" ? robinTask(id).done : `${robinTask(id).title}: ${T.status[e.status]}`}</span>
               {detail === id && <Details id={id} paid />}
               <div className="robin-answers">
                 <DetailsButton game={game} id={id} />

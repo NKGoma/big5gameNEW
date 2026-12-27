@@ -465,8 +465,8 @@ export function createShift(d: ShiftDeps) {
           stoppedAt ??= d.now();
           const where = s.stage === "to_pickup" ? "pickup" : s.stage === "driving" ? "drop_off" : "diner";
           if (systems.map((x) => x.stop?.(where, s.fare) ?? false).some(Boolean)) break;
-          heldMs = d.now() - stoppedAt;
           if (s.stage === "to_pickup") {
+            heldMs = d.now() - stoppedAt;
             view.target = null;
             view.lines = [];
             for (const x of systems) x.pickup?.(s.fare);

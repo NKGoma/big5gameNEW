@@ -156,10 +156,15 @@ export const COPY = {
     from: (payee: string) => `Bill from ${payee}`,
     toPay: (n: number) => (n === 1 ? "To pay: 1 token" : `To pay: ${n} tokens`),
     paid: (n: number) => (n === 1 ? "Paid: 1 token" : `Paid: ${n} tokens`),
-    refunded: (n: number) => (n === 1 ? "Undone. 1 token is back." : `Undone. ${n} tokens are back.`),
+    refunded: (n: number) =>
+      n === 1
+        ? "Undone. 1 token is back. You pay this bill at the next stop."
+        : `Undone. ${n} tokens are back. You pay this bill at the next stop.`,
     withdrawn: "Undone. The booking is withdrawn, and it cost nothing.",
     corrected: (to: string, text: string) => `Undone. Sent to ${to}: “${text}”`,
     rejected: { payment: "Nothing was paid.", message: "Nothing was sent." },
+    /** A bill that was turned down. */
+    stillOwed: "Robin leaves it. You pay this bill at the next stop.",
     tray: "Robin's list",
     trayEmpty: "Nothing yet.",
     close: "Close",

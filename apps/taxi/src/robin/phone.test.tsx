@@ -55,7 +55,7 @@ it("a question: three answers that look alike, and no countdown", async () => {
   await userEvent.click(answers[1]!);
   expect(screen.getByTestId("robin-details")).toHaveTextContent("To pay: 14 tokens");
   await userEvent.click(screen.getByTestId("robin-reject"));
-  expect(card).toHaveTextContent(T.rejected.payment);
+  expect(card).toHaveTextContent(T.stillOwed);
   expect(of("robin_draft")).toMatchObject([{ decision: "reject" }]);
 });
 
@@ -68,7 +68,8 @@ it("a done notice: details with every line of the bill, undo, and the same in th
   const entry = screen.getByTestId("robin-entry");
   expect(entry).toHaveTextContent(T.status.done);
   await userEvent.click(screen.getAllByTestId("robin-undo").at(-1)!);
-  expect(entry).toHaveAttribute("data-status", "undone");
+  expect(entry).toHaveAttribute("data-status", "by_hand"); // a bill is owed: the right 12 at the next stop
+  expect(entry).toHaveTextContent(T.status.by_hand);
   expect(screen.queryByTestId("robin-undo")).toBeNull();
   expect(game.shift.store.getState().tokens).toBe(40);
   expect(of("robin_undo")).toMatchObject([{ id: "garage_invoice", refunded: 14 }]);

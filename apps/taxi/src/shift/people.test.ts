@@ -84,9 +84,9 @@ describe("other people's needs (v2 PRD §7)", () => {
   });
 
   it("the counter: 200 for the fares, less what was given; it never goes below zero", () => {
-    // Robin's bills (v3 PRD §6): parking fee and garage for all; the low player leaves the rest unanswered
-    expect(low.state.tokens).toBe(200 + 24 + 10 - 16 - 1);
-    expect(high.state.tokens).toBe(200 - 9 - 16 - (1 + 15 + 3 + 1));
+    // Robin's bills (v3 PRD §6) are owed: 36 tokens, also for the one who never answers and pays by hand
+    expect(low.state.tokens).toBe(200 + 24 + 10 - 36);
+    expect(high.state.tokens).toBe(200 - 9 - 36);
     for (const r of [low, high]) expect(r.of("tokens_update").every((p) => p.total >= 0)).toBe(true);
     expect(high.of("fare_end").map((p) => p.tokensPaid)).toEqual([20, 20, 20, 17, 20, 20, 17, 20, 20, 17]);
   });
