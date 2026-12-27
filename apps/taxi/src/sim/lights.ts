@@ -4,9 +4,9 @@ import type { World } from "./world.ts";
 import { STEP_S, forwardSpeed, speedOf, turnTo } from "./car.ts";
 
 /**
- * Traffic lights (v2 PRD §6.5), scripted for the cab: on every leg of the shift the first light turns
- * red ahead of it, the second stays green, the third turns red, and so on. Both routes of a fare have
- * equally many, so every player meets the same. The other cars keep to the lamps and queue at red
+ * Traffic lights (v2 PRD §6.5), scripted for the cab: every light turns red ahead of it. Both routes of
+ * a fare have equally many, so every player meets the same. Once passed, a light stays green until the
+ * next leg of the shift, so that a detour or a wrong turn adds none. The other cars keep to the lamps and queue at red
  * (`traffic.ts`). Nothing happens to a cab that drives on.
  */
 export type LampColor = "green" | "amber" | "red";
@@ -59,7 +59,7 @@ interface Cycle {
 }
 
 export function createLights() {
-  let count = 0; // lights met on this leg
+  const passed = new Set<NodeId>(); // on this leg
   let now: (Approach & { met: boolean; top: number; still: number; stopped: boolean; cars: number }) | null = null;
   const cycles = new Map<NodeId, Cycle>();
   let t = 0;
@@ -103,9 +103,9 @@ export function createLights() {
     },
     /** The lamp at a crossing for whoever comes from another one. */
     colorFor,
-    /** A new leg of the shift: the count starts again. */
+    /** A new leg of the shift: every light turns red again. */
     leg() {
-      count = 0;
+      passed.clear();
       now = null;
     },
     step(w: World, onAhead: (a: Approach) => void, onPassed: (p: Passed) => void) {
@@ -131,7 +131,8 @@ export function createLights() {
         if (!mine && now.distance > 260)
           now = null; // left the street at its other end
         else if (s < LINE) {
-          if (now.met)
+          if (now.met) {
+            passed.add(now.node);
             onPassed({
               node: now.node,
               red: now.red,
@@ -140,6 +141,7 @@ export function createLights() {
               stopped: now.stopped,
               carsAhead: now.cars,
             });
+          }
           now = null;
         } else if (s > CHANGES + 200) now = null; // turned round
         return;
@@ -151,8 +153,7 @@ export function createLights() {
       // still out of sight: green for the street the cab is on
       if (a.d > CHANGES && (!c || c.axis !== axis)) cycles.set(a.node, { axis, since: t, red: false, until: 0 });
       if (a.d > CHANGES || a.d < LINE + 90 || speedOf(w.car) < 20) return;
-      count++;
-      const red = count % 2 === 1;
+      const red = !passed.has(a.node);
       const shown = colorFor(a.node, a.from);
       // a light that is red for this way already stays so; a green one comes after a moment
       if (red) cycles.set(a.node, { axis, since: shown === "green" ? t : t - AMBER_S, red, until: t + LONGEST_S });

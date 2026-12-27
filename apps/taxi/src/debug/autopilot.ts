@@ -76,12 +76,13 @@ export function createAutopilot(
   };
 
   /**
-   * Cars in the cab's own lane: how far the nearest one that waits is ahead (between the bumpers), and
-   * whether one is right beside, so that the cab cannot pull in yet.
+   * Cars in the cab's own lane: how far the nearest one is ahead (between the bumpers), the nearest one
+   * that waits, and whether one is right beside, so that the cab cannot pull in yet.
    */
   const lane = () => {
     const { x, y, heading } = world.car;
     const [ux, uy] = [Math.cos(heading), Math.sin(heading)];
+    let next = Infinity;
     let waits = Infinity;
     let beside = false;
     let squeezed = false;
@@ -90,13 +91,15 @@ export function createAutopilot(
       const along = (q.x - x) * ux + (q.y - y) * uy;
       const right = -(q.x - x) * uy + (q.y - y) * ux;
       if (Math.abs(along) < q.halfLength + 30 && right < -5 && right > -60) squeezed = true;
-      if (q.braking < 0.5) continue;
       if (Math.abs(along) < q.halfLength + 60 && right > 20 && right < 110) beside = true;
-      if (along > 0 && right > -30 && right < 70) waits = Math.min(waits, along - q.halfLength - 29);
+      if (along < 0 || right < -30 || right > 70) continue;
+      next = Math.min(next, along - q.halfLength - 29);
+      if (q.braking > 0.5) waits = Math.min(waits, along - q.halfLength - 29);
     }
-    return { waits, beside, squeezed };
+    return { next, waits, beside, squeezed };
   };
   let passing = false;
+  let overtaking = false;
   let queuedS = 0;
 
   return () => {
@@ -111,18 +114,21 @@ export function createAutopilot(
       path = want;
       pilot = want ? createPilot(want) : null;
     }
-    const { waits: queue, beside, squeezed } = lane();
+    const { next, waits: queue, beside, squeezed } = lane();
     // whoever does not mind the light passes the cars that wait; so does the other one after a long wait
+    const red = view.light !== null && view.light.color !== "green";
     queuedS = queue < 60 && !world.hold && !world.stuck ? queuedS + STEP_S : 0;
     passing = (queue < 330 && (!does.rules || queuedS > 12)) || (passing && beside);
-    const keys = pilot ? pilot(world.car, passing ? -44 : undefined) : { ...NO_INPUT };
+    // everybody overtakes slow cars on the open road. Along the middle line there is room between the lanes
+    overtaking = !passing && !(red && does.rules) && (next < 260 || (overtaking && beside));
+    const keys = pilot ? pilot(world.car, passing || overtaking ? -2 : undefined) : { ...NO_INPUT };
     const v = forwardSpeed(world.car);
     let cap = Infinity;
     if (moments) {
       if (does.rules) {
         const l = view.light;
         if (l && l.color !== "green") stop = Math.min(stop, l.distance - 70);
-        if (!passing) stop = Math.min(stop, queue);
+        if (!passing && !overtaking) stop = Math.min(stop, queue);
         if (SCHOOL_ZONES.some((z) => edgeId(...z.at) === world.road?.edge.id)) cap = 195;
       }
       if (does.fuel && momentOf(s.fare, "fuel") && s.stage === "to_pickup" && moments.fuel.store.getState().level < 0.6)
@@ -169,7 +175,7 @@ export function createAutopilot(
       }
       if (does.channel && s.stage === "driving" && !moments.channel.store.getState().on) moments.channel.toggle("key");
     }
-    if (squeezed && !passing) cap = Math.min(cap, 80); // lets it go ahead, then pulls in behind it
+    if (squeezed && !passing && !overtaking) cap = Math.min(cap, 80); // lets it go ahead, then pulls in behind it
     if (v > cap) keys.up = false;
     if (v > cap + 25) keys.down = true;
     if (stop < 40 + (v * v) / 1500) {

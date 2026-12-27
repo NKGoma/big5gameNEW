@@ -228,7 +228,7 @@ describe("the frame of a break (v2 PRD §10)", () => {
   it.each([
     [1, 500],
     [2, 500],
-    [2, 5000],
+    [2, 4000],
     [2, 9000],
     [4, 9000],
     [4, 14_000], // so slow that the box is not reached
@@ -240,10 +240,10 @@ describe("the frame of a break (v2 PRD §10)", () => {
     while (t.ended() === 0) t.time.advance(100);
     expect(t.ended()).toBe(1);
     const end = t.events("break_end")[0]!.payload as { durationMs: number };
-    expect(end.durationMs - t0).toBe(n === 1 ? 90_000 : 105_000);
+    expect(end.durationMs - t0).toBe(n === 1 ? 90_000 : 95_000);
     const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
     expect(w.windowMs).toBe(30_000);
-    if (ms <= 5000) expect(w.compressedMs).toBe(0);
+    if (ms <= 4000) expect(w.compressedMs).toBe(0);
     if (ms === 9000) expect(w.compressedMs).toBeGreaterThan(0);
     t.time.advance(60_000);
     expect(t.ended()).toBe(1);

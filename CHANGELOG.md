@@ -1,5 +1,12 @@
 # Changelog
 
+## First Shift Shorter shift — Ten red lights, shorter breaks, fare 1
+
+- Traffic lights: a shift now meets exactly ten, every one of them red, whichever routes are chosen (before: about 60, of which 31 red). They stand at four crossings that are passed several times. Each turns red as the cab comes near and stays red for about 5 seconds; stop line and queue are as before. A light already passed stays green until the next leg of the shift, so a detour or a wrong turn adds none.
+- Breaks 2 to 4 last 95 seconds (before 105). A slow player (12 s per step) still reaches the newspaper and picks a page in every break. For that the waits at the counter are shorter, for every option alike: eating 2.2 s (4.2), the driver's answer 1.8 s (2.6), after a pick 0.7 s (0.9).
+- Fare 1 ends before the corner of Hill Road and Mill Road instead of past it, so its route is the shortest way there is (before, 9.4% longer than one through streets nobody knows yet). The streets driven up to break 1 are the same. The map validator checks fare 1 like every other fare, and a test holds it below 1%. The railway station moved with it.
+- The robot driver overtakes slow cars along the middle line. Before, it kept bumping into them, which made the measured lengths too long. The careful one still waits in every queue at a red light.
+
 ## First Shift Playtest 2 — Streets, lights, people at the roadside, logbook
 
 - Pavements are no longer a short cut. There are kerbs, bollards around every corner and planters across the pavement, and a cab that climbs a kerb slows down to a crawl. No crossing or route fork can be cut. The time on the pavement is logged with every fare (`offRoadMs`), not scored.

@@ -124,7 +124,7 @@ const apart = (w: World) => {
 describe("the other cars and the lights", () => {
   /** The cab stands at a crossing's street; the lamp shows red up and down the map for `redS` seconds. */
   const atRed = (busy: boolean) => {
-    const w = createWorld(placeAt({ from: "32", to: "42", f: 0.72 }));
+    const w = createWorld(placeAt({ from: "13", to: "23", f: 0.72 }));
     w.busy = busy;
     let redUp = true;
     w.lamp = (node, from) => ((node[0] === from[0]) === redUp ? "red" : "green");

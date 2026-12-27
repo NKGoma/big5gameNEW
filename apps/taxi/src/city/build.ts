@@ -2,7 +2,18 @@ import { mulberry32 } from "@little-worlds/measurement";
 import { HARBOR, SHORE, inHarbor, isSea } from "./coast.ts";
 import { BLOCKS, PAVEMENT, nearestRoad, onLoop, ringAround, type Block } from "./geometry.ts";
 import { BOLLARD_R, LAMPS, PLANTER_R, PLANTER_STEP, POSTS } from "./pavement.ts";
-import { EDGES, FUEL_STATIONS, OFFICES, SEA_EDGES, edgeId, placeAt, type NodeId, type Place, type Roadside } from "./plan.ts";
+import {
+  EDGES,
+  FUEL_STATIONS,
+  OFFICES,
+  SEA_EDGES,
+  edgeId,
+  placeAt,
+  type NodeId,
+  type Place,
+  type Roadside,
+  farePlan,
+} from "./plan.ts";
 import {
   at,
   box,
@@ -451,9 +462,9 @@ export function buildCity(): City {
       label(f, 0, 205, 60, "TAXI", 0x4b3b33, 62);
       for (const x of [-165, -120, 70, 120]) parkedCar({ ...f, x: at(f, x, 62)[0], y: at(f, x, 62)[1] });
     }
-    // the railway station, with a train behind it
+    // the railway station, with a train behind it: where fare 1 ends
     {
-      const f = stop({ from: "14", to: "13", f: 0.5 });
+      const f = stop(farePlan(1).destination);
       const m = meshAt(f.x, f.y);
       reserve(f, -330, 330, 420);
       poly(rect(f, -330, -4, 330, 420), 0xd8c9ab);

@@ -1078,7 +1078,7 @@ label.option:hover {
   font-size: 1.3rem;
 }
 .eating .dish-food {
-  animation: eat 4s steps(7, end) both;
+  animation: eat 2s steps(7, end) both;
 }
 .eating-plate svg {
   width: 300px;

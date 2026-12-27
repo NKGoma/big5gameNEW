@@ -184,7 +184,7 @@ describe("the pause menu (v2 PRD §1.8)", () => {
     expect([...pausedAt].sort()).toEqual(["at_diner", "jam", "short"]);
     expect(r.of("pause_close").every((p) => Math.abs(p.pausedMs - 20_000) < 100)).toBe(true);
     expect(Math.abs(r.of("setback_end")[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
-    expect(r.breakMs).toEqual([90_000, 105_000]);
+    expect(r.breakMs).toEqual([90_000, 95_000]);
     expect(r.of("short_choice")[0]!.latencyMs).toBeLessThan(3_000);
   });
 });

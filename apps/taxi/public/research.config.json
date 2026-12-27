@@ -10,7 +10,7 @@
   "routeLengthTolerance": 0.05,
   "script": "data/shift-script.json",
   "break1Ms": 90000,
-  "breakMs": 105000,
+  "breakMs": 95000,
   "logbookWindowMs": 30000,
   "tokensPerFare": 20,
   "tokenEuro": 0.05,

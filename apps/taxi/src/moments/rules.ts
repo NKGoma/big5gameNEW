@@ -17,11 +17,18 @@ export function createRules(d: MomentDeps) {
   d.world.lamp = lights.colorFor;
   /** The speedometer. */
   const store = createStore<{ kmh: number }>()(() => ({ kmh: 0 }));
+  let leg: "pickup" | "ride" = "pickup";
   let zone: { id: string; top: number } | null = null;
   const fare = () => Math.max(1, d.shift.store.getState().fare);
   const system: ShiftSystem = {
-    approach: () => lights.leg(),
-    aboard: () => lights.leg(),
+    approach() {
+      leg = "pickup";
+      lights.leg();
+    },
+    aboard() {
+      leg = "ride";
+      lights.leg();
+    },
     step() {
       const { world: w } = d;
       lights.step(
@@ -29,7 +36,7 @@ export function createRules(d: MomentDeps) {
         (a) => {
           if (a.red)
             d.opportunities.encounter({
-              opportunityId: `traffic_light:${fare()}:${a.node}`,
+              opportunityId: `traffic_light:${fare()}:${leg}:${a.node}`,
               kind: "traffic_light",
               context: { fare: fare(), light: `n${a.node}` },
             });

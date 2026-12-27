@@ -14,7 +14,7 @@ describe("the shift", () => {
   it.each(["known", "new"] as const)("runs from the depot to the end on the %s streets", LONG, (side) => {
     const r = side === "known" ? low : high;
     expect(r.done).toBe(true);
-    expect(r.breakMs).toEqual([90_000, 105_000, 105_000, 105_000]);
+    expect(r.breakMs).toEqual([90_000, 95_000, 95_000, 95_000]);
     expect(r.of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
     expect(
       r
@@ -68,7 +68,7 @@ describe("along the way (v2 PRD §6)", () => {
     for (const r of [low, high]) {
       expect(r.done).toBe(true);
       expect(r.state.delivered).toBe(10);
-      expect(r.breakMs).toEqual([90_000, 105_000, 105_000, 105_000]);
+      expect(r.breakMs).toEqual([90_000, 95_000, 95_000, 95_000]);
     }
     console.info(`everything: ${high.minutes.toFixed(1)} min, nothing: ${low.minutes.toFixed(1)} min`);
   });
@@ -204,11 +204,17 @@ describe("along the way (v2 PRD §6)", () => {
 
   it("the lights turn red as often on the way for everybody, and nothing happens to those who drive on", () => {
     const reds = (r: typeof low) => r.of("traffic_light").filter((p) => p.red).length;
-    expect(reds(low)).toBeGreaterThan(10);
+    // whatever routes, lifts and detours were chosen
+    expect([reds(low), reds(high)]).toEqual([10, 10]);
     expect(low.of("traffic_light").filter((p) => p.red && p.stopped).length).toBeLessThan(3);
     const stops = high.of("traffic_light").filter((p) => p.red);
-    expect(stops.filter((p) => p.stopped && p.color === "green").length / stops.length).toBeGreaterThan(0.9);
+    expect(stops.every((p) => p.color === "green")).toBe(true); // waited; now and then still rolling up when it changes
+    expect(stops.filter((p) => p.stopped).length).toBeGreaterThanOrEqual(8);
     expect(new Set(low.of("traffic_light").map((p) => p.light)).size).toBeLessThanOrEqual(LIGHTS.size);
+    for (const r of [low, high]) {
+      const met = r.of("opportunity_encountered").filter((p) => p.kind === "traffic_light");
+      expect(met).toHaveLength(10);
+    }
     expect(low.of("school_zone").length).toBeGreaterThanOrEqual(2);
     expect(low.of("school_zone").some((p) => p.maxSpeed > p.limit)).toBe(true);
     for (const p of high.of("school_zone")) expect(p.maxSpeed).toBeLessThan(p.limit * 1.25);

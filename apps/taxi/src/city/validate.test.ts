@@ -15,9 +15,19 @@ describe("the map validator (playtest: a fork could be skipped)", () => {
     }
   });
 
-  it("finds a shortcut: the first plan of fare 1 is refused", () => {
+  it("fare 1, which every player learns the city on, takes the shortest way", () => {
+    const first = FARES[0]!;
+    const { length } = shortestWay(first.pickup, first.destination);
+    expect(1 - length / routePath(first, "known").length).toBeLessThan(0.01);
+  });
+
+  it("finds a shortcut: the first plan of fare 1, past the corner, is refused", () => {
     const [first, ...rest] = FARES;
-    const before = { ...first!, destination: { ...first!.destination, f: 0.5 } };
+    const before = {
+      ...first!,
+      known: [...first!.known, "14"],
+      destination: { from: "14", to: "13", f: 0.5 },
+    };
     expect(mapProblems([before, ...rest])).toEqual([expect.stringContaining("fare 1")]);
   });
 

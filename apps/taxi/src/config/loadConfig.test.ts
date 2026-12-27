@@ -12,7 +12,7 @@ describe("research.config.json", () => {
       fares: 10,
       script: "data/shift-script.json",
       break1Ms: 90_000,
-      breakMs: 105_000,
+      breakMs: 95_000,
       logbookWindowMs: 30_000,
       tokensPerFare: 20,
       tokenEuro: 0.05,

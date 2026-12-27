@@ -156,17 +156,17 @@ describe("the route pairs (PRD §4.3, §10)", () => {
     expect([4, 5]).toContain(choices.filter((f) => straightSide(f) === "new").length);
   });
 
-  it("both pass as many traffic lights (three after the fork) and no school zone", () => {
+  it("both pass as many traffic lights and no school zone: ten lights a shift for everybody", () => {
     const zones = SCHOOL_ZONES.map((z) => edgeId(...z.at));
-    for (const f of choices)
-      for (const r of [f.known, f.other!]) {
-        expect(
-          r.slice(1, -1).filter((n) => LIGHTS.has(n)),
-          `fare ${f.fare}`,
-        ).toHaveLength(3);
-        for (const e of ids(r)) expect(zones, `fare ${f.fare}`).not.toContain(e);
-      }
-    expect(LIGHTS.size).toBe(15);
+    const lit = (nodes: readonly string[] | null) => (nodes ?? []).filter((n) => LIGHTS.has(n)).length;
+    for (const f of choices) {
+      expect(lit(f.other), `fare ${f.fare}`).toBe(lit(f.known));
+      for (const r of [f.known, f.other!]) for (const e of ids(r)) expect(zones, `fare ${f.fare}`).not.toContain(e);
+    }
+    const each = FARES.map((f) => lit(f.approach) + lit(f.known) + lit(f.toDiner));
+    expect(each.reduce((a, b) => a + b, 0)).toBe(10);
+    expect(Math.max(...each)).toBeLessThanOrEqual(2);
+    for (const n of LIGHTS) expect(NEIGHBORS.get(n)!.length, `${n} is a real crossing`).toBeGreaterThan(2);
   });
 
   it("each route is shown with its own street name", () => {

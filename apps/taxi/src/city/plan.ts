@@ -173,11 +173,12 @@ export const FARES: readonly FarePlan[] = [
     fare: 1,
     approach: [],
     pickup: { from: "50", to: "51", f: 0.55 },
-    known: ["51", "52", "53", "54", "44", "34", "24", "14"],
+    known: ["51", "52", "53", "54", "44", "34", "24"],
     other: null,
     street: null,
-    destination: { from: "14", to: "13", f: 0.4 },
-    toDiner: ["13", "12", "22", "32"],
+    // before the corner: past it the way would double back, and streets nobody knows yet were shorter
+    destination: { from: "24", to: "14", f: 0.7 },
+    toDiner: ["14", "13", "12", "22", "32"],
   },
   {
     fare: 2,
@@ -319,26 +320,10 @@ export const STRANDED: readonly { id: string; person: Place; bonus: Place; drop:
 ];
 
 /**
- * Crossings with traffic lights (v2 PRD §6.5). Both routes of a fare pass three of them after the
- * fork, so a light never makes one of the two slower (tested).
+ * Crossings with traffic lights (v2 PRD §6.5). Each one turns red whenever the cab comes near, and a
+ * shift meets them ten times, whatever routes are chosen: both routes of a fare pass equally many (tested).
  */
-export const LIGHTS: ReadonlySet<NodeId> = new Set([
-  "02",
-  "11",
-  "12",
-  "14",
-  "21",
-  "22",
-  "23",
-  "30",
-  "33",
-  "34",
-  "35",
-  "42",
-  "43",
-  "44",
-  "52",
-]);
+export const LIGHTS: ReadonlySet<NodeId> = new Set(["03", "15", "23", "51"]);
 
 /** School zones: on streets everybody drives between stops, never on a route of a choice (tested). */
 export const SCHOOL_ZONES: readonly { id: string; at: [NodeId, NodeId]; from: number; to: number }[] = [

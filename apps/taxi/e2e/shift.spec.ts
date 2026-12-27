@@ -103,7 +103,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
     expect(met(["logbook", "litter", "forgotten_item", "fuel"])).toBe(4 + 5 + 3 + 2);
     const breaks = ofType(events, "break_end").map((e) => (e.payload.durationMs * SESSION_SPEED) / 1000);
     expect(breaks).toHaveLength(4);
-    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 105, 105, 105][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
+    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 95, 95, 95][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     // pages put off are filled in before the tip pool, and so are those a slow CI runner did not finish in a break
