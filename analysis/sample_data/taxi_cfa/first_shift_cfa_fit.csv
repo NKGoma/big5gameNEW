@@ -1,8 +1,8 @@
 "model","n","indicators","dropped","status","chisq","df","pvalue","cfi","tli","rmsea","srmr","omega"
 "O",8,3,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",,0,,,,,,
-"C",8,5,"","system is computationally singular: reciprocal condition number = 1.40423e-19",,,,,,,,
-"E",8,5,"e_channel_replies","improper solution",70.99,5,0,0.385,-0.231,1.299,0.072,
-"A",8,5,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",44.729,5,0,0.635,0.27,0.817,0.053,
+"C",8,4,"","improper solution",9.52,2,0.009,1,1.01,0,0.083,
+"E",8,5,"e_channel_replies","improper solution",70.802,5,0,0.388,-0.224,1.313,0.086,
+"A",8,5,"","improper solution",12.316,5,0.031,0.842,0.684,0.441,0.064,
 "N",8,3,"","improper solution",,0,,,,,,
-"C_without_rules",8,4,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",5.173,2,0.075,0.828,0.483,0.61,0.08,
-"E_without_small_talk",8,4,"e_channel_replies","improper solution",6.233,2,0.044,0.857,0.57,0.667,0.366,
+"C_without_rules",8,3,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",,0,,,,,,
+"E_without_small_talk",8,4,"e_channel_replies","improper solution",6.077,2,0.048,0.867,0.602,0.661,0.366,

@@ -1,3 +1,4 @@
 study_id,participant_id,session_id,shift_tokens,svo_item,svo_self_tokens,svo_other_tokens,own_tokens,gave_tokens,recipient_id,received_from,received_tokens,total_tokens,bonus,flags
-dryrun_taxi_realtime,trt01,ff2c1285-c644-4062-a438-222b15893ba7,234,3,85,85,319,85,trt02,trt02,75,394,19.7,
-dryrun_taxi_realtime,trt02,a0b173b8-c3b6-4d3a-ab1b-21247ec92171,191,5,75,75,266,75,trt01,trt01,85,351,17.55,
+dryrun_taxi_realtime,trt01,975fead1-00ae-4150-a0a5-dbcef241f437,198,3,85,85,283,85,trt02,trt03,85,368,18.4,
+dryrun_taxi_realtime,trt02,6f1d5b1e-0b27-47c9-8464-4c8b6e8711d0,157,5,75,75,232,75,trt03,trt01,85,317,15.85,
+dryrun_taxi_realtime,trt03,93e12fed-4bb5-4ecb-afc4-954f08b70808,155,6,85,85,240,85,trt01,trt02,75,315,15.75,

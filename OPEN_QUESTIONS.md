@@ -693,7 +693,7 @@ From `docs/first-shift-v3-robin-PRD.md`. That PRD overrides `docs/first-shift-bi
 | 2   | Voice: synthesized for the pilot; recorded later?        | `public/audio/voice/robin_*.mp3`, made by `scripts/music/voices.py`. Replacing the files is enough.                   |
 | 3   | Whether 8 seconds to answer are right while driving      | `robin.answerMs` in `research.config.json`. Check in the playtest.                                                    |
 | 4   | Ethics: messages in the driver's name to game characters | Not settled. The debrief says that the people are invented and that nothing was sent. **For the ethics board.**       |
-| 5   | Final length                                             | See R6 below.                                                                                                         |
+| 5   | Final length                                             | 25 minutes for the thorough robot (target: 30 or less). See R6 below.                                                 |
 
 ### Flags for the research team, v3
 
@@ -711,6 +711,15 @@ From `docs/first-shift-v3-robin-PRD.md`. That PRD overrides `docs/first-shift-bi
 | Airport booking           | No tokens change hands in it: the price goes on the passenger's own bill. So nothing is owed, and it can be turned down or undone for good, like a message.                                                                                                                                                                                                                                          |
 | Copy scan                 | The new words are refused around Robin and everywhere else except in the newspaper articles, whose matched texts use "careful" about a fisherman, and in the PRD's own option "Only when something goes wrong".                                                                                                                                                                                      |
 | Break 2                   | The settings have no time limit. If they take longer than their part of the break, the break gets longer, so that the logbook part stays whole.                                                                                                                                                                                                                                                      |
+
+### First Shift R6
+
+| Point        | Choice and reason                                                                                                                                                                                                                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Final length | Robots at research speed, from the consent to the end screen: **25.0 minutes for the thorough one**, which looks at every draft; 26.5 for a thorough one that does all of Robin's tasks by hand; 23.5 for a quick one that leaves everything to Robin. All under the 30 minutes of PRD §11, so the puzzles keep their time. |
+| Slow drivers | The robots drive at a steady pace. In the simulation a very slow driver needs about 30 minutes, a flat-out one 23. **Check the slowest quarter of players in the pilot.**                                                                                                                                                   |
+| Frame rate   | The real-time run draws without a graphics card (about 7 frames a second), so it says nothing about how smooth the game feels.                                                                                                                                                                                              |
+| Robin's time | In the real-time run every event came within 0.05 s of its planned time, on its own fare.                                                                                                                                                                                                                                   |
 
 ### First Shift R5
 
