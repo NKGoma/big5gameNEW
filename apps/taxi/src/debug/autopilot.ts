@@ -39,6 +39,8 @@ export interface Habits {
   kind?: boolean;
   /** Looks at the traffic map twice after a message that could turn out badly, and pushes the keys while stuck. */
   worries?: boolean;
+  /** As fast as it wants to go on a straight street (units per second; 520 without it, about as fast as the cab can). */
+  topSpeed?: number;
   /** Leaves every question on the way unanswered. */
   silent?: boolean;
   /** Answers Robin's questions this way (nothing here: not at all). By hand it takes the first option. */
@@ -107,7 +109,7 @@ export function createAutopilot(
     if (does.returns && back?.ways) want = back.ways.viaOffice;
     if (want !== path) {
       path = want;
-      pilot = want ? createPilot(want) : null;
+      pilot = want ? createPilot(want, habits(s.fare).topSpeed) : null;
     }
     const { next, waits: queue, beside, squeezed } = lane();
     passing = queue < 330 || (passing && beside);

@@ -1,6 +1,6 @@
 import { progressOn } from "../city/geometry.ts";
 import { OFFICES, placeAt, type Place } from "../city/plan.ts";
-import { QUIET_S } from "./quiet.ts";
+import { BEFORE_STOP_S, QUIET_S } from "./quiet.ts";
 import type { Backseat } from "../moments/backseat.ts";
 import type { CutOff } from "../moments/cutoff.ts";
 import type { Prompts } from "../moments/prompts.ts";
@@ -47,16 +47,17 @@ export function createPace(d: {
     const { s } = progressOn(path, d.world.car.x, d.world.car.y);
     return there.d < ON_THE_WAY && there.s > s ? (there.s - s) / CRUISE : Infinity;
   }
-  /** Seconds until the next thing. */
-  function ahead(): number {
+  /** Seconds until the next stop, and until the next other thing. */
+  function ahead(): { stop: number; other: number } {
+    const none = { stop: 0, other: 0 };
     const { stage, routes } = d.shift.store.getState();
-    if (!["to_pickup", "driving", "to_diner"].includes(stage) || routes?.choice === null) return 0;
-    if (d.setbacks.pending() || d.cutoff.pending()) return 0;
+    if (!["to_pickup", "driving", "to_diner"].includes(stage) || routes?.choice === null) return none;
+    if (d.setbacks.pending() || d.cutoff.pending()) return none;
     const path = d.view.lines[0]?.path;
-    if (!path || d.view.lines.length > 1) return 0;
-    const end = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
+    if (!path || d.view.lines.length > 1) return none;
+    const stop = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
     const places = [...d.stranded.ahead(), ...(d.backseat.store.getState().item ? OFFICES : [])];
-    return Math.min(end, d.schedule.next() - d.world.t, ...places.map(until));
+    return { stop, other: Math.min(d.schedule.next() - d.world.t, ...places.map(until)) };
   }
   const system: ShiftSystem = {
     chosen: () => void mark(),
@@ -77,8 +78,11 @@ export function createPace(d: {
   return {
     system,
     since: () => d.world.t - last,
-    ahead,
-    quiet: () => d.world.t - last >= QUIET_S - EPS && d.prompts.store.getState().prompt === null && ahead() >= QUIET_S - EPS,
+    quiet() {
+      if (d.world.t - last < QUIET_S - EPS || d.prompts.store.getState().prompt !== null) return false;
+      const { stop, other } = ahead();
+      return stop >= BEFORE_STOP_S - EPS && other >= QUIET_S - EPS;
+    },
   };
 }
 export type Pace = ReturnType<typeof createPace>;

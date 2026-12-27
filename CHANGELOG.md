@@ -1,5 +1,10 @@
 # Changelog
 
+## First Shift Robin R6 — Real-time run
+
+- Robin's events keep their fare whatever the speed of the driver. In the first real-time run one of them did not fit between the flat tire and the drop-off of fare 8 by a tenth of a second, waited a minute and pushed the next one on. Now 8 seconds before a stop are enough (still 10 from everything else). Tested with a very slow and a flat-out driver. `robin_late_ms_max` in the analysis.
+- The browser tests hold on slow CI runners (also two of Lantern Night's; no change to that game).
+
 ## First Shift Robin R5 — Delegation in the debug view and the analysis
 
 - Debug view: a table for Robin beside the five traits: what the player set, how the events came, the answers, what was undone or turned down, the two mistakes, keep or remove, and the 20-token question.

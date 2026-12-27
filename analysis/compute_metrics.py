@@ -2723,6 +2723,8 @@ def taxi_delegation(of, halves: bool = False) -> dict[str, Any]:  # noqa: ANN001
     # ---- revealed: over all events, by workload, and on request by half
     ev = robin_events(of)
     row.update(robin_measures(ev, "robin_"))
+    late = [float(p["lateMs"]) for p in of("robin_event_shown")]
+    row["robin_late_ms_max"] = max(late) if late else nan()
     fare_load = {p["fare"]: p["load"] for p in of("robin_event_shown")}
     trays = [p for p in of("robin_tray_open") if p["duringDriving"]]
     row["robin_tray_opens_n"] = len(of("robin_tray_open"))
