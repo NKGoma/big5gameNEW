@@ -219,8 +219,13 @@ test("a whole session with the keyboard alone, every menu accessible; another on
     await ctx.close();
     return events;
   };
-  // the scan of break 3's settings takes longer than the seconds they stay open at this speed
-  const slow = { robin: { ...baseConfig.robin, settingsMaxMs: 120_000 } } as Partial<TaxiConfig>;
+  // the scans take longer than the seconds in which some screens are open at this speed
+  const extraMs = ciTimeout(20_000, 6);
+  const { installReserveMs } = baseConfig.robin;
+  const slow = {
+    breakMs: baseConfig.breakMs.map((ms: number) => ms + 2 * extraMs),
+    robin: { ...baseConfig.robin, settingsMaxMs: 120_000, installReserveMs: installReserveMs + extraMs },
+  } as Partial<TaxiConfig>;
   const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk", config: slow });
   const checked = new Set<string>();
   const onScreen = async (screen: string) => {
