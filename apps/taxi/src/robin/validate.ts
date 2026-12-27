@@ -33,6 +33,8 @@ const ANSWER_S = 8;
 /** What the message itself waits at most, after a task by hand or the decision at the pickup. */
 const MESSAGE_WAITS_S = 3;
 
+const OFFICE_TURN = "the way to the office";
+
 interface Mark {
   what: string;
   from: number;
@@ -63,7 +65,7 @@ export function marksOf(script: TaxiScript, fare: number, leg: RobinLeg): Mark[]
       // where the way to the office turns off; if the cab has to turn round for it, that is at the drop-off
       if (!ways.behind) {
         const corner = nodePoint(ways.corner);
-        out.push(at("the way to the office", seconds(progressOn(path, corner.x, corner.y).s)));
+        out.push(at(OFFICE_TURN, seconds(progressOn(path, corner.x, corner.y).s)));
       }
     }
     // offer, the person and the bonus passenger: until the later one of them has got in
@@ -125,6 +127,30 @@ function messageProblems(script: TaxiScript, moments: readonly (RobinSlot & { id
   return bad;
 }
 
+/**
+ * After a forgotten item, the drive to the next pickup has a turn-off to the lost-and-found office. Seconds from
+ * the start of that drive until the driver decides: at the turn-off, or at once if the cab has to turn round.
+ */
+export function officeTurnAt(script: TaxiScript, fare: number): number | null {
+  const before = fare > 1 ? script.fares[fare - 2]!.atDropOff.find((m) => m.kind === "forgotten_item") : undefined;
+  if (!before) return null;
+  return marksOf(script, fare, "approach").find((m) => m.what === OFFICE_TURN)?.from ?? 0;
+}
+/** Nothing of Robin's may be on in the 10 s before that decision either, the time for an answer included. */
+function turnProblems(script: TaxiScript, moments: readonly (RobinSlot & { id: string })[]): string[] {
+  return script.fares.flatMap(({ fare, waitS = 0 }) => {
+    const turn = officeTurnAt(script, fare);
+    if (turn === null) return [];
+    // the clock of the ride before it: the drop-off, the passenger leaves, the wait, the drive to the turn-off
+    const inRide = marksOf(script, fare - 1, "ride").at(-1)!.from + STAND_S.leaves + waitS + turn;
+    return moments.flatMap((s) => {
+      const at = s.fare === fare && s.leg === "approach" ? turn : s.fare === fare - 1 && s.leg === "ride" ? inRide : null;
+      const free = at === null || s.atS >= at || s.atS + ANSWER_S <= at - QUIET_S;
+      return free ? [] : [`fare ${s.fare}, ${s.id}: within ${QUIET_S} s before the turn-off to the lost-and-found office`];
+    });
+  });
+}
+
 /** What Robin must never offer (v3 PRD §1.3): anything that is a choice of the shift. */
 const BIG_FIVE =
   /\b(logbook|lost|found|umbrella|phone|scarf|tip|tips|route|way there|bags|a lift|litter|tidy|clean|voucher|seat)\b/i;
@@ -161,9 +187,10 @@ export function robinProblems(script: TaxiScript, tasks: readonly RobinTask[] = 
         `fare ${s.fare}, ${s.leg} at ${s.atS} s: less than ${QUIET_S} s from ${m.what} (${m.from.toFixed(1)} to ${m.to.toFixed(1)} s)`,
       );
   }
-  for (const v of ["A", "B"] as const)
-    for (const p of messageProblems(script, [...slots.map((s, i) => ({ ...s, id: versions[v][i]! })), ...lastFare]))
-      need(false, `version ${v}: ${p}`);
+  for (const v of ["A", "B"] as const) {
+    const moments = [...slots.map((s, i) => ({ ...s, id: versions[v][i]! })), ...lastFare];
+    for (const p of [...messageProblems(script, moments), ...turnProblems(script, moments)]) need(false, `version ${v}: ${p}`);
+  }
   for (const f of script.fares) {
     const n = all.filter((s) => s.fare === f.fare).length;
     const own = [...f.beforePickup, ...f.withPassenger, ...f.atDropOff].filter((m) => m.kind !== "ride_offer").length;

@@ -2,9 +2,11 @@
 
 ## First Shift — Robin keeps clear of dispatch's messages
 
-- Nothing of Robin's, scored or not, comes in the 20 seconds before or after an uncertain message of dispatch's, so both windows in which map checking is compared are free of it. The windows stay at 20 s and every event stays on its fare: on the fares with a message Robin now comes on the drive to the pickup or the diner. Fares 7 and 9 begin with a wait of 7 seconds. The last fare's two extra tasks come on the drive to the diner.
+- Nothing of Robin's, scored or not, comes in the 20 seconds before or after an uncertain message of dispatch's, so both windows in which map checking is compared are free of it. The windows stay at 20 s and every event stays on its fare: on the fares with a message Robin now comes on the drive to the pickup or the diner. Fare 9 begins with a wait of 7 seconds. The last fare's two extra tasks come on the drive to the diner.
 - The validator enforces it for versions A and B, the unscored tasks and the time for an answer included. The game holds it for slow and fast drivers too: second questions and tasks by hand move on to a later stop, and a message waits a moment after a task by hand at the pickup.
-- `robin_near_message_n` in the analysis counts breaches; the dry run fails if it is not 0.
+- Nothing of Robin's comes in the 10 seconds before the player decides between the direct way and the lost-and-found office either (drives to pickups 4, 7 and 10), the time for an answer included. Both events of fare 7 now come on the drive to the diner, and a task put off never lands at the drop-off before such a drive. In the validator too.
+- Every event of Robin's logs whether a passenger was in the cab and how many vehicles were near. The analysis gives the delegation counts for heavy and light traffic and with and without a passenger, beside the fare's label; `--events` writes one row per event.
+- `robin_near_message_n` and `robin_before_office_n` in the analysis count breaches; the dry run fails if one is not 0.
 - Robin's keys (1 2 3, I, U, P) are on screen beside the phone.
 - A bill unanswered twice is paid by hand: confirmed, and written into the PRD copy with the other amendments.
 

@@ -27,6 +27,7 @@
     "installReserveMs": 8000,
     "setupReserveMs": 40000,
     "settingsMaxMs": 20000,
+    "trafficRadius": 700,
     "wtpTokens": 20,
     "script": "counterbalanced"
   },

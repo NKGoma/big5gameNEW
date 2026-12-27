@@ -51,7 +51,10 @@ describe("the script of Robin's events (v3 PRD §6, §10)", () => {
     ["Robin 15 s after a message", (r) => void (r.slots[0] = { fare: 2, leg: "ride", atS: 29 }), /fare 2, parking_fee: within 20 s of the message/], // prettier-ignore
     ["Robin 15 s before a message", (r) => void (r.slots[0]!.atS = 37), /fare 2, parking_fee: within 20 s of the message/],
     ["an unscored task beside a message", (r) => void Object.assign(r.lastFare[0]!, { leg: "ride", atS: 24 }), /version B: fare 10, parking_tomorrow: within 20 s/], // prettier-ignore
-    ["Robin at the turn to the office", (r) => void (r.slots[7]!.atS = 5), /fare 7, approach at 5 s: .*the way to the office/],
+    ["Robin at the turn to the office", (r) => void (r.slots[7] = { fare: 7, leg: "approach", atS: 5 }), /fare 7, approach at 5 s: .*the way to the office/], // prettier-ignore
+    ["a question still open 10 s before the turn", (r) => void (r.slots[7] = { fare: 7, leg: "approach", atS: 0.5 }), /version A: fare 7, taxi_licence: within 10 s before the turn-off[^]*version B: fare 7, \w+: within 10 s before/], // prettier-ignore
+    ["an unscored task before the turn", (r) => void Object.assign(r.lastFare[0]!, { leg: "approach", atS: 0 }), /version B: fare 10, parking_tomorrow: within 10 s before the turn-off/], // prettier-ignore
+    ["Robin at the end of a ride before a turn at once", (r) => void (r.slots[1] = { fare: 3, leg: "ride", atS: 36 }), /fare 3, sam_friday: within 10 s before the turn-off/], // prettier-ignore
     ["Robin beside the stranded person", (r) => void (r.slots[4]!.atS = 12), /fare 5, approach at 12 s: .*stranded person/],
     ["Robin in the jam", (r) => void (r.slots[5]!.atS = 30), /fare 5, ride at 30 s: .*the jam/],
     ["Robin at the drop-off", (r) => void (r.slots[3]!.atS = 5), /fare 4, diner at 5 s: .*the drop-off/],

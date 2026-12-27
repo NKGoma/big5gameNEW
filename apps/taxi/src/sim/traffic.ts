@@ -174,3 +174,7 @@ export function stepTraffic(all: readonly Vehicle[], cab: Car, t: number, dt: nu
   for (const v of all)
     if ((tick + v.id) % 16 === 0 || (Math.abs(v.x - cab.x) < NEAR && Math.abs(v.y - cab.y) < NEAR)) place(v, t);
 }
+
+/** How many vehicles are within `radius` of a place. */
+export const trafficNear = (all: readonly Vehicle[], at: { x: number; y: number }, radius: number): number =>
+  all.filter((v) => v.on && Math.hypot(v.x - at.x, v.y - at.y) <= radius).length;

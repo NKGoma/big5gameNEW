@@ -5,6 +5,7 @@
  *   taxi_dryrun.ndjson   the server's log (sorted by participant, session and seq)
  *   taxi_metrics.csv     compute_metrics.py --module taxi (one row per participant)
  *   taxi_choices.csv     one row per measured choice (--choices)
+ *   taxi_robin_events.csv  one row per event of Robin's, with the situation at that moment (--events)
  *   taxi_payouts.csv     taxi_payouts.py: tokens, tip pool and recipients
  *   taxi_cfa/            first_shift_cfa.R (where R and lavaan are installed)
  * and checks that the debug summary on the page and compute_metrics.py agree on all five traits.
@@ -297,6 +298,8 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
       file("metrics.csv"),
       "--choices",
       file("choices.csv"),
+      "--events",
+      file("robin_events.csv"),
       "--delegation-halves",
     ]);
 
@@ -319,6 +322,10 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
       if (bills !== (row.robin_caught_garage ? 34 : 36)) throw new Error(`${row.participant_id}: bills ${bills}`);
       if (row.robin_near_message_n !== 0)
         throw new Error(`${row.participant_id}: ${row.robin_near_message_n} of Robin's moments within 20 s of a message`);
+      if (row.robin_before_office_n !== 0)
+        throw new Error(
+          `${row.participant_id}: ${row.robin_before_office_n} of Robin's moments before the turn-off to the office`,
+        );
       const show = [
         "adventurousness_mean",
         "self_discipline_mean",
@@ -331,6 +338,9 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
         "robin_question_n",
         "robin_mistakes_caught_n",
         "robin_gap_n",
+        "robin_busy_traffic_mean",
+        "robin_calm_traffic_mean",
+        "robin_aboard_events_n",
         "fare_ms_mean",
         "total_ms",
         "quality_flags",

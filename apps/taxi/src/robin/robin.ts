@@ -4,6 +4,7 @@ import { COPY } from "../copy.ts";
 import { SCRIPT, fareScript } from "../script/script.ts";
 import type { ShiftSystem } from "../shift/shift.ts";
 import type { MomentDeps } from "../moments/types.ts";
+import { trafficNear } from "../sim/traffic.ts";
 import { ROBIN, askVoice, doneVoice, robinTask } from "./data.ts";
 import type { Pace } from "./pace.ts";
 import { costOf, deliveryMode, isMistake, isOwed, ownCostOf, ruleOf, sameSettings, type Rule } from "./rules.ts";
@@ -201,6 +202,8 @@ export function createRobin(d: MomentDeps, pace: Pace) {
         mode,
         settingsSnapshot: get().settings ?? "factory",
         lateMs: Math.max(0, Math.round(((w.t - p.at) * 1000) / d.config.timeScale)),
+        passenger: d.shift.store.getState().stage === "driving",
+        traffic: trafficNear(w.traffic, w.car, d.config.robin.trafficRadius),
       });
       d.opportunities.encounter({
         opportunityId: `robin:${task.id}`,
@@ -389,8 +392,10 @@ export function createRobin(d: MomentDeps, pace: Pace) {
           return true;
         }
       }
-      // around a message of dispatch's nothing comes up: then the stop after this one is the next
-      if (last || (where !== "diner" && !pace.nearMessage())) {
+      // around a message of dispatch's nothing comes up, nor where something was forgotten, because the way to
+      // the office turns off soon after that: then the stop after this one is the next
+      const forgotten = where === "drop_off" && fareScript(f).atDropOff.some((m) => m.kind === "forgotten_item");
+      if (last || (where !== "diner" && !forgotten && !pace.nearMessage())) {
         const next = atStops.shift();
         if (next) {
           if (next.as === "self") byHand(next.plan);

@@ -1,5 +1,5 @@
 import { progressOn } from "../city/geometry.ts";
-import { OFFICES, nodePoint, placeAt } from "../city/plan.ts";
+import { OFFICES, placeAt } from "../city/plan.ts";
 import { BEFORE_STOP_S, QUIET_S } from "./quiet.ts";
 import type { Backseat } from "../moments/backseat.ts";
 import type { CutOff } from "../moments/cutoff.ts";
@@ -55,16 +55,10 @@ export function createPace(d: {
     if (!["to_pickup", "driving", "to_diner"].includes(stage) || routes?.choice === null) return none;
     if (d.setbacks.pending() || d.cutoff.pending()) return none;
     const path = d.view.lines[0]?.path;
-    const { item, ways } = d.backseat.store.getState();
-    if (!path) return none;
-    let stop = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
-    if (d.view.lines.length > 1) {
-      // two lines, one of them past the lost-and-found office: only well before they part, like before a stop
-      const corner = ways && !ways.behind ? until(nodePoint(ways.corner)) : Infinity;
-      if (corner === Infinity) return none;
-      stop = Math.min(stop, corner);
-    }
-    const places = [...d.stranded.ahead(), ...(item ? OFFICES : [])].map(placeAt);
+    // two lines, one of them past the lost-and-found office: nothing until the driver has decided
+    if (!path || d.view.lines.length > 1) return none;
+    const stop = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
+    const places = [...d.stranded.ahead(), ...(d.backseat.store.getState().item ? OFFICES : [])].map(placeAt);
     return { stop, other: Math.min(d.schedule.next() - d.world.t, ...places.map(until)) };
   }
   const system: ShiftSystem = {

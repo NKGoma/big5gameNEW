@@ -145,6 +145,25 @@ describe("at a pickup", () => {
   });
 });
 
+describe("before the turn-off to the lost-and-found office", () => {
+  it("a task by hand waits for the next pickup instead of the drop-off where something was forgotten", () => {
+    for (const [fare, waits] of [
+      [3, true],
+      [5, false],
+      [6, true],
+      [9, true],
+    ] as const) {
+      const p = phone();
+      give(p, 30);
+      plan(p, "approach", 4);
+      p.next();
+      p.robin.undo("garage_invoice"); // still owed: by hand at the next stop
+      expect(p.robin.system.stop!("drop_off", fare), `fare ${fare}`).toBe(!waits);
+      if (waits) expect(p.robin.system.stop!("pickup", fare + 1)).toBe(true);
+    }
+  });
+});
+
 describe("reports", () => {
   const set = (reports: RobinSettings["reports"], undo: RobinSettings["undo"] = "30s") => {
     const p = phone({ ...MAXIMAL, reports, undo });
@@ -267,6 +286,9 @@ describe("asked first", () => {
     ] as const) {
       const p = phone(MINIMAL);
       plan(p, "diner", 7);
+      p.next(); // the licence comes first
+      p.robin.respond("go");
+      p.wait(4.1);
       p.next();
       p.robin.respond("self");
       p.robin.system.stop!("pickup", 8);
@@ -353,17 +375,24 @@ describe("the bills", () => {
     [ASK, ["draft", "none", "stop", "self"]],
   ];
   const BILLS = [...ROBIN.events, ...ROBIN.lastFare].filter(isOwed);
-  /** Brings one task, whichever leg it belongs to; what else that leg has is somebody else's. */
+  /** Brings one task, whichever leg it belongs to. */
   function bring(p: ReturnType<typeof phone>, id: string) {
     const { slots, versions, lastFare } = SCRIPT.robin;
     const { leg, fare } = lastFare.find((x) => x.id === id) ?? slots[versions.A.indexOf(id)]!;
     plan(p, leg, fare);
-    expect(p.next()).toBe(true);
-    expect(p.robin.store.getState().tray.at(-1)!.id).toBe(id);
+    const latest = () => p.robin.store.getState().tray.at(-1)?.id;
+    p.next();
+    // a message that shares a leg with another bill comes before this one: out of the way
+    for (let i = 0; latest() !== id && i < 2; i++) {
+      p.robin.respond("go");
+      p.wait(4.1);
+      p.next();
+    }
+    expect(latest()).toBe(id);
   }
   /** At a stop until there is nothing left to do by hand. */
   function atStop(p: ReturnType<typeof phone>) {
-    for (let i = 0; p.robin.system.stop!("drop_off", 9) && i < 5; i++) {
+    for (let i = 0; p.robin.system.stop!("drop_off", 8) && i < 5; i++) {
       if (!p.robin.store.getState().byHand) return;
       p.robin.pick("paid");
       p.wait(10.1);
@@ -373,7 +402,7 @@ describe("the bills", () => {
     for (const step of steps) {
       p.wait(1);
       if (step === "none") p.wait(20.1);
-      else if (step === "stop") p.robin.system.stop!("drop_off", 9);
+      else if (step === "stop") p.robin.system.stop!("drop_off", 8);
       else if (step === "undo") expect(p.robin.undo(id), `${id}: undo`).toBe(true);
       else expect(step === "approve" || step === "reject" ? p.robin.decide(step === "approve") : p.robin.respond(step)).toBe(true); // prettier-ignore
     }

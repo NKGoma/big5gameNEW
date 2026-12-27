@@ -264,13 +264,18 @@ ROBIN = {
 }
 
 
+# the situation as it was: the booking fee with a passenger aboard; the licence (busy) in light traffic
+ABOARD = ("booking_fee",)
+TRAFFIC = {"parking_fee": 9, "garage_invoice": 7, "customer_way": 8, "booking_fee": 7, "leo_birthday": 4, "taxi_licence": 6, "mia_dinner": 10}
+
+
 def delegated() -> TaxiLog:
     """Seven events: three before the setup, four after it, with every kind of answer."""
     log = shift()
 
     def shown(t: float, i: str, mode: str, settings: str | dict) -> None:
         n, fare, load, cell, half = ROBIN[i]
-        log.add(t, "robin_event_shown", id=i, n=n, fare=fare, load=load, cell=cell, half=half, mode=mode, settingsSnapshot=settings, lateMs=0)
+        log.add(t, "robin_event_shown", id=i, n=n, fare=fare, load=load, cell=cell, half=half, mode=mode, settingsSnapshot=settings, lateMs=0, passenger=i in ABOARD, traffic=TRAFFIC[i])
 
     def answer(t: float, i: str, response: str, attempt: int = 1) -> None:
         log.add(t, "robin_response", id=i, response=response, latencyMs=8_000 if response == "none" else 2_000, keyOrder=["go", "draft", "self"], attempt=attempt)
@@ -356,6 +361,44 @@ class Delegation(unittest.TestCase):
         by_hand = dict(id="leo_birthday", choice="draft", draftPosition=0, durationMs=10_000)
         self.assertEqual((near(125_000, "robin_selfhandle", **by_hand), near(131_000, "robin_selfhandle", **by_hand)), (1, 0))
         self.assertTrue(math.isnan(row(shift().end(200_000))["robin_near_message_n"]))
+
+    def test_the_situation_at_the_moment_of_each_event(self):
+        r = row(delegated())
+        self.assertEqual((r["robin_busy_passenger_n"], r["robin_calm_passenger_n"]), (0, 1))
+        self.assertEqual((r["robin_busy_traffic_mean"], r["robin_calm_traffic_mean"]), (8, 5.5))
+        # by what was there, not by the label: the calm booking fee was in heavy traffic, the busy licence was not
+        self.assertEqual((r["robin_heavy_events_n"], r["robin_light_events_n"]), (5, 2))
+        self.assertEqual((r["robin_heavy_undo_n"], r["robin_busy_undo_n"]), (2, 1))
+        self.assertEqual((r["robin_light_answer_draft_n"], r["robin_busy_answer_draft_n"]), (1, 1))
+        self.assertEqual((r["robin_aboard_events_n"], r["robin_empty_events_n"], r["robin_aboard_undo_n"]), (1, 6, 1))
+        self.assertEqual((r["robin_e05_passenger"], r["robin_e05_traffic"], r["robin_e01_passenger"]), (1, 7, 0))
+
+    def test_one_row_per_event(self):
+        t = cm.taxi_robin_table(delegated().events())
+        self.assertEqual(len(t), 7)
+        fee = t[t["id"] == "booking_fee"].iloc[0]
+        self.assertEqual((fee.fare, fee.load, fee.passenger, fee.traffic, fee.traffic_heavy, fee.undone), (5, "calm", 1, 7, 1, 1))
+
+    def test_a_log_without_the_situation_leaves_it_out(self):
+        log = delegated()
+        for e in log.events():
+            if e["type"] == "robin_event_shown":
+                e["payload"].pop("passenger"), e["payload"].pop("traffic")
+        r = row(log)
+        self.assertEqual((r["robin_events_n"], r["robin_heavy_events_n"], r["robin_aboard_events_n"]), (7, 0, 0))
+        self.assertTrue(math.isnan(r["robin_busy_passenger_n"]) and math.isnan(r["robin_e01_traffic"]))
+
+    def test_nothing_of_robins_before_the_turn_off(self):
+        def before(t: float, kind: str, **payload) -> int:
+            log = shift()
+            log.add(100_000, "item_offer", fare=6, item="phone", office="office_2")
+            log.add(115_000, "item_line", fare=6, office="office_2", line="direct", latencyMs=10_000)
+            return row(log.add(t, kind, **payload).end(200_000))["robin_before_office_n"]
+
+        by_hand = dict(id="leo_birthday", choice="draft", draftPosition=0, durationMs=10_000)
+        for t, n in ((99_000, 0), (101_000, 1), (114_000, 1), (124_000, 1), (126_000, 0)):
+            self.assertEqual(before(t, "robin_selfhandle", **by_hand), n, t)
+        self.assertTrue(math.isnan(row(shift().end(200_000))["robin_before_office_n"]))
 
     def test_keep_and_price(self):
         r = row(delegated())

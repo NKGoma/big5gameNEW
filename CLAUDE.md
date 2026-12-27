@@ -132,7 +132,7 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand): five 
   e2e/                   Playwright tests (desktop); helpers.ts drives the dry-run bots too
   deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
-analysis/                compute_metrics.py (pandas; --module kite with --events, --consent-compare; --module taxi with --choices), festival_payouts.py
+analysis/                compute_metrics.py (pandas; --module kite with --events, --consent-compare; --module taxi with --choices, --events), festival_payouts.py
                          and taxi_payouts.py (token ledger -> payout CSV), r/first_shift_cfa.R (lavaan models per trait) + sample data
 scripts/                 shared tooling with --app museum|workshop|festival|kite|taxi: e2e runner + helpers (scripts/e2e),
                          check-deploy, dry-run (dry-run-lib, dry-run-workshop, dry-run-festival, dry-run-kite, dry-run-taxi),
@@ -172,7 +172,7 @@ npm run build:research -- --app kite       # apps/kite/deploy checked, then apps
 npm run build:research -- --app taxi       # apps/taxi/deploy checked, then apps/taxi/dist
 ./scripts/build-pages.sh  # playtest site (all five games + start page, dev settings) -> _site/;
                           # .github/workflows/pages.yml deploys it to GitHub Pages
-python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival|taxi [--choices c.csv] [--delegation-halves]
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival|taxi [--choices c.csv] [--events e.csv, taxi: Robin] [--delegation-halves]
                           # --module kite [--events e.csv] [--consent-compare c.csv]
 python3 analysis/festival_payouts.py server/data/<study>/*.ndjson --seed N [--rate R] -o payouts.csv
 ```

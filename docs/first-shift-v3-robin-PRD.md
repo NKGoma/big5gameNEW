@@ -99,6 +99,7 @@ For each scored event, compute the mode from the event's type (payment with amou
 - **Bills are owed** (*amended*). A payment is never avoided. If the player rejects the draft, undoes the payment, or **leaves the bill unanswered twice**, it moves to the next stop (or is paid there and then, if the cab stands at one), and the player pays the same amount by hand in the 10 s mini-screen. Undoing the garage mistake gives 14 tokens back, and the right 12 are paid at the next stop: only those 2 tokens can be saved. Messages, and the airport booking (no tokens change hands), can be turned down for good.
 - Keys 1/2/3/I/U/P/Enter/Backspace never conflict with driving keys (arrows/WASD, space, E, M, C, H).
 - Robin never speaks within 10 s of a dispatch line, a fork, a stranded person, a cut-off, a flat tire, a jam, a short-of-money moment, a forgotten item, a pickup, a drop-off or a break (validator, §10).
+- **The turn-off to the lost-and-found office** (*amended*). On the drives to pickups 4, 7 and 10 the player decides between the direct way and the office. Nothing of Robin's is on in the 10 s before that decision, the time for an answer included. Second questions and tasks by hand skip the drop-off where something was forgotten and wait for the next pickup.
 - **Uncertain messages** (*amended*). Nothing of Robin's, scored or unscored, is on in the 20 s before or the 20 s after one of dispatch's uncertain messages (fares 2, 4, 6, 7, 9 and 10), because the openings of the traffic map are compared in those two windows. That includes the time for an answer, second questions, tasks by hand, and the keep-or-remove decision. In the game: a done notice closes at the pickup (Undo stays in the list); what would come up at a stop within 20 s after a message waits for the stop after it; and a message waits up to 3 s if the player has only just finished something of Robin's at the pickup.
 
 ---
@@ -129,11 +130,11 @@ For each scored event, compute the mode from the event's type (payment with amou
 | 4 | to the pickup, 12 s; to the diner, 14 s |
 | 5 | to the pickup, 25 s; ride, 39 s |
 | 6 | to the pickup, 7.5 s |
-| 7 | to the pickup, 0.5 s, after a wait of 7 s; to the diner, 14 s |
+| 7 | to the diner, 7.5 s and 18.5 s |
 | 8 | to the pickup, 27 s; ride, 38 s |
 | 9 | to the pickup, 1 s, after a wait of 7 s |
 
-The drives to pickups 7 and 9 are too short, so there the cab stands 7 s after the drop-off before the next passenger is known ("Wait here for the next passenger."), for every player.
+The drive to pickup 9 is too short, so there the cab stands 7 s after the drop-off before the next passenger is known ("Wait here for the next passenger."), for every player.
 
 - Recipient classes for the "Messages without asking" setting: dispatch and customers = {dispatch, customer}; anyone = also friends, family, partner.
 - Payments are made whether Robin or the player does them (same tokens either way); only the garage mistake differs (2 extra tokens unless undone). The licence (15) and garage (12) amounts exceed "up to 10 tokens" on purpose, so the payment settings produce different delivery modes.
@@ -159,7 +160,7 @@ The drives to pickups 7 and 9 are too short, so there the cab stands 7 s after t
 | `robin_install` | `{ script: "A" \| "B" }` |
 | `robin_setup_shown` / `robin_setup_confirm` | `{ payments, messages, reports, undo, noAnswer, optionOrder, durationMs }` |
 | `robin_settings_change` | `{ break: 3, before, after, durationMs }` (also log `robin_settings_open` without change) |
-| `robin_event_shown` | `{ id, fare, load, cell, half, mode: "question" \| "done", settingsSnapshot }` |
+| `robin_event_shown` | `{ id, fare, load, cell, half, mode: "question" \| "done", settingsSnapshot }`; *amended:* also `passenger` (was one in the cab) and `traffic` (other vehicles within 700 px, about what the screen shows; TO VERIFY), as they were at that moment |
 | `robin_response` | `{ id, response: "go" \| "draft" \| "self" \| "none", latencyMs, keyOrder }` |
 | `robin_draft` | `{ id, decision: "approve" \| "reject", dwellMs }` |
 | `robin_selfhandle` | `{ id, choice, durationMs }` |
@@ -183,6 +184,7 @@ Remove `traffic_light`, `fuel_offer`, `fuel_refuel` events (keep old data readab
 
 - **Stated:** the five setup values (and break 3 changes).
 - **Revealed:** per event the mode and response; counts per player of question events and done-notice events (never a proportion over a hidden denominator); undo rate among done notices; draft rejections; detail opens and dwell; tray opens while driving; mistakes caught (garage, Mia).
+- *Amended:* busy and calm are compared by the situation at the moment, not only by the fare's label: the same counts for heavy and light traffic (from 7 vehicles nearby; TO VERIFY) and with and without a passenger, and one row per event for multilevel models.
 - **Say–do gap:** count of overrides of own settings: undos of actions the player allowed, rejected drafts, and settings changes toward less autonomy at break 3 (logged with direction).
 - **Workload:** all revealed measures split busy vs calm.
 - **Keep/remove** and **stated WTP**.
@@ -197,6 +199,7 @@ Fails the build unless, for both script versions:
 - 12 scored Robin events; 6 busy / 6 calm; 3 per cell; each half balanced as in §6; mistakes on fares 4 and 7.
 - Every Robin moment is ≥ 10 s from: dispatch lines, route forks, stranded people, cut-offs, flat tire, jam, short-of-money, forgotten item, pickups, drop-offs, breaks.
 - *Amended:* no Robin moment, scored or unscored, its 8 s for an answer included, lies in the 20 s before or after an uncertain dispatch message, and no such message comes so soon after a pickup that a task by hand there would fall into its window.
+- *Amended:* on the drives to pickups 4, 7 and 10, no Robin moment, its 8 s for an answer included, in the 10 s before the turn-off to the lost-and-found office.
 - Load caps: ≤ 2 moments with the passenger on calm fares, ≤ 1 on busy; ≤ 2 Robin moments per fare; ≤ 5 moments per fare in total.
 - Keep/remove ≥ 10 s after fare 9's drop-off and before fare 10's pickup.
 - No Robin event offers a Big Five task; every Robin money event is a cost to the driver.

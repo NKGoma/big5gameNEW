@@ -1092,7 +1092,9 @@ export const PayloadSchemas = {
     .strict(),
   /**
    * A scored event began. `load` is the script's; `fare` is where it was planned. `lateMs`: how much later
-   * than planned, because something else was going on.
+   * than planned, because something else was going on. The situation as it was, whatever the fare's label
+   * says: `passenger`, was one in the cab; `traffic`, how many other vehicles were within
+   * `config.robin.trafficRadius` of it.
    */
   robin_event_shown: z
     .object({
@@ -1105,6 +1107,8 @@ export const PayloadSchemas = {
       mode: z.enum(["question", "done"]),
       settingsSnapshot: RobinRuleSchema,
       lateMs: Ms,
+      passenger: z.boolean(),
+      traffic: z.number().int().min(0),
     })
     .strict(),
   /** `attempt` 2: asked again at the next stop. `keyOrder`: what keys 1, 2 and 3 meant. */

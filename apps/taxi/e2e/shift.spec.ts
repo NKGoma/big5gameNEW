@@ -346,7 +346,7 @@ test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop 
   await event("approach", 3);
   await page.keyboard.press("3");
   await expect(page.getByTestId("robin-by-hand")).toHaveCount(0);
-  await page.evaluate(`window.__taxi.game.moments.robin.system.stop("drop_off", 3)`);
+  await page.evaluate(`window.__taxi.game.moments.robin.system.stop("drop_off", 5)`);
   await page.getByTestId("hand-other").click();
   await expect(page.getByTestId("robin-by-hand")).toHaveCount(0, { timeout: ciTimeout(15_000) });
   await event("toDiner", 7);

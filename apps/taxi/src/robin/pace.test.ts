@@ -3,7 +3,7 @@ import dev from "../../public/research.config.json";
 import research from "../../deploy/research.config.json";
 import { TIMES } from "../shift/shift.ts";
 import { STAND_S } from "./validate.ts";
-import { HIGH, nearestToMessage, playShift } from "../shift/testing.ts";
+import { HIGH, freeBeforeOffice, nearestToMessage, playShift } from "../shift/testing.ts";
 import { BEFORE_STOP_S, MESSAGE_S, QUIET_S } from "./quiet.ts";
 
 vi.setConfig({ testTimeout: 90_000 }); // whole shifts
@@ -30,6 +30,9 @@ describe("Robin's events and the driver's speed", () => {
         expect(stop.t - e.t, e.payload.id).toBeGreaterThanOrEqual(BEFORE_STOP_S * 1000 - 100);
       }
       expect(seen).toHaveLength(12);
+      const free = freeBeforeOffice(r.events);
+      expect(Object.keys(free)).toEqual(["3", "6", "9"]);
+      for (const ms of Object.values(free)) expect(ms).toBeGreaterThanOrEqual(QUIET_S * 1000);
       expect(nearestToMessage(r.events)).toBeGreaterThanOrEqual(MESSAGE_S * 1000 - 50);
     },
   );

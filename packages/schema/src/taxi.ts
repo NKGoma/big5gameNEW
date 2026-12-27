@@ -84,6 +84,8 @@ export const TaxiConfigSchema = z.object({
       setupReserveMs: z.number().int().positive(),
       /** Break 3 becomes longer by the settings, but not by more than this. */
       settingsMaxMs: z.number().int().positive(),
+      /** Vehicles this near to the cab (px) count as the traffic around it: about what the screen shows. TO VERIFY. */
+      trafficRadius: z.number().positive(),
       wtpTokens: z.number().int().positive(),
       /** "counterbalanced": half of the participants get version A, half B (seeded). */
       script: z.enum(["counterbalanced", "A", "B"]),

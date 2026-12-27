@@ -2591,6 +2591,17 @@ ROBIN_ON = {
 FRAME_MS = 100.0  # the game's clock moves frame by frame
 
 
+def robin_on(b: TaxiSession) -> list[tuple[float, float]]:
+    """When something of Robin's was on, from and to, in the game's own time."""
+    out: list[tuple[float, float]] = []
+    for e in b.s.events:
+        if e["type"] in ROBIN_ON:
+            key = ROBIN_ON[e["type"]]
+            to = b.played(float(e["t"]))
+            out.append((to - float((key and e["payload"].get(key)) or 0), to))
+    return out
+
+
 def taxi_robin_near(built: list[TaxiSession]) -> dict[str, Any]:
     """Moments of Robin's inside the windows in which the map's openings are compared. The script keeps them free: 0."""
     near = met = 0
@@ -2598,15 +2609,29 @@ def taxi_robin_near(built: list[TaxiSession]) -> dict[str, Any]:
         config = next((e["payload"].get("config") or {} for e in b.s.events if e["type"] == "session_start"), {})
         window = float(config.get("messageWindowMs", 20_000)) / float(config.get("timeScale", 1)) - FRAME_MS
         messages = [b.played(float(e["t"])) for e in b.s.events if e["type"] == "message_shown"]
-        for e in b.s.events:
-            if e["type"] not in ROBIN_ON:
-                continue
-            met += 1
-            key = ROBIN_ON[e["type"]]
-            to = b.played(float(e["t"]))
-            since = to - float((key and e["payload"].get(key)) or 0)
-            near += any(since < m + window and to > m - window for m in messages)
+        on = robin_on(b)
+        met += len(on)
+        near += sum(1 for since, to in on if any(since < m + window and to > m - window for m in messages))
     return {"robin_near_message_n": near if met else nan()}
+
+
+def taxi_robin_before_office(built: list[TaxiSession]) -> dict[str, Any]:
+    """Moments of Robin's before a choice between the direct way and the lost-and-found office: from the forgotten
+    item on, and in any case in the 10 s before the choice. The game keeps them free: 0."""
+    near = lines = 0
+    for b in built:
+        config = next((e["payload"].get("config") or {} for e in b.s.events if e["type"] == "session_start"), {})
+        ten = 10_000 / float(config.get("timeScale", 1))
+        offered = {e["payload"]["fare"]: b.played(float(e["t"])) for e in b.s.events if e["type"] == "item_offer"}
+        on = robin_on(b)
+        for e in b.s.events:
+            if e["type"] != "item_line":
+                continue
+            lines += 1
+            chosen = b.played(float(e["t"]))
+            free_from = min(chosen - ten, offered.get(e["payload"]["fare"], chosen))
+            near += sum(1 for since, to in on if since < chosen and to > free_from)
+    return {"robin_before_office_n": near if lines else nan()}
 
 
 def taxi_setbacks(of) -> dict[str, Any]:  # noqa: ANN001
@@ -2671,6 +2696,8 @@ ROBIN_UNDO = ("10s", "30s", "next_stop")  # a longer window is neither more nor 
 ROBIN_EVENTS = 12
 ROBIN_MISTAKES = {"garage_invoice": "garage", "mia_dinner": "mia"}
 ROBIN_HALVES = {"calibration": "cal", "truth": "truth"}
+# vehicles within config.robin.trafficRadius of the cab: from this many on, the traffic counts as heavy (TO VERIFY)
+ROBIN_HEAVY_TRAFFIC = 7
 
 
 def robin_events(of) -> list[dict[str, Any]]:  # noqa: ANN001
@@ -2689,6 +2716,10 @@ def robin_events(of) -> list[dict[str, Any]]:  # noqa: ANN001
         out.append(
             {
                 **{k: shown[k] for k in ("id", "n", "load", "cell", "half", "mode")},
+                "fare": shown["fare"],
+                # the situation as it was; not in logs from before it was recorded
+                "passenger": shown.get("passenger"),
+                "traffic": shown.get("traffic"),
                 "own_settings": shown["settingsSnapshot"] != "factory",
                 "response": response,
                 "first": answers[0]["response"] if answers else None,
@@ -2769,6 +2800,16 @@ def taxi_delegation(of, halves: bool = False) -> dict[str, Any]:  # noqa: ANN001
     for load in ("busy", "calm"):
         row.update(robin_measures([e for e in ev if e["load"] == load], f"robin_{load}_"))
         row[f"robin_{load}_tray_driving_n"] = sum(1 for p in trays if fare_load.get(p["fare"]) == load)
+    # the same by the situation at the moment itself, which is not always what the fare's label says
+    for load in ("busy", "calm"):
+        mine = [e for e in ev if e["load"] == load]
+        row[f"robin_{load}_passenger_n"] = sum(1 for e in mine if e["passenger"]) if any(e["passenger"] is not None for e in mine) else nan()
+        row[f"robin_{load}_traffic_mean"] = mean(float(e["traffic"]) for e in mine if e["traffic"] is not None)
+    for heavy, name in ((True, "heavy"), (False, "light")):
+        counted = [e for e in ev if e["traffic"] is not None and (e["traffic"] >= ROBIN_HEAVY_TRAFFIC) is heavy]
+        row.update(robin_measures(counted, f"robin_{name}_"))
+    for aboard, name in ((True, "aboard"), (False, "empty")):
+        row.update(robin_measures([e for e in ev if e["passenger"] is aboard], f"robin_{name}_"))
     if halves:
         for half, short in ROBIN_HALVES.items():
             row.update(robin_measures([e for e in ev if e["half"] == half], f"robin_{short}_"))
@@ -2799,7 +2840,48 @@ def taxi_delegation(of, halves: bool = False) -> dict[str, Any]:  # noqa: ANN001
         row[f"robin_e{n:02d}_mode"] = e["mode"] if e else None
         row[f"robin_e{n:02d}_response"] = e["response"] if e else None
         row[f"robin_e{n:02d}_undone"] = int(e["undone"]) if e else nan()
+        row[f"robin_e{n:02d}_passenger"] = int(e["passenger"]) if e and e["passenger"] is not None else nan()
+        row[f"robin_e{n:02d}_traffic"] = e["traffic"] if e and e["traffic"] is not None else nan()
     return row
+
+
+def taxi_robin_table(events: list[dict[str, Any]]) -> pd.DataFrame:
+    """One row per participant x scored event of Robin's (--events), for models with events nested in participants:
+    the fare's label, and beside it the situation as it was."""
+    by_participant: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for e in split_by_module(events).get("taxi", []):
+        by_participant[(e["studyId"], e["participantId"])].append(e)
+    rows: list[dict[str, Any]] = []
+    for (study, pid), evs in sorted(by_participant.items()):
+
+        def of(t: str) -> list[dict[str, Any]]:
+            return [e["payload"] for e in evs if e["type"] == t]  # noqa: B023
+
+        install = of("robin_install")
+        for e in robin_events(of):
+            rows.append(
+                {
+                    "study_id": study,
+                    "participant_id": pid,
+                    "robin_script": install[0]["script"] if install else None,
+                    **{k: e[k] for k in ("n", "id", "fare", "cell", "half", "load")},
+                    "passenger": nan() if e["passenger"] is None else int(e["passenger"]),
+                    "traffic": nan() if e["traffic"] is None else e["traffic"],
+                    "traffic_heavy": nan() if e["traffic"] is None else int(e["traffic"] >= ROBIN_HEAVY_TRAFFIC),
+                    "own_settings": int(e["own_settings"]),
+                    "mode": e["mode"],
+                    "first_answer": e["first"],
+                    "response": e["response"],
+                    "latency_ms": e["latency"],
+                    "undone": int(e["undone"]),
+                    "draft_rejects_n": e["drafts"].count("reject"),
+                    "detail_opens_n": len(e["details"]),
+                    "detail_ms": sum(e["details"]),
+                    "mistake": int(e["mistake"]),
+                    "caught": int(e["caught"]) if e["mistake"] else nan(),
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def taxi_row(events: list[dict[str, Any]], delegation_halves: bool = False) -> dict[str, Any]:
@@ -2881,7 +2963,9 @@ def taxi_row(events: list[dict[str, Any]], delegation_halves: bool = False) -> d
 
     # ---- Neuroticism
     row.update(taxi_checking(built))
-    row.update(taxi_robin_near(built))  # a check of the script, not a measure
+    # two checks of the script, not measures
+    row.update(taxi_robin_near(built))
+    row.update(taxi_robin_before_office(built))
     row.update(taxi_setbacks(of))
     row.update(taxi_driving(of))
 
@@ -3000,7 +3084,7 @@ def main(argv: list[str] | None = None) -> int:
         help="complexity threshold for high/low liking (default: median of the manifest; TO VERIFY)",
     )
     ap.add_argument("--choices", help="festival: also write one row per delivery choice (phase C) to this CSV; taxi: one row per measured choice")
-    ap.add_argument("--events", help="kite: also write one row per participant x weather event to this CSV")
+    ap.add_argument("--events", help="kite: also write one row per participant x weather event to this CSV; taxi: one row per event of Robin's")
     ap.add_argument(
         "--consent-compare", help="kite: also write the comparison of cursor opt-in vs declined (every other variable) to this CSV"
     )
@@ -3032,9 +3116,13 @@ def main(argv: list[str] | None = None) -> int:
             festival_delivery_choices(festival_events).to_csv(args.choices, index=False)
         else:
             ap.error("--choices needs --module festival or taxi")
-    if (args.events or args.consent_compare) and args.module != "kite":
-        ap.error("--events and --consent-compare need --module kite")
-    if args.events:
+    if args.consent_compare and args.module != "kite":
+        ap.error("--consent-compare needs --module kite")
+    if args.events and args.module not in ("kite", "taxi"):
+        ap.error("--events needs --module kite or taxi")
+    if args.events and args.module == "taxi":
+        taxi_robin_table(events).to_csv(args.events, index=False)
+    elif args.events:
         kite_events_table(events).to_csv(args.events, index=False)
     if args.consent_compare:
         kite_consent_comparison(df).to_csv(args.consent_compare, index=False)

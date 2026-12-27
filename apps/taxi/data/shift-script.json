@@ -64,7 +64,6 @@
       "fare": 7,
       "type": "busy",
       "route": "choice",
-      "waitS": 7,
       "beforePickup": [],
       "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_1", "atS": 14, "resolve": "line" }],
       "atDropOff": [{ "kind": "short_of_money" }],
@@ -129,8 +128,8 @@
       { "fare": 5, "leg": "approach", "atS": 25 },
       { "fare": 5, "leg": "ride", "atS": 39 },
       { "fare": 6, "leg": "approach", "atS": 7.5 },
-      { "fare": 7, "leg": "approach", "atS": 0.5 },
-      { "fare": 7, "leg": "diner", "atS": 14 },
+      { "fare": 7, "leg": "diner", "atS": 7.5 },
+      { "fare": 7, "leg": "diner", "atS": 18.5 },
       { "fare": 8, "leg": "approach", "atS": 27 },
       { "fare": 8, "leg": "ride", "atS": 38 },
       { "fare": 9, "leg": "approach", "atS": 1 }

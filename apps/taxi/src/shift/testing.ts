@@ -176,12 +176,21 @@ export type Played = ReturnType<typeof playShift>;
  */
 export function nearestToMessage(events: readonly AnyGameEvent[]): number {
   const messages = events.filter((e) => e.type === "message_shown").map((e) => e.t);
-  let nearest = Infinity;
-  for (const e of events) {
-    if (!/^robin_(event_shown|response|draft|selfhandle|keep|wtp|fare10_task)$/.test(e.type)) continue;
-    const { durationMs, latencyMs, dwellMs } = e.payload as { durationMs?: number; latencyMs?: number; dwellMs?: number };
-    const from = e.t - (durationMs ?? latencyMs ?? dwellMs ?? 0);
-    for (const t of messages) nearest = Math.min(nearest, Math.max(t - e.t, from - t));
-  }
-  return nearest;
+  return Math.min(...robinOn(events).flatMap((r) => messages.map((t) => Math.max(t - r.to, r.from - t))));
+}
+const robinOn = (events: readonly AnyGameEvent[]) =>
+  events
+    .filter((e) => /^robin_(event_shown|response|draft|selfhandle|keep|wtp|fare10_task)$/.test(e.type))
+    .map((e) => {
+      const p = e.payload as { durationMs?: number; latencyMs?: number; dwellMs?: number };
+      return { from: e.t - (p.durationMs ?? p.latencyMs ?? p.dwellMs ?? 0), to: e.t };
+    });
+/**
+ * How long nothing of Robin's was on before each choice between the direct way and the lost-and-found office (ms),
+ * by the fare of the forgotten item. The choice is logged when the cab is on one of the two streets.
+ */
+export function freeBeforeOffice(events: readonly AnyGameEvent[]): Record<number, number> {
+  const on = robinOn(events);
+  const lines = events.flatMap((e) => (e.type === "item_line" ? [{ t: e.t, fare: e.payload.fare }] : []));
+  return Object.fromEntries(lines.map(({ t, fare }) => [fare, Math.min(...on.filter((r) => r.from < t).map((r) => t - r.to))]));
 }
