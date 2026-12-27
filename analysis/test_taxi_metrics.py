@@ -66,7 +66,7 @@ class Facets(unittest.TestCase):
         log.met(1_000, "cab").add(2_000, "cab_choice", choice="mural", position="left", latencyMs=1_000)
         log.met(2_000, "dash").add(3_000, "dash_choice", choice="dice", position="right", latencyMs=1_000)
         log.route(30_000, 2, "new").route(60_000, 3, "known").route(90_000, 4, "other")
-        log.met(95_000, "dish", 2).add(96_000, "dish_choice", **{"break": 2}, knownDish="a", newDish="b", highlighted="new", choice="new", position="right", latencyMs=1_000)
+        log.met(95_000, "dish", 2).add(96_000, "dish_choice", **{"break": 2}, knownDish="a", newDish="b", choice="new", position="right", latencyMs=1_000)
         log.met(97_000, "jukebox", 2).add(98_000, "jukebox_choice", **{"break": 2}, tracks={"conventional": "p", "complex": "j"}, preset="complex", choice="conventional", changed=True, position="left", latencyMs=1_000)
         log.met(99_000, "newspaper", 2).add(100_000, "paper_choice", **{"break": 2}, firstOpened="ideas", lastViewed="light", choice="ideas", position="left", latencyMs=1_000)
         log.met(101_000, "puzzle", 2).add(102_000, "puzzle_choice", **{"break": 2}, choice="simple", position="left", latencyMs=1_000)
@@ -76,8 +76,8 @@ class Facets(unittest.TestCase):
         self.assertEqual((r.adventurousness_n, r.adventurousness_encountered_n, r.route_other_n), (3, 4, 1))
         self.assertEqual((r.intellect_mean, "dash_mean" in r, "imagination_mean" in r), (0.5, False, False))
         self.assertEqual((r.cab_mean, r.jukebox_mean, r.newspaper_mean, r.puzzle_mean, r.dish_mean), (1, 0, 1, 0, 1))
-        # followed the head start: both routes no / yes, the dish yes, the song no, the page yes
-        self.assertEqual((r.route_highlight_followed_share, r.dish_highlight_followed_share), (0.5, 1))
+        # followed the head start: both routes no / yes, the song no, the page yes; the dishes have none
+        self.assertEqual((r.route_highlight_followed_share, "dish_highlight_followed_share" in r), (0.5, False))
         self.assertEqual((r.jukebox_preset_followed_share, r.newspaper_first_followed_share), (0, 1))
         self.assertEqual(r.route_scenic_followed_share, 0.5)
         self.assertAlmostEqual(r.chosen_left_share, 4 / 6)
@@ -89,7 +89,7 @@ class Facets(unittest.TestCase):
 
     def test_choice_rows(self):
         log = shift().route(30_000, 2, "known", highlighted="new", scenic="known").route(60_000, 3, "other")
-        log.add(96_000, "dish_choice", **{"break": 2}, knownDish="a", newDish="b", highlighted="known", choice="known", position="right", latencyMs=900)
+        log.add(96_000, "dish_choice", **{"break": 2}, knownDish="a", newDish="b", choice="known", position="right", latencyMs=900)
         log.add(98_000, "jukebox_choice", **{"break": 2}, tracks={"conventional": "p", "complex": "j"}, preset="complex", choice="complex", changed=False, position="left", latencyMs=1_000)
         t = cm.taxi_choices_table(log.end(100_000).events())
         self.assertEqual(tuple(t.columns), cm.TAXI_CHOICE_COLUMNS)
@@ -97,7 +97,8 @@ class Facets(unittest.TestCase):
         a, b, c, d = (t.iloc[i] for i in range(4))
         self.assertEqual((a.code, a.favored_open, a.scenic_open, a.straight_open, a.occasion, a.length_ratio, a.open_option), (0, 1, 0, 0, 2, 1.02, "n2"))
         self.assertTrue(math.isnan(b.code) and b.choice == "other")
-        self.assertEqual((c.code, c.chosen_position, c.open_position, c.favored_open), (0, "right", "left", 0))
+        self.assertEqual((c.code, c.chosen_position, c.open_position, c.open_option), (0, "right", "left", "b"))
+        self.assertTrue(math.isnan(c.favored_open))
         self.assertEqual((d.code, d.open_position, d.favored_open, d.sound_on), (1, "left", 1, 1))
 
 
@@ -138,14 +139,43 @@ class Conscientiousness(unittest.TestCase):
 
     def test_traffic_rules_and_the_logbook(self):
         log = shift()
-        for t, red, stopped in ((30_000, True, True), (31_000, True, False), (32_000, False, False)):
-            log.add(t, "traffic_light", fare=1, light="l", red=red, color="green", approachSpeed=200, stopped=stopped)
+        lights = ((30_000, True, "green", True, 1), (30_500, True, "green", False, 2), (31_000, True, "red", False, 0), (31_500, True, "red", False, 0), (32_000, False, "green", False, 0))
+        for t, red, color, stopped, cars in lights:
+            log.add(t, "traffic_light", fare=1, light="l", red=red, color=color, approachSpeed=200, stopped=stopped, carsAhead=cars)
         for t, top in ((33_000, 231), (34_000, 232)):
             log.add(t, "school_zone", fare=1, zone="z", limit=210, maxSpeed=top)
-        log.met(40_000, "logbook", 1).add(70_000, "logbook_window", **{"break": 1}, logbookDone=False, fieldsConfirmed=2, logbookMs=9_000, pinballMs=1_000, first="logbook", logbookPosition="left", windowMs=30_000, compressedMs=0)
+        # now, but not finished in the break: the score is the choice
+        log.met(40_000, "logbook", 1).add(43_000, "logbook_choice", **{"break": 1}, choice="now", position="left", latencyMs=3_000)
+        log.add(70_000, "logbook_window", **{"break": 1}, choice="now", logbookDone=False, fieldsConfirmed=2, logbookMs=9_000, pinballMs=1_000, nowPosition="left", windowMs=30_000, compressedMs=0)
+        log.met(71_000, "logbook", 2).add(72_000, "logbook_choice", **{"break": 2}, choice="later", position="right", latencyMs=1_000)
+        log.add(73_000, "logbook_window", **{"break": 2}, choice="later", logbookDone=False, fieldsConfirmed=0, logbookMs=0, pinballMs=1_000, nowPosition="left", windowMs=30_000, compressedMs=0)
+        log.met(73_100, "logbook", 3).add(73_200, "logbook_window", **{"break": 3}, choice=None, logbookDone=False, fieldsConfirmed=0, logbookMs=0, pinballMs=0, nowPosition="left", windowMs=30_000, compressedMs=0)
+        log.add(74_000, "phase_start", phase="logbook", index=1)
+        for t, b, fields, ms in ((75_000, 1, 1, 4_000), (76_000, 2, 3, 10_000), (77_000, 3, 3, 10_000)):
+            log.add(t, "logbook_entry", **{"break": b}, when="shift_end", fields=fields, ms=ms)
         r = row(log.end(80_000))
-        self.assertEqual((r.traffic_rules_mean, r.traffic_rules_n, r.red_light_mean, r.school_zone_mean), (0.5, 4, 0.5, 0.5))
-        self.assertEqual((r.self_discipline_mean, r.logbook_fields_n, r.logbook_ms, r.pinball_ms), (0, 2, 9_000, 1_000))
+        self.assertEqual((r.traffic_rules_mean, r.traffic_rules_n, r.red_light_mean, r.school_zone_mean), (0.5, 6, 0.5, 0.5))
+        self.assertEqual(r.red_light_cars_ahead_n, 2)
+        self.assertEqual((r.self_discipline_mean, r.self_discipline_n, r.self_discipline_encountered_n), (0.5, 2, 3))
+        self.assertEqual((r.logbook_done_n, r.logbook_fields_n, r.logbook_ms, r.pinball_ms), (0, 2, 9_000, 2_000))
+        self.assertEqual((r.logbook_end_pages_n, r.logbook_end_ms), (3, 24_000))
+        t = cm.taxi_choices_table(log.events())
+        self.assertEqual([(x.choice, x.code, x.open_position) for x in t[t.probe == "logbook"].itertuples()], [("now", 1, "left"), ("later", 0, "left")])
+
+    def test_side_measures_of_pavement_newspaper_and_roadside(self):
+        log = shift()
+        log.add(29_000, "stranded_missed", fare=5, id="b")
+        log.add(29_500, "stranded_choice", fare=2, id="a", helped=True, turnedBack=True, tokensForgone=8, latencyMs=900)
+        for f, a, b in ((1, 0, 250), (2, 500, 1_000)):
+            log.add(30_000 * f, "fare_end", fare=f, pickupId="a", destinationId="b", durationMs=20_000, approachMs=0, newStreetShare=0, tokensPaid=20, driving=driving(), offRoadMs={"approach": a, "ride": b})
+        for t, page in ((70_000, "ideas"), (70_500, "ideas"), (72_000, "light")):
+            log.add(t, "paper_click", **{"break": 1}, target="text", page=page, source="pointer", tMs=t - 69_000)
+        log.add(71_000, "paper_switch", **{"break": 1}, **{"from": "ideas"}, to="light", tMs=2_000)
+        r = row(log.end(80_000))
+        self.assertEqual((r.off_road_ms, r.off_road_ride_ms), (1_750, 1_250))
+        self.assertEqual((r.paper_clicks_n, r.paper_ideas_clicks, r.paper_light_clicks, r.paper_switches_n), (3, 2, 1, 1))
+        self.assertEqual((r.stranded_mean, r.stranded_missed_n, r.stranded_turned_back_n), (1, 1, 1))
+        self.assertTrue(math.isnan(row(shift().end(40_000)).off_road_ms))
 
 
 class Extraversion(unittest.TestCase):

@@ -8,8 +8,6 @@ export interface Option<T extends string> {
   /** A second line under the label. */
   note?: string;
   picture: ReactNode;
-  /** A small ribbon ("Today's pick"). */
-  tag?: string;
 }
 
 /** Moves the focus to a new screen's heading: the keyboard and screen readers follow. */
@@ -55,7 +53,6 @@ export function Choice<T extends string>({
           return (
             <label key={side} className="option" data-testid={`option-${o.id}`} data-side={side}>
               <input type="radio" name={name} value={o.id} checked={picked === side} onChange={() => setPicked(side)} />
-              {o.tag && <span className="option-tag">{o.tag}</span>}
               <span className="option-picture">{o.picture}</span>
               <span className="option-label">
                 {o.label}

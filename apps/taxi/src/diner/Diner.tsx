@@ -1,20 +1,19 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { Cover } from "../art/Cover.tsx";
-import { CoffeePicture, PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
+import { CoffeePicture, LogbookPicture, PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
 import { DishPicture } from "../art/Dish.tsx";
 import { PuzzleBox } from "../art/PuzzleBox.tsx";
 import { COPY } from "../copy.ts";
 import { DINER_DATA, NEWSPAPER } from "../data.ts";
 import { Choice, useScreenFocus } from "../ui/Choice.tsx";
-import { LOGBOOK_FIELDS, type BoxKind, type DinerBreak, type Seat } from "./break.ts";
+import { twoOptions, type BoxKind, type DinerBreak, type LogbookPlan, type PaperTarget, type Seat } from "./break.ts";
+import type { LogbookPage } from "./logbook.ts";
+import { LogbookFields } from "./LogbookPages.tsx";
 import { PinballMachine } from "./PinballMachine.tsx";
 
 const dishName = (id: string) => DINER_DATA.dishes.find((d) => d.id === id)!.name;
 const SIDES = ["left", "right"] as const;
-
-/** What the logbook asks to confirm: plain facts of the shift. */
-export type LogbookPage = readonly { label: string; value: string }[];
 
 /** The Blue Kettle: one thing on the counter at a time (PRD §4.4). Nobody comments on a choice. */
 export function Diner({ at, page, seed = 1 }: { at: DinerBreak; page: LogbookPage; seed?: number }) {
@@ -88,7 +87,6 @@ function Dish({ at }: { at: DinerBreak }) {
     id,
     label: dishName(id),
     picture: <DishPicture dish={id} />,
-    tag: (id === at.data.newDish) === (at.dishHighlight === "new") ? COPY.todaysPick : undefined,
   });
   const { left, right } = at.dishes!;
   return (
@@ -140,8 +138,15 @@ function Jukebox({ at, picked }: { at: DinerBreak; picked: string | null }) {
 function Paper({ at }: { at: DinerBreak }) {
   const { page, picked } = useStore(at.store);
   const heading = useScreenFocus<HTMLHeadingElement>();
+  /** Seen before the click does anything: `detail` is 0 when a key pressed the button. */
+  const onClick = (e: MouseEvent<HTMLElement>) => {
+    const el = e.target as HTMLElement;
+    const target = (el.closest<HTMLElement>("[data-click]")?.dataset.click ?? "elsewhere") as PaperTarget;
+    const on = el.closest<HTMLElement>("[data-kind]")?.dataset.kind as "light" | "ideas" | undefined;
+    at.clickPaper(target, on ?? null, e.detail === 0 ? "key" : "pointer");
+  };
   return (
-    <div className="paper" data-testid="paper" data-picked={picked ?? ""}>
+    <div className="paper" data-testid="paper" data-picked={picked ?? ""} onClickCapture={onClick}>
       <h2 ref={heading} tabIndex={-1} className="paper-name">
         {NEWSPAPER.name}
       </h2>
@@ -151,12 +156,19 @@ function Paper({ at }: { at: DinerBreak }) {
           const open = page === kind;
           const { headline, text } = at.data.paper[kind];
           return (
-            <article key={side} className="paper-page" data-testid={`page-${kind}`} data-open={open} data-side={side}>
-              <h3>{headline}</h3>
+            <article
+              key={side}
+              className="paper-page"
+              data-testid={`page-${kind}`}
+              data-kind={kind}
+              data-open={open}
+              data-side={side}
+            >
+              <h3 data-click="headline">{headline}</h3>
               {open ? (
-                <p>{text}</p>
+                <p data-click="text">{text}</p>
               ) : (
-                <button type="button" className="paper-turn" onClick={() => at.turnPage(kind)}>
+                <button type="button" className="paper-turn" data-click="turn" onClick={() => at.turnPage(kind)}>
                   <span className="paper-lines" aria-hidden="true" />
                   {COPY.paperTurn}
                 </button>
@@ -164,6 +176,7 @@ function Paper({ at }: { at: DinerBreak }) {
               <button
                 type="button"
                 className="btn btn--primary"
+                data-click="read"
                 aria-disabled={picked !== null}
                 onClick={() => at.choosePage(kind)}
               >
@@ -295,61 +308,51 @@ function WallClock({ at }: { at: DinerBreak }) {
   );
 }
 
-/** The last half minute (v2 PRD §6.1): the logbook and the pinball machine, side by side, both open to everyone. */
+/**
+ * The last half minute (v2 PRD §6.1): this break's logbook page now, or at the end of the shift; then the
+ * pinball machine is there for everybody, next to the page for whoever is writing.
+ */
 function Closing({ at, page, seed }: { at: DinerBreak; page: LogbookPage; seed: number }) {
-  const { pastime, fields, writing } = useStore(at.store);
+  const { plan } = useStore(at.store);
+  const option = (id: LogbookPlan) => ({ id, label: COPY.logbookWhen[id], picture: <LogbookPicture when={id} /> });
+  if (plan === null)
+    return (
+      <Choice
+        prompt={COPY.logbookPrompt}
+        options={twoOptions(at.plans, option)}
+        onChoose={(id) => at.planLogbook(id)}
+        testId="logbook-when"
+      />
+    );
+  return <Pastimes at={at} page={page} seed={seed} />;
+}
+
+function Pastimes({ at, page, seed }: { at: DinerBreak; page: LogbookPage; seed: number }) {
+  const { plan, pastime, fields, writing } = useStore(at.store);
   const heading = useScreenFocus<HTMLHeadingElement>();
+  const card = (what: "logbook" | "pinball", inHand: ReactNode, take: string) => (
+    <section className="option pastime" data-testid={`pastime-${what}`}>
+      {pastime === what ? (
+        inHand
+      ) : (
+        <>
+          <PastimePicture of={what} />
+          <button type="button" className="btn btn--primary" onClick={() => at.take(what)}>
+            {take}
+          </button>
+        </>
+      )}
+    </section>
+  );
   return (
-    <div className="choice closing" data-testid="closing" data-pastime={pastime ?? ""} data-fields={fields}>
+    <div className="choice closing" data-testid="closing" data-plan={plan} data-pastime={pastime ?? ""} data-fields={fields}>
       <h2 ref={heading} tabIndex={-1}>
         {COPY.closingPrompt}
       </h2>
       <div className="choice-cards">
-        {SIDES.map((side) => {
-          const what = at.pastimes[side];
-          return (
-            <section key={what} className="option pastime" data-testid={`pastime-${what}`} data-side={side}>
-              {pastime !== what ? (
-                <>
-                  <PastimePicture of={what} />
-                  <button type="button" className="btn btn--primary" onClick={() => at.take(what)}>
-                    {what === "logbook" ? COPY.logbookTake : COPY.pinballTake}
-                  </button>
-                </>
-              ) : what === "pinball" ? (
-                <PinballMachine seed={seed + at.n} onBump={at.bump} />
-              ) : (
-                <div className="logbook">
-                  <h3>{COPY.logbook}</h3>
-                  <ol>
-                    {page.slice(0, LOGBOOK_FIELDS).map((f, i) => (
-                      <li key={f.label} data-done={i < fields}>
-                        <span>
-                          {f.label}: <b>{f.value}</b>
-                        </span>
-                        {i < fields ? (
-                          <span className="logbook-tick" aria-label={COPY.confirmed} role="img">
-                            ✓
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn"
-                            aria-disabled={i > fields || writing}
-                            onClick={() => i === fields && at.write()}
-                          >
-                            {i === fields && writing ? COPY.writing : COPY.confirm}
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                  <p role="status">{fields === LOGBOOK_FIELDS ? COPY.logbookFull : ""}</p>
-                </div>
-              )}
-            </section>
-          );
-        })}
+        {plan === "now" &&
+          card("logbook", <LogbookFields page={page} fields={fields} writing={writing} onWrite={at.write} />, COPY.logbookTake)}
+        {card("pinball", <PinballMachine seed={seed + at.n} onBump={at.bump} />, COPY.pinballTake)}
       </div>
     </div>
   );

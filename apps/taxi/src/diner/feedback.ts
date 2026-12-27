@@ -12,6 +12,6 @@ export const FEEDBACK = {
   openedMs: 2400,
   /** The driver's words after the voucher: as long after either answer. */
   replyMs: 2600,
-  /** Writing one field of the logbook. */
-  writeMs: 5500,
+  /** Writing one field of the logbook: a page of three takes about 10 s, now or at the end of the shift. */
+  writeMs: 3000,
 } as const;

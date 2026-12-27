@@ -6,7 +6,7 @@ import { mix } from "../city/solids.ts";
 import { ROAD_HALF, nearestRoad, progressOn } from "../city/geometry.ts";
 import { DINER, FARES, LIGHTS, NEIGHBORS, NODES, SCHOOL_ZONES, edge, placeAt, pointAt, type Path } from "../city/plan.ts";
 import { CAR, forwardSpeed } from "../sim/car.ts";
-import { LINE, type LampColor } from "../sim/lights.ts";
+import { LINE } from "../sim/lights.ts";
 import type { World } from "../sim/world.ts";
 import {
   PEOPLE,
@@ -32,6 +32,10 @@ import type { SceneView } from "./view.ts";
 /** How much of the street the screen shows, top to bottom, standing still; a little more at speed. */
 const VIEW_HEIGHT = 740;
 const VIEW_HEIGHT_FAST = 970;
+/** Shown further out while somebody of the script waits by the road ahead. */
+const LOOKOUT_VIEW = 1.45;
+/** And its middle lies this much farther up the street. */
+const LOOKOUT_LEAD = 190;
 /** Where the plate with a street's name stands: this far from the crossing. */
 const PLATE_AT = 190;
 
@@ -205,14 +209,39 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     for (const s of all) s.visible = false;
     return { shadow, body, extra, all };
   });
+  // a hand over their heads, seen from far down the street
+  const callTex = bake(
+    new Graphics()
+      .moveTo(-9, 20)
+      .lineTo(0, 36)
+      .lineTo(9, 20)
+      .fill(0xffffff)
+      .circle(0, 0, 25)
+      .fill(0xffffff)
+      .circle(0, 0, 21)
+      .fill(0xe08a2e)
+      .roundRect(-8, -3, 16, 15, 6)
+      .fill(0xffffff)
+      .roundRect(-8, -13, 3.6, 13, 1.8)
+      .roundRect(-3.7, -15, 3.6, 15, 1.8)
+      .roundRect(0.6, -14, 3.6, 14, 1.8)
+      .roundRect(4.9, -11, 3.4, 12, 1.7)
+      .roundRect(-13, -2, 8, 4, 2)
+      .fill(0xffffff),
+    3,
+  );
   const guestSprites = Array.from({ length: 6 }, () => {
     const s = {
       shadow: new Sprite(dotShadow),
       body: new Sprite(walkFrames[0]![0]!),
       bags: new Sprite(bagsTex),
       ring: new Sprite(ringTex),
+      arm: new Sprite(handTex),
+      call: new Sprite(callTex),
     };
-    people.addChild(s.ring, s.shadow, s.body, s.bags);
+    s.arm.anchor.set(0.5, 1);
+    people.addChild(s.ring, s.shadow, s.arm, s.body, s.bags);
+    high.addChild(s.call);
     return s;
   });
 
@@ -320,7 +349,11 @@ export function createScene(app: Application, city: City, world: World, view: Sc
   );
 
   // ---- traffic lights (one lamp for every way into a crossing) and the school zones ----------------
-  const LAMP = { red: 0xe5533d, amber: 0xf6b73c, green: 0x4fbf73 } as const;
+  const LAMP = { red: 0xf0402c, amber: 0xffb92e, green: 0x3fce74 } as const;
+  /** The heads are drawn larger than life: they have to be seen before the crossing is on the screen. */
+  const HEAD = 1.9;
+  const bandTex = bake(new Graphics().roundRect(-9, -34, 18, 68, 7).fill(0xffffff), 2);
+  const poolTex = bake(softSpot(70, 0xffffff, 10), 1);
   const lamps = [...LIGHTS].flatMap((n) =>
     NEIGHBORS.get(n)!.map((from) => {
       const e = edge(n, from);
@@ -330,9 +363,11 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       const bulbs = (["red", "amber", "green"] as const).map((c, i) => {
         const off = new Graphics().circle(0, (i - 1) * 17, 6.6).fill({ color: 0x5b565f });
         const on = new Graphics()
-          .circle(0, (i - 1) * 17, 11)
-          .fill({ color: LAMP[c], alpha: 0.35 })
-          .circle(0, (i - 1) * 17, 7)
+          .circle(0, (i - 1) * 17, 20)
+          .fill({ color: LAMP[c], alpha: 0.22 })
+          .circle(0, (i - 1) * 17, 13)
+          .fill({ color: LAMP[c], alpha: 0.4 })
+          .circle(0, (i - 1) * 17, 8)
           .fill(LAMP[c]);
         return { c, off, on };
       });
@@ -346,16 +381,22 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       );
       node.visible = false;
       high.addChild(node);
-      // the axis of a street: the first figure of a crossing's name is its row
-      return { n, from, across: n[0] === from[0], node, bulbs, x: p.x - Math.sin(toward) * 100, y: p.y + Math.cos(toward) * 100 };
+      // the same color on the road, in the lane in front of the line
+      const line = pointAt(e.pts, e.cum, e.a === n ? LINE + 58 : e.length - LINE - 58);
+      const [lx, ly] = [line.x - Math.sin(toward) * 38, line.y + Math.cos(toward) * 38];
+      const pool = new Sprite(poolTex);
+      const band = new Sprite(bandTex);
+      for (const g of [pool, band]) {
+        g.position.set(lx, ly);
+        g.rotation = line.angle;
+        g.visible = false;
+        marks.addChild(g);
+      }
+      pool.alpha = 0.5;
+      band.alpha = 0.85;
+      return { n, from, node, bulbs, pool, band, x: p.x - Math.sin(toward) * 112, y: p.y + Math.cos(toward) * 112 };
     }),
   );
-  function lampColor(n: string, across: boolean, facing: boolean): LampColor {
-    const l = view.light;
-    if (l?.node !== n) return across === facing ? "green" : "red";
-    if (across === (l.node[0] === l.from[0])) return l.color;
-    return l.color === "red" ? "green" : "red";
-  }
   const zoneSigns = SCHOOL_ZONES.flatMap((z) => {
     const e = edge(...z.at);
     const paint = marks.addChild(new Graphics());
@@ -528,7 +569,7 @@ export function createScene(app: Application, city: City, world: World, view: Sc
   tint.blendMode = "multiply";
 
   // ---- camera --------------------------------------------------------------------------------------
-  const cam = { x: world.car.x, y: world.car.y, zoom: 1, lx: 0, ly: 0, fast: 0, shake: 0 };
+  const cam = { x: world.car.x, y: world.car.y, zoom: 1, lx: 0, ly: 0, fast: 0, far: 0, shake: 0 };
   let t = 0;
   let culled = { x: Infinity, y: Infinity, zoom: 0 };
   let runS = 0;
@@ -543,14 +584,16 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     const ease = (k: number) => 1 - Math.exp(-dt * k);
 
     // the camera looks ahead of the cab and rises a little with the speed
-    cam.lx += (c.vx * 0.42 - cam.lx) * ease(2.2);
-    cam.ly += (c.vy * 0.36 - cam.ly) * ease(2.2);
+    const lead = view.lookout ? LOOKOUT_LEAD : 0;
+    cam.lx += (c.vx * 0.42 + Math.cos(c.heading) * lead - cam.lx) * ease(2.2);
+    cam.ly += (c.vy * 0.36 + Math.sin(c.heading) * lead - cam.ly) * ease(2.2);
     cam.fast += (Math.min(1, v / (CAR.topSpeed + CAR.boostSpeed)) - cam.fast) * ease(1.6);
+    cam.far += ((view.lookout ? 1 : 0) - cam.far) * ease(1.1);
     cam.shake *= Math.exp(-dt * 9);
     const shown = reducedMotion
       ? (VIEW_HEIGHT + VIEW_HEIGHT_FAST) / 2
       : VIEW_HEIGHT + (VIEW_HEIGHT_FAST - VIEW_HEIGHT) * cam.fast * cam.fast;
-    cam.zoom = h / shown;
+    cam.zoom = h / (shown * (1 + (LOOKOUT_VIEW - 1) * cam.far));
     cam.x = c.x + cam.lx + Math.sin(t * 61) * cam.shake;
     cam.y = c.y + cam.ly + Math.cos(t * 53) * cam.shake;
     for (const layer of [root, actors]) {
@@ -559,6 +602,7 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     }
     const hw = w / 2 / cam.zoom;
     const hh = h / 2 / cam.zoom;
+    view.frame = { dx: cam.x - c.x, dy: cam.y - c.y, hw, hh };
     if (Math.abs(cam.x - culled.x) > 60 || Math.abs(cam.y - culled.y) > 60 || Math.abs(cam.zoom - culled.zoom) > 0.03) {
       ground.cull(cam.x, cam.y, hw + 130, hh + 130);
       culled = { x: cam.x, y: cam.y, zoom: cam.zoom };
@@ -726,7 +770,8 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     guestSprites.forEach((s, i) => {
       const g = i < view.guests.length ? view.guests[i] : view.others[i - view.guests.length];
       s.shadow.visible = s.body.visible = g !== undefined;
-      s.ring.visible = i >= view.guests.length && g?.waving === true;
+      const calls = i >= view.guests.length && g?.waving === true;
+      s.ring.visible = s.arm.visible = s.call.visible = calls;
       s.bags.visible = g?.bags === true && !g.walking;
       if (!g) return;
       s.body.texture =
@@ -734,10 +779,23 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       const hopUp = g.waving && !reducedMotion ? Math.abs(Math.sin(t * 4.2 + i)) * 4 : 0;
       s.body.position.set(g.x, g.y - hopUp);
       s.body.rotation = g.angle;
-      s.body.scale.set(1.3);
+      const size = i >= view.guests.length ? 1.8 : 1.3;
+      s.body.scale.set(size);
       s.shadow.position.set(g.x + 3, g.y + 4);
-      if (s.ring.visible) s.ring.position.set(g.x + (g.bags ? 9 : 0), g.y + 2);
-      if (s.bags.visible) s.bags.position.set(g.x + 24, g.y + 10);
+      if (s.bags.visible) {
+        s.bags.scale.set(size / 1.3);
+        s.bags.position.set(g.x + 30, g.y + 12);
+      }
+      if (!calls) return;
+      const beat = reducedMotion ? 0 : Math.sin(t * 3.4);
+      s.ring.position.set(g.x + (g.bags ? 9 : 0), g.y + 2);
+      s.ring.scale.set(1.55 + beat * 0.18);
+      s.arm.position.set(g.x - Math.sin(g.angle) * 15, g.y + Math.cos(g.angle) * 15 - hopUp);
+      s.arm.scale.set(size);
+      s.arm.rotation = reducedMotion ? 0.3 : Math.sin(t * 9) * 0.65;
+      // over the pavement behind them, so that it hides neither the person nor the street
+      project(s.call, g.x - Math.cos(g.angle) * 62, g.y - Math.sin(g.angle) * 62, 88 + beat * 5, 1.35);
+      s.call.rotation = reducedMotion ? 0 : Math.sin(t * 9) * 0.16;
     });
 
     // ---- boats, bathers, smoke, kites
@@ -785,13 +843,14 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       if (q.node.visible) project(q.node, q.x, q.y, 46);
     }
 
-    const facing = Math.abs(Math.cos(c.heading)) > Math.abs(Math.sin(c.heading));
     for (const q of lamps) {
-      q.node.visible = inView(q.x, q.y, 120);
-      if (!q.node.visible) continue;
-      project(q.node, q.x, q.y, 58);
-      const color = lampColor(q.n, q.across, facing);
+      const on = inView(q.x, q.y, 160);
+      q.node.visible = q.pool.visible = q.band.visible = on;
+      if (!on) continue;
+      project(q.node, q.x, q.y, 58, HEAD);
+      const color = world.lamp?.(q.n, q.from) ?? "green";
       for (const b of q.bulbs) b.on.visible = b.c === color;
+      q.pool.tint = q.band.tint = LAMP[color];
     }
     for (const q of zoneSigns) {
       q.node.visible = inView(q.x, q.y, 120);

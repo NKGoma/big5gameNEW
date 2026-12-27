@@ -176,7 +176,7 @@ export const FARES: readonly FarePlan[] = [
     known: ["51", "52", "53", "54", "44", "34", "24", "14"],
     other: null,
     street: null,
-    destination: { from: "14", to: "13", f: 0.5 },
+    destination: { from: "14", to: "13", f: 0.4 },
     toDiner: ["13", "12", "22", "32"],
   },
   {
@@ -286,33 +286,33 @@ export const FUEL_STATIONS: readonly Roadside[] = [
  * driven by then, near the ways to the pickups of fares 4, 7 and 10.
  */
 export const OFFICES: readonly Roadside[] = [
-  { id: "office_1", from: "14", to: "13", f: 0.31, side: 1 },
+  { id: "office_1", from: "14", to: "13", f: 0.22, side: 1 },
   { id: "office_2", from: "51", to: "52", f: 0.86, side: 1 },
 ];
 
 /**
  * On the way to the pickups of fares 2, 5 and 8 (v2 PRD §7): somebody with heavy bags, a bonus passenger
- * one block further down the same street, and the spot, two or three blocks on, where either gets out.
+ * one block further on the same way, and the spot, two or three blocks on, where either gets out.
  */
 export const STRANDED: readonly { id: string; person: Place; bonus: Place; drop: Place; looks: readonly [number, number] }[] = [
   {
     id: "stranded_1",
-    person: { from: "42", to: "41", f: 0.25 },
-    bonus: { from: "42", to: "41", f: 0.75 },
+    person: { from: "42", to: "41", f: 0.42 },
+    bonus: { from: "41", to: "31", f: 0.75 },
     drop: { from: "31", to: "21", f: 0.4 },
     looks: [4, 8],
   },
   {
     id: "stranded_2",
-    person: { from: "41", to: "31", f: 0.2 },
-    bonus: { from: "41", to: "31", f: 0.65 },
+    person: { from: "41", to: "31", f: 0.32 },
+    bonus: { from: "31", to: "30", f: 0.5 },
     drop: { from: "30", to: "40", f: 0.5 },
     looks: [8, 11],
   },
   {
     id: "stranded_3",
-    person: { from: "31", to: "30", f: 0.15 },
-    bonus: { from: "31", to: "30", f: 0.6 },
+    person: { from: "42", to: "41", f: 0.5 },
+    bonus: { from: "41", to: "31", f: 0.75 },
     drop: { from: "30", to: "40", f: 0.75 },
     looks: [11, 4],
   },

@@ -40,14 +40,15 @@ it("walks through a whole break with labels that only name the content", async (
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
   await userEvent.click(screen.getByRole("button", { name: COPY.voucher.keep }));
   act(() => time.advance(3000));
-  expect(screen.getAllByText(COPY.todaysPick)).toHaveLength(1);
-  await userEvent.click(screen.getByRole("radio", { name: /Tomato|Berry/ }));
+  expect(document.querySelector(".option-tag")).toBeNull();
+  await userEvent.click(screen.getByRole("radio", { name: /Cactus/ }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
   act(() => time.advance(5000));
   expect(screen.getAllByText(COPY.queued)).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: COPY.change }));
   act(() => time.advance(1000));
   expect(screen.getAllByRole("button", { name: COPY.paperRead })).toHaveLength(2);
+  await userEvent.click(screen.getByText(/\w+/, { selector: ".paper-page p" }));
   await userEvent.click(screen.getByRole("button", { name: COPY.paperTurn }));
   await userEvent.click(screen.getAllByRole("button", { name: COPY.paperRead })[0]!);
   act(() => time.advance(1000));
@@ -59,7 +60,9 @@ it("walks through a whole break with labels that only name the content", async (
   act(() => time.advance(3000));
   expect(screen.getByText(COPY.coffee)).toBeInTheDocument();
   act(() => time.advance(75_000 - time.t));
-  await userEvent.click(screen.getByRole("button", { name: COPY.logbookTake }));
+  await userEvent.click(screen.getByRole("radio", { name: COPY.logbookWhen.now }));
+  await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
+  expect(screen.getByRole("button", { name: COPY.pinballTake })).toBeInTheDocument();
   for (let i = 0; i < 3; i++) {
     await userEvent.click(screen.getAllByRole("button", { name: COPY.confirm })[0]!);
     act(() => time.advance(6000));
@@ -67,5 +70,10 @@ it("walks through a whole break with labels that only name the content", async (
   expect(screen.getByText(COPY.logbookFull)).toBeInTheDocument();
   act(() => time.advance(20_000));
   expect(leave).toHaveBeenCalledOnce();
+  expect(
+    events()
+      .filter((e) => e.type === "paper_click")
+      .map((e) => (e.payload as { target: string }).target),
+  ).toEqual(["text", "turn", "read"]);
   expect(events().find((e) => e.type === "jukebox_choice")!.payload).toMatchObject({ changed: true });
 });

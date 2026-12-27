@@ -73,6 +73,30 @@ export function CoffeePicture() {
   );
 }
 
+/** The same logbook on the counter and in the cab after work: only the window behind it differs. */
+export function LogbookPicture({ when }: { when: "now" | "later" }) {
+  const now = when === "now";
+  return (
+    <svg viewBox="0 0 280 170" width="280" height="170" aria-hidden="true">
+      <rect width="280" height="170" rx="14" fill={now ? "#f3dcb4" : "#d9b39b"} />
+      <rect x="26" y="18" width="104" height="70" rx="6" fill={now ? "#9cc7cf" : "#e8a98f"} />
+      <circle cx={now ? 104 : 80} cy={now ? 40 : 74} r="13" fill="#f6d28a" />
+      <path d="M26 74 q26 -14 52 -2 t52 -4 v14 q0 6 -6 6 h-92 q-6 0 -6 -6 z" fill={now ? "#6e8f5e" : "#3f6f77"} />
+      <path d="M78 18 V88" stroke="#fffaf0" strokeWidth="5" />
+      <rect y="126" width="280" height="44" fill={now ? "#a86f42" : "#5b5562"} />
+      <g transform="translate(150 34)">
+        <rect width="92" height="108" rx="7" fill="#3f8f94" />
+        <rect x="11" y="8" width="75" height="92" rx="4" fill="#fffaf0" />
+        <rect width="14" height="108" rx="6" fill="#2f6d72" />
+        {[26, 44, 62, 80].map((y) => (
+          <path key={y} d={`M24 ${y} H76`} stroke="#cfc3a6" strokeWidth="4" strokeLinecap="round" />
+        ))}
+        <path d="M66 92 l32 -44 l8 6 l-32 44 l-11 5 z" fill="#f6c544" />
+      </g>
+    </svg>
+  );
+}
+
 export function PastimePicture({ of }: { of: "logbook" | "pinball" }) {
   return (
     <svg viewBox="0 0 220 190" width="220" height="190" aria-hidden="true">

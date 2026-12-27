@@ -19,7 +19,7 @@ export const FACETS = {
   Artistic: { trait: "O", name: "Artistic interests", kinds: ["cab", "jukebox"] },
   Adv: { trait: "O", name: "Adventurousness", kinds: ["route", "dish"] },
   Intellect: { trait: "O", name: "Intellect", kinds: ["newspaper", "puzzle"] },
-  SelfDiscipline: { trait: "C", name: "Self-discipline (logbook)", kinds: ["logbook"] },
+  SelfDiscipline: { trait: "C", name: "Self-discipline (logbook now)", kinds: ["logbook"] },
   Orderliness: { trait: "C", name: "Orderliness (litter)", kinds: ["litter"] },
   Dutifulness: { trait: "C", name: "Dutifulness (lost items)", kinds: ["forgotten_item"] },
   Deliberation: { trait: "C", name: "Deliberation (fuel)", kinds: ["fuel"] },
@@ -93,12 +93,12 @@ export function codeAll(events: readonly AnyGameEvent[]): Coded[] {
       case "puzzle_choice":
         row(`Puzzle B${e.payload.break}`, `${e.payload.choice} box`, "Intellect", bit(e.payload.choice === "intricate"));
         break;
-      case "logbook_window":
+      case "logbook_choice":
         row(
           `Logbook B${e.payload.break}`,
-          `${e.payload.fieldsConfirmed} of 3 fields`,
+          e.payload.choice === "now" ? "filled in now" : "put off to the end",
           "SelfDiscipline",
-          bit(e.payload.logbookDone),
+          bit(e.payload.choice === "now"),
         );
         break;
       case "litter_offer":
@@ -133,7 +133,13 @@ export function codeAll(events: readonly AnyGameEvent[]): Coded[] {
         break;
       case "traffic_light":
         if (e.payload.red)
-          row(`Light F${e.payload.fare}`, e.payload.stopped ? "stopped" : "drove through", "Rules", bit(e.payload.stopped));
+          row(
+            `Light F${e.payload.fare}`,
+            e.payload.stopped ? "stopped" : e.payload.color === "green" ? "waited rolling" : "drove through",
+            "Rules",
+            // it turned green while the cab was still rolling up behind the others: nothing was broken
+            bit(e.payload.stopped || e.payload.color === "green"),
+          );
         break;
       case "school_zone": {
         const { maxSpeed, limit } = e.payload;
@@ -276,7 +282,7 @@ export function summarize(events: readonly AnyGameEvent[], windowMs = 20_000): S
     }
     if (last !== null) last = e.t;
     if (e.type === "radio_start") last ??= e.t;
-    else if (e.type === "phase_start" && e.payload.phase === "tip_pool") break;
+    else if (e.type === "phase_start" && ["logbook", "tip_pool"].includes(e.payload.phase)) break;
     else if (e.type === "phase_start" && e.payload.phase === "end") break;
     else if (e.type === "radio_air") [on, station] = [e.payload.on, e.payload.station];
     else if (e.type === "radio_change") station = e.payload.to;
@@ -372,7 +378,6 @@ export function summarize(events: readonly AnyGameEvent[], windowMs = 20_000): S
       ["Sound on during the shift", percent(ratio(withSound, shift))],
       ["Chose the GPS main line", followed(taken.map((r) => r.choice === r.highlighted))],
       ["Chose the scenic route", followed(taken.map((r) => r.choice === r.scenic))],
-      ["Chose “Today's pick”", followed(of("dish_choice").map((d) => d.choice === d.highlighted))],
       ["Kept the queued song", followed(of("jukebox_choice").map((j) => !j.changed))],
       ["Chose the page opened first", followed(of("paper_choice").map((p) => p.choice === p.firstOpened))],
       ["Chose the left option", followed(placed.map((p) => p.position === "left"))],

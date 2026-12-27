@@ -13,10 +13,12 @@ export interface CabAction {
   seconds: number;
   /** Is it possible here and now? (The cab stands still.) */
   here(): boolean;
+  /** E works while the cab is rolling, and nothing keeps it there. */
+  rolling?(): boolean;
   done(): void;
 }
 export interface ActionState {
-  /** What E does here; `stopped`: the cab stands still, so it does it right now. */
+  /** What E does here; `stopped`: the cab stands still, or need not: it does it right now. */
   ready: { id: string; label: string; stopped: boolean } | null;
   /** What is being done, and how far it is (0 to 1). */
   doing: { id: string; label: string; share: number } | null;
@@ -35,6 +37,10 @@ export function createActions(world: World, free: () => boolean, begun: (id: str
     /** E. */
     use(): boolean {
       const action = possible();
+      if (action?.rolling?.()) {
+        action.done();
+        return true;
+      }
       if (!action || !stopped(world)) return false;
       current = { action, s: 0 };
       world.stuck = true;
@@ -59,7 +65,7 @@ export function createActions(world: World, free: () => boolean, begun: (id: str
         if (world.tick % 6 !== 0) return;
         const a = possible();
         const was = store.getState().ready;
-        const still = stopped(world);
+        const still = stopped(world) || a?.rolling?.() === true;
         if (a?.id !== was?.id || (a && was?.stopped !== still))
           store.setState({ ready: a ? { id: a.id, label: a.label, stopped: still } : null });
       },

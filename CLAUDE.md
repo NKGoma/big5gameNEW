@@ -111,7 +111,8 @@ apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
 apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openness prototype
   src/measurement        TaxiSession (module "taxi"), seeded counterbalancing (assign.ts)
   src/script             the shift script (data/shift-script.json) and its validator (scheduling rules of the v2 PRD)
-  src/city               the street plan (matched route pairs), geometry, coast, buildings, rerouting
+  src/city               the street plan (matched route pairs), geometry, coast, buildings, rerouting, pavements (bollards,
+                         planters), the map validator (validate.ts: no short cut on any fork)
   src/sim                the cab, traffic, pedestrians: fixed steps of 1/120 s, no renderer
   src/render             PixiJS scene (ground, buildings with height, actors, camera); reads the sim, never logs
   src/shift              fares, passengers, route offers and choices, breaks, tokens (shift.ts); testing.ts: a whole
@@ -122,7 +123,7 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
   src/hud                stage, HUD, minimap, dashboard with the radio, driving keys
   src/audio, src/ui      radio, jukebox and synthesized car sounds; sound state log; the two-option Choice screen
   src/lib                pauseClock.ts: game time and timers that stand still in a pause
-  src/lot, src/diner     car lot; diner break (one table of waiting times for all options: feedback.ts)
+  src/lot, src/diner     car lot; diner break (one table of waiting times for all options: feedback.ts), logbook (break and shift end)
   src/debug              only with debug=1, not in participant builds: codes of all five traits, researcher summary, robot driver
   data/                  fares, diner, newspaper, radio, audio loudness (all TO VERIFY)
   e2e/                   Playwright tests (desktop); helpers.ts drives the dry-run bots too

@@ -1,4 +1,7 @@
-/** The diner's four dishes on the same plate, with as many parts each (PRD §4.4: named, with a picture). */
+/**
+ * The diner's four dishes on the same plate, drawn with the same care (PRD §4.4: named, with a picture).
+ * The three that are offered only once look like nothing the player has eaten here; no label says so.
+ */
 export function DishPicture({ dish, eaten = 0 }: { dish: string; eaten?: number }) {
   return (
     <svg viewBox="0 0 200 150" width="200" height="150" aria-hidden="true">
@@ -17,6 +20,15 @@ const leaf = (x: number, y: number, a: number) => (
   <ellipse cx={x} cy={y} rx="8" ry="4" fill="#6e9f57" transform={`rotate(${a} ${x} ${y})`} />
 );
 
+const flower = (x: number, y: number, color: string) => (
+  <g>
+    {[0, 72, 144, 216, 288].map((a) => (
+      <ellipse key={a} cx={x} cy={y - 6} rx="4" ry="6" fill={color} transform={`rotate(${a} ${x} ${y})`} />
+    ))}
+    <circle cx={x} cy={y} r="3.4" fill="#ffe08a" />
+  </g>
+);
+
 const FOOD: Record<string, React.ReactNode> = {
   eggs_on_toast: (
     <g>
@@ -31,46 +43,74 @@ const FOOD: Record<string, React.ReactNode> = {
       {leaf(142, 74, -30)}
     </g>
   ),
-  berry_pancakes: (
+  // green pancakes, a cactus on top, a pink fruit cut open
+  cactus_pancakes: (
     <g>
-      <ellipse cx="94" cy="96" rx="46" ry="17" fill="#c98f4e" />
-      <ellipse cx="94" cy="88" rx="46" ry="17" fill="#eab56a" />
-      <ellipse cx="94" cy="82" rx="44" ry="16" fill="#c98f4e" />
-      <ellipse cx="94" cy="75" rx="44" ry="16" fill="#f0c47e" />
-      <path d="M70 72 q24 -12 46 2 q-2 12 -10 14 q-8 -6 -14 2 q-12 2 -22 -18 Z" fill="#b8683f" opacity="0.65" />
-      <circle cx="86" cy="68" r="7" fill="#c23f57" />
-      <circle cx="100" cy="66" r="7" fill="#4a4e9b" />
-      <circle cx="94" cy="75" r="6" fill="#4a4e9b" />
-      <circle cx="146" cy="90" r="7" fill="#c23f57" />
-      {leaf(108, 74, 30)}
-      {leaf(142, 78, -20)}
+      <ellipse cx="90" cy="98" rx="46" ry="16" fill="#4f7f45" />
+      <ellipse cx="90" cy="91" rx="46" ry="16" fill="#8fc46a" />
+      <ellipse cx="90" cy="84" rx="44" ry="15" fill="#4f7f45" />
+      <ellipse cx="90" cy="77" rx="44" ry="15" fill="#a6d47c" />
+      <path d="M80 76 v-38 q0 -11 11 -11 q11 0 11 11 v38 Z" fill="#3c8a63" />
+      <path
+        d="M80 60 h-9 q-8 0 -8 -8 v-9 M102 54 h8 q8 0 8 -8 v-8"
+        stroke="#3c8a63"
+        strokeWidth="9"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path d="M87 36 v32 M95 36 v32" stroke="#cfe8b0" strokeWidth="2" strokeDasharray="2 5" />
+      <circle cx="91" cy="26" r="7" fill="#f05a9d" />
+      <circle cx="91" cy="26" r="3" fill="#ffe08a" />
+      <ellipse cx="148" cy="88" rx="15" ry="13" fill="#e23d86" />
+      <ellipse cx="148" cy="87" rx="11" ry="9" fill="#fffaf5" />
+      <path d="M143 84 h1 M150 82 h1 M154 88 h1 M147 91 h1 M141 89 h1" stroke="#2f2b36" strokeWidth="2.4" strokeLinecap="round" />
     </g>
   ),
-  tomato_soup: (
+  // bright blue noodles in a dark bowl, with purple flowers and a wedge of lime
+  blue_noodles: (
     <g>
-      <ellipse cx="90" cy="84" rx="52" ry="25" fill="#7ea3b8" />
-      <ellipse cx="90" cy="80" rx="52" ry="24" fill="#a9c6d3" />
-      <ellipse cx="90" cy="79" rx="43" ry="18" fill="#e0563f" />
-      <path d="M64 76 q12 -9 26 0 t26 0" stroke="#fff3da" strokeWidth="5" fill="none" strokeLinecap="round" />
-      <circle cx="80" cy="88" r="4" fill="#eec78a" />
-      <circle cx="104" cy="86" r="4" fill="#eec78a" />
-      <path d="M134 88 q14 -20 26 -4 q4 12 -10 18 q-14 2 -16 -14 Z" fill="#c98f4e" />
-      <path d="M140 88 q10 -13 17 -2 q1 8 -8 11 q-8 1 -9 -9 Z" fill="#eec78a" />
-      {leaf(92, 70, -10)}
-      {leaf(100, 74, 40)}
+      <ellipse cx="90" cy="86" rx="54" ry="26" fill="#3a3541" />
+      <ellipse cx="90" cy="79" rx="50" ry="21" fill="#1f4fc4" />
+      <path
+        d="M46 78 q10 -14 22 -2 t22 -2 t22 0 t20 2 M50 88 q12 -12 22 0 t22 0 t24 -2 M56 68 q12 -10 22 0 t20 -2 t22 4"
+        stroke="#4f9bff"
+        strokeWidth="6"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path d="M52 83 q12 -10 22 0 t22 0 t24 0" stroke="#a9d2ff" strokeWidth="3" strokeLinecap="round" fill="none" />
+      {flower(74, 66, "#a14fd0")}
+      {flower(112, 74, "#c77af0")}
+      {flower(92, 90, "#a14fd0")}
+      <path d="M136 62 a15 15 0 0 1 26 14 Z" fill="#7dbb3c" />
+      <path d="M139 64 a11 11 0 0 1 20 10 Z" fill="#d9f0a0" />
     </g>
   ),
-  cheese_omelet: (
+  // a black waffle under curls of seaweed, with orange pearls
+  seaweed_waffle: (
     <g>
-      <path d="M44 92 q2 -32 48 -32 q46 0 46 30 q-46 24 -94 2 Z" fill="#e2a838" />
-      <path d="M50 88 q6 -24 42 -24 q36 0 40 22 q-40 16 -82 2 Z" fill="#f8d368" />
-      <path d="M60 96 q14 8 26 4 q2 10 8 2 q18 0 30 -6" stroke="#fff0b5" strokeWidth="6" fill="none" strokeLinecap="round" />
-      <path d="M66 76 q14 -8 30 -6" stroke="#fff3c4" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <circle cx="150" cy="84" r="8" fill="#e0563f" />
-      <circle cx="144" cy="97" r="8" fill="#e0563f" />
-      {leaf(100, 74, 15)}
-      {leaf(114, 80, -25)}
-      {leaf(154, 100, 30)}
+      <path d="M44 74 l52 -18 l44 20 l-50 26 Z" fill="#2a2830" />
+      <path d="M44 74 v9 l46 28 v-9 Z M140 76 v9 l-50 26 v-9 Z" fill="#17161b" />
+      <path d="M57 70 l45 24 M70 65 l45 23 M83 61 l44 21 M58 82 l50 -20 M73 91 l50 -21" stroke="#55525f" strokeWidth="3.4" />
+      <path
+        d="M70 72 q-10 -16 4 -24 q12 -6 8 -16 M88 74 q-8 -20 8 -26 q14 -6 6 -18 M106 76 q-2 -16 12 -20 q10 -6 4 -14"
+        stroke="#2f9c74"
+        strokeWidth="7"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path d="M72 70 q-6 -14 5 -20 M91 72 q-5 -16 9 -22" stroke="#8fe0b4" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+      {[
+        [80, 80],
+        [90, 84],
+        [100, 78],
+        [92, 74],
+        [150, 90],
+        [158, 84],
+        [148, 80],
+      ].map(([x, y]) => (
+        <circle key={`${x}`} cx={x} cy={y} r="5" fill="#ff8a2e" stroke="#ffd0a0" strokeWidth="1.4" />
+      ))}
     </g>
   ),
 };

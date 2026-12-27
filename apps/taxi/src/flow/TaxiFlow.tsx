@@ -8,7 +8,9 @@ import { COPY } from "../copy.ts";
 import { exposeDriver } from "../debug/expose.ts";
 import { createVoices } from "../audio/voices.ts";
 import { createBreak, twoSides, type DinerBreak } from "../diner/break.ts";
-import { Diner, type LogbookPage } from "../diner/Diner.tsx";
+import { Diner } from "../diner/Diner.tsx";
+import { LOGBOOK_FIELDS, createLogbook, type EndLogbook, type LogbookPage, type OpenEntry } from "../diner/logbook.ts";
+import { LogbookEnd } from "../diner/LogbookPages.tsx";
 import { createDock } from "../../../festival/src/evening/dock.ts";
 import { TipPool } from "../end/TipPool.tsx";
 import { HarborOffer, HarborScene, type HarborChoice } from "../end/Harbor.tsx";
@@ -30,7 +32,18 @@ const DEBUG_BUILD = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG === 
 const Researcher = DEBUG_BUILD ? lazy(() => import("../debug/Researcher.tsx")) : null;
 
 type Step =
-  "consent" | "declined" | "soundcheck" | "intro" | "lot" | "shift" | "tip_pool" | "harbor" | "harbor_scene" | "over" | "end";
+  | "consent"
+  | "declined"
+  | "soundcheck"
+  | "intro"
+  | "lot"
+  | "shift"
+  | "logbook"
+  | "tip_pool"
+  | "harbor"
+  | "harbor_scene"
+  | "over"
+  | "end";
 
 const other = (s: Side): Side => (s === "left" ? "right" : "left");
 
@@ -64,7 +77,15 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
     return r;
   });
   const [voices] = useState(() => createVoices(audio, config.timeScale));
+  /** Pages of the logbook put off in a break, and the logbook at the end of the shift. */
+  const openPages = useRef<OpenEntry[]>([]);
+  const [book, setBook] = useState<EndLogbook | null>(null);
   const [game] = useState((): Game => {
+    const startTipPool = () => {
+      session.enterPhase("tip_pool");
+      session.logger.log("phase_start", { phase: "tip_pool", index: 1 });
+      setStep("tip_pool");
+    };
     const game = createGame(session, config, {
       door: audio.door,
       tick: audio.tick,
@@ -77,6 +98,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
       },
       onBreak: (n) => {
         radio.air(false);
+        const page = logbookPage(game, n);
         const b = createBreak({
           n,
           seed: session.seed,
@@ -90,7 +112,8 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           config,
           sounds: audio,
           onVoucher: (r) => game.moments.money.voucher(r),
-          onEnd: () => {
+          onEnd: (fields) => {
+            if (fields < LOGBOOK_FIELDS) openPages.current.push({ break: n, page, fields });
             setAtDiner(null);
             game.shift.leaveDiner();
             if (!game.driving()) return;
@@ -99,12 +122,25 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           },
         });
         b.open();
-        setAtDiner({ b, page: logbookPage(game, n) });
+        setAtDiner({ b, page });
       },
       onDone: () => {
-        session.enterPhase("tip_pool");
-        session.logger.log("phase_start", { phase: "tip_pool", index: 1 });
-        setStep("tip_pool");
+        if (openPages.current.length === 0) return startTipPool();
+        // whatever was put off is written now, the same pages in the same time
+        session.enterPhase("logbook");
+        session.logger.log("phase_start", { phase: "logbook", index: 1 });
+        setBook(
+          createLogbook({
+            entries: openPages.current,
+            logger: session.logger,
+            now: game.clock.now,
+            timers: game.clock.timers,
+            timeScale: config.timeScale,
+            tick: audio.tick,
+            onDone: startTipPool,
+          }),
+        );
+        setStep("logbook");
       },
     });
     voices.attach(game);
@@ -311,6 +347,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         )}
         {atDiner && <Diner at={atDiner.b} page={atDiner.page} seed={session.seed} />}
         {step === "shift" && !atDiner && <RideOffer game={game} tokens={config.tokensPerFare} />}
+        {step === "logbook" && book && <LogbookEnd book={book} />}
         {step === "tip_pool" && <TipPool pool={pool} onBegin={() => pool.getState().start()} />}
         {step === "harbor" && (
           <HarborOffer

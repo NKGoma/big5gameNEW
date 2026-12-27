@@ -1,7 +1,8 @@
 import type { AnyGameEvent, EventType, KnownNew, TaxiConfig } from "@little-worlds/schema";
 import { startedSession, testConfig } from "../../test/fixtures.ts";
 import { createAutopilot, type Habits } from "../debug/autopilot.ts";
-import { createBreak, LOGBOOK_FIELDS, type DinerBreak } from "../diner/break.ts";
+import { createBreak, type DinerBreak } from "../diner/break.ts";
+import { LOGBOOK_FIELDS } from "../diner/logbook.ts";
 import { DINER_DATA } from "../data.ts";
 import { createGame, type Game } from "../game.ts";
 import { breakScript } from "../script/script.ts";
@@ -98,7 +99,8 @@ export function playShift(
     const open = p.open(b.n);
     if (s.screen === "closing") {
       const book = p.logbook(b.n);
-      if (s.pastime === null) b.take(book ? "logbook" : "pinball");
+      if (s.plan === null) b.planLogbook(book ? "now" : "later");
+      else if (s.pastime === null || (book && s.fields === LOGBOOK_FIELDS)) b.take("pinball");
       else if (book && !s.writing && s.fields < LOGBOOK_FIELDS) b.write();
       return;
     }

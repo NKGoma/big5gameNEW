@@ -14,6 +14,7 @@ export const SCHOOL_KMH = 30;
  */
 export function createRules(d: MomentDeps) {
   const lights = createLights();
+  d.world.lamp = lights.colorFor;
   /** The speedometer. */
   const store = createStore<{ kmh: number }>()(() => ({ kmh: 0 }));
   let zone: { id: string; top: number } | null = null;
@@ -41,6 +42,7 @@ export function createRules(d: MomentDeps) {
             color: p.color,
             approachSpeed: p.approachSpeed,
             stopped: p.stopped,
+            carsAhead: p.carsAhead,
           }),
       );
       d.view.light = lights.ahead;

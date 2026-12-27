@@ -1,8 +1,8 @@
 import { Container, Graphics } from "pixi.js";
 import type { City, GroundShape } from "../city/build.ts";
 import { HARBOR, HARBOR_RING, landOutline } from "../city/coast.ts";
-import { PAVEMENT, ROAD_HALF, ringAround } from "../city/geometry.ts";
-import { EDGES, NEIGHBORS, NODES, edge, nodePoint, pointAt, type Edge, type NodeId, type Pt } from "../city/plan.ts";
+import { PAVEMENT, ROAD_HALF, cornersAt, ringAround } from "../city/geometry.ts";
+import { EDGES, LIGHTS, NEIGHBORS, NODES, edge, nodePoint, pointAt, type Edge, type NodeId, type Pt } from "../city/plan.ts";
 
 /** Sea, beach, lawns, pavements and streets: flat shapes, drawn once and shown where the camera is. */
 export const PALETTE = {
@@ -14,7 +14,8 @@ export const PALETTE = {
   wet: 0xe2c48f,
   pavement: 0xe9dbc0,
   joint: 0xd9c8a8,
-  curb: 0xf7eedb,
+  curb: 0xfffaf0,
+  curbSide: 0xb9a88a,
   gutter: 0x5b5561,
   asphalt: 0x6f6873,
   patch: 0x69626d,
@@ -123,11 +124,12 @@ export function createGround(parent: Container, city: City): GroundView {
     add(pavements, g, flat(e.pts), PAVEMENT);
   }
   const strokes: [number, number][] = [
-    [PALETTE.curb, ROAD_HALF * 2 + 11],
+    [PALETTE.curbSide, ROAD_HALF * 2 + 17],
+    [PALETTE.curb, ROAD_HALF * 2 + 13],
     [PALETTE.gutter, ROAD_HALF * 2],
     [PALETTE.asphalt, ROAD_HALF * 2 - 7],
   ];
-  const corners = NODES.flatMap(fillets);
+  const corners = NODES.flatMap(cornersAt);
   for (const [color, width] of strokes) {
     for (const e of EDGES.values()) {
       const line = flat(e.pts);
@@ -226,7 +228,8 @@ function markings(e: Edge): Container {
     for (let o = -66; o < 66; o += 15) bar(s(Z), s(Z + 30), o, o + 8.5);
     // the stop line for the cars arriving on their right side
     const side = end ? 1 : -1;
-    bar(s(Z + 39), s(Z + 45), 5 * side, 70 * side);
+    const lit = LIGHTS.has(end ? e.b : e.a);
+    bar(s(Z + 38), s(Z + (lit ? 52 : 44)), 5 * side, 73 * side);
   }
   g.fill({ color: PALETTE.paint, alpha: 0.92 });
   const c = new Graphics();
@@ -238,44 +241,4 @@ function markings(e: Edge): Container {
   c.stroke({ color: PALETTE.paint, width: 4.5, alpha: 0.9 });
   all.addChild(c);
   return all;
-}
-
-/** The inside corners between neighboring streets, as polygons that bring the curb around in a curve. */
-function fillets(n: NodeId): ((grow: number) => number[])[] {
-  const o = nodePoint(n);
-  const arms = NEIGHBORS.get(n)!
-    .map((m) => {
-      const e = edge(n, m);
-      const p = pointAt(e.pts, e.cum, e.a === n ? 110 : e.length - 110);
-      return Math.atan2(p.y - o.y, p.x - o.x);
-    })
-    .sort((a, b) => a - b);
-  if (arms.length < 2) return [];
-  return arms.flatMap((a, i) => {
-    const b = arms[(i + 1) % arms.length]! + (i === arms.length - 1 ? Math.PI * 2 : 0);
-    const gap = b - a;
-    if (gap > 2.6 || gap < 0.5) return [];
-    return [
-      (grow: number) => {
-        const h = ROAD_HALF + grow;
-        const R = 52 - grow;
-        const ua = { x: Math.cos(a), y: Math.sin(a) };
-        const ub = { x: Math.cos(b), y: Math.sin(b) };
-        // where the two curbs would meet
-        const k = h / Math.sin(gap);
-        const c = { x: o.x + (ua.x + ub.x) * k, y: o.y + (ua.y + ub.y) * k };
-        const p = { x: c.x + ua.x * R, y: c.y + ua.y * R };
-        const q = { x: c.x + ub.x * R, y: c.y + ub.y * R };
-        const pts = [c.x - (ua.x + ub.x) * 6, c.y - (ua.y + ub.y) * 6];
-        for (let j = 0; j <= 8; j++) {
-          const f = j / 8;
-          pts.push(
-            (1 - f) ** 2 * p.x + 2 * f * (1 - f) * c.x + f * f * q.x,
-            (1 - f) ** 2 * p.y + 2 * f * (1 - f) * c.y + f * f * q.y,
-          );
-        }
-        return pts;
-      },
-    ];
-  });
 }

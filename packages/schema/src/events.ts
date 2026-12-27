@@ -81,7 +81,7 @@ export const WORKSHOP_PHASES = ["intro", "station", "walk", "festival", "end"] a
  */
 export const FESTIVAL_PHASES = ["intro", "customize", "making", "treasurer", "delivery", "parade", "summary", "end"] as const;
 export const KITE_PHASES = ["intro", "customize", "checkin", "meadow", "coast", "summit", "postcard", "end"] as const;
-export const TAXI_PHASES = ["intro", "soundcheck", "car_lot", "fare", "break", "tip_pool", "harbor", "end"] as const;
+export const TAXI_PHASES = ["intro", "soundcheck", "car_lot", "fare", "break", "logbook", "tip_pool", "harbor", "end"] as const;
 export const PHASES = [
   "intro",
   "rating",
@@ -106,6 +106,7 @@ export const PHASES = [
   "car_lot",
   "fare",
   "break",
+  "logbook",
   "end",
   "tip_pool",
   "harbor",
@@ -769,6 +770,8 @@ export const PayloadSchemas = {
       approachMs: Ms,
       newStreetShare: z.number().min(0).max(1).nullable(),
       tokensPaid: Tokens,
+      /** Never scored: time on the pavement with the passenger aboard, and before that since the last fare. */
+      offRoadMs: z.object({ ride: Ms, approach: Ms }).strict(),
       driving: z
         .object({
           ms: Ms,
@@ -811,7 +814,6 @@ export const PayloadSchemas = {
       break: BreakNo,
       knownDish: TaxiIdSchema,
       newDish: TaxiIdSchema,
-      highlighted: KnownNewSchema,
       newPosition: SideSchema,
     })
     .strict(),
@@ -820,7 +822,6 @@ export const PayloadSchemas = {
       break: BreakNo,
       knownDish: TaxiIdSchema,
       newDish: TaxiIdSchema,
-      highlighted: KnownNewSchema,
       choice: KnownNewSchema,
       position: SideSchema,
       latencyMs: Ms,
@@ -847,6 +848,18 @@ export const PayloadSchemas = {
     .strict(),
   /** One reading spell of a page: logged when the player leaves it. */
   paper_view: z.object({ break: BreakNo, page: z.enum(["light", "ideas"]), ms: Ms }).strict(),
+  /** Side measures, never scored: every click while the newspaper is open, and every turn to the other page. */
+  paper_click: z
+    .object({
+      break: BreakNo,
+      /** What was under the pointer, or had the focus: `turn` and `read` are the two buttons of a page. */
+      target: z.enum(["headline", "text", "turn", "read", "elsewhere"]),
+      page: z.enum(["light", "ideas"]).nullable(),
+      source: z.enum(["pointer", "key"]),
+      tMs: Ms,
+    })
+    .strict(),
+  paper_switch: z.object({ break: BreakNo, from: z.enum(["light", "ideas"]), to: z.enum(["light", "ideas"]), tMs: Ms }).strict(),
   /** Additive: `lastViewed`, the page open when the choice was made; `position` of the chosen page's tab. */
   paper_choice: z
     .object({
@@ -899,18 +912,28 @@ export const PayloadSchemas = {
 
   // Conscientiousness (v2 PRD §6)
   /**
-   * The end of every break: the logbook and the pinball machine. `logbookDone`: all fields confirmed.
+   * The last part of every break: fill in the logbook now, or at the end of the shift. The scored choice:
+   * now is 1, later 0, whatever is written afterwards. No answer in time: no event, and the entry waits
+   * for the end of the shift.
+   */
+  logbook_choice: z.object({ break: BreakNo, choice: z.enum(["now", "later"]), position: SideSchema, latencyMs: Ms }).strict(),
+  /** One page of the logbook is full. `ms`: since it was opened there; `fields`: how many were written there. */
+  logbook_entry: z
+    .object({ break: BreakNo, when: z.enum(["break", "shift_end"]), fields: z.number().int().min(1), ms: Ms })
+    .strict(),
+  /**
+   * The end of that part. `choice`: null without an answer. `logbookDone`: all fields confirmed by then.
    * `compressedMs`: how much earlier the puzzle had to end so that the window kept its full time.
    */
   logbook_window: z
     .object({
       break: BreakNo,
+      choice: z.enum(["now", "later"]).nullable(),
       logbookDone: z.boolean(),
       fieldsConfirmed: Count,
       logbookMs: Ms,
       pinballMs: Ms,
-      first: z.enum(["logbook", "pinball"]).nullable(),
-      logbookPosition: SideSchema,
+      nowPosition: SideSchema,
       windowMs: Ms,
       compressedMs: Ms,
     })
@@ -941,14 +964,26 @@ export const PayloadSchemas = {
       color: z.enum(["green", "amber", "red"]),
       approachSpeed: z.number().min(0),
       stopped: z.boolean(),
+      /** The most cars that stood in front of the cab at the light: with one there, stopping is no choice. */
+      carsAhead: Count,
     })
     .strict(),
   school_zone: z.object({ fare: FareNo, zone: TaxiIdSchema, limit: z.number().positive(), maxSpeed: z.number().min(0) }).strict(),
 
   // Agreeableness (v2 PRD §7)
   stranded_offer: z.object({ fare: FareNo, id: TaxiIdSchema, bonus: Tokens }).strict(),
+  /** Driven past without the person ever having been on the screen: not met, so neither offer nor choice. */
+  stranded_missed: z.object({ fare: FareNo, id: TaxiIdSchema }).strict(),
+  /** Until 15 s after driving past, a lift can still be given: `turnedBack`, the cab came back for it. */
   stranded_choice: z
-    .object({ fare: FareNo, id: TaxiIdSchema, helped: z.boolean(), tokensForgone: Tokens, latencyMs: Ms })
+    .object({
+      fare: FareNo,
+      id: TaxiIdSchema,
+      helped: z.boolean(),
+      turnedBack: z.boolean(),
+      tokensForgone: Tokens,
+      latencyMs: Ms,
+    })
     .strict(),
   short_offer: z.object({ fare: FareNo, short: Tokens, acceptPosition: SideSchema }).strict(),
   short_choice: z
@@ -1200,6 +1235,8 @@ export const TAXI_EVENT_TYPES = [
   "jukebox_offer",
   "jukebox_choice",
   "paper_view",
+  "paper_click",
+  "paper_switch",
   "paper_choice",
   "puzzle_choice",
   "puzzle_end",
@@ -1207,6 +1244,8 @@ export const TAXI_EVENT_TYPES = [
   "tokens_update",
   "path_sample",
   "dispatch_call",
+  "logbook_choice",
+  "logbook_entry",
   "logbook_window",
   "litter_offer",
   "litter_cleaned",
@@ -1219,6 +1258,7 @@ export const TAXI_EVENT_TYPES = [
   "traffic_light",
   "school_zone",
   "stranded_offer",
+  "stranded_missed",
   "stranded_choice",
   "short_offer",
   "short_choice",

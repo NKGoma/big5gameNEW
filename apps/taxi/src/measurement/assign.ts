@@ -46,8 +46,6 @@ export interface Counterbalance {
   };
   /** Fares 2–10 (index 0 is fare 2): which route the GPS draws as the main line. */
   routeHighlight: KnownNew[];
-  /** Breaks 2–4 (index 0 is break 2): which dish is "Today's pick". */
-  dishHighlight: KnownNew[];
   /** Breaks 1–4: the song already queued. */
   jukeboxPreset: ("conventional" | "complex")[];
   /** Breaks 1–4: the newspaper page open first; alternates, the first one is drawn. */
@@ -75,7 +73,6 @@ export function counterbalance(seed: number): Counterbalance {
       harbor: side("harbor"),
     },
     routeHighlight: half<KnownNew>("route-highlight", seed, 9, "known", "new"),
-    dishHighlight: half<KnownNew>("dish-highlight", seed, 3, "known", "new"),
     jukeboxPreset: half("jukebox-preset", seed, 4, "conventional" as const, "complex" as const),
     paperFirst: Array.from({ length: 4 }, (_, i) => ((i % 2 === 0) === ideasFirst ? "ideas" : "light")),
   };

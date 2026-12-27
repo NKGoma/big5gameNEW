@@ -106,8 +106,10 @@ test("the conventional and the open bot get the same tokens, the same end screen
     for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 105, 105, 105][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
+    // pages put off are filled in before the tip pool
+    const late = events === plain.events ? "logbook 1," : "";
     expect(ofType(events, "phase_start").map((e) => `${e.payload.phase} ${"index" in e.payload ? e.payload.index : ""}`)).toEqual(
-      "car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,tip_pool 1,harbor 1,end 1".split(
+      `car_lot 1,fare 1,break 1,fare 2,fare 3,fare 4,break 2,fare 5,fare 6,fare 7,break 3,fare 8,fare 9,fare 10,break 4,${late}tip_pool 1,harbor 1,end 1`.split(
         ",",
       ),
     );
@@ -115,7 +117,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
     expect(ofType(events, "perf_sample").length).toBeGreaterThan(0);
   }
   const done = (events: AnyGameEvent[]) => [
-    ofType(events, "logbook_window").filter((e) => e.payload.first === "logbook").length,
+    ofType(events, "logbook_choice").filter((e) => e.payload.choice === "now").length,
     ofType(events, "litter_cleaned").length,
     ofType(events, "item_returned").length,
     ofType(events, "fuel_refuel").filter((e) => e.payload.beforeWarning).length,
@@ -150,6 +152,10 @@ test("the conventional and the open bot get the same tokens, the same end screen
   }
   expect(done(plain.events)).toEqual([0, 0, 0, 0]);
   expect(done(open.events)).toEqual([4, 5, 3, 2]);
+  const pages = (events: AnyGameEvent[]) =>
+    ofType(events, "logbook_entry").map((e) => [e.payload.break, e.payload.when, e.payload.fields]);
+  expect(pages(plain.events)).toEqual([1, 2, 3, 4].map((n) => [n, "shift_end", 3]));
+  expect(pages(open.events)).toEqual([1, 2, 3, 4].map((n) => [n, "break", 3]));
   expect(ofType(plain.events, "radio_change")).toHaveLength(0);
   expect(ofType(open.events, "radio_change").map((e) => e.payload)).toEqual([{ from: "pop", to: "jazz", source: "key" }]);
 });
@@ -165,7 +171,7 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
     expect(violations, screen).toEqual([]);
   };
   await startShift(page, { keyboard: true, onScreen });
-  await playShift(page, { open: (n) => n % 2 === 0, keyboard: true, onScreen });
+  await playShift(page, { open: (n) => n % 2 === 0, traits: { conscientious: (n) => n === 1 }, keyboard: true, onScreen });
   await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   expect([...checked]).toEqual(
     expect.arrayContaining([
@@ -180,6 +186,9 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
       "boxes",
       "puzzle",
       "closing",
+      "logbook",
+      "pinball",
+      "book",
       "ride",
       "harbor",
       "over",

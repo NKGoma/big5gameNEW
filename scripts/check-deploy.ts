@@ -23,6 +23,7 @@ import {
   ResearchConfigSchema,
   WorkshopConfigSchema,
 } from "@little-worlds/schema";
+import { mapProblems } from "../apps/taxi/src/city/validate.ts";
 import { appArg, type AppName } from "./app-arg.ts";
 import { validateManifestFile } from "./validate-manifest.ts";
 
@@ -259,9 +260,11 @@ export function checkTaxi(input: {
   consent: unknown;
   /** Notes of the data files (radio, newspaper, fares, diner): TO VERIFY while not confirmed. */
   dataNotes?: string[];
+  /** What the map validator found (apps/taxi/src/city/validate.ts). */
+  map?: string[];
   env: Record<string, string | undefined>;
 }): DeployReport {
-  const errors: string[] = [];
+  const errors: string[] = (input.map ?? []).map((p) => `city map: ${p}`);
   const warnings: string[] = [];
   const cfg = TaxiConfigSchema.safeParse(input.config);
   if (!cfg.success) {
@@ -418,6 +421,7 @@ export async function checkDeployDir(
       consent: await read("consent.json"),
       // the tip pool uses the festival's payoffs
       dataNotes: await Promise.all([...TAXI_DATA, "../../festival/data/svo-primary.json"].map(note)),
+      map: mapProblems(),
       env,
     });
   }

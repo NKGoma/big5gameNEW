@@ -12,7 +12,7 @@ export const RADIO_STATIONS = ["pop", "rock", "jazz", "classical", "folk", "talk
 export const RadioStationSchema = z.enum(RADIO_STATIONS);
 export type RadioStation = z.infer<typeof RadioStationSchema>;
 
-export const TAXI_STAGE_PHASES = ["car_lot", "fare", "break", "tip_pool", "harbor", "end"] as const;
+export const TAXI_STAGE_PHASES = ["car_lot", "fare", "break", "logbook", "tip_pool", "harbor", "end"] as const;
 export type TaxiStagePhase = (typeof TAXI_STAGE_PHASES)[number];
 
 export const TAXI_FARES = 10;
@@ -50,7 +50,7 @@ export const TaxiConfigSchema = z.object({
   /** How long break 1 and breaks 2 to 4 last, whatever the player does. */
   break1Ms: z.number().int().min(60_000),
   breakMs: z.number().int().min(60_000),
-  /** The logbook and the pinball machine are there for the last part of every break. */
+  /** The last part of every break: the logbook now or at the end of the shift, and the pinball machine. */
   logbookWindowMs: z.number().int().positive(),
   tokensPerFare: z.number().int().positive(),
   /** What a token is worth in euros. TO VERIFY. */

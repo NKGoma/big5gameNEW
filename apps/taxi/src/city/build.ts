@@ -1,6 +1,7 @@
 import { mulberry32 } from "@little-worlds/measurement";
 import { HARBOR, SHORE, inHarbor, isSea } from "./coast.ts";
 import { BLOCKS, PAVEMENT, nearestRoad, onLoop, ringAround, type Block } from "./geometry.ts";
+import { BOLLARD_R, LAMPS, PLANTER_R, PLANTER_STEP, POSTS } from "./pavement.ts";
 import { EDGES, FUEL_STATIONS, OFFICES, SEA_EDGES, edgeId, placeAt, type NodeId, type Place, type Roadside } from "./plan.ts";
 import {
   at,
@@ -1228,12 +1229,31 @@ export function buildCity(): City {
   }
 
   function streetFurniture() {
+    for (const l of LAMPS) lamp(l.x, l.y, l.toward);
+    // bollards around the corners, planters across the pavements: solid, see `pavement.ts`
+    POSTS.forEach((p, i) => {
+      const m = meshAt(p.x, p.y);
+      if (p.kind === "bollard") {
+        cylinder(m, p.x, p.y, BOLLARD_R, BOLLARD_R * 0.86, 0, 15, 0x4b5560, null, 7);
+        cylinder(m, p.x, p.y, BOLLARD_R * 0.95, BOLLARD_R * 0.7, 15, 20, 0xfffaf0, 0xfffaf0, 7);
+        return;
+      }
+      const f: Frame = { x: p.x, y: p.y, angle: p.angle };
+      const half = PLANTER_STEP + PLANTER_R - 1;
+      box(m, f, -half, -PLANTER_R + 1, half, PLANTER_R - 1, 0, 15, 0xb7694a, 0x8a4f38);
+      shadow(rect(f, -half, -PLANTER_R, half, PLANTER_R), 22);
+      for (const k of [-1, 0, 1]) {
+        const [x, y] = at(f, k * PLANTER_STEP, 0);
+        dome(m, x, y, 9.5, 14, 12, GREENS[(i + k + 1) % GREENS.length]!, 6, 2, i + k);
+        const [bx, by] = at(f, k * PLANTER_STEP + 3, k * 3);
+        dome(m, bx, by, 3, 24, 3, [0xf6c544, 0xe5796b, 0xfffaf0][(i + k + 1) % 3]!, 5, 1, 0);
+      }
+    });
     for (const e of EDGES.values()) {
       for (let s = 210, i = 0; s < e.length - 200; s += 230, i++) {
         const side = i % 2 ? 1 : -1;
         const p = placeAt({ from: e.a, to: e.b, f: s / e.length });
         const n = { x: -Math.sin(p.angle) * side, y: Math.cos(p.angle) * side };
-        lamp(p.x + n.x * 84, p.y + n.y * 84, Math.atan2(-n.y, -n.x));
         // a tree in the pavement, between two lamps
         const q = placeAt({ from: e.a, to: e.b, f: Math.min(0.94, (s + 115) / e.length) });
         const tx = q.x - Math.sin(q.angle) * 121 * side;

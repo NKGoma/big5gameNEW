@@ -1,4 +1,5 @@
 import { ROAD_HALF, WALL, nearestRoad, type OnRoad } from "../city/geometry.ts";
+import { offAsphalt, type Obstacle } from "../city/pavement.ts";
 
 /** Map units per second to the km/h on the speedometer: the cab cruises at about 60. */
 export const KMH = 1 / 7;
@@ -39,6 +40,9 @@ export const CAR = {
   /** The share of the sideways speed that a handbrake slide gives back along the nose. */
   slideKept: 0.6,
   bounce: 0.35,
+  /** On the pavement: this share of the usual top speed, and what is left of the speed after climbing the curb. */
+  pavementSpeed: 0.28,
+  curbKeeps: 0.6,
 } as const;
 
 export interface Car {
@@ -80,6 +84,8 @@ export function turnTo(a: number, b: number): number {
 export interface CarStep {
   /** Speed into the wall when it bounced this step, else 0. */
   hit: number;
+  /** Speed at which the cab climbed the curb this step, else 0. */
+  climbed: number;
   road: OnRoad | null;
 }
 
@@ -125,7 +131,7 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false, pace = 1
   const boostTo = c.straightS > CAR.boostAfterS ? 1 : 0;
   c.boost += (boostTo - c.boost) * Math.min(1, dt * (boostTo ? 1.6 : 2.6));
 
-  const top = (CAR.topSpeed + CAR.boostSpeed * c.boost) * (c.onCurb ? 0.8 : 1) * pace;
+  const top = (CAR.topSpeed + CAR.boostSpeed * c.boost) * (c.onCurb ? CAR.pavementSpeed : 1) * pace;
   if (hold) {
     f -= Math.sign(f) * Math.min(Math.abs(f), CAR.brake * 1.1 * dt);
   } else if (i.up) {
@@ -135,7 +141,7 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false, pace = 1
     if (f > 6) f -= CAR.brake * dt;
     else f += (-CAR.reverseSpeed - f) * Math.min(1, dt * 3);
   } else f -= Math.sign(f) * Math.min(Math.abs(f), CAR.roll * dt);
-  if (f > top) f -= (f - top) * Math.min(1, dt * (pace < 1 ? 4 : 2.4));
+  if (f > top) f -= (f - top) * Math.min(1, dt * (c.onCurb ? 6 : pace < 1 ? 4 : 2.4));
   if (i.handbrake) f -= Math.sign(f) * Math.min(Math.abs(f), CAR.accel * 0.55 * dt);
   c.throttle += ((i.up || i.down ? 1 : 0) - c.throttle) * Math.min(1, dt * 7);
 
@@ -155,9 +161,17 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false, pace = 1
 
   // the walls: never further than WALL from a street
   let hit = 0;
+  let climbed = 0;
   const at = nearestRoad(c.x, c.y);
   if (at) {
-    c.onCurb = at.d > ROAD_HALF - 6;
+    const off = offAsphalt(c.x, c.y, at);
+    if (off && !c.onCurb) {
+      climbed = Math.hypot(c.vx, c.vy);
+      c.vx *= CAR.curbKeeps;
+      c.vy *= CAR.curbKeeps;
+      c.straightS = 0;
+    }
+    c.onCurb = off;
     if (at.d > WALL) {
       const nx = (c.x - at.x) / at.d;
       const ny = (c.y - at.y) / at.d;
@@ -176,7 +190,7 @@ export function stepCar(c: Car, input: Input, dt: number, hold = false, pace = 1
       }
     }
   }
-  return { hit, road: at };
+  return { hit, climbed, road: at };
 }
 
 /** Pushes the cab out of a round obstacle at rest or moving; soft like a wall. Returns the speed into it. */
@@ -194,6 +208,45 @@ export function pushOut(c: Car, ox: number, oy: number, r: number): number {
     const ny = d > 0.01 ? dy / d : 0;
     c.x += nx * (min - d);
     c.y += ny * (min - d);
+    const into = -(c.vx * nx + c.vy * ny);
+    if (into > 0) {
+      hit = Math.max(hit, into);
+      c.vx += (1 + CAR.bounce) * into * nx;
+      c.vy += (1 + CAR.bounce) * into * ny;
+    }
+  }
+  return hit;
+}
+
+/** The same for a planter: a box, seen from the street or from the pavement in front of it. */
+export function pushOutBox(c: Car, b: Extract<Obstacle, { kind: "box" }>): number {
+  let hit = 0;
+  const r = CAR.width / 2;
+  for (const k of [-15, 15]) {
+    const dx = c.x + Math.cos(c.heading) * k - b.x;
+    const dy = c.y + Math.sin(c.heading) * k - b.y;
+    const out = dx * b.ux + dy * b.uy; // toward the houses
+    const along = -dx * b.uy + dy * b.ux;
+    const po = Math.min(b.to, Math.max(b.from, out));
+    const pa = Math.min(b.half, Math.max(-b.half, along));
+    let no = out - po;
+    let na = along - pa;
+    let d = Math.hypot(no, na);
+    if (d >= r) continue;
+    if (d < 0.01) {
+      // inside it: out by the nearer way, never toward the houses
+      const front = out - b.from;
+      const end = b.half - Math.abs(along);
+      [no, na] = front < end ? [-1, 0] : [0, Math.sign(along) || 1];
+      d = -Math.min(front, end);
+    } else {
+      no /= d;
+      na /= d;
+    }
+    const nx = no * b.ux - na * b.uy;
+    const ny = no * b.uy + na * b.ux;
+    c.x += nx * (r - d);
+    c.y += ny * (r - d);
     const into = -(c.vx * nx + c.vy * ny);
     if (into > 0) {
       hit = Math.max(hit, into);

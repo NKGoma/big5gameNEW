@@ -169,6 +169,8 @@ export function createShift(d: ShiftDeps) {
   let through: { place: Place; rest: Path } | null = null; // the player is on the way past here
   let lastBounce = -Infinity;
   let meter = createDrivingMeter(d.config.driving);
+  // seconds on the pavement since the last fare, and with the passenger aboard
+  const offRoadS = { approach: 0, ride: 0 };
   let guestGoes: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
 
   // which parts of each street the player has driven (all shift long)
@@ -365,6 +367,7 @@ export function createShift(d: ShiftDeps) {
     for (const s of systems) s.arrived?.(fare);
   }
 
+  const gameMs = (s: number) => Math.round((s * 1000) / d.config.timeScale);
   function paid(tokensPaid: number) {
     const { fare } = get();
     const plan = farePlan(fare);
@@ -377,8 +380,10 @@ export function createShift(d: ShiftDeps) {
       approachMs: Math.round(aboardAt - legFrom),
       newStreetShare: plan.street ? Math.round(share(streetEdges(plan), thisFare) * 100) / 100 : null,
       tokensPaid,
+      offRoadMs: { ride: gameMs(offRoadS.ride), approach: gameMs(offRoadS.approach) },
       driving: meter.read(STEP_S, d.config.timeScale),
     });
+    offRoadS.approach = offRoadS.ride = 0;
     set({ delivered: fare });
     pay(tokensPaid, "fare");
     say(passengers().passenger, passengers().dropoffLines);
@@ -430,6 +435,7 @@ export function createShift(d: ShiftDeps) {
     const shown = line ? { who: line.who, text: line.text } : null;
     if (shown?.text !== s.line?.text) set({ line: shown });
     if (s.dispatch !== null && w.t > dispatchUntil) set({ dispatch: null });
+    if (w.car.onCurb && !w.hold && !w.stuck) offRoadS[s.stage === "driving" ? "ride" : "approach"] += dt;
     if (s.stage === "driving") meter.step(w.car, w.hold || w.stuck, dt);
     for (const x of systems) x.step?.(dt);
     if (get().stage !== s.stage) return;
@@ -514,7 +520,7 @@ export function createShift(d: ShiftDeps) {
     pay,
     /** Puts the GPS line back to the current stop, from where the cab is now. */
     newWay,
-    /** From here on the GPS leads past a place first; null: straight to the stop again. */
+    /** From here on the GPS leads past a place first (an empty `rest`: only there); null: straight to the stop again. */
     goPast(stop: { place: Place; rest: Path } | null) {
       through = stop;
     },

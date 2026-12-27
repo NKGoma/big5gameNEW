@@ -188,6 +188,8 @@ TAXI_TYPES = frozenset(
         "jukebox_offer",
         "jukebox_choice",
         "paper_view",
+        "paper_click",
+        "paper_switch",
         "paper_choice",
         "puzzle_choice",
         "puzzle_end",
@@ -195,7 +197,9 @@ TAXI_TYPES = frozenset(
         "tokens_update",
         "path_sample",
         "dispatch_call",
+        "logbook_choice",
         "logbook_window",
+        "logbook_entry",
         "litter_offer",
         "litter_cleaned",
         "item_offer",
@@ -207,6 +211,7 @@ TAXI_TYPES = frozenset(
         "traffic_light",
         "school_zone",
         "stranded_offer",
+        "stranded_missed",
         "stranded_choice",
         "short_offer",
         "short_choice",
@@ -2265,6 +2270,7 @@ TAXI_PROBES = {
     "dish_choice": ("dish", "adventurousness", "new"),
     "jukebox_choice": ("jukebox", "artistic", "complex"),
     "paper_choice": ("newspaper", "intellect", "ideas"),
+    "logbook_choice": ("logbook", "self_discipline", "now"),
     "puzzle_choice": ("puzzle", "intellect", "intricate"),
     "shared_choice": ("shared_ride", "shared_ride", "group"),
     "seat_choice": ("seat", "diner_seat", "counter"),
@@ -2353,7 +2359,7 @@ class TaxiSession:
             pauses.append((open_at, s.end_t))
         s.inactive = merged([*s.inactive, *pauses])  # paused time counts for nothing below
         start = next((float(e["t"]) for e in s.events if e["type"] == "radio_start"), None)
-        stop = next((float(e["t"]) for e in s.events if e["type"] == "phase_start" and e["payload"]["phase"] in ("tip_pool", "end")), s.end_t)
+        stop = next((float(e["t"]) for e in s.events if e["type"] == "phase_start" and e["payload"]["phase"] in ("logbook", "tip_pool", "end")), s.end_t)
         sound: list[tuple[float, float]] = []
         since: float | None = None
         for e in s.events:
@@ -2408,7 +2414,7 @@ class TaxiSession:
 
 def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The measured choices of one participant, in the order they were settled (--choices).
-    `favored_open` is 1 when the option coded 1 had the head start: the GPS main line, "Today's pick",
+    `favored_open` is 1 when the option coded 1 had the head start: the GPS main line,
     the queued song, the page opened first. No code: a route left for a third street ("other"), a
     question that went away unanswered ("none"), and the dashboard figure (unscored)."""
     rows: list[dict[str, Any]] = []
@@ -2456,10 +2462,10 @@ def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 for (probe, n), (_, facet, word) in undone.items():
                     add(e, probe, facet, n, word, 0, None, line=lines.get((probe, n)))
                 undone.clear()
-            elif kind == "logbook_window":
-                add(e, "logbook", "self_discipline", occasion, "done" if p["logbookDone"] else "not_done", int(p["logbookDone"]), None, open_position=p["logbookPosition"])
             elif kind == "traffic_light" and p["red"]:
-                add(e, "red_light", "traffic_rules", occasion, "stopped" if p["stopped"] else "drove_through", int(p["stopped"]), None, speed=p["approachSpeed"])
+                # green by the time a cab got there that had only slowed down, behind waiting cars say: no rule broken
+                word = "stopped" if p["stopped"] else "waited_rolling" if p["color"] == "green" else "drove_through"
+                add(e, "red_light", "traffic_rules", occasion, word, int(word != "drove_through"), None, speed=p["approachSpeed"])
             elif kind == "school_zone":
                 ok = p["maxSpeed"] <= p["limit"] + TAXI_ZONE_TOLERANCE
                 add(e, "school_zone", "traffic_rules", occasion, "kept" if ok else "over", int(ok), None, speed=p["maxSpeed"])
@@ -2485,7 +2491,6 @@ def taxi_choice_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     r["new_untouched"] = int(o["newUntouched"])
                     r["open_option"], r["other_option"] = o["newRouteId"], o["knownRouteId"]
                 elif probe == "dish":
-                    r["favored_open"] = int(p["highlighted"] == "new")
                     r["open_option"], r["other_option"] = p["newDish"], p["knownDish"]
                 elif probe == "jukebox":
                     r["favored_open"] = int(p["preset"] == "complex")
@@ -2655,7 +2660,11 @@ def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
 
     # ---- Conscientiousness, continuous: the last half minute of the breaks
     windows = of("logbook_window")
+    entries = of("logbook_entry")
     row["logbook_fields_n"] = sum(int(p["fieldsConfirmed"]) for p in windows)
+    row["logbook_done_n"] = sum(1 for p in windows if p["logbookDone"])
+    row["logbook_end_pages_n"] = sum(1 for p in entries if p["when"] == "shift_end")
+    row["logbook_end_ms"] = sum(float(p["ms"]) for p in entries if p["when"] == "shift_end")
     row["logbook_ms"] = sum(float(p["logbookMs"]) for p in windows)
     row["pinball_ms"] = sum(float(p["pinballMs"]) for p in windows)
 
@@ -2690,7 +2699,7 @@ def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     placed = [r for r in ch if "chosen_position" in r]
     row["chosen_left_share"] = share(placed, lambda r: r["chosen_position"] == "left")
     row["open_left_share"] = share(placed, lambda r: r["open_position"] == "left")
-    for probe, name in (("route", "highlight"), ("dish", "highlight"), ("jukebox", "preset"), ("newspaper", "first")):
+    for probe, name in (("route", "highlight"), ("jukebox", "preset"), ("newspaper", "first")):
         mine = [r for r in ch if r["probe"] == probe and "favored_open" in r and not pd.isna(r["code"])]
         row[f"{probe}_{name}_open_n"] = sum(r["favored_open"] for r in mine)
         row[f"{probe}_{name}_followed_share"] = share(mine, lambda r: r["code"] == r["favored_open"])
@@ -2704,11 +2713,22 @@ def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row["fares_completed"] = len(fares)
     row["fare_ms_mean"] = mean(float(p["durationMs"]) for p in fares)
     row["wall_bounces_n"] = len(of("wall_bounce"))
+    # on the pavement (not scored): the way to the pickup and the ride
+    off = [p["offRoadMs"] for p in fares if "offRoadMs" in p]
+    row["off_road_ms"] = sum(float(o["ride"]) + float(o["approach"]) for o in off) if off else nan()
+    row["off_road_ride_ms"] = sum(float(o["ride"]) for o in off) if off else nan()
+    row["red_light_cars_ahead_n"] = sum(1 for p in of("traffic_light") if p["red"] and p.get("carsAhead", 0) > 0)
+    row["stranded_missed_n"] = len(of("stranded_missed"))
+    row["stranded_turned_back_n"] = sum(1 for p in of("stranded_choice") if p.get("turnedBack"))
     ends = of("puzzle_end")
     row["puzzles_solved_n"] = sum(1 for p in ends if p["solved"])
     row["puzzle_ms_mean"] = mean(float(p["ms"]) for p in ends)
     for page in ("light", "ideas"):
         row[f"paper_{page}_ms"] = sum(float(p["ms"]) for p in of("paper_view") if p["page"] == page)
+        row[f"paper_{page}_clicks"] = sum(1 for p in of("paper_click") if p["page"] == page)
+    # side measures of the reading: clicks anywhere on the newspaper and turns from one page to the other
+    row["paper_clicks_n"] = len(of("paper_click"))
+    row["paper_switches_n"] = len(of("paper_switch"))
     earned = of("tokens_update") or of("earnings_update")
     row["tokens_total"] = earned[-1]["total"] if earned else nan()
     row["tokens_with_pool"] = row["tokens_total"] + (0 if pd.isna(row["svo_paid_self"]) else row["svo_paid_self"])

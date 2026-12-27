@@ -29,6 +29,13 @@ export interface SceneView {
   fastLane: boolean;
   /** Until this city time a hand waves out of the cab's window. */
   waveUntil: number;
+  /** Somebody waits by the road ahead: the camera shows more of the street. */
+  lookout: boolean;
+  /**
+   * What the screen shows of the city (written by the renderer; null without one): how far the middle is
+   * from the cab, so that it holds between two pictures however slowly they come, and half its size.
+   */
+  frame: { dx: number; dy: number; hw: number; hh: number } | null;
   markers: { kind: "box"; x: number; y: number }[];
 }
 export interface Guest {
@@ -55,5 +62,15 @@ export const emptyView = (cab: Cab): SceneView => ({
   queue: [],
   fastLane: false,
   waveUntil: -1,
+  lookout: false,
+  frame: null,
   markers: [],
 });
+
+/** Half the picture's size on a usual screen, for a game that runs without one. */
+const USUAL = { hw: 760, hh: 430 };
+/** Is this place on the screen, and not just at its edge? */
+export function onScreen(view: SceneView, car: { x: number; y: number; vx: number; vy: number }, x: number, y: number): boolean {
+  const f = view.frame ?? { dx: car.vx * 0.42, dy: car.vy * 0.36, ...USUAL };
+  return Math.abs(x - car.x - f.dx) < f.hw - 45 && Math.abs(y - car.y - f.dy) < f.hh - 45;
+}

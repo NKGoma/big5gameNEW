@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { WALL, nearestRoad } from "../city/geometry.ts";
-import { DINER, FARES, START, drivePath, placeAt, routePath, type Path } from "../city/plan.ts";
+import { DINER, FARES, OFFICES, START, drivePath, farePlan, itemWays, placeAt, routePath, type Path } from "../city/plan.ts";
 import { createPilot } from "../debug/pilot.ts";
+import { momentOf } from "../script/script.ts";
 import { CAR, NO_INPUT, STEP_S, forwardSpeed, newCar, speedOf, stepCar, type Input } from "./car.ts";
-import { TRAFFIC_SPEED } from "./traffic.ts";
+import { TRAFFIC_SPEED, vehicleAhead, type Vehicle } from "./traffic.ts";
 import { createStepper, createWorld, stepWorld, stopped, type World } from "./world.ts";
 
 const run = (w: World, s: number, input: Partial<Input> = {}, each?: () => void) => {
@@ -112,6 +113,48 @@ describe("driving", () => {
   });
 });
 
+/** No two vehicles of a loop stand in one another. */
+const apart = (w: World) => {
+  for (const v of w.traffic) {
+    const a = vehicleAhead(v);
+    if (v.on && a !== v) expect(Math.hypot(v.x - a.x, v.y - a.y)).toBeGreaterThan(Math.min(v.halfLength, a.halfLength) * 1.6);
+  }
+};
+
+describe("the other cars and the lights", () => {
+  /** The cab stands at a crossing's street; the lamp shows red up and down the map for `redS` seconds. */
+  const atRed = (busy: boolean) => {
+    const w = createWorld(placeAt({ from: "32", to: "42", f: 0.72 }));
+    w.busy = busy;
+    let redUp = true;
+    w.lamp = (node, from) => ((node[0] === from[0]) === redUp ? "red" : "green");
+    return { w, turn: () => (redUp = !redUp) };
+  };
+  it.each([false, true])("cars stop behind the line at red and queue (busy: %s), then drive on at green", (busy) => {
+    const { w, turn } = atRed(busy);
+    const line = (v: Vehicle) =>
+      v.lines.map((l) => {
+        const L = v.loop.length;
+        const d = l.s - (v.s0 + w.t * TRAFFIC_SPEED - v.delay + v.halfLength);
+        return { l, d: ((((d + L / 2) % L) + L) % L) - L / 2 };
+      });
+    run(w, 14, {}, () => {});
+    const near = w.traffic.filter((v) => v.on && Math.hypot(v.x - w.car.x, v.y - w.car.y) < 1300);
+    const waiting = near.filter((v) => v.braking > 0.5);
+    expect(waiting.length).toBeGreaterThan(busy ? 3 : 1);
+    // nobody waits beyond a line, and everybody first in the queue is close to it
+    expect(waiting.some((v) => line(v).some((x) => x.d > -5 && x.d < 14))).toBe(true);
+    for (const v of near) for (const x of line(v)) if (x.l.node[0] === x.l.from[0]) expect(x.d > -17 && x.d < -5).toBe(false);
+    apart(w);
+    turn();
+    const was = waiting.map((v) => ({ v, x: v.x, y: v.y }));
+    run(w, 5);
+    const moved = was.filter(({ v, x, y }) => Math.hypot(v.x - x, v.y - y) > 200);
+    expect(moved.length).toBeGreaterThan(waiting.length / 2);
+    apart(w);
+  });
+});
+
 describe("nothing can go wrong (guardrail 5)", () => {
   it("a minute of driving into walls: soft bounces, never through, never stuck", () => {
     const w = createWorld(placeAt({ from: "12", to: "13", f: 0.3 }));
@@ -177,7 +220,7 @@ describe("nothing can go wrong (guardrail 5)", () => {
     expect(bumps).toBe(0);
     const waiting = w.traffic.filter((v) => v.delay > 100);
     expect(waiting.length).toBeGreaterThan(0);
-    for (const v of w.traffic) expect(Math.hypot(v.x - v.ahead!.x, v.y - v.ahead!.y)).toBeGreaterThan(v === v.ahead ? -1 : 35);
+    apart(w);
     w.car.x += 6000;
     run(w, 40);
     expect(Math.max(...waiting.map((v) => v.delay))).toBeLessThan(20 * TRAFFIC_SPEED);
@@ -185,6 +228,22 @@ describe("nothing can go wrong (guardrail 5)", () => {
 });
 
 describe("the whole shift can be driven", () => {
+  it.each([3, 6, 9])("after fare %i the way past the lost-and-found office takes about 15 s more on an empty street", (fare) => {
+    const from = farePlan(fare).destination;
+    const next = farePlan(fare + 1);
+    const office = OFFICES.find((o) => o.id === momentOf(fare, "forgotten_item")!.office)!;
+    const ways = itemWays(from, next.approach, next.pickup, office);
+    const drive = (path: Path) => {
+      const w = createWorld(placeAt(from));
+      w.traffic.length = 0;
+      return driveAlong(w, path);
+    };
+    const extra = drive(ways.viaOffice) - drive(ways.direct);
+    console.info(`fare ${fare}: past the office +${extra.toFixed(1)} s`);
+    expect(extra).toBeGreaterThan(8);
+    expect(extra).toBeLessThan(20);
+  });
+
   it.each(["known", "new"] as const)(
     "by the %s routes: under 100 s per fare with its approach, the diner within 45 s",
     (which) => {

@@ -75,6 +75,30 @@ export function createAutopilot(
     return along > -60 ? Math.max(0, along) : Infinity;
   };
 
+  /**
+   * Cars in the cab's own lane: how far the nearest one that waits is ahead (between the bumpers), and
+   * whether one is right beside, so that the cab cannot pull in yet.
+   */
+  const lane = () => {
+    const { x, y, heading } = world.car;
+    const [ux, uy] = [Math.cos(heading), Math.sin(heading)];
+    let waits = Infinity;
+    let beside = false;
+    let squeezed = false;
+    for (const q of world.traffic) {
+      if (!q.on || Math.cos(q.angle - heading) < 0.7) continue;
+      const along = (q.x - x) * ux + (q.y - y) * uy;
+      const right = -(q.x - x) * uy + (q.y - y) * ux;
+      if (Math.abs(along) < q.halfLength + 30 && right < -5 && right > -60) squeezed = true;
+      if (q.braking < 0.5) continue;
+      if (Math.abs(along) < q.halfLength + 60 && right > 20 && right < 110) beside = true;
+      if (along > 0 && right > -30 && right < 70) waits = Math.min(waits, along - q.halfLength - 29);
+    }
+    return { waits, beside, squeezed };
+  };
+  let passing = false;
+  let queuedS = 0;
+
   return () => {
     const s = shift.store.getState();
     const does = habits(s.fare);
@@ -87,13 +111,18 @@ export function createAutopilot(
       path = want;
       pilot = want ? createPilot(want) : null;
     }
-    const keys = pilot ? pilot(world.car) : { ...NO_INPUT };
+    const { waits: queue, beside, squeezed } = lane();
+    // whoever does not mind the light passes the cars that wait; so does the other one after a long wait
+    queuedS = queue < 60 && !world.hold && !world.stuck ? queuedS + STEP_S : 0;
+    passing = (queue < 330 && (!does.rules || queuedS > 12)) || (passing && beside);
+    const keys = pilot ? pilot(world.car, passing ? -44 : undefined) : { ...NO_INPUT };
     const v = forwardSpeed(world.car);
     let cap = Infinity;
     if (moments) {
       if (does.rules) {
         const l = view.light;
-        if (l && l.color !== "green") stop = Math.min(stop, l.distance);
+        if (l && l.color !== "green") stop = Math.min(stop, l.distance - 70);
+        if (!passing) stop = Math.min(stop, queue);
         if (SCHOOL_ZONES.some((z) => edgeId(...z.at) === world.road?.edge.id)) cap = 195;
       }
       if (does.fuel && momentOf(s.fare, "fuel") && s.stage === "to_pickup" && moments.fuel.store.getState().level < 0.6)
@@ -140,6 +169,7 @@ export function createAutopilot(
       }
       if (does.channel && s.stage === "driving" && !moments.channel.store.getState().on) moments.channel.toggle("key");
     }
+    if (squeezed && !passing) cap = Math.min(cap, 80); // lets it go ahead, then pulls in behind it
     if (v > cap) keys.up = false;
     if (v > cap + 25) keys.down = true;
     if (stop < 40 + (v * v) / 1500) {

@@ -206,3 +206,46 @@ export const BOUNDS = (() => {
     }
   return { x0, y0, x1, y1 };
 })();
+
+/**
+ * The inside corners between neighboring streets, as polygons that bring the curb around in a curve:
+ * the first point lies inside the asphalt, the others follow the curb. `grow` moves the curb outwards.
+ */
+export function cornersAt(n: NodeId): ((grow: number) => number[])[] {
+  const o = nodePoint(n);
+  const arms = NEIGHBORS.get(n)!
+    .map((m) => {
+      const e = edge(n, m);
+      const p = pointAt(e.pts, e.cum, e.a === n ? 110 : e.length - 110);
+      return Math.atan2(p.y - o.y, p.x - o.x);
+    })
+    .sort((a, b) => a - b);
+  if (arms.length < 2) return [];
+  return arms.flatMap((a, i) => {
+    const b = arms[(i + 1) % arms.length]! + (i === arms.length - 1 ? Math.PI * 2 : 0);
+    const gap = b - a;
+    if (gap > 2.6 || gap < 0.5) return [];
+    return [
+      (grow: number) => {
+        const h = ROAD_HALF + grow;
+        const R = 52 - grow;
+        const ua = { x: Math.cos(a), y: Math.sin(a) };
+        const ub = { x: Math.cos(b), y: Math.sin(b) };
+        // where the two curbs would meet
+        const k = h / Math.sin(gap);
+        const c = { x: o.x + (ua.x + ub.x) * k, y: o.y + (ua.y + ub.y) * k };
+        const p = { x: c.x + ua.x * R, y: c.y + ua.y * R };
+        const q = { x: c.x + ub.x * R, y: c.y + ub.y * R };
+        const pts = [c.x - (ua.x + ub.x) * 6, c.y - (ua.y + ub.y) * 6];
+        for (let j = 0; j <= 8; j++) {
+          const f = j / 8;
+          pts.push(
+            (1 - f) ** 2 * p.x + 2 * f * (1 - f) * c.x + f * f * q.x,
+            (1 - f) ** 2 * p.y + 2 * f * (1 - f) * c.y + f * f * q.y,
+          );
+        }
+        return pts;
+      },
+    ];
+  });
+}

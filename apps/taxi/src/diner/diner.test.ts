@@ -7,6 +7,7 @@ import { counterbalance } from "../measurement/assign.ts";
 import { breakScript } from "../script/script.ts";
 import { createBreak, type Screen } from "./break.ts";
 import { FEEDBACK } from "./feedback.ts";
+import { createLogbook } from "./logbook.ts";
 import { isOpen, press, solution, startCells } from "./puzzles.ts";
 
 /** A break from its first screen; `from`: skips what comes before it. */
@@ -15,6 +16,7 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
   const sounds: string[] = [];
   const vouchers: string[] = [];
   let ended = 0;
+  let written = -1;
   const b = createBreak({
     n,
     seed: session.seed,
@@ -32,7 +34,10 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
       jukebox: (f) => sounds.push(f ? "song" : "quiet"),
     },
     onVoucher: (v) => vouchers.push(v),
-    onEnd: () => ended++,
+    onEnd: (fields) => {
+      ended++;
+      written = fields;
+    },
   });
   b.open();
   const screen = () => b.store.getState().screen;
@@ -64,6 +69,7 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
     wait,
     vouchers,
     ended: () => ended,
+    fields: () => written,
   };
 }
 
@@ -104,16 +110,15 @@ describe("a break at the diner", () => {
     expect(t.events("puzzle_choice")).toHaveLength(0);
   });
 
-  it("logs every offer and choice with its position, preset or highlight and latency", () => {
+  it("logs every offer and choice with its position, preset and latency", () => {
     const t = sitDown(2);
     const bal = counterbalance(startedSession().session.seed);
     t.time.advance(1500);
-    t.b.chooseDish("berry_pancakes");
+    t.b.chooseDish("cactus_pancakes");
     expect(t.events("dish_choice")[0]!.payload).toEqual({
       break: 2,
       knownDish: "eggs_on_toast",
-      newDish: "berry_pancakes",
-      highlighted: bal.dishHighlight[0],
+      newDish: "cactus_pancakes",
       choice: "new",
       position: bal.sides.dish[0],
       latencyMs: 1500,
@@ -182,7 +187,7 @@ describe("a break at the diner", () => {
   it("can be solved or put down at any time", () => {
     for (const how of ["solve", "putDown"] as const) {
       const t = sitDown(4);
-      t.b.chooseDish("cheese_omelet");
+      t.b.chooseDish("seaweed_waffle");
       t.wait();
       t.b.chooseSong("complex");
       t.wait();
@@ -254,11 +259,18 @@ describe("the frame of a break (v2 PRD §10)", () => {
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: 30_000 });
   });
 
-  it("times the logbook and the pinball machine; three fields fill the page", () => {
+  it("the logbook now: a page takes about 10 s, the pinball machine is there all the while", () => {
     const t = sitDown(1, "seat");
     t.time.advance(60_000);
     expect(t.screen()).toBe("closing");
     t.time.advance(1000);
+    t.b.take("pinball"); // first the answer
+    expect(t.b.store.getState().pastime).toBeNull();
+    t.b.planLogbook("now");
+    t.b.planLogbook("later"); // too late
+    expect(t.events("logbook_choice").map((e) => e.payload)).toEqual([
+      { break: 1, choice: "now", position: t.b.plans.left === "now" ? "left" : "right", latencyMs: 1000 },
+    ]);
     t.b.take("pinball");
     t.time.advance(4000);
     t.b.take("logbook");
@@ -267,14 +279,97 @@ describe("the frame of a break (v2 PRD §10)", () => {
       t.b.write(); // already writing
       t.time.advance(FEEDBACK.writeMs);
     }
+    expect(t.events("logbook_entry").map((e) => e.payload)).toEqual([
+      { break: 1, when: "break", fields: 3, ms: 3 * FEEDBACK.writeMs },
+    ]);
+    t.b.take("pinball");
+    while (t.ended() === 0) t.time.advance(100);
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({
       break: 1,
+      choice: "now",
       logbookDone: true,
       fieldsConfirmed: 3,
-      logbookMs: 25_000,
-      pinballMs: 4000,
-      first: "pinball",
+      logbookMs: 5 * FEEDBACK.writeMs,
+      pinballMs: 30_000 - 1000 - 5 * FEEDBACK.writeMs,
     });
+    expect(t.fields()).toBe(3);
+  });
+
+  it("the logbook later: no page in the break, the pinball machine for everybody; no answer, no choice", () => {
+    const t = sitDown(1, "seat");
+    t.time.advance(60_000);
+    t.b.planLogbook("later");
+    t.b.take("logbook");
+    t.b.write();
+    expect(t.b.store.getState()).toMatchObject({ pastime: null, writing: false });
+    t.b.take("pinball");
+    while (t.ended() === 0) t.time.advance(100);
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({ choice: "later", logbookDone: false, pinballMs: 30_000 });
+    expect(t.fields()).toBe(0);
+
+    const quiet = sitDown(2, "seat");
+    while (quiet.ended() === 0) quiet.time.advance(100);
+    expect(quiet.events("logbook_choice")).toHaveLength(0);
+    expect(quiet.events("logbook_window")[0]!.payload).toMatchObject({ choice: null, fieldsConfirmed: 0 });
+    expect(quiet.events("opportunity_encountered").at(-1)!.payload).toMatchObject({ kind: "logbook" });
+  });
+
+  it("at the end of the shift the open pages are filled in one by one, about 10 s each", () => {
+    const { session, time, events } = startedSession();
+    let done = 0;
+    const page = ["Cab", "Fares", "Tokens"].map((label) => ({ label, value: "1" }));
+    const book = createLogbook({
+      entries: [
+        { break: 1, page, fields: 0 },
+        { break: 3, page, fields: 2 },
+      ],
+      logger: session.logger,
+      now: () => session.now(),
+      timers: session.clockTimers,
+      timeScale: 1,
+      tick() {},
+      onDone: () => done++,
+    });
+    let s = 0;
+    while (done === 0 && s < 100) {
+      book.write();
+      time.advance(100);
+      s += 0.1;
+    }
+    expect(s).toBeGreaterThan(13);
+    expect(s).toBeLessThan(15);
+    expect(
+      events()
+        .filter((e) => e.type === "logbook_entry")
+        .map((e) => e.payload),
+    ).toMatchObject([
+      { break: 1, when: "shift_end", fields: 3 },
+      { break: 3, when: "shift_end", fields: 1 },
+    ]);
+    book.write();
+    time.advance(20_000);
+    expect(done).toBe(1);
+  });
+
+  it("logs clicks and page turns while the newspaper lies open, and nothing after the choice", () => {
+    const t = sitDown(1);
+    t.b.eatMeal();
+    t.wait();
+    t.b.clickPaper("text", "light", "pointer"); // not open yet
+    t.b.chooseSong("conventional");
+    t.wait();
+    const { page } = t.b.store.getState();
+    const other = page === "light" ? "ideas" : "light";
+    t.time.advance(1000);
+    t.b.clickPaper("text", page, "pointer");
+    t.b.turnPage(other);
+    t.time.advance(500);
+    t.b.choosePage(other);
+    t.b.clickPaper("elsewhere", null, "pointer");
+    expect(t.events("paper_click").map((e) => e.payload)).toEqual([
+      { break: 1, target: "text", page, source: "pointer", tMs: 1000 },
+    ]);
+    expect(t.events("paper_switch").map((e) => e.payload)).toEqual([{ break: 1, from: page, to: other, tMs: 1000 }]);
   });
 
   it("the voucher's two answers take the same time and lead to the same dish", () => {

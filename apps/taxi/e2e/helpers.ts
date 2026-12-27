@@ -131,6 +131,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       shown: {
         over: shared.testId("shift-done"),
         ride: shared.testId("ride"),
+        book: shared.testId("logbook-end"),
         tips: shared.testId("tip-pool"),
         harbor: shared.testId("harbor"),
         scene: shared.testId("harbor-scene"),
@@ -146,18 +147,21 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
     if (seen.shown.over) break;
     const other = seen.shown.ride
       ? "ride"
-      : seen.shown.tips
-        ? "tips"
-        : seen.shown.harbor
-          ? "harbor"
-          : seen.shown.scene
-            ? "scene"
-            : null;
+      : seen.shown.book
+        ? "book"
+        : seen.shown.tips
+          ? "tips"
+          : seen.shown.harbor
+            ? "harbor"
+            : seen.shown.scene
+              ? "scene"
+              : null;
     if (other) {
       await p.onScreen?.(other);
       await think();
       const social = is("social", Number(seen.attr.fare));
       if (other === "ride") await choose(page, p, shared.testId("ride"), social ? "group" : "solo");
+      else if (other === "book") await openPages();
       else if (other === "tips") await tipPool(is("kind", 10));
       else if (other === "harbor") await choose(page, p, shared.testId("harbor"), social ? "join" : "home");
       else await push(page, p, button(shared.testId("harbor-scene"), COPY.headHome));
@@ -216,18 +220,36 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
     }
     await page.getByTestId("harbor").waitFor();
   }
+  /** Confirms the three lines of a logbook page. */
+  async function fill(at: string, wait = 3) {
+    for (let i = 0; i < 3; i++) {
+      await push(page, p, button(`${at} li:nth-child(${i + 1})`, COPY.confirm));
+      if (i < wait) await page.locator(`${at} li:nth-child(${i + 1})[data-done="true"]`).waitFor({ timeout: 20_000 });
+    }
+  }
+  /** The pages put off, at the end of the shift: the last line of a page turns it. */
+  async function openPages() {
+    const at = shared.testId("logbook-end");
+    const pages = Number((await page.locator(`${at} p`).first().innerText()).match(/\d+$/)![0]);
+    for (let k = 1; k <= pages; k++) {
+      await page.locator(`${at}[data-page="${k}"][data-fields="0"]`).waitFor({ timeout: 20_000 });
+      await think();
+      await fill(at, 2);
+    }
+    await page.locator(at).waitFor({ state: "detached", timeout: 20_000 });
+  }
   async function sit(screen: string, n: number, cells0: string) {
     const at = shared.testId("diner");
     if (["seat", "voucher", "meal", "dish", "jukebox", "paper", "boxes"].includes(screen)) await think();
     if (screen === "seat") await choose(page, p, at, is("social", n) ? "counter" : "booth");
     else if (screen === "voucher") await push(page, p, `[data-testid="voucher-${is("kind", n) ? "give" : "keep"}"]`);
     else if (screen === "closing") {
-      if (!is("conscientious", n)) return push(page, p, button(at, COPY.pinballTake));
-      await push(page, p, button(at, COPY.logbookTake));
-      for (let i = 0; i < 3; i++) {
-        await push(page, p, button(`${at} li:nth-child(${i + 1})`, COPY.confirm));
-        await page.locator(`${at} [data-fields="${i + 1}"]`).waitFor({ timeout: 20_000 });
-      }
+      const now = is("conscientious", n);
+      await think();
+      await choose(page, p, shared.testId("logbook-when"), now ? "now" : "later");
+      await p.onScreen?.(now ? "logbook" : "pinball");
+      if (now) await fill(at);
+      await push(page, p, button(at, COPY.pinballTake));
     } else if (screen === "meal") await push(page, p, button(at, COPY.eat));
     else if (screen === "dish") {
       const dish = (await page

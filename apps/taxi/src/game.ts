@@ -51,6 +51,7 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
   const clock = createPauseClock(session.clockTimers, () => session.now());
   world.onBounce = hooks.bump;
   world.onBump = hooks.bump;
+  world.onCurb = (speed) => hooks.bump(speed * 0.4);
   const shift = createShift({
     logger: session.logger,
     opportunities: session.opportunities,

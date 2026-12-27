@@ -33,7 +33,7 @@ export function makeWalkers(): Walker[] {
   const rnd = mulberry32(0x9e0);
   const out: Walker[] = [];
   for (const b of BLOCKS) {
-    const loops = [ringAround(b, 95), ringAround(b, 112)];
+    const loops = [ringAround(b, 108), ringAround(b, 117)];
     const n = Math.round(loops[0]!.length / SPACING);
     for (let i = 0; i < n; i++) {
       const loop = loops[i % 2]!;
