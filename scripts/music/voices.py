@@ -2,9 +2,9 @@
 
     python3 scripts/music/voices.py [id ...]     # only these lines; no id: all of them
 
-Reads apps/taxi/data/messages.json and channel.json; needs pico2wave and ffmpeg (Debian packages).
+Reads apps/taxi/data/messages.json, channel.json and robin.json; needs pico2wave and ffmpeg (Debian packages).
 Dispatch and the four drivers each have their own voice, all through the same small radio speaker and
-at the same loudness. crowd.mp3 is a murmur of many voices for the diner's counter and shared rides.
+at the same loudness. Robin is a clean, higher voice from the phone, not the radio. crowd.mp3 is a murmur of many voices for the diner's counter and shared rides.
 The length of every file goes to apps/taxi/data/voices.json.
 """
 import json
@@ -24,8 +24,12 @@ VOICES = {
     "Teo": ("en-GB", 0.76),
     "Bibi": ("en-US", 1.14),
     "Olu": ("en-GB", 0.84),
+    "Robin": ("en-US", 1.24),
 }
 RADIO = "highpass=f=320,lowpass=f=3400,acompressor=threshold=-24dB:ratio=4:attack=5:release=90:makeup=3"
+
+
+PHONE = "highpass=f=180,lowpass=f=7200,acompressor=threshold=-22dB:ratio=3:attack=5:release=90:makeup=2"
 
 
 def spoken(path, who, text):
@@ -49,14 +53,14 @@ def line(name, who, text):
     with tempfile.TemporaryDirectory() as d:
         wav = Path(d) / "a.wav"
         spoken(wav, who, text)
-        return finish(wav, name, RADIO)
+        return finish(wav, name, PHONE if who == "Robin" else RADIO)
 
 
 def crowd(texts):
     """Every driver tells everything at once, each from another place, twenty-four seconds long; the end runs into the start."""
     with tempfile.TemporaryDirectory() as d:
         inputs, graph = [], []
-        who = [w for w in VOICES if w != "dispatch"]
+        who = [w for w in VOICES if w not in ("dispatch", "Robin")]
         for i in range(10):
             wav = Path(d) / f"{i}.wav"
             k = (i * 7) % len(texts)
@@ -77,7 +81,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     m = json.loads((DATA / "messages.json").read_text())
     c = json.loads((DATA / "channel.json").read_text())
-    jobs = []
+    r = json.loads((DATA / "robin.json").read_text())
+    jobs = [("robin_install", "dispatch", r["install"])]
+    for t in r["events"] + r["lastFare"]:
+        jobs += [(f"robin_{t['id']}_ask", "Robin", t["ask"]), (f"robin_{t['id']}_done", "Robin", t["done"])]
     for x in m["messages"]:
         jobs += [(x["id"], "dispatch", x["text"]), (x["id"] + "_resolved", "dispatch", x["resolved"])]
     jobs += [(x["id"], "dispatch", x["text"]) for x in m["calls"]]

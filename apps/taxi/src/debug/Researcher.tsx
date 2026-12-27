@@ -2,7 +2,7 @@ import { DebugConsole } from "@little-worlds/ui-kit";
 import type { AnyGameEvent } from "@little-worlds/schema";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TaxiSession } from "../measurement/session.ts";
-import { FACETS, TRAITS, codeAll, show, summarize, traitOf } from "./codes.ts";
+import { FACETS, TRAITS, codeAll, delegation, show, summarize, traitOf } from "./codes.ts";
 
 /** v2 PRD §11, `debug=1` only and not in participant builds: the coded choices as they happen, and at the end a summary. */
 export default function Researcher({ session, summary }: { session: TaxiSession; summary: boolean }) {
@@ -59,6 +59,8 @@ function Table({ caption, head, rows }: { caption: string; head?: string[]; rows
 export function ResearcherSummary({ events, windowMs }: { events: readonly AnyGameEvent[]; windowMs: number }) {
   const s = useMemo(() => summarize(events, windowMs), [events, windowMs]);
   const r = s.radio;
+  const d = useMemo(() => delegation(events), [events]);
+  const yes = (x: boolean | null) => (x === null ? "–" : x ? "yes" : "no");
   const signed = (x: number | null) => (x === null ? "–" : `${x > 0 ? "+" : ""}${x.toFixed(2)}`);
   const facets = (trait: string): Row[] =>
     s.facets
@@ -148,6 +150,28 @@ export function ResearcherSummary({ events, windowMs }: { events: readonly AnyGa
             id: "driving",
           }))}
         />
+        <div data-testid="delegation">
+          <Table
+            caption="Robin (delegation: separate from the five traits, in none of their scores)"
+            rows={[
+              { label: "Script", cells: [d.script ?? "–"] },
+              ...Object.entries(d.settings ?? {}).map(([k, v]) => ({ label: `Set: ${k}`, cells: [v.replaceAll("_", " ")] })),
+              { label: "Settings changed in break 3", cells: [d.changed] },
+              value("Questions", d.questions, "robin-questions", d.questions),
+              value("Go ahead", d.answers.go, "robin-go-n", d.answers.go),
+              value("Show me first", d.answers.draft, "robin-draft-n", d.answers.draft),
+              value("I'll do it", d.answers.self, "robin-self-n", d.answers.self),
+              value("No answer", d.answers.none, "robin-none-n", d.answers.none),
+              value("Drafts turned down", d.rejected, "robin-rejected", d.rejected),
+              value("Done notices", d.done, "robin-done", d.done),
+              value("Done notices undone", d.undone, "robin-undone", d.undone),
+              value("Details opened", d.details, "robin-details-n", d.details),
+              ...d.mistakes.map((m) => ({ label: `Caught: ${m.id.replace("_", " ")}`, cells: [`${yes(m.caught)} (${m.how})`] })),
+              value("Kept for the last fare", yes(d.keep), "robin-kept", d.keep === null ? null : Number(d.keep)),
+              value("Would keep it for 20 tokens", yes(d.at20), "robin-at20", d.at20 === null ? null : Number(d.at20)),
+            ]}
+          />
+        </div>
         <Table caption="Covariates" rows={s.covariates.map(([label, v]) => ({ label, cells: [v] }))} />
         <Table
           caption="Every choice"

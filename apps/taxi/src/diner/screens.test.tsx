@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { startedSession, testConfig } from "../../test/fixtures.ts";
+import { NO_ROBIN, startedSession, testConfig } from "../../test/fixtures.ts";
 import { COPY } from "../copy.ts";
 import { counterbalance } from "../measurement/assign.ts";
 import { breakScript } from "../script/script.ts";
@@ -19,6 +19,7 @@ const PAGE = [
 it("walks through a whole break with labels that only name the content", async () => {
   const { session, time, events } = startedSession();
   const leave = vi.fn();
+  const confirmed = vi.fn();
   const at = createBreak({
     n: 2,
     seed: session.seed,
@@ -30,12 +31,14 @@ it("walks through a whole break with labels that only name the content", async (
     balance: counterbalance(session.seed),
     items: breakScript(2).items,
     config: testConfig(),
+    robin: { ...NO_ROBIN, confirm: confirmed },
     sounds: { tick() {}, open() {}, jukebox() {} },
     onVoucher: () => {},
     onEnd: leave,
   });
   at.open();
-  render(<Diner at={at} page={PAGE} />);
+  const { optionOrder } = counterbalance(session.seed).robin;
+  render(<Diner at={at} page={PAGE} robin={{ order: optionOrder, settings: null }} />);
   await userEvent.click(screen.getByRole("radio", { name: COPY.seat.booth }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
   expect(document.querySelector(".option-tag")).toBeNull();
@@ -56,6 +59,18 @@ it("walks through a whole break with labels that only name the content", async (
   for (const i of solution(type, simple, at.store.getState().cells)) await userEvent.click(screen.getByTestId(`part-${i}`));
   expect(screen.getByText(COPY.opened)).toBeInTheDocument();
   act(() => time.advance(3000));
+  // Robin's setup: five settings, none preset, and Confirm waits for all of them (v3 PRD §4)
+  expect(screen.getByRole("heading", { name: COPY.robin.setupTitle })).toBeInTheDocument();
+  expect(screen.getAllByRole("group")).toHaveLength(5);
+  const radios = screen.getAllByRole<HTMLInputElement>("radio");
+  expect(radios.filter((r) => r.checked)).toHaveLength(0);
+  const confirm = screen.getByRole("button", { name: COPY.robin.confirm });
+  for (const id of ["payments-any", "messages-work", "reports-breaks", "undo-next_stop", "noAnswer-wait"]) {
+    expect(confirm).toBeDisabled();
+    await userEvent.click(screen.getByTestId(`setting-${id}`));
+  }
+  await userEvent.click(confirm);
+  expect(confirmed).toHaveBeenCalledWith({ payments: "any", messages: "work", reports: "breaks", undo: "next_stop", noAnswer: "wait" }); // prettier-ignore
   expect(screen.getByText(COPY.coffee)).toBeInTheDocument();
   act(() => time.advance(110_000 - time.t));
   await userEvent.click(screen.getByRole("radio", { name: COPY.logbookWhen.now }));

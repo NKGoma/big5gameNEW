@@ -33,7 +33,7 @@ describe("counterbalancing (PRD §4)", () => {
   });
 
   it("between participants: every position, highlight and preset is balanced", () => {
-    const cs = seeds.map(counterbalance);
+    const cs = seeds.map((s) => counterbalance(s));
     expect(share(cs, (c) => c.sides.cab === "left")).toBeCloseTo(0.5, 1);
     expect(share(cs, (c) => c.sides.dash === "left")).toBeCloseTo(0.5, 1);
     expect(share(cs, (c) => c.paperFirst[0] === "ideas")).toBeCloseTo(0.5, 1);

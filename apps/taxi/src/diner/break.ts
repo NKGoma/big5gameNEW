@@ -1,4 +1,4 @@
-import type { BreakItem, PayloadFor, Side, TaxiConfig } from "@little-worlds/schema";
+import type { BreakItem, PayloadFor, RobinSettings, Side, TaxiConfig } from "@little-worlds/schema";
 import {
   hashString,
   mulberry32,
@@ -20,6 +20,10 @@ import { isOpen, press, startCells } from "./puzzles.ts";
  * its last `logbookWindowMs` always belong to one question: fill in the logbook now, or play pinball now
  * and fill it in at the end of the shift. The puzzle gets shorter first, and whatever is not reached by
  * then is left out. Who is done early has a coffee.
+ *
+ * Robin (v3 PRD §2–§4) is on nobody's list of choices: installed in break 1 and set up in break 2 before the
+ * window, by everyone. The setup waits for the player, so the window may begin later there. Break 3 starts
+ * with a look at the settings, on top of the break's own time.
  */
 export type Screen =
   | "seat"
@@ -33,6 +37,9 @@ export type Screen =
   | "boxes"
   | "puzzle"
   | "opened"
+  | "robin_install"
+  | "robin_setup"
+  | "robin_settings"
   | "coffee"
   | "closing"
   | "left";
@@ -78,6 +85,17 @@ export interface BreakState {
   pastime: Pastime | null;
   fields: number;
   writing: boolean;
+  /** Break 3: the settings are open. */
+  settingsOpen: boolean;
+}
+
+/** What a break asks of Robin (src/robin/robin.ts). */
+export interface BreakRobin {
+  install(): void;
+  shown(n: number): void;
+  confirm(settings: RobinSettings): void;
+  opened(n: number): void;
+  change(n: number, after: RobinSettings): void;
 }
 
 export interface BreakDeps {
@@ -91,8 +109,9 @@ export interface BreakDeps {
   now: () => number;
   timers: TimerApi;
   balance: Counterbalance;
-  config: Pick<TaxiConfig, "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "timeScale" | "voucherTokens">;
+  config: Pick<TaxiConfig, "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "robin" | "timeScale" | "voucherTokens">;
   sounds: { tick(): void; open(): void; jukebox(file: string | null): void };
+  robin: BreakRobin;
   onVoucher(reply: VoucherReply): void;
   /** Dispatch calls: back on the road. `fields`: how much of the logbook page is filled in. */
   onEnd(fields: number): void;
@@ -106,6 +125,9 @@ const FIRST_SCREEN: Record<BreakItem, Screen> = {
   jukebox: "jukebox",
   newspaper: "paper",
   puzzle: "boxes",
+  robin_install: "robin_install",
+  robin_setup: "robin_setup",
+  robin_settings: "robin_settings",
   closing: "closing",
 };
 
@@ -145,14 +167,22 @@ export function createBreak(d: BreakDeps) {
     pastime: null,
     fields: 0,
     writing: false,
+    settingsOpen: false,
   }));
   const set = store.setState;
   const get = store.getState;
   const real = (ms: number) => ms / d.config.timeScale;
   const breakMs = d.config.breakMs[n - 1]!;
   const windowMs = d.config.logbookWindowMs[n - 1]!;
+  /** Robin's part starts this long before the window at the latest. */
+  const reserveMs = d.items.includes("robin_setup")
+    ? d.config.robin.setupReserveMs
+    : d.items.includes("robin_install")
+      ? d.config.robin.installReserveMs
+      : 0;
+  let draft: RobinSettings | null = null; // break 3: what is set on the open screen
   let index = -1;
-  let openedAt = 0;
+  let openedAt: number | null = null;
   let shownAt = 0;
   let pageAt = 0;
   let puzzleMs = 0; // what the box in hand may take at most
@@ -226,6 +256,12 @@ export function createBreak(d: BreakDeps) {
           context: { break: n, firstOpened: firstPage },
         });
         break;
+      case "robin_install":
+        d.robin.install();
+        break;
+      case "robin_setup":
+        d.robin.shown(n);
+        break;
       case "boxes":
         d.opportunities.encounter({ opportunityId: `puzzle:${n}`, kind: "puzzle", context: { break: n } });
         break;
@@ -269,12 +305,41 @@ export function createBreak(d: BreakDeps) {
     pen = null;
     since = d.now();
   }
-  function openWindow() {
+  /** Whatever is on the counter goes away. */
+  function clearCounter() {
     const { screen } = get();
     if (screen === "paper" && !get().picked) leavePage();
     endPuzzle("opened_itself", false);
     cancel();
+  }
+  function openWindow() {
+    // the setup waits for the player; the window has its full time afterwards
+    if (get().screen === "robin_setup") return;
+    clearCounter();
     show("closing");
+    clocks.push(d.timers.setTimeout(finish, real(windowMs)));
+  }
+  const left = () => breakMs - windowMs - (d.now() - openedAt!) * d.config.timeScale;
+  /** Robin's part is next now, whatever has not been reached yet. */
+  function robinNow() {
+    const at = d.items.findIndex((x) => x === "robin_install" || x === "robin_setup");
+    if (index >= at) return;
+    clearCounter();
+    index = at - 1;
+    next();
+  }
+  function startClock() {
+    openedAt = d.now();
+    clocks.push(d.timers.setTimeout(openWindow, real(breakMs - windowMs)));
+    if (reserveMs > 0) clocks.push(d.timers.setTimeout(robinNow, real(breakMs - windowMs - reserveMs)));
+    next();
+  }
+  function settingsDone() {
+    if (get().screen !== "robin_settings") return;
+    cancel();
+    if (draft) d.robin.change(n, draft);
+    set({ settingsOpen: false });
+    startClock();
   }
   function finish() {
     const { fields, screen, plan } = get();
@@ -293,7 +358,7 @@ export function createBreak(d: BreakDeps) {
       compressedMs: Math.round(compressed),
     });
     const reached = d.items[Math.min(index, d.items.length - 1)]!;
-    d.logger.log("break_end", { break: n, durationMs: Math.round(d.now() - openedAt), reached });
+    d.logger.log("break_end", { break: n, durationMs: Math.round(d.now() - openedAt!), reached });
     set({ screen: "left", pastime: null, writing: false });
     d.onEnd(fields);
   }
@@ -311,12 +376,43 @@ export function createBreak(d: BreakDeps) {
     plans,
     preset,
     /** Which part of the break has passed, 0 to 1 (the clock on the wall). */
-    passed: () => Math.min(1, (d.now() - openedAt) / real(breakMs)),
+    passed: () => (openedAt === null ? 0 : Math.min(1, (d.now() - openedAt) / real(breakMs))),
     /** The player comes in. */
     open() {
-      openedAt = d.now();
-      clocks.push(d.timers.setTimeout(openWindow, real(breakMs - windowMs)), d.timers.setTimeout(finish, real(breakMs)));
+      if (d.items[0] !== "robin_settings") return startClock();
+      index = 0;
+      show("robin_settings");
+      after(d.config.robin.settingsMaxMs, settingsDone);
+    },
+    /** Break 1: seen. */
+    installed() {
+      if (get().screen !== "robin_install") return;
+      d.sounds.tick();
       next();
+    },
+    /** Break 2: all five are set. */
+    setUp(settings: RobinSettings) {
+      if (get().screen !== "robin_setup") return;
+      d.sounds.tick();
+      d.robin.confirm(settings);
+      if (left() > 0) next();
+      else {
+        set({ screen: "coffee" });
+        openWindow();
+      }
+    },
+    /** Break 3: a look at the settings, or not. */
+    openSettings() {
+      if (get().screen !== "robin_settings" || get().settingsOpen) return;
+      d.sounds.tick();
+      d.robin.opened(n);
+      set({ settingsOpen: true });
+    },
+    /** What is set on the open screen; it holds when the screen closes, also when its time is up. */
+    setSettings: (settings: RobinSettings) => void (draft = settings),
+    settingsDone() {
+      d.sounds.tick();
+      settingsDone();
     },
     chooseSeat(seat: Seat) {
       if (get().screen !== "seat") return;
@@ -418,8 +514,7 @@ export function createBreak(d: BreakDeps) {
       set({ box: choice, cells: startCells(type, data.boxes![choice], rnd) });
       show("puzzle");
       // the window keeps its full time: a late start shortens the puzzle, and that is logged
-      const left = breakMs - windowMs - (d.now() - openedAt) * d.config.timeScale - FEEDBACK.openedMs;
-      puzzleMs = Math.max(0, Math.min(d.config.puzzleMaxMs, left));
+      puzzleMs = Math.max(0, Math.min(d.config.puzzleMaxMs, left() - reserveMs - FEEDBACK.openedMs));
       compressed = d.config.puzzleMaxMs - puzzleMs;
       after(puzzleMs, () => {
         endPuzzle("opened_itself");

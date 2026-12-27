@@ -70,6 +70,25 @@ export const TaxiConfigSchema = z.object({
     /** Set to true once the thresholds are settled after the pilot. */
     confirmed: z.boolean(),
   }),
+  /** Robin, the phone assistant (docs/first-shift-v3-robin-PRD.md). */
+  robin: z
+    .object({
+      /** How long a question stays open. TO VERIFY. */
+      answerMs: z.number().int().positive(),
+      /** The draft stays open this long; then it counts as not answered. */
+      draftMs: z.number().int().positive(),
+      /** A task done by hand takes this long, whatever is picked. */
+      byHandMs: z.number().int().positive(),
+      /** The break's last window is kept free: Robin is installed and set up this long before it at the latest. */
+      installReserveMs: z.number().int().positive(),
+      setupReserveMs: z.number().int().positive(),
+      /** Break 3 becomes longer by the settings, but not by more than this. */
+      settingsMaxMs: z.number().int().positive().max(20_000),
+      wtpTokens: z.number().int().positive(),
+      /** "counterbalanced": half of the participants get version A, half B (seeded). */
+      script: z.enum(["counterbalanced", "A", "B"]),
+    })
+    .strict(),
   radioStations: z.array(RadioStationSchema).min(2),
   /** "counterbalanced": half start on Pop, half on Jazz, Classical or Folk (seeded); or a fixed station. */
   startStationPolicy: z.union([z.literal("counterbalanced"), RadioStationSchema]),

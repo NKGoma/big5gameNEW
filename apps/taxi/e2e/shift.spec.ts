@@ -4,6 +4,7 @@ import type { AnyGameEvent } from "@little-worlds/schema";
 import { FACETS, type FacetId } from "../src/debug/codes.ts";
 import { ciTimeout, sideBySide } from "../../../scripts/e2e/shared.ts";
 import {
+  ROBIN_BOTS,
   SESSION_SPEED,
   WCAG,
   expectCleanLog,
@@ -24,6 +25,25 @@ test.use({ actionTimeout: ciTimeout(10_000) });
 test.describe.configure({ timeout: ciTimeout(240_000) });
 
 const mean = (page: Page, facet: string) => page.getByTestId(`facet-${facet}`).getAttribute("data-mean");
+
+/** What a bot met of the shift itself, whatever it did about Robin (a question on the channel is met only with the channel on). */
+const script = (events: AnyGameEvent[]) =>
+  ofType(events, "opportunity_encountered")
+    .filter((e) => e.payload.kind !== "robin" && e.payload.kind !== "channel_question")
+    .map((e) => e.payload.opportunityId);
+const delegation = (events: AnyGameEvent[]) => {
+  const first = ofType(events, "robin_response").filter((e) => e.payload.attempt === 1);
+  const n = (r: string) => first.filter((e) => e.payload.response === r).length;
+  expect(ofType(events, "robin_event_shown").map((e) => e.payload.n).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); // prettier-ignore
+  return {
+    ...{ self: n("self"), go: n("go"), draft: n("draft"), none: n("none") },
+    done: ofType(events, "robin_event_shown").filter((e) => e.payload.mode === "done").length,
+    undone: ofType(events, "robin_undo").length,
+    caught: ofType(events, "robin_mistake").filter((e) => e.payload.caught).length,
+    keep: ofType(events, "robin_keep")[0]!.payload.keep,
+    last: ofType(events, "robin_fare10_task").map((e) => e.payload.by),
+  };
+};
 
 const FACET_IDS = Object.keys(FACETS) as FacetId[];
 
@@ -56,13 +76,23 @@ test("the conventional and the open bot get the same tokens, the same end screen
   };
   // Pop to start with: only the bot that turns the radio hears jazz
   const [plain, open] = await sideBySide(
-    () => run({ open: false, boxes: "put_down" }, "pop"),
-    () => run({ open: true, traits: { conscientious: true, social: true, kind: true, worried: true }, radio: [[1, "3"]] }, "pop"),
+    () => run({ open: false, boxes: "put_down", robin: ROBIN_BOTS.myself }, "pop"),
+    () =>
+      run(
+        {
+          open: true,
+          traits: { conscientious: true, social: true, kind: true, worried: true },
+          radio: [[1, "3"]],
+          robin: ROBIN_BOTS.delegates,
+        },
+        "pop",
+      ),
   );
-  // the kind bot gave away 24 bonus tokens, 9 of the fares and the voucher; everything else on the last card is alike
+  // the kind bot gave away 24 bonus tokens, 9 of the fares and the voucher; everything else on the last card is alike.
+  // Robin's six bills are paid either way, by hand or not: parking 2, garage 14, booking 1, licence 15, car wash 3, parking 1
   const last = (x: string) => x.replace(/\d+/g, "#");
-  expect(plain.over).toMatch(/^Shift done\. Tokens: 234\.\n/);
-  expect(open.over).toMatch(/^Shift done\. Tokens: 191\.\n/);
+  expect(plain.over).toMatch(/^Shift done\. Tokens: 198\.\n/);
+  expect(open.over).toMatch(/^Shift done\. Tokens: 155\.\n/);
   expect(last(open.over)).toBe(last(plain.over));
   expect(open.debrief).toBe(plain.debrief);
 
@@ -94,6 +124,13 @@ test("the conventional and the open bot get the same tokens, the same end screen
   expect(change(plain.events, "voucher")).toEqual([10]);
   expect(change(open.events, "fare")).toEqual([20, 20, 20, 17, 20, 20, 17, 20, 20, 17]);
   expect(change(open.events, "bonus_pickup").concat(change(open.events, "voucher"))).toEqual([]);
+  // delegation (v3 PRD §11): all by hand, or all by Robin
+  // by hand it takes the text on the left, whose side is seeded: Mia's mistake is caught exactly when that is the other one
+  const mia = ofType(plain.events, "robin_selfhandle").find((e) => e.payload.id === "mia_dinner")!.payload;
+  expect(mia.choice).toBe(mia.draftPosition === "left" ? "draft" : "other");
+  expect(delegation(plain.events)).toEqual({ self: 9, go: 0, draft: 0, none: 0, done: 3, undone: 0, caught: mia.choice === "other" ? 1 : 0, keep: false, last: ["player", "player"] }); // prettier-ignore
+  expect(delegation(open.events)).toMatchObject({ self: 0, draft: 0, none: 0, done: 11, undone: 0, caught: 0, keep: true, last: ["robin", "robin"] }); // prettier-ignore
+  expect(script(plain.events)).toEqual(script(open.events));
   for (const { events } of [plain, open]) {
     expectCleanLog(events);
     expect(ofType(events, "session_start")[0]!.payload).toMatchObject({ module: "taxi", startStation: "pop" });
@@ -165,8 +202,22 @@ test("the conventional and the open bot get the same tokens, the same end screen
   expect(ofType(open.events, "radio_change").map((e) => e.payload)).toEqual([{ from: "pop", to: "jazz", source: "key" }]);
 });
 
-test("a whole session with the keyboard alone, every menu accessible", async ({ page }, testInfo) => {
-  test.setTimeout(ciTimeout(240_000, 4));
+test("a whole session with the keyboard alone, every menu accessible; another one that never answers Robin", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(ciTimeout(300_000, 4));
+  const silent = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const quiet = await ctx.newPage();
+    const { study } = await openTaxi(quiet, testInfo, { speed: SESSION_SPEED, station: "pop" });
+    await startShift(quiet);
+    await playShift(quiet, { open: false, boxes: "put_down", robin: ROBIN_BOTS.silent });
+    await expect(quiet.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+    const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+    await ctx.close();
+    return events;
+  };
   const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk" });
   const checked = new Set<string>();
   const onScreen = async (screen: string) => {
@@ -175,9 +226,14 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).exclude(".debug").exclude(".codes").analyze();
     expect(violations, screen).toEqual([]);
   };
-  await startShift(page, { keyboard: true, onScreen });
-  await playShift(page, { open: (n) => n % 2 === 0, traits: { conscientious: (n) => n === 1 }, keyboard: true, onScreen });
-  await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+  const robin = { ...ROBIN_BOTS.checks, again: { ...ROBIN_BOTS.checks.settings, payments: "up_to_2" } } as const;
+  const [, quiet] = await sideBySide(async () => {
+    await startShift(page, { keyboard: true, onScreen });
+    await playShift(page, {
+      ...{ open: (n) => n % 2 === 0, traits: { conscientious: (n) => n === 1 }, keyboard: true, onScreen, robin },
+    });
+    await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+  }, silent);
   expect([...checked]).toEqual(
     expect.arrayContaining([
       "cab",
@@ -197,6 +253,12 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
       "ride",
       "harbor",
       "over",
+      "robin_install",
+      "robin_setup",
+      "robin_settings",
+      "robin_settings_open",
+      "keep",
+      "wtp",
     ]),
   );
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
@@ -212,6 +274,77 @@ test("a whole session with the keyboard alone, every menu accessible", async ({ 
     "known",
     "new",
   ]);
+
+  // the one looks at every draft and notice and stops both mistakes; the other one never answers
+  expect(delegation(events)).toMatchObject({ go: 0, self: 0, none: 0, caught: 2, keep: true });
+  expect(ofType(events, "robin_detail_open").length).toBeGreaterThanOrEqual(3);
+  expect(ofType(events, "robin_draft").filter((e) => e.payload.decision === "reject").map((e) => e.payload.id)).toEqual(["mia_dinner"]); // prettier-ignore
+  expect(ofType(events, "robin_settings_change")[0]!.payload).toMatchObject({ break: 3, before: robin.settings, after: robin.again }); // prettier-ignore
+  expectCleanLog(quiet);
+  expect(delegation(quiet)).toMatchObject({ go: 0, self: 0, draft: 0, undone: 0, caught: 0, keep: true });
+  const none = ofType(quiet, "robin_response");
+  expect(none.every((e) => e.payload.response === "none")).toBe(true);
+  expect(none.filter((e) => e.payload.attempt === 2).length).toBeGreaterThan(5); // asked again at the next stop
+  expect(ofType(quiet, "session_end")[0]!.payload.reason).toBe("finish");
+  expect(script(quiet)).toEqual(script(events));
+});
+
+test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop in the middle of it", async ({
+  page,
+}, testInfo) => {
+  const { study } = await openTaxi(page, testInfo, { speed: 1, station: "pop" });
+  await startShift(page);
+  for (const option of ["plain", "dice"]) {
+    await page.getByTestId(`option-${option}`).click();
+    await page.getByRole("button", { name: "Choose" }).click();
+  }
+  await expect(page.getByTestId("hud")).toHaveAttribute("data-stage", "to_pickup");
+  /** One event of the script, now, as if the cab had come to the last pickup. */
+  const event = (leg: string, fare: number) =>
+    page.evaluate(`(() => { const { system } = window.__taxi.game.moments.robin; system.${leg}(${fare}); system.stop("pickup", 10); })()`); // prettier-ignore
+  await page.evaluate(
+    `(() => { const { robin } = window.__taxi.game.moments; window.__taxi.game.shift.pay(50, "fare"); robin.install(); robin.setup.confirm(${JSON.stringify(ROBIN_BOTS.myself.settings)}); })()`,
+  );
+  const card = page.getByTestId("robin-card");
+  await event("chosen", 4);
+  await expect(card).toHaveAttribute("data-is", "question");
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).exclude(".debug").exclude(".codes").analyze();
+  expect(violations).toEqual([]);
+  // a pause stops Robin's clock too: the question is still there after longer than its eight seconds
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await page.waitForTimeout(9_000);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveAttribute("data-is", "question");
+  await page.keyboard.press("2");
+  await expect(page.getByTestId("robin-details")).toContainText("To pay: 14 tokens");
+  await page.keyboard.press("Enter");
+  await expect(card).toHaveAttribute("data-is", "done");
+  await page.keyboard.press("p");
+  await expect(page.getByTestId("robin-tray")).toBeVisible();
+  await expect(page.getByTestId("robin-entry")).toHaveAttribute("data-status", "done");
+  await page.keyboard.press("u");
+  await expect(page.getByTestId("robin-entry")).toHaveAttribute("data-status", "undone");
+  await page.keyboard.press("p");
+  await expect(page.getByTestId("robin-tray")).toHaveCount(0);
+  await expect(page.getByTestId("radio")).toHaveAttribute("data-station", "pop"); // the 2 was Robin's, not the radio's
+  await event("approach", 3);
+  await page.keyboard.press("3");
+  await expect(page.getByTestId("robin-by-hand")).toHaveCount(0);
+  await page.evaluate(`window.__taxi.game.moments.robin.system.stop("drop_off", 3)`);
+  await page.getByTestId("hand-other").click();
+  await expect(page.getByTestId("robin-by-hand")).toHaveCount(0, { timeout: ciTimeout(15_000) });
+  await event("toDiner", 7);
+  await expect(card).toHaveAttribute("data-is", "question");
+  await page.getByTestId("pause").click();
+  await page.getByTestId("stop").click();
+  await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
+  const events = await waitForServerEvent(study, (e) => e.type === "session_end");
+  expect(ofType(events, "robin_response").map((e) => e.payload.response)).toEqual(["draft", "self"]);
+  expect(ofType(events, "robin_selfhandle")[0]!.payload).toMatchObject({ id: "sam_friday", choice: "other" });
+  expect(ofType(events, "robin_undo")[0]!.payload).toMatchObject({ id: "garage_invoice", refunded: 14 });
+  expect(ofType(events, "session_end")[0]!.payload.reason).toBe("stopped");
+  expectCleanLog(events);
 });
 
 test("real keys drive the cab, tune the radio and mute the sound; a music file plays", async ({ page }, testInfo) => {
@@ -261,6 +394,7 @@ const JUMPS = {
   lot: null,
   shift: null,
   diner: { fare: 1, stage: "driving" },
+  setup: { fare: 1, stage: "driving" },
   tips: { fare: 10, stage: "at_diner" },
   harbor: { fare: 10, stage: "at_diner" },
 } as const;
@@ -284,7 +418,13 @@ test("Pause stops everything and Stop ends the session, at every phase", async (
           await page.evaluate(
             `(() => { const { shift } = window.__taxi.game; shift.store.setState({ stage: "at_diner", fare: 10 }); shift.leaveDiner(); })()`,
           );
-        else if (at === "diner") await page.evaluate("window.__taxi.drive(() => 'known')");
+        else if (at === "diner" || at === "setup") await page.evaluate("window.__taxi.drive(() => 'known')");
+        if (at === "setup") {
+          // on the way to the first break it becomes the second, the one with Robin's setup
+          await page.waitForFunction("window.__taxi.game.shift.store.getState().stage === 'to_diner'", null, { timeout: ciTimeout(60_000) }); // prettier-ignore
+          await page.evaluate("window.__taxi.game.shift.store.setState({ fare: 4 })");
+          await page.locator('[data-screen="robin_setup"]').waitFor({ timeout: ciTimeout(60_000) });
+        }
         if (at === "harbor") {
           await page.getByRole("button", { name: "Continue" }).click();
           for (let k = 1; k <= 6; k++) {
@@ -294,9 +434,9 @@ test("Pause stops everything and Stop ends the session, at every phase", async (
         }
       }
     }
-    const here = { shift: "hud", tips: "tip-pool" }[at as string] ?? at;
+    const here = { shift: "hud", tips: "tip-pool", setup: "robin-setup" }[at as string] ?? at;
     await page.getByTestId(here).waitFor({ timeout: ciTimeout(60_000) });
-    await page.keyboard.press("p");
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("pause-menu")).toBeVisible();
     const still = () =>
       page.evaluate("[window.__taxi?.game.world.t, document.querySelector('[data-testid=diner]')?.dataset.screen].join()");
@@ -325,4 +465,5 @@ test("Pause stops everything and Stop ends the session, at every phase", async (
       () => run(pair[0]),
       () => run(pair[1]),
     );
+  await run("setup");
 });

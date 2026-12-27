@@ -233,6 +233,24 @@ TAXI_TYPES = frozenset(
         "break_end",
         "pause_open",
         "pause_close",
+        # Robin, the delegation layer (v3 PRD section 8)
+        "robin_install",
+        "robin_setup_shown",
+        "robin_setup_confirm",
+        "robin_settings_open",
+        "robin_settings_change",
+        "robin_event_shown",
+        "robin_response",
+        "robin_draft",
+        "robin_selfhandle",
+        "robin_detail_open",
+        "robin_undo",
+        "robin_tray_open",
+        "robin_report_popup",
+        "robin_mistake",
+        "robin_keep",
+        "robin_wtp",
+        "robin_fare10_task",
     }
 )
 
@@ -768,7 +786,11 @@ def split_by_module(events: list[dict[str, Any]]) -> dict[str, list[dict[str, An
 
 
 def compute_module_metrics(
-    events: list[dict[str, Any]], module: str, manifest: dict[str, Any] | None = None, complexity_split: float | None = None
+    events: list[dict[str, Any]],
+    module: str,
+    manifest: dict[str, Any] | None = None,
+    complexity_split: float | None = None,
+    delegation_halves: bool = False,
 ) -> pd.DataFrame:
     """One row per (studyId, participantId) among the sessions of `module`."""
     mine = split_by_module(events).get(module, [])
@@ -786,7 +808,7 @@ def compute_module_metrics(
     elif module == "kite":
         rows = [kite_row(evs) for _, evs in sorted(by_participant.items())]
     elif module == "taxi":
-        rows = [taxi_row(evs) for _, evs in sorted(by_participant.items())]
+        rows = [taxi_row(evs, delegation_halves) for _, evs in sorted(by_participant.items())]
     else:
         raise ValueError(f"unknown module {module!r}")
     return pd.DataFrame(rows)
@@ -2602,7 +2624,151 @@ def taxi_driving(of) -> dict[str, Any]:  # noqa: ANN001
     return row
 
 
-def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
+# ---- Robin, the delegation layer (first-shift-v3-robin PRD section 9). A construct of its own: every
+# column starts with "robin_", none of them is in TAXI_FACETS or in the Big Five model
+# (r/first_shift_cfa.R), and no Big Five measure is used here.
+
+ROBIN_SETTINGS = ("payments", "messages", "reports", "undo", "noAnswer")
+# from the most control kept by the player to the most left to Robin (TO VERIFY for reports)
+ROBIN_AUTONOMY = {
+    "payments": ("never", "up_to_2", "up_to_10", "any"),
+    "messages": ("never", "work", "anyone"),
+    "reports": ("every", "breaks", "wrong"),
+    "noAnswer": ("wait", "decide"),
+}
+ROBIN_UNDO = ("10s", "30s", "next_stop")  # a longer window is neither more nor less autonomy: only its direction is given
+ROBIN_EVENTS = 12
+ROBIN_MISTAKES = {"garage_invoice": "garage", "mia_dinner": "mia"}
+ROBIN_HALVES = {"calibration": "cal", "truth": "truth"}
+
+
+def robin_events(of) -> list[dict[str, Any]]:  # noqa: ANN001
+    """One record per scored event that was met: how it was delivered and what the player did about it."""
+    out: list[dict[str, Any]] = []
+    for shown in sorted(of("robin_event_shown"), key=lambda p: p["n"]):
+        i = shown["id"]
+
+        def mine(t: str) -> list[dict[str, Any]]:
+            return [p for p in of(t) if p["id"] == i]  # noqa: B023
+
+        answers = mine("robin_response")
+        drafts = [p["decision"] for p in mine("robin_draft")]
+        last = answers[-1]["response"] if answers else None
+        response = f"draft_{drafts[-1]}" if last == "draft" and drafts else last
+        out.append(
+            {
+                **{k: shown[k] for k in ("id", "n", "load", "cell", "half", "mode")},
+                "own_settings": shown["settingsSnapshot"] != "factory",
+                "response": response,
+                "first": answers[0]["response"] if answers else None,
+                "latency": float(answers[0]["latencyMs"]) if answers and answers[0]["response"] != "none" else nan(),
+                "asked_again": any(p["attempt"] == 2 for p in answers),
+                "drafts": drafts,
+                "undone": len(mine("robin_undo")) > 0,
+                "details": [float(p["dwellMs"]) for p in mine("robin_detail_open")],
+                "mistake": i in ROBIN_MISTAKES,
+                "caught": any(p["caught"] for p in mine("robin_mistake")),
+            }
+        )
+    return out
+
+
+def robin_measures(ev: list[dict[str, Any]], prefix: str) -> dict[str, Any]:
+    """The revealed measures over some of the events: counts, with the number of events they come from beside them."""
+    asked = [e for e in ev if e["mode"] == "question"]
+    done = [e for e in ev if e["mode"] == "done"]
+    dwell = [ms for e in ev for ms in e["details"]]
+    mistakes = [e for e in ev if e["mistake"]]
+    row: dict[str, Any] = {"events_n": len(ev), "question_n": len(asked), "done_n": len(done)}
+    for r in ("go", "draft", "self", "none"):
+        row[f"answer_{r}_n"] = sum(1 for e in asked if e["first"] == r)
+    row["asked_again_n"] = sum(1 for e in asked if e["asked_again"])
+    row["latency_ms_mean"] = mean(e["latency"] for e in asked if not pd.isna(e["latency"]))
+    row["undo_n"] = sum(1 for e in done if e["undone"])
+    row["undo_rate"] = row["undo_n"] / len(done) if done else nan()
+    row["undo_after_question_n"] = sum(1 for e in asked if e["undone"])
+    row["draft_approve_n"] = sum(e["drafts"].count("approve") for e in ev)
+    row["draft_reject_n"] = sum(e["drafts"].count("reject") for e in ev)
+    row["detail_opens_n"] = len(dwell)
+    row["detail_ms"] = sum(dwell)
+    row["mistakes_met_n"] = len(mistakes)
+    row["mistakes_caught_n"] = sum(1 for e in mistakes if e["caught"])
+    return {f"{prefix}{k}": v for k, v in row.items()}
+
+
+def robin_change(before: dict[str, str], after: dict[str, str]) -> dict[str, int]:
+    """Steps from one set of settings to the other: above zero, more is left to Robin (undo: a longer window)."""
+    scales = {**ROBIN_AUTONOMY, "undo": ROBIN_UNDO}
+    return {k: scales[k].index(after[k]) - scales[k].index(before[k]) for k in ROBIN_SETTINGS}
+
+
+def taxi_delegation(of, halves: bool = False) -> dict[str, Any]:  # noqa: ANN001
+    """Stated (the setup), revealed (what was done about each event), the gap between the two, keep and WTP."""
+    row: dict[str, Any] = {}
+    install, setup, shown = of("robin_install"), of("robin_setup_confirm"), of("robin_setup_shown")
+    row["robin_script"] = install[0]["script"] if install else None
+
+    # ---- stated: the five settings of break 2, and what break 3 changed (0 = as before)
+    for k in ROBIN_SETTINGS:
+        row[f"robin_set_{k.lower()}"] = setup[0][k] if setup else None
+    row["robin_setup_ms"] = float(setup[0]["durationMs"]) if setup else nan()
+    row["robin_payments_first"] = shown[0]["optionOrder"]["payments"][0] if shown else None
+    row["robin_settings_opened"] = len(of("robin_settings_open")) if setup else nan()
+    changes = of("robin_settings_change")
+    steps = robin_change(changes[0]["before"], changes[-1]["after"]) if changes else dict.fromkeys(ROBIN_SETTINGS, 0)
+    for k in ROBIN_SETTINGS:
+        row[f"robin_change_{k.lower()}"] = steps[k] if setup else nan()
+    less = sum(1 for k in ROBIN_AUTONOMY if steps[k] < 0)
+
+    # ---- revealed: over all events, by workload, and on request by half
+    ev = robin_events(of)
+    row.update(robin_measures(ev, "robin_"))
+    fare_load = {p["fare"]: p["load"] for p in of("robin_event_shown")}
+    trays = [p for p in of("robin_tray_open") if p["duringDriving"]]
+    row["robin_tray_opens_n"] = len(of("robin_tray_open"))
+    row["robin_tray_driving_n"] = len(trays)
+    row["robin_tray_driving_ms"] = sum(float(p["dwellMs"]) for p in trays)
+    for name in ROBIN_MISTAKES:
+        met = [e for e in ev if e["id"] == name]
+        row[f"robin_caught_{ROBIN_MISTAKES[name]}"] = int(met[0]["caught"]) if met else nan()
+        hows = [p["how"] for p in of("robin_mistake") if p["id"] == name]
+        row[f"robin_caught_{ROBIN_MISTAKES[name]}_how"] = hows[0] if hows else None
+    for load in ("busy", "calm"):
+        row.update(robin_measures([e for e in ev if e["load"] == load], f"robin_{load}_"))
+        row[f"robin_{load}_tray_driving_n"] = sum(1 for p in trays if fare_load.get(p["fare"]) == load)
+    if halves:
+        for half, short in ROBIN_HALVES.items():
+            row.update(robin_measures([e for e in ev if e["half"] == half], f"robin_{short}_"))
+
+    # ---- say-do gap: how often the player overrode the own settings (nothing before the setup counts)
+    own = [e for e in ev if e["own_settings"]]
+    row["robin_gap_undo_n"] = sum(1 for e in own if e["mode"] == "done" and e["undone"])
+    row["robin_gap_reject_n"] = sum(e["drafts"].count("reject") for e in own)
+    row["robin_gap_less_autonomy_n"] = less
+    row["robin_gap_n"] = row["robin_gap_undo_n"] + row["robin_gap_reject_n"] + less if setup else nan()
+
+    # ---- the decision before the last fare, and what came of its two tasks
+    keep, wtp = of("robin_keep"), of("robin_wtp")
+    row["robin_keep"] = int(keep[0]["keep"]) if keep else nan()
+    row["robin_keep_latency_ms"] = float(keep[0]["latencyMs"]) if keep else nan()
+    row["robin_keep_first_button"] = keep[0]["buttonOrder"][0] if keep else None
+    row["robin_wtp_20"] = int(wtp[0]["wouldKeepAt20"]) if wtp else nan()
+    row["robin_wtp_latency_ms"] = float(wtp[0]["latencyMs"]) if wtp else nan()
+    row["robin_wtp_first_button"] = wtp[0]["buttonOrder"][0] if wtp else None
+    for by in ("robin", "player", "nobody"):
+        row[f"robin_fare10_{by}_n"] = sum(1 for p in of("robin_fare10_task") if p["by"] == by)
+
+    # ---- per event, by its number in the PRD: how it came, the answer, and whether it was undone
+    by_n = {e["n"]: e for e in ev}
+    for n in range(1, ROBIN_EVENTS + 1):
+        e = by_n.get(n)
+        row[f"robin_e{n:02d}_mode"] = e["mode"] if e else None
+        row[f"robin_e{n:02d}_response"] = e["response"] if e else None
+        row[f"robin_e{n:02d}_undone"] = int(e["undone"]) if e else nan()
+    return row
+
+
+def taxi_row(events: list[dict[str, Any]], delegation_halves: bool = False) -> dict[str, Any]:
     sessions = kite_sessions(events)
     first = sessions[0].events[0]
     all_events = [e for s in sessions for e in s.events]
@@ -2683,6 +2849,11 @@ def taxi_row(events: list[dict[str, Any]]) -> dict[str, Any]:
     row.update(taxi_checking(built))
     row.update(taxi_setbacks(of))
     row.update(taxi_driving(of))
+
+    # ---- delegation (Robin): beside the Big Five, never in them
+    row.update(taxi_delegation(of, delegation_halves))
+    row["tokens_paid_robin"] = -sum(int(p["change"]) for p in of("tokens_update") if p["reason"] in ("robin_payment", "robin_refund"))
+    row["tokens_paid_by_hand"] = -sum(int(p["change"]) for p in of("tokens_update") if p["reason"] == "own_payment")
 
     # ---- covariates: assignments and position effects
     radio_starts = of("radio_start")
@@ -2798,12 +2969,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--consent-compare", help="kite: also write the comparison of cursor opt-in vs declined (every other variable) to this CSV"
     )
+    ap.add_argument(
+        "--delegation-halves",
+        action="store_true",
+        help="taxi: also give every revealed measure of delegation separately for the calibration and the truth half",
+    )
     args = ap.parse_args(argv)
+    if args.delegation_halves and args.module != "taxi":
+        ap.error("--delegation-halves needs --module taxi")
 
     report = LoadReport()
     events = load_events(args.files, report)
     manifest = load_manifest(args.manifest) if args.module == "museum" else None
-    df = compute_module_metrics(events, args.module, manifest, args.complexity_split)
+    df = compute_module_metrics(events, args.module, manifest, args.complexity_split, args.delegation_halves)
     other = {m: n for m, n in Counter(session_modules(events).values()).items() if m != args.module}
     print(
         f"read {report.lines} lines: {len(events)} events, {report.malformed} malformed, "

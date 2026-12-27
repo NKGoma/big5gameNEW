@@ -305,16 +305,16 @@ export const STRANDED: readonly { id: string; person: Place; bonus: Place; drop:
   },
   {
     id: "stranded_2",
-    person: { from: "41", to: "31", f: 0.32 },
-    bonus: { from: "31", to: "30", f: 0.5 },
-    drop: { from: "30", to: "40", f: 0.5 },
+    person: { from: "42", to: "41", f: 0.24 },
+    bonus: { from: "41", to: "31", f: 0.3 },
+    drop: { from: "31", to: "30", f: 0.3 },
     looks: [8, 11],
   },
   {
     id: "stranded_3",
-    person: { from: "42", to: "41", f: 0.5 },
-    bonus: { from: "41", to: "31", f: 0.75 },
-    drop: { from: "30", to: "40", f: 0.75 },
+    person: { from: "42", to: "41", f: 0.3 },
+    bonus: { from: "41", to: "31", f: 0.48 },
+    drop: { from: "31", to: "30", f: 0.3 },
     looks: [11, 4],
   },
 ];

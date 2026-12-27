@@ -4,6 +4,8 @@ import { SCHOOL_ZONES, edgeId, type Path } from "../city/plan.ts";
 import { MESSAGES } from "../data.ts";
 import type { Moments } from "../moments/moments.ts";
 import type { SceneView } from "../render/view.ts";
+import { robinTask } from "../robin/data.ts";
+import { isMistake } from "../robin/rules.ts";
 import type { Shift } from "../shift/shift.ts";
 import { NO_INPUT, STEP_S, forwardSpeed, type Input } from "../sim/car.ts";
 import type { World } from "../sim/world.ts";
@@ -39,6 +41,10 @@ export interface Habits {
   worries?: boolean;
   /** Leaves every question on the way unanswered. */
   silent?: boolean;
+  /** Answers Robin's questions this way (nothing here: not at all). By hand it takes the first option. */
+  robin?: "go" | "draft" | "self";
+  /** Looks into every notice of Robin's, and undoes the two mistakes; approves drafts that are fine. */
+  checks?: boolean;
 }
 export interface Robot {
   world: World;
@@ -62,6 +68,7 @@ export function createAutopilot(
   let blocked = 0; // seconds of pushing without moving
   let backing = 0;
   let heardAt = -1; // since when a question is open
+  let robinCard = { key: "", at: 0, looked: false };
   let message: { fare: number; at: number; looks: number } | null = null;
 
   /**
@@ -148,6 +155,26 @@ export function createAutopilot(
         }
       }
       if (does.channel && s.stage === "driving" && !moments.channel.store.getState().on) moments.channel.toggle("key");
+    }
+    if (moments) {
+      const { robin } = moments;
+      const { card, byHand, detail, tray } = robin.store.getState();
+      const key = card ? `${card.is} ${card.id}` : "";
+      if (key !== robinCard.key) robinCard = { key, at: world.t, looked: false };
+      const waited = world.t - robinCard.at;
+      if (byHand && byHand.picked === null)
+        robin.pick(byHand.options.includes("other") && does.checks ? "other" : byHand.options[0]!);
+      else if (card?.is === "question" && does.robin && waited > 2.5) robin.respond(does.robin);
+      else if (card?.is === "draft" && waited > 2.5) robin.decide(!does.checks || !isMistake(robinTask(card.id)));
+      else if (card?.is === "done" && does.checks) {
+        if (waited > 1.5 && !robinCard.looked && detail === null) {
+          robin.toggleDetail(card.id);
+          robinCard.looked = true;
+        } else if (waited > 4 && detail === card.id) {
+          if (isMistake(robinTask(card.id)) && tray.find((e) => e.id === card.id)?.undo) robin.undo(card.id);
+          else robin.toggleDetail(card.id);
+        }
+      }
     }
     if (squeezed && !passing && !overtaking) cap = Math.min(cap, 80); // lets it go ahead, then pulls in behind it
     if (v > cap) keys.up = false;

@@ -1,10 +1,11 @@
-import { RadioStationSchema, TaxiConfigSchema, type TaxiConfig } from "@little-worlds/schema";
+import { RadioStationSchema, RobinVersionSchema, TaxiConfigSchema, type TaxiConfig } from "@little-worlds/schema";
 import { ConfigError, applyCommonOverrides, type CommonOverrides } from "@little-worlds/ui-kit";
 
 /**
  * Validates research.config.json and applies the URL overrides: the common ones (`study`, `pid`,
  * `debug`, `devices=all` in development) plus, in debug-capable builds only, `speed=<n>` (the city
- * runs n times faster; logged as `timeScale`) and `station=<id>` (a fixed start station).
+ * runs n times faster; logged as `timeScale`), `station=<id>` (a fixed start station) and `robin=A|B`
+ * (a fixed version of Robin's script).
  * Participant builds ignore them.
  */
 export function resolveConfig(base: unknown, search: URLSearchParams, debugAllowed: boolean): CommonOverrides<TaxiConfig> {
@@ -23,6 +24,12 @@ export function resolveConfig(base: unknown, search: URLSearchParams, debugAllow
     const s = RadioStationSchema.safeParse(station);
     if (!s.success) throw new ConfigError(`invalid station "${station}"`);
     out.config.startStationPolicy = s.data;
+  }
+  const robin = search.get("robin");
+  if (robin !== null) {
+    const v = RobinVersionSchema.safeParse(robin);
+    if (!v.success) throw new ConfigError(`invalid robin "${robin}" (A or B)`);
+    out.config.robin = { ...out.config.robin, script: v.data };
   }
   return out;
 }

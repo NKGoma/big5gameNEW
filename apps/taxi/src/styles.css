@@ -1320,3 +1320,303 @@ button.part:hover {
 .screen:has(+ .taxi-debug) {
   min-height: 0;
 }
+
+/* Robin, the phone assistant (v3 PRD §3–§7): the phone on the dashboard, what it says, its list */
+.robin-phone {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 58px); /* over the speed */
+  width: 210px;
+  padding: 6px 11px 8px;
+  border: 5px solid #22303f;
+  border-radius: 18px;
+  background: #eef4f7;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.robin-phone span {
+  display: block;
+}
+.robin-phone .robin-phone-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.robin-phone-top kbd {
+  margin-left: auto;
+}
+.robin-phone-line {
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.robin-tray small {
+  font-size: 0.86rem;
+  color: #4a5561;
+}
+.robin-phone kbd,
+.robin-card kbd,
+.robin-tray kbd {
+  padding: 1px 8px 2px;
+  border-radius: 7px;
+  background: #22303f;
+  color: #fff;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.robin-over {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 142px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 372px;
+  max-height: calc(100vh - 414px);
+  justify-content: flex-end;
+}
+.robin-card,
+.robin-tray,
+.robin-report {
+  padding: 13px 16px 15px;
+  border: 3px solid #22303f;
+  border-radius: 18px;
+  background: #eef4f7;
+  color: var(--ink);
+  font-size: 1.04rem;
+  line-height: 1.35;
+}
+.robin-card {
+  animation: drop 0.3s ease-out;
+}
+.robin-card p,
+.robin-report p {
+  margin: 0;
+}
+.robin-card b,
+.robin-report b {
+  display: block;
+  font-size: 0.92rem;
+  color: #33567d;
+}
+.robin-answers {
+  display: flex;
+  gap: 8px;
+  margin-top: 11px;
+}
+.robin-answers button {
+  flex: 1;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 2px solid #a9bac8;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.97rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.robin-answers--keys button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.robin-answers button:hover {
+  border-color: #5f7a92;
+}
+.robin-details {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+}
+.robin-details ul,
+.robin-tray ul,
+.robin-report ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.robin-details small {
+  color: #4a5561;
+}
+.robin-details blockquote {
+  margin: 3px 0 0;
+}
+.robin-tray {
+  display: flex;
+  flex-direction: column;
+  min-height: 84px;
+}
+.robin-card {
+  flex: none;
+}
+.robin-tray > ul {
+  overflow-y: auto;
+  /* on top of the canvas some browsers draw the hidden part of a list too: cut it off for certain */
+  contain: paint;
+  clip-path: inset(0);
+}
+.robin-tray header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.robin-tray h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.robin-tray header button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.robin-tray > ul > li,
+.robin-report > ul > li {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 2px solid #d3dee6;
+}
+.robin-tray > ul > li > p {
+  margin: 0;
+}
+.robin-tray > ul > li > p small {
+  display: block;
+}
+.robin-report {
+  position: absolute;
+  z-index: 5;
+  right: 18px;
+  bottom: 18px;
+  width: 244px; /* beside the counter, over its edge on small screens */
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  clip-path: inset(0 round 18px);
+  font-size: 0.95rem;
+}
+/* the counter makes room for it: nothing to choose from is covered */
+.overlay:has(~ .robin-report) {
+  padding-right: 274px;
+}
+.robin-report .robin-details {
+  padding: 8px 10px;
+}
+.robin-report .btn {
+  margin-top: 12px;
+}
+.robin-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(620px, 100%);
+  text-align: center;
+}
+.robin-hand h2,
+.robin-hand p {
+  margin: 0;
+}
+.robin-hand .answers {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+}
+.robin-hand h2:focus {
+  outline: none;
+}
+.robin-hand h2 small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: #5c5350;
+}
+.robin-hand .robin-details {
+  margin: 0;
+  background: #eef4f7;
+  min-width: 300px;
+}
+.robin-replies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  width: 100%;
+}
+.robin-replies button {
+  min-height: 92px;
+  padding: 12px 16px;
+  border: 3px solid #d8c9a4;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.robin-replies button[data-picked="true"] {
+  border-color: var(--teal);
+}
+.robin-work {
+  min-height: 40px;
+}
+.robin-work progress {
+  display: block;
+  width: 260px;
+  height: 10px;
+  margin-top: 8px;
+  accent-color: var(--teal);
+}
+.robin-hint {
+  margin: 0;
+}
+.robin-settings {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.robin-settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 12px;
+  border: 2px solid #d8c9a4;
+  border-radius: 16px;
+  background: #fff;
+}
+.robin-settings legend {
+  float: left; /* inside the frame, as wide as it is */
+  width: 100%;
+  min-height: 3.9em;
+  padding: 4px 2px 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.robin-settings label {
+  clear: both;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 2px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.robin-settings input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--teal);
+}

@@ -20,6 +20,16 @@
   "setbackMs": { "jam": 15000, "flat": 8000 },
   "pathSampleHz": 10,
   "driving": { "hardBrakeDecel": 500, "steeringReversalDeg": 6, "confirmed": false },
+  "robin": {
+    "answerMs": 8000,
+    "draftMs": 20000,
+    "byHandMs": 10000,
+    "installReserveMs": 8000,
+    "setupReserveMs": 40000,
+    "settingsMaxMs": 20000,
+    "wtpTokens": 20,
+    "script": "counterbalanced"
+  },
   "radioStations": ["pop", "rock", "jazz", "classical", "folk", "talk", "off"],
   "startStationPolicy": "counterbalanced",
   "idleThresholdMs": 20000,

@@ -38,7 +38,7 @@ export interface GameHooks {
   tick(): void;
   honk(): void;
   work(kind: "tidy" | "flat"): void;
-  voice(id: string): void;
+  voice(id: string | null): void;
   onBreak(n: number): void;
   onDone(): void;
 }
@@ -47,7 +47,7 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
   const world = createWorld(placeAt(START));
   world.hold = true; // parked at the depot until the shift starts
   const view = emptyView("plain");
-  const balance = counterbalance(session.seed);
+  const balance = counterbalance(session.seed, config.robin.script);
   const clock = createPauseClock(session.clockTimers, () => session.now());
   world.onBounce = hooks.bump;
   world.onBump = hooks.bump;
@@ -74,7 +74,7 @@ export function createGame(session: TaxiSession, config: TaxiConfig, hooks: Game
     world,
     view,
     shift,
-    sounds: { tick: hooks.tick, door: hooks.door, honk: hooks.honk, work: hooks.work },
+    sounds: { tick: hooks.tick, door: hooks.door, honk: hooks.honk, work: hooks.work, voice: hooks.voice },
   });
   session.progress = () => {
     const { tokens, delivered } = shift.store.getState();

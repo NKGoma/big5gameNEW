@@ -99,6 +99,8 @@ export const OPPORTUNITY_KINDS = [
   "channel_question",
   "small_talk",
   "harbor",
+  // first shift, the delegation layer: every scored thing Robin does or asks about
+  "robin",
 ] as const;
 export const OpportunityKindSchema = z.enum(OPPORTUNITY_KINDS);
 export type OpportunityKind = z.infer<typeof OpportunityKindSchema>;

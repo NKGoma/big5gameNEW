@@ -22,6 +22,8 @@ export interface MomentSounds {
   tick(): void;
   door(): void;
   honk(): void;
+  /** Robin speaks (`id`: the voice file); null: Robin stops talking. */
+  voice(id: string | null): void;
   /** While something is done beside the cab, and the flat tire. */
   work(kind: "tidy" | "flat"): void;
 }

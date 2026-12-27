@@ -4,13 +4,13 @@ Read [`docs/little-worlds-master-GDD.md`](docs/little-worlds-master-GDD.md) firs
 reference above all location PRDs: research question, design principles, universal guardrails,
 shared architecture and study design. Then read the PRD of the location you are working on.
 
-| Location                         | Trait                                                | Spec                                                                                                                                                                                                                        | Code            | Status                               |
-| -------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------ |
-| Tiny Museum                      | Openness                                             | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                                                                                                                                                                        | `apps/museum`   | M0–M8 done                           |
-| Little Workshop                  | Conscientiousness                                    | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                                                                                                | `apps/workshop` | M0–M8 done                           |
-| Lantern Festival (Lantern Night) | Extraversion, Agreeableness                          | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)                                                                                         | `apps/festival` | F0–F8, R-F1–R-F5 done                |
-| Wind Traveller (Kite Island)     | Neuroticism                                          | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                                                                                             | `apps/kite`     | K0–K8, R-K1–R-K4 done                |
-| First Shift (taxi)               | All five (v2; v1: Openness) + delegation (v3, Robin) | [`docs/first-shift-v3-robin-PRD.md`](docs/first-shift-v3-robin-PRD.md), on top of [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md) and [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S9 done; R0–R6 in progress |
+| Location                         | Trait                                                | Spec                                                                                                                                                                                                                        | Code            | Status                   |
+| -------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------ |
+| Tiny Museum                      | Openness                                             | [`docs/tiny-museum-PRD.md`](docs/tiny-museum-PRD.md)                                                                                                                                                                        | `apps/museum`   | M0–M8 done               |
+| Little Workshop                  | Conscientiousness                                    | [`docs/little-workshop-PRD.md`](docs/little-workshop-PRD.md)                                                                                                                                                                | `apps/workshop` | M0–M8 done               |
+| Lantern Festival (Lantern Night) | Extraversion, Agreeableness                          | [`docs/lantern-festival-PRD.md`](docs/lantern-festival-PRD.md) + [`docs/lantern-night-redesign.md`](docs/lantern-night-redesign.md)                                                                                         | `apps/festival` | F0–F8, R-F1–R-F5 done    |
+| Wind Traveller (Kite Island)     | Neuroticism                                          | [`docs/wind-traveller-PRD.md`](docs/wind-traveller-PRD.md) + [`docs/photo-journey-redesign.md`](docs/photo-journey-redesign.md)                                                                                             | `apps/kite`     | K0–K8, R-K1–R-K4 done    |
+| First Shift (taxi)               | All five (v2; v1: Openness) + delegation (v3, Robin) | [`docs/first-shift-v3-robin-PRD.md`](docs/first-shift-v3-robin-PRD.md), on top of [`docs/first-shift-big5-PRD.md`](docs/first-shift-big5-PRD.md) and [`docs/first-shift-openness-PRD.md`](docs/first-shift-openness-PRD.md) | `apps/taxi`     | T0–T7, S0–S9, R0–R6 done |
 
 When the GDD and a location PRD disagree, flag it rather than choosing silently.
 
@@ -108,7 +108,7 @@ apps/kite/               Wind Traveller (Vite + React 18, PixiJS 8, zustand)
                          R1, R2 (retest; TO VERIFY)
   e2e/                   Playwright tests (desktop); helpers.ts drives the dry-run bots too
   deploy/                production research.config.json + consent.json (version randomized; TO_VERIFY)
-apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openness prototype
+apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand): five traits, and delegation (Robin)
   src/measurement        TaxiSession (module "taxi"), seeded counterbalancing (assign.ts)
   src/script             the shift script (data/shift-script.json) and its validator (scheduling rules of the v2 PRD)
   src/city               the street plan (matched route pairs), geometry, coast, buildings, rerouting, pavements (bollards,
@@ -119,13 +119,16 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand), Openn
                          shift without a screen for the unit tests
   src/moments            what the script puts along the way, one system each (stranded, money, cutoff, messages, setbacks, path, backseat,
                          rules, rides, talk, channel); prompts.ts: questions with J/K/L; schedule.ts: `atS`
+  src/robin              Robin, the delegation layer (separate from the Big Five): rules.ts (question or done), robin.ts (events, list, undo,
+                         by hand, keep/remove), quiet.ts and pace.ts (ten quiet seconds), validate.ts (PRD v3 §6, §10 for scripts A and B),
+                         versions.ts (search for script B), Phone.tsx, Setup.tsx
   src/end                tip pool (SVO logic and items imported from apps/festival), harbor
   src/hud                stage, HUD, minimap, dashboard with the radio, driving keys
   src/audio, src/ui      radio, jukebox and synthesized car sounds; sound state log; the two-option Choice screen
   src/lib                pauseClock.ts: game time and timers that stand still in a pause
   src/lot, src/diner     car lot; diner break (one table of waiting times for all options: feedback.ts), logbook (break and shift end)
   src/debug              only with debug=1, not in participant builds: codes of all five traits, researcher summary, robot driver
-  data/                  fares, diner, newspaper, radio, audio loudness (all TO VERIFY)
+  data/                  fares, diner, newspaper, radio, robin, audio loudness (all TO VERIFY)
   e2e/                   Playwright tests (desktop); helpers.ts drives the dry-run bots too
   deploy/                production research.config.json + consent.json (TO_VERIFY until filled in)
 server/                  Fastify POST /events -> data/<studyId>/<YYYY-MM-DD>.ndjson (all apps)
@@ -145,7 +148,7 @@ npm run dev               # museum at http://localhost:5173/?mode=C&debug=1
 npm run dev:workshop      # workshop at http://localhost:5175/?debug=1
 npm run dev:festival      # festival at http://localhost:5177/?debug=1 (&speed=10 for fast phases A and C)
 npm run dev:kite          # wind traveller at http://localhost:5183/#debug+speed10 (+B for version B, +S2 for a sequence)
-npm run dev:taxi          # first shift at http://localhost:5187/?debug=1 (&speed=4, &station=jazz)
+npm run dev:taxi          # first shift at http://localhost:5187/?debug=1 (&speed=4, &station=jazz, &robin=B)
 npm run dev:server        # log server at http://127.0.0.1:8787/events
 npm run check             # typecheck + lint + validate-manifest + unit tests (all workspaces)
 npm run test:e2e          # Playwright, all apps; -- --app museum|workshop for one
@@ -169,7 +172,7 @@ npm run build:research -- --app kite       # apps/kite/deploy checked, then apps
 npm run build:research -- --app taxi       # apps/taxi/deploy checked, then apps/taxi/dist
 ./scripts/build-pages.sh  # playtest site (all five games + start page, dev settings) -> _site/;
                           # .github/workflows/pages.yml deploys it to GitHub Pages
-python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival|taxi [--choices c.csv]
+python3 analysis/compute_metrics.py server/data/<study>/*.ndjson -o metrics.csv   # --module workshop|festival|taxi [--choices c.csv] [--delegation-halves]
                           # --module kite [--events e.csv] [--consent-compare c.csv]
 python3 analysis/festival_payouts.py server/data/<study>/*.ndjson --seed N [--rate R] -o payouts.csv
 ```

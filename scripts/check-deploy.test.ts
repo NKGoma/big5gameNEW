@@ -326,10 +326,11 @@ describe("check-deploy: First Shift", () => {
 
   it("refuses a fixed start station, a sped-up city, debug builds and a consent text without sound", () => {
     const r = ready();
-    r.config = { ...r.config, startStationPolicy: "jazz", timeScale: 4 };
+    r.config = { ...r.config, startStationPolicy: "jazz", timeScale: 4, robin: { ...taxiConfig.robin, script: "A" } };
     r.consent = { ...r.consent, paragraphs: ["A short game."] };
     const text = checkTaxi({ ...r, env: { VITE_ALLOW_DEBUG: "true" } }).errors.join("\n");
     expect(text).toMatch(/startStationPolicy is "jazz"/);
+    expect(text).toMatch(/robin\.script is "A"/);
     expect(text).toMatch(/timeScale is 4/);
     expect(text).toMatch(/VITE_ALLOW_DEBUG/);
     expect(text).toMatch(/sound is part of the game/);

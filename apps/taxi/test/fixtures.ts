@@ -34,3 +34,6 @@ export function startedSession(over: Partial<TaxiConfig> = {}, participantId = "
   s.session.consent();
   return { ...s, events: () => s.session.logger.events() };
 }
+
+/** For a break on its own: nobody listens to what it asks of Robin. */
+export const NO_ROBIN = { install() {}, shown() {}, confirm() {}, opened() {}, change() {} };

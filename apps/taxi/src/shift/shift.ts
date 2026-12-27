@@ -1,4 +1,4 @@
-import type { KnownNew, TaxiConfig } from "@little-worlds/schema";
+import type { KnownNew, PayloadFor, TaxiConfig } from "@little-worlds/schema";
 import type { Logger, OpportunityTracker } from "@little-worlds/measurement";
 import { createStore } from "zustand/vanilla";
 import { ROAD_HALF, nearestRoad, progressOn } from "../city/geometry.ts";
@@ -49,6 +49,8 @@ export interface RouteView {
   choice: KnownNew | "other" | null;
 }
 
+export type StopKind = "pickup" | "drop_off" | "diner";
+export type TokenReason = PayloadFor<"tokens_update">["reason"];
 export type PassengerGroup = "solo" | "group";
 
 export interface ShiftState {
@@ -72,6 +74,10 @@ export interface ShiftSystem {
   before?(fare: number): boolean;
   /** On the way to the pickup. */
   approach?(fare: number): void;
+  /** The passengers are gone, and the cab leaves for the diner. */
+  toDiner?(fare: number): void;
+  /** The cab has stopped, and nobody has got in or out yet: true keeps everything as it is until this is false. */
+  stop?(where: StopKind, fare: number): boolean;
   /** The passenger is at the cab: what could be done before the pickup is over. */
   pickup?(fare: number): void;
   aboard?(fare: number): void;
@@ -161,6 +167,8 @@ export function createShift(d: ShiftDeps) {
   let legFrom = 0; // session time when the drive to the pickup began
   let aboardAt = 0; // session time when the passenger got in
   let rideMs = 0;
+  let stoppedAt: number | null = null; // session time when the cab came to a stop there
+  let heldMs = 0; // what a system did at the pickup before anybody got in
   let offeredAt = 0;
   let signsShown = false;
   let queue: { who: string; text: string; from: number; to: number }[] = [];
@@ -197,6 +205,7 @@ export function createShift(d: ShiftDeps) {
 
   const enter = (stage: Stage) => {
     since = w.t;
+    stoppedAt = null;
     set({ stage });
   };
   const say = (who: string, texts: readonly string[], delay = 0) => {
@@ -211,10 +220,12 @@ export function createShift(d: ShiftDeps) {
    * Every change of the token counter goes through here; it never goes below zero. The number changes
    * and nothing else happens: no sound, no animation (GUARDRAILS.md, declared exception for real money).
    */
-  const pay = (change: number, reason: "fare" | "bonus_pickup" | "voucher") => {
+  const pay = (change: number, reason: TokenReason): number => {
     const total = Math.max(0, get().tokens + change);
-    d.logger.log("tokens_update", { fare: get().fare, change: total - get().tokens, reason, total });
+    const real = total - get().tokens;
+    d.logger.log("tokens_update", { fare: get().fare, change: real, reason, total });
     set({ tokens: total });
+    return real;
   };
   const goTo = (place: Place, path: Path) => {
     target = place;
@@ -358,7 +369,7 @@ export function createShift(d: ShiftDeps) {
 
   function arrivedAtDestination() {
     const { fare } = get();
-    rideMs = Math.round(d.now() - aboardAt);
+    rideMs = Math.round(stoppedAt! - aboardAt);
     at = farePlan(fare).destination;
     set({ routes: null, task: "" });
     view.lines = [];
@@ -377,7 +388,7 @@ export function createShift(d: ShiftDeps) {
       pickupId: text.pickup.id,
       destinationId: text.destination.id,
       durationMs: rideMs,
-      approachMs: Math.round(aboardAt - legFrom),
+      approachMs: Math.round(aboardAt - legFrom - heldMs),
       newStreetShare: plan.street ? Math.round(share(streetEdges(plan), thisFare) * 100) / 100 : null,
       tokensPaid,
       offRoadMs: { ride: gameMs(offRoadS.ride), approach: gameMs(offRoadS.approach) },
@@ -402,6 +413,7 @@ export function createShift(d: ShiftDeps) {
     enter("to_diner");
     goTo(DINER, drivePath(at, farePlan(fare).toDiner!, DINER));
     w.hold = false;
+    for (const s of systems) s.toDiner?.(fare);
   }
 
   /** Passengers walk between the curb and the cab. */
@@ -450,6 +462,10 @@ export function createShift(d: ShiftDeps) {
           else if (w.tick % 30 === 0) followRoute(dt * 30);
           if (inZone(w, target)) w.hold = true;
         } else if (stopped(w)) {
+          stoppedAt ??= d.now();
+          const where = s.stage === "to_pickup" ? "pickup" : s.stage === "driving" ? "drop_off" : "diner";
+          if (systems.map((x) => x.stop?.(where, s.fare) ?? false).some(Boolean)) break;
+          heldMs = d.now() - stoppedAt;
           if (s.stage === "to_pickup") {
             view.target = null;
             view.lines = [];

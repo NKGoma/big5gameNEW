@@ -406,3 +406,34 @@ The checklist of "First Shift, taxi (Openness)", and:
 | Forgotten items      | Two equal GPS lines and no hint about what to do: copy says only what lies there and, afterwards, where it is. No scored fork on that leg, the same fork after it on either line (tests). Not returning has no consequence and no comment.                                                                                                                                                                                                              |
 | PRD 2.1              | Every break offers the newspaper also to a slow player, so no item goes missing because of pace (test at 12 s per step). Driving stays outside the main Neuroticism model.                                                                                                                                                                                                                                                                              |
 | Decisions 2026-12-26 | Token counter: same markup for a gain and a loss, and the same sounds whether tokens are kept or given (tests). No countdown in the prompt; no answer after 6 s is "none" and missing (tests). The cut-off car touches neither the cab nor other cars.                                                                                                                                                                                                  |
+
+## First Shift v3 (Robin, the delegation layer)
+
+From `docs/first-shift-v3-robin-PRD.md` §1. The rules of the two First Shift sections above stay; the token
+counter exception holds for Robin's bills too.
+
+1. **Same cost, same feedback, except where the cost is the measure.** Robin's costs are the driver's own: about 10 seconds for a task done by hand, 2 tokens if the garage mistake isn't undone. Keeping Robin is free.
+2. **Delegation is a separate construct.** No Robin measure enters any Big Five indicator or model; no Big Five measure enters a delegation score.
+3. **Robin never offers a Big Five task:** no logbook, lost-and-found, tips, route choice, helping, cleaning.
+4. **Robin's money tasks are the driver's own costs**, never giving to others.
+5. **Fixed script.** Every player meets the same 12 scored Robin events in the same order (of version A or B); only the way they come (question, draft, done notice) depends on the player's settings.
+6. **Every screen that involves tokens shows the amount.** The counter itself changes without sound or animation and never goes below zero.
+7. **Game characters only.** Robin's contacts are Mia (the driver's partner), Rosa (the driver's mother), Sam and Leo (friends). The debrief says they are invented.
+8. **Labels.** The decision in the game says "Keep Robin" / "Remove Robin". Around Robin the copy scan also refuses: kill, trust, smart, careful, lazy, control freak.
+
+### Manual checklist (run before closing every milestone)
+
+The checklists of the two First Shift sections above, and:
+
+- [ ] The script validator passes for versions A and B.
+- [ ] A shift that leaves everything to Robin and one that does everything by hand meet the same script, pay the same bills and end with the same screen.
+- [ ] Nothing in the setup is picked beforehand; both texts of a message done by hand have the same length.
+- [ ] No column or model of a trait uses a `robin_` value.
+- [ ] Pause and Stop work during a question, in the list, in the setup and during a task by hand.
+
+### Checklist record
+
+| Milestone | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1 to R4  | Validator green for both versions; it refuses scripts with an event too close to anything else, a cell out of balance or a Big Five task (tests). Bots that delegate everything, nothing, look at everything or never answer all meet the same script and pay the same 36 tokens (unit, e2e). Robin's cards, texts and voice are the same length and tone for every answer; Robin never comments on one. Neither "Keep" nor "Remove" is highlighted, and their order is seeded. Axe is clean on every Robin screen. |
+| R5        | The debug view shows Robin in a table of its own; tests hold every Big Five column and code the same with and without Robin's events; the R script drops every Robin column before it builds a model.                                                                                                                                                                                                                                                                                                               |

@@ -6,3 +6,4 @@ export * from "./festival.ts";
 export * from "./kite.ts";
 export * from "./taxi.ts";
 export * from "./taxi-script.ts";
+export * from "./taxi-robin.ts";

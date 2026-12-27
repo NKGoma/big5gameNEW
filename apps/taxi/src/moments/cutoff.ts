@@ -136,5 +136,7 @@ export function createCutOff(d: MomentDeps, schedule: Schedule, prompts: Prompts
       if (!asked && t > IN_FRONT) ask();
     },
   };
-  return { system };
+  /** The other car is on its way, and has not pulled in yet. */
+  return { system, pending: () => waitFrom !== null || (from !== null && !asked) };
 }
+export type CutOff = ReturnType<typeof createCutOff>;

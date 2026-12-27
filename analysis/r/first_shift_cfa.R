@@ -15,12 +15,16 @@
 # The indicators, their orientation and the models are candidates (TO VERIFY). With few participants
 # (or the dry run's robots) a model does not converge: the output then says so instead of stopping.
 # Flagged rows are used as they are: choose exclusions before running this.
+#
+# Delegation (the robin_ columns) is a construct of its own and never enters a model of a trait
+# (docs/first-shift-v3-robin-PRD.md, section 1). The script does not see those columns.
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 3) stop("usage: Rscript first_shift_cfa.R metrics.csv choices.csv out_dir", call. = FALSE)
 suppressPackageStartupMessages(library(lavaan))
 
 metrics <- read.csv(args[1], stringsAsFactors = FALSE)
+metrics <- metrics[!grepl("^robin_", names(metrics))]
 choices <- read.csv(args[2], stringsAsFactors = FALSE)
 out <- args[3]
 dir.create(out, showWarnings = FALSE, recursive = TRUE)

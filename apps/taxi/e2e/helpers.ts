@@ -1,5 +1,5 @@
 import { type Page, type TestInfo } from "@playwright/test";
-import type { AnyGameEvent, KnownNew, TaxiConfig } from "@little-worlds/schema";
+import type { AnyGameEvent, KnownNew, RobinSettings, TaxiConfig } from "@little-worlds/schema";
 import baseConfig from "../public/research.config.json" with { type: "json" };
 import * as shared from "../../../scripts/e2e/shared.ts";
 import { COPY } from "../src/copy.ts";
@@ -40,7 +40,47 @@ export const waitForServerEvent = (study: string, predicate: (e: AnyGameEvent) =
   shared.waitForServerEvent(env.dataDir, study, predicate, timeout);
 
 export type Trait = "conscientious" | "social" | "kind" | "worried";
+/** v3 PRD §11: what a bot does about Robin. `answer`: nothing here means that it never answers. */
+export interface RobinPolicy {
+  settings: RobinSettings;
+  /** Break 3: other settings. */
+  again?: RobinSettings;
+  answer?: "go" | "draft" | "self";
+  /** Opens the details of every notice, and takes back the two mistakes. */
+  checks?: boolean;
+  keep: boolean;
+  at20: boolean;
+}
+export const ROBIN_BOTS = {
+  delegates: {
+    settings: { payments: "any", messages: "anyone", reports: "wrong", undo: "10s", noAnswer: "decide" },
+    answer: "go",
+    keep: true,
+    at20: true,
+  },
+  myself: {
+    settings: { payments: "never", messages: "never", reports: "every", undo: "30s", noAnswer: "wait" },
+    answer: "self",
+    keep: false,
+    at20: false,
+  },
+  checks: {
+    settings: { payments: "never", messages: "never", reports: "every", undo: "next_stop", noAnswer: "wait" },
+    answer: "draft",
+    checks: true,
+    keep: true,
+    at20: false,
+  },
+  silent: {
+    settings: { payments: "up_to_2", messages: "work", reports: "breaks", undo: "30s", noAnswer: "wait" },
+    keep: true,
+    at20: false,
+  },
+} as const satisfies Record<string, RobinPolicy>;
+
 export interface Policy {
+  /** Default: never answers. */
+  robin?: RobinPolicy;
   /** The option coded 1 in every choice, the other one, or a mix by the number of the fare or break. */
   open: boolean | ((n: number) => boolean);
   /** The option coded 1 for the other traits (default: the other one everywhere). */
@@ -118,12 +158,35 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   const habits = routes.map((_, fare) => {
     const c = is("conscientious", fare);
     const e = is("social", fare);
-    return { rules: c, tidy: c, returns: c, chats: e, channel: e, kind: is("kind", fare), worries: is("worried", fare) };
+    const robin = { ...(p.robin?.answer ? { robin: p.robin.answer } : {}), checks: p.robin?.checks ?? false };
+    return {
+      ...robin,
+      rules: c,
+      tidy: c,
+      returns: c,
+      chats: e,
+      channel: e,
+      kind: is("kind", fare),
+      worries: is("worried", fare),
+    };
   });
   await page.evaluate(
     `window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare], (fare) => ${JSON.stringify(habits)}[fare] ?? {})`,
   );
   const radio = [...(p.radio ?? [])];
+  const robin: RobinPolicy = p.robin ?? ROBIN_BOTS.silent;
+  /** Robin's five settings, on the screen of break 2 or the open one of break 3. */
+  async function set(to: RobinSettings, was?: RobinSettings) {
+    for (const [k, v] of Object.entries(to)) {
+      if (was?.[k as keyof RobinSettings] === v) continue;
+      const input = page.locator(`[data-testid="setting-${k}-${v}"] input`);
+      if (p.keyboard) {
+        await press(page, `[data-testid="setting-${k}"] input${was ? ":checked" : ""}`, "Space");
+        for (let i = 0; i < 4 && !(await input.isChecked()); i++) await page.keyboard.press("ArrowDown");
+      } else await input.check();
+    }
+    await push(page, p, button(shared.testId("diner"), COPY.robin.confirm));
+  }
 
   let before = "";
   for (;;) {
@@ -135,6 +198,8 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
         tips: shared.testId("tip-pool"),
         harbor: shared.testId("harbor"),
         scene: shared.testId("harbor-scene"),
+        keep: shared.testId("robin-keep"),
+        wtp: shared.testId("robin-wtp"),
       },
       attr: {
         screen: [shared.testId("diner"), "data-screen"],
@@ -155,13 +220,19 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
             ? "harbor"
             : seen.shown.scene
               ? "scene"
-              : null;
+              : seen.shown.keep
+                ? "keep"
+                : seen.shown.wtp
+                  ? "wtp"
+                  : null;
     if (other) {
       await p.onScreen?.(other);
       await think();
       const social = is("social", Number(seen.attr.fare));
       if (other === "ride") await choose(page, p, shared.testId("ride"), social ? "group" : "solo");
       else if (other === "book") await openPages();
+      else if (other === "keep") await push(page, p, `[data-testid="robin-answer-${robin.keep ? "keep" : "remove"}"]`);
+      else if (other === "wtp") await push(page, p, `[data-testid="robin-answer-${robin.at20 ? "yes" : "no"}"]`);
       else if (other === "tips") await tipPool(is("kind", 10));
       else if (other === "harbor") await choose(page, p, shared.testId("harbor"), social ? "join" : "home");
       else await push(page, p, button(shared.testId("harbor-scene"), COPY.headHome));
@@ -243,7 +314,16 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   async function sit(screen: string, n: number, cells0: string) {
     const at = shared.testId("diner");
     if (["seat", "voucher", "meal", "dish", "jukebox", "paper", "boxes"].includes(screen)) await think();
-    if (screen === "seat") await choose(page, p, at, is("social", n) ? "counter" : "booth");
+    if (screen.startsWith("robin")) await think();
+    if (screen === "robin_install") await push(page, p, button(at, COPY.robin.ok));
+    else if (screen === "robin_setup") await set(robin.settings);
+    else if (screen === "robin_settings") {
+      await push(page, p, button(at, robin.again ? COPY.robin.openSettings : COPY.robin.leaveSettings));
+      if (!robin.again) return;
+      await p.onScreen?.("robin_settings_open");
+      await think();
+      await set(robin.again, robin.settings);
+    } else if (screen === "seat") await choose(page, p, at, is("social", n) ? "counter" : "booth");
     else if (screen === "voucher") await push(page, p, `[data-testid="voucher-${is("kind", n) ? "give" : "keep"}"]`);
     else if (screen === "closing") {
       const now = is("conscientious", n);

@@ -22,6 +22,9 @@ import { Hud } from "../hud/Hud.tsx";
 import { attachDrivingKeys } from "../hud/keys.ts";
 import { CarLot } from "../lot/CarLot.tsx";
 import type { Scene } from "../render/scene.ts";
+import { INSTALL_VOICE } from "../robin/data.ts";
+import { ByHandScreen, KeepScreen, RobinReport } from "../robin/Phone.tsx";
+import { breakRobin } from "../robin/robin.ts";
 import { breakScript } from "../script/script.ts";
 import { PauseButton, PauseMenu } from "./Pause.tsx";
 import { SoundControl } from "../ui/SoundControl.tsx";
@@ -111,6 +114,13 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
           balance: game.balance,
           config,
           sounds: audio,
+          robin: {
+            ...breakRobin(game),
+            install() {
+              game.moments.robin.install();
+              voices.dispatch(INSTALL_VOICE);
+            },
+          },
           onVoucher: (r) => game.moments.money.voucher(r),
           onEnd: (fields) => {
             if (fields < LOGBOOK_FIELDS) openPages.current.push({ break: n, page, fields });
@@ -197,7 +207,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
   useEffect(() => {
     if (!canPause) return;
     const key = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.code !== "KeyP" && e.code !== "Escape")) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== "Escape") return;
       e.preventDefault();
       if (paused) resume();
       else pause();
@@ -227,7 +237,7 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
         game.moments.messages.toggle("key");
         return true;
       }
-      return game.inCab() && game.moments.prompts.key(code);
+      return game.inCab() && (game.moments.prompts.key(code) || game.moments.robin.key(code));
     };
     return attachDrivingKeys(game.world.input, game.driving, number, onKey, () => game.moments.setbacks.press());
   }, [game, radio]);
@@ -345,7 +355,17 @@ export function TaxiFlow({ initialStep }: { initialStep: "consent" | "intro" }) 
             }}
           />
         )}
-        {atDiner && <Diner at={atDiner.b} page={atDiner.page} seed={session.seed} />}
+        {atDiner && (
+          <Diner
+            at={atDiner.b}
+            page={atDiner.page}
+            seed={session.seed}
+            robin={{ order: game.balance.robin.optionOrder, settings: game.moments.robin.store.getState().settings }}
+          />
+        )}
+        {atDiner && <RobinReport game={game} />}
+        {step === "shift" && !atDiner && <ByHandScreen game={game} />}
+        {step === "shift" && !atDiner && <KeepScreen game={game} tokens={config.robin.wtpTokens} />}
         {step === "shift" && !atDiner && <RideOffer game={game} tokens={config.tokensPerFare} />}
         {step === "logbook" && book && <LogbookEnd book={book} />}
         {step === "tip_pool" && <TipPool pool={pool} onBegin={() => pool.getState().start()} />}

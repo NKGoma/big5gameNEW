@@ -1,5 +1,25 @@
 # Changelog
 
+## First Shift Robin R5 — Delegation in the debug view and the analysis
+
+- Debug view: a table for Robin beside the five traits: what the player set, how the events came, the answers, what was undone or turned down, the two mistakes, keep or remove, and the 20-token question.
+- `compute_metrics.py --module taxi`: a block of `robin_` columns (stated, revealed, busy and calm, the gap between the two, keep and willingness to pay, one set per event) and the driver's bills by who paid them. `--delegation-halves` adds the counts per half of the script.
+- Tests: with and without Robin's events, every trait column, every coded choice and every facet of the debug view is the same. The R script drops the `robin_` columns before it builds a model. Conscientiousness keeps its four indicators.
+- The dry run has bots that delegate everything, nothing, look at everything and never answer, and compares the debug view's delegation table with the analysis.
+
+## First Shift Robin R1 to R4 — Robin, the delegation layer
+
+One entry for four milestones: the phone, the settings, the events and the decision before the last fare work only together, so they landed together.
+
+- **R1, the phone.** Robin is an assistant on the dashboard phone, installed in break 1. It asks (1 Go ahead, 2 Show me first, 3 I'll do it; 8 seconds), or does a thing at once and says so. P opens its list: every action from the moment it happens, with details and, for as long as it is open, Undo. Robin's voice is synthesized. All 12 events, bills and messages are in `apps/taxi/data/robin.json`.
+- **R2, the settings.** Five of them on one screen in break 2 (payments, messages, reports, undo time, no answer), nothing picked beforehand and the order of the options seeded; break 3 lets the player change them. Before the setup a fixed rule applies: done, done, done, question. An unanswered question is asked once more at the next stop. A task done by hand waits for the next stop and takes 10 seconds: a bill is paid, a message is picked from two texts of the same length.
+- **R3, the events.** Both scripts, A and B, are in the shift script with exact times; the version is seeded per participant (`?robin=A` or `B` with `debug=1`). The validator refuses a script that breaks PRD §6 or §10 in either version. In the game an event also waits until ten seconds have passed since anything else, so a fast or slow driver gets the same distance. Two of Robin's twelve things are wrong on purpose: the garage bill (14 tokens where 12 were agreed) and the message to Mia.
+- **R4, keep or remove.** Before the last fare: "Keep Robin" or "Remove Robin", then "Would you keep Robin if it cost 20 tokens?" (hypothetical). The last fare has two more tasks, for Robin or for the player.
+- Delegation is a construct of its own: no Robin event is coded as a trait, in the debug view, in the analysis or in the models (tests).
+- The pause is on Escape and the Pause button; P is Robin's list now.
+- 17 new event types (`robin_*`) and three reasons for a change of tokens. The driver's own bills come to 36 tokens in a shift, whoever pays them.
+- The debrief says that Robin is not a real assistant and that Mia, Rosa, Sam and Leo are invented.
+
 ## First Shift Robin R0 — Changes to the shift (PRD v3 §2)
 
 - `docs/first-shift-v3-robin-PRD.md` added. Work happens on `claude/taxi-robin`.

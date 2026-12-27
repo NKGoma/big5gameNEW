@@ -70,6 +70,18 @@ import {
   TaxiConfigSchema,
   TextId as TaxiIdSchema,
 } from "./taxi.ts";
+import {
+  ROBIN_MESSAGES,
+  ROBIN_NO_ANSWER,
+  ROBIN_PAYMENTS,
+  ROBIN_REPORTS,
+  ROBIN_UNDO,
+  RobinCellSchema,
+  RobinHalfSchema,
+  RobinRuleSchema,
+  RobinSettingsSchema,
+  RobinVersionSchema,
+} from "./taxi-robin.ts";
 
 export const EVENT_SCHEMA_VERSION = 1 as const;
 
@@ -178,6 +190,16 @@ const BreakNo = z.number().int().min(1).max(TAXI_BREAKS);
 const Tokens = z.number().int().min(0);
 const ItemSchema = z.enum(["umbrella", "phone", "scarf"]);
 const PuzzleTypeSchema = z.enum(["rotation", "slider", "sequence"]);
+/** Robin's setup screen: the options of every setting from top to bottom (drawn per participant). */
+const RobinOptionOrder = z
+  .object({
+    payments: z.array(z.enum(ROBIN_PAYMENTS)).length(4),
+    messages: z.array(z.enum(ROBIN_MESSAGES)).length(3),
+    reports: z.array(z.enum(ROBIN_REPORTS)).length(3),
+    undo: z.array(z.enum(ROBIN_UNDO)).length(3),
+    noAnswer: z.array(z.enum(ROBIN_NO_ANSWER)).length(2),
+  })
+  .strict();
 
 /** One zod schema per event type. Payloads are strict: unknown keys are errors. */
 /** The six wonders of the photo journey (apps/kite/src/camera/subjects.ts). */
@@ -891,8 +913,11 @@ export const PayloadSchemas = {
     .object({
       fare: z.number().int().min(0).max(TAXI_FARES),
       change: z.number().int(),
-      /** `fare`: what the passenger paid. */
-      reason: z.enum(["fare", "bonus_pickup", "voucher"]),
+      /**
+       * `fare`: what the passenger paid. `robin_payment`: Robin paid a bill of the driver's;
+       * `robin_refund`: that was undone; `own_payment`: the driver paid the bill by hand.
+       */
+      reason: z.enum(["fare", "bonus_pickup", "voucher", "robin_payment", "robin_refund", "own_payment"]),
       total: Tokens,
     })
     .strict(),
@@ -1054,6 +1079,84 @@ export const PayloadSchemas = {
   harbor_choice: z.object({ choice: z.enum(["join", "home"]), position: SideSchema, latencyMs: Ms }).strict(),
   /** The breaks last `config.breakMs`, one after the other. `reached`: the last item on the counter before the window. */
   break_end: z.object({ break: BreakNo, durationMs: Ms, reached: TaxiIdSchema }).strict(),
+
+  // Robin, the delegation layer (v3 PRD §8). A construct of its own: nothing here is a Big Five measure.
+  robin_install: z.object({ script: RobinVersionSchema }).strict(),
+  robin_setup_shown: z.object({ break: BreakNo, optionOrder: RobinOptionOrder }).strict(),
+  /** `durationMs`: how long the screen was open. The break waits for it. */
+  robin_setup_confirm: RobinSettingsSchema.extend({ optionOrder: RobinOptionOrder, durationMs: Ms }).strict(),
+  /** Break 3: the settings were opened, whether or not anything was changed then. */
+  robin_settings_open: z.object({ break: BreakNo }).strict(),
+  robin_settings_change: z
+    .object({ break: BreakNo, before: RobinSettingsSchema, after: RobinSettingsSchema, durationMs: Ms })
+    .strict(),
+  /**
+   * A scored event began. `load` is the script's; `fare` is where it was planned. `lateMs`: how much later
+   * than planned, because something else was going on.
+   */
+  robin_event_shown: z
+    .object({
+      id: TaxiIdSchema,
+      n: z.number().int().min(1).max(12),
+      fare: FareNo,
+      load: z.enum(["calm", "busy"]),
+      cell: RobinCellSchema,
+      half: RobinHalfSchema,
+      mode: z.enum(["question", "done"]),
+      settingsSnapshot: RobinRuleSchema,
+      lateMs: Ms,
+    })
+    .strict(),
+  /** `attempt` 2: asked again at the next stop. `keyOrder`: what keys 1, 2 and 3 meant. */
+  robin_response: z
+    .object({
+      id: TaxiIdSchema,
+      response: z.enum(["go", "draft", "self", "none"]),
+      latencyMs: Ms,
+      keyOrder: z.array(z.enum(["go", "draft", "self"])).length(3),
+      attempt: z.number().int().min(1).max(2),
+    })
+    .strict(),
+  /** `none`: neither, until the draft closed; then the setting for no answer decides. */
+  robin_draft: z.object({ id: TaxiIdSchema, decision: z.enum(["approve", "reject", "none"]), dwellMs: Ms }).strict(),
+  /**
+   * Done by hand at a stop. `choice`: `paid`, or which of the two texts (`draft`: the one Robin would have
+   * sent), and on which side the `draft` was.
+   */
+  robin_selfhandle: z
+    .object({
+      id: TaxiIdSchema,
+      choice: z.enum(["paid", "draft", "other"]),
+      draftPosition: SideSchema.nullable(),
+      durationMs: Ms,
+    })
+    .strict(),
+  robin_detail_open: z.object({ id: TaxiIdSchema, dwellMs: Ms }).strict(),
+  robin_undo: z.object({ id: TaxiIdSchema, msSinceAction: Ms, refunded: Tokens }).strict(),
+  /** Logged when the tray closes. */
+  robin_tray_open: z
+    .object({
+      duringDriving: z.boolean(),
+      fare: z.number().int().min(0).max(TAXI_FARES),
+      dwellMs: Ms,
+      source: z.enum(["key", "click"]),
+    })
+    .strict(),
+  /** Robin told the player about an action. `delayMs`: since the action. */
+  robin_report_popup: z.object({ id: TaxiIdSchema, delayMs: Ms }).strict(),
+  /** One per mistake, when it is settled: caught in time, or not. */
+  robin_mistake: z.object({ id: TaxiIdSchema, caught: z.boolean(), how: z.enum(["undo", "reject", "self", "none"]) }).strict(),
+  robin_keep: z.object({ keep: z.boolean(), latencyMs: Ms, buttonOrder: z.array(z.enum(["keep", "remove"])).length(2) }).strict(),
+  robin_wtp: z
+    .object({
+      wouldKeepAt20: z.boolean(),
+      tokens: Tokens,
+      latencyMs: Ms,
+      buttonOrder: z.array(z.enum(["yes", "no"])).length(2),
+    })
+    .strict(),
+  /** The two unscored tasks of the last fare. `nobody`: neither did it (no answer, or rejected). */
+  robin_fare10_task: z.object({ task: TaxiIdSchema, by: z.enum(["robin", "player", "nobody"]), durationMs: Ms }).strict(),
 
   // ---- shared
   idle_start: Empty,
@@ -1261,6 +1364,23 @@ export const TAXI_EVENT_TYPES = [
   "smalltalk_choice",
   "harbor_choice",
   "break_end",
+  "robin_install",
+  "robin_setup_shown",
+  "robin_setup_confirm",
+  "robin_settings_open",
+  "robin_settings_change",
+  "robin_event_shown",
+  "robin_response",
+  "robin_draft",
+  "robin_selfhandle",
+  "robin_detail_open",
+  "robin_undo",
+  "robin_tray_open",
+  "robin_report_popup",
+  "robin_mistake",
+  "robin_keep",
+  "robin_wtp",
+  "robin_fare10_task",
 ] as const satisfies readonly EventType[];
 
 /** Which location may log each event type ("shared": any). */

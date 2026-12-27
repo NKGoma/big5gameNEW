@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import consent from "../public/consent.json";
 import { STREETS } from "../src/city/plan.ts";
 import { COPY } from "../src/copy.ts";
+import { ROBIN } from "../src/robin/data.ts";
 import { fareScript } from "../src/script/script.ts";
 import { CHANNEL, DINER_DATA, FARES_DATA, MESSAGES, NEWSPAPER, RADIO, SMALLTALK, voiceSeconds } from "../src/data.ts";
 
@@ -23,6 +24,11 @@ const CATEGORY = /\b(new|usual|usually|regular|regulars|easy|easier|hard|harder|
 /** PRD §5.4 and the universal guardrails: nowhere in the game. */
 const JUDGEMENT =
   /\b(well done|great job|good job|perfect|awesome|excellent|bravo|congratulations|score|points|personality|openness|trait|test(ed|ing)?|measure[ds]?|curious|brave|bold|interesting choice|good choice|nice choice|great choice|wrong|fail(ed|ure)?|mistake|too slow|missed|rating|ratings)\b/i;
+
+/** v3 PRD §1.8: never on any label or line; only the newspaper's articles, matched in v2, may say “careful”. */
+const ABOUT_ROBIN = /\b(kill(ed|s)?|trust(ed|s|ing)?|smart(er)?|careful(ly)?|lazy|control freak)\b/i;
+/** The PRD's own wording of one report setting (§4). It speaks of an action, not of the player. */
+const WHEN_WRONG = "Only when something goes wrong";
 
 const { intro, ...options } = COPY;
 const RIDERS = FARES_DATA.fares.flatMap((f) => [f.solo, ...(f.group ? [f.group] : [])]);
@@ -61,8 +67,23 @@ describe("copy scan", () => {
       ...strings(MESSAGES, "messages"),
       ...strings(SMALLTALK, "smalltalk"),
       ...strings(CHANNEL, "channel"),
+      ...strings(ROBIN, "robin"),
     ];
-    for (const [where, text] of all) expect(text, where).not.toMatch(JUDGEMENT);
+    for (const [where, text] of all) {
+      if (text !== WHEN_WRONG) expect(text, where).not.toMatch(JUDGEMENT);
+      if (!where.startsWith("paper")) expect(text, where).not.toMatch(ABOUT_ROBIN);
+    }
+    expect(COPY.robin.settings.reports.options.wrong).toBe(WHEN_WRONG);
+  });
+
+  it("Robin's two replies are equally long, and nothing on the screen says which is Robin's (v3 PRD §6)", () => {
+    for (const t of [...ROBIN.events, ...ROBIN.lastFare])
+      if (t.kind === "message") expect(Math.abs(t.draft.length - t.other.length), t.id).toBeLessThanOrEqual(3);
+  });
+
+  it("keep or remove, yes or no: plain words, and the price is on the screen (v3 PRD §1.6, §7)", () => {
+    expect([COPY.robin.keep.keep, COPY.robin.keep.remove]).toEqual(["Keep Robin", "Remove Robin"]);
+    expect(COPY.robin.wtpPrompt(20)).toContain("20 tokens");
   });
 
   it("no passenger mentions the way, the radio, the cab's look or the dashboard", () => {
@@ -124,6 +145,8 @@ describe("copy scan", () => {
       ...[...MESSAGES.calls, MESSAGES.stranded.offer, MESSAGES.stranded.gone, MESSAGES.back].map((x) => x.id),
       ...CHANNEL.chatter.map((x) => x.id),
       ...CHANNEL.questions.flatMap((q) => [q.id, `${q.id}_answer`]),
+      "robin_install",
+      ...[...ROBIN.events, ...ROBIN.lastFare].flatMap((t) => [`robin_${t.id}_ask`, `robin_${t.id}_done`]),
       "crowd",
     ];
     for (const id of ids) {

@@ -7,6 +7,7 @@ import type { Game } from "../game.ts";
 import { PromptBox } from "./PromptBox.tsx";
 import { TrafficMap } from "./TrafficMap.tsx";
 import { Minimap } from "./Minimap.tsx";
+import { RobinCard, RobinTray } from "../robin/Phone.tsx";
 
 /** What to do now, the fares done, the tokens, the passenger's words, the map and the dashboard (children). */
 export function Hud({
@@ -59,7 +60,15 @@ export function Hud({
           {s.stage === "to_pickup" && s.fare === 1 && !s.line && !asked && <p className="hud-keys">{COPY.keys}</p>}
         </div>
       )}
-      {!away && <div className="hud-right">{children}</div>}
+      {!away && (
+        <div className="hud-right">
+          <div className="robin-over">
+            <RobinTray game={game} />
+            <RobinCard game={game} />
+          </div>
+          {children}
+        </div>
+      )}
     </div>
   );
 }

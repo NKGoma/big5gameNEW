@@ -44,7 +44,7 @@
       "type": "calm",
       "route": "choice",
       "beforePickup": [{ "kind": "stranded", "id": "stranded_2" }],
-      "withPassenger": [{ "kind": "setback", "setback": "jam", "atS": 14 }],
+      "withPassenger": [{ "kind": "setback", "setback": "jam", "atS": 12 }],
       "atDropOff": [],
       "baseLoad": [{ "kind": "small_talk", "id": "talk_2", "atS": 2 }, { "kind": "litter" }]
     },
@@ -76,11 +76,11 @@
       "route": "choice",
       "beforePickup": [{ "kind": "stranded", "id": "stranded_3" }],
       "withPassenger": [
-        { "kind": "cut_off", "atS": 12 },
-        { "kind": "setback", "setback": "flat", "atS": 22 }
+        { "kind": "cut_off", "atS": 10 },
+        { "kind": "setback", "setback": "flat", "atS": 20 }
       ],
       "atDropOff": [],
-      "baseLoad": [{ "kind": "small_talk", "id": "talk_3", "atS": 2 }, { "kind": "litter" }]
+      "baseLoad": [{ "kind": "small_talk", "id": "talk_3", "atS": 0 }, { "kind": "litter" }]
     },
     {
       "fare": 9,
@@ -104,15 +104,70 @@
     }
   ],
   "breaks": [
-    { "break": 1, "afterFare": 1, "items": ["seat", "meal", "jukebox", "newspaper", "closing"] },
-    { "break": 2, "afterFare": 4, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
-    { "break": 3, "afterFare": 7, "items": ["seat", "voucher", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
+    { "break": 1, "afterFare": 1, "items": ["seat", "meal", "jukebox", "newspaper", "robin_install", "closing"] },
+    { "break": 2, "afterFare": 4, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "robin_setup", "closing"] },
+    {
+      "break": 3,
+      "afterFare": 7,
+      "items": ["robin_settings", "seat", "voucher", "dish", "jukebox", "newspaper", "puzzle", "closing"]
+    },
     { "break": 4, "afterFare": 10, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] }
   ],
   "channel": [
     { "question": "cb_1", "fare": 3, "atS": 14 },
-    { "question": "cb_2", "fare": 5, "atS": 31 },
-    { "question": "cb_3", "fare": 8, "atS": 30 }
+    { "question": "cb_2", "fare": 5, "atS": 29 },
+    { "question": "cb_3", "fare": 8, "atS": 28 }
   ],
+  "robin": {
+    "slots": [
+      { "fare": 2, "leg": "ride", "atS": 24 },
+      { "fare": 3, "leg": "approach", "atS": 12 },
+      { "fare": 4, "leg": "ride", "atS": 24 },
+      { "fare": 4, "leg": "diner", "atS": 14 },
+      { "fare": 5, "leg": "approach", "atS": 25 },
+      { "fare": 5, "leg": "ride", "atS": 39 },
+      { "fare": 6, "leg": "ride", "atS": 24 },
+      { "fare": 7, "leg": "ride", "atS": 24 },
+      { "fare": 7, "leg": "diner", "atS": 14 },
+      { "fare": 8, "leg": "approach", "atS": 27 },
+      { "fare": 8, "leg": "ride", "atS": 38 },
+      { "fare": 9, "leg": "ride", "atS": 24 }
+    ],
+    "versions": {
+      "A": [
+        "parking_fee",
+        "sam_friday",
+        "garage_invoice",
+        "customer_way",
+        "booking_fee",
+        "rosa_reply",
+        "leo_birthday",
+        "taxi_licence",
+        "mia_dinner",
+        "airport_booking",
+        "tomorrow_shift",
+        "car_wash"
+      ],
+      "B": [
+        "booking_fee",
+        "sam_friday",
+        "garage_invoice",
+        "tomorrow_shift",
+        "car_wash",
+        "leo_birthday",
+        "rosa_reply",
+        "airport_booking",
+        "mia_dinner",
+        "taxi_licence",
+        "customer_way",
+        "parking_fee"
+      ]
+    },
+    "keep": { "beforePickupOf": 10 },
+    "lastFare": [
+      { "id": "parking_tomorrow", "fare": 10, "leg": "ride", "atS": 24 },
+      { "id": "finishing", "fare": 10, "leg": "diner", "atS": 14 }
+    ]
+  },
   "end": ["tip_pool", "harbor"]
 }

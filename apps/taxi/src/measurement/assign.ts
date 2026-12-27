@@ -1,5 +1,6 @@
-import type { KnownNew, RadioStation, Side, TaxiConfig } from "@little-worlds/schema";
+import type { KnownNew, RadioStation, RobinVersion, Side, TaxiConfig } from "@little-worlds/schema";
 import { hashString, mulberry32, shuffle } from "@little-worlds/measurement";
+import { OPTIONS, SCALES, SETTINGS, type OptionOrder } from "../robin/rules.ts";
 
 /**
  * Seeded counterbalancing (first shift PRD §4). Each draw has its own salt, so adding one never
@@ -50,9 +51,28 @@ export interface Counterbalance {
   jukeboxPreset: ("conventional" | "complex")[];
   /** Breaks 1–4: the newspaper page open first; alternates, the first one is drawn. */
   paperFirst: ("light" | "ideas")[];
+  /** Robin (v3 PRD §4, §6, §7). None of these is a choice of a Big Five measure. */
+  robin: {
+    version: RobinVersion;
+    /** The options of every setting from top to bottom: a scale keeps its order, only its direction is drawn. */
+    optionOrder: OptionOrder;
+    /** By hand: the side of the text Robin would have sent, one draw per message. */
+    draftSide: Side[];
+    keepSide: Side;
+    yesSide: Side;
+  };
 }
 
-export function counterbalance(seed: number): Counterbalance {
+function optionOrder(seed: number): OptionOrder {
+  const one = (k: keyof OptionOrder) => {
+    const rnd = draw(`robin-order-${k}`, seed);
+    if (!SCALES.includes(k)) return shuffle([...OPTIONS[k]], rnd);
+    return rnd() < 0.5 ? [...OPTIONS[k]] : [...OPTIONS[k]].reverse();
+  };
+  return Object.fromEntries(SETTINGS.map((k) => [k, one(k)])) as unknown as OptionOrder;
+}
+
+export function counterbalance(seed: number, script: TaxiConfig["robin"]["script"] = "counterbalanced"): Counterbalance {
   const side = (salt: string): Side => (draw(`side-${salt}`, seed)() < 0.5 ? "left" : "right");
   const ideasFirst = draw("paper-first", seed)() < 0.5;
   return {
@@ -75,5 +95,12 @@ export function counterbalance(seed: number): Counterbalance {
     routeHighlight: half<KnownNew>("route-highlight", seed, 9, "known", "new"),
     jukeboxPreset: half("jukebox-preset", seed, 4, "conventional" as const, "complex" as const),
     paperFirst: Array.from({ length: 4 }, (_, i) => ((i % 2 === 0) === ideasFirst ? "ideas" : "light")),
+    robin: {
+      version: script === "counterbalanced" ? (draw("robin-version", seed)() < 0.5 ? "A" : "B") : script,
+      optionOrder: optionOrder(seed),
+      draftSide: half<Side>("side-robin-draft", seed, 8, "left", "right"),
+      keepSide: side("robin-keep"),
+      yesSide: side("robin-wtp"),
+    },
   };
 }

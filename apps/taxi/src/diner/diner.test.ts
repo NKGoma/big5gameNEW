@@ -1,6 +1,7 @@
 import { mulberry32 } from "@little-worlds/measurement";
 import { RADIO_STATIONS } from "@little-worlds/schema";
 import { describe, expect, it } from "vitest";
+import { MINIMAL } from "../shift/testing.ts";
 import { startedSession, testConfig } from "../../test/fixtures.ts";
 import { DINER_DATA, NEWSPAPER } from "../data.ts";
 import { counterbalance } from "../measurement/assign.ts";
@@ -15,6 +16,8 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
   const { session, time, events } = startedSession();
   const sounds: string[] = [];
   const vouchers: string[] = [];
+  const robin: unknown[][] = [];
+  const asked = (what: string) => (...x: unknown[]) => void robin.push([what, ...x]); // prettier-ignore
   let ended = 0;
   let written = -1;
   const b = createBreak({
@@ -28,6 +31,13 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
     timers: session.clockTimers,
     balance: counterbalance(session.seed),
     config: testConfig(),
+    robin: {
+      install: asked("install"),
+      shown: asked("shown"),
+      confirm: asked("confirm"),
+      opened: asked("opened"),
+      change: asked("change"),
+    },
     sounds: {
       tick: () => sounds.push("tick"),
       open: () => sounds.push("open"),
@@ -41,7 +51,9 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
   });
   b.open();
   const screen = () => b.store.getState().screen;
-  if (from !== "seat") {
+  if (screen() === "robin_settings" && from !== "robin_settings") b.settingsDone();
+  sounds.length = 0;
+  if (from !== "seat" && from !== "robin_settings") {
     b.chooseSeat("booth");
     if (screen() === "voucher" && from !== "voucher") {
       b.answerVoucher("keep");
@@ -65,12 +77,22 @@ function sitDown(n: number, from: Screen = n === 1 ? "meal" : "dish") {
     events: (type: string) => events().filter((e) => e.type === type),
     all: events,
     sounds,
+    robin,
     screen,
     wait,
     vouchers,
     ended: () => ended,
     fields: () => written,
   };
+}
+
+/** Time goes by until dispatch calls; Robin's setup, which waits for the player, is filled in at once. */
+function toEnd(t: ReturnType<typeof sitDown>) {
+  for (let ms = 0; t.ended() === 0; ms += 100) {
+    if (ms > 600_000) throw new Error(`the break does not end: ${t.screen()}`);
+    if (t.screen() === "robin_setup") t.b.setUp(MINIMAL);
+    t.time.advance(100);
+  }
 }
 
 /** A whole break with the option coded 1 everywhere (`open`) or the other. */
@@ -99,7 +121,7 @@ describe("a break at the diner", () => {
     const b = wholeBreak(n, false);
     expect(a.path).toEqual(b.path);
     expect(a.sounds).toEqual(b.sounds);
-    expect(a.end).toBe("coffee");
+    expect(a.end).toBe(n === 1 ? "robin_install" : n === 2 ? "robin_setup" : "coffee");
     expect(a.path[0]).toEqual(["eating", FEEDBACK.eatMs]);
   });
 
@@ -215,7 +237,9 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
     for (let i = 0; i < 12 && !["closing", "left"].includes(t.screen()); i++) {
       t.time.advance(thinkMs);
       const s = t.screen();
-      if (s === "seat") t.b.chooseSeat("counter");
+      if (s === "robin_install") t.b.installed();
+      else if (s === "robin_setup") t.b.setUp(MINIMAL);
+      else if (s === "seat") t.b.chooseSeat("counter");
       else if (s === "voucher") t.b.answerVoucher("give");
       else if (s === "meal") t.b.eatMeal();
       else if (s === "dish") t.b.chooseDish("eggs_on_toast");
@@ -238,7 +262,7 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
     const t = sitDown(n, "seat");
     const t0 = 0;
     choose(t, ms);
-    while (t.ended() === 0) t.time.advance(100);
+    toEnd(t);
     expect(t.ended()).toBe(1);
     const end = t.events("break_end")[0]!.payload as { durationMs: number };
     expect(end.durationMs - t0).toBe(BREAK_MS[n - 1]);
@@ -253,11 +277,64 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
   it.each([1, 2, 3, 4])("a slow player, 12 s per step, still reaches the newspaper and picks a page in break %i", (n) => {
     const t = sitDown(n, "seat");
     choose(t, 12_000);
-    while (t.ended() === 0) t.time.advance(100);
+    toEnd(t);
     const met = t.events("opportunity_encountered").map((e) => (e.payload as { kind: string }).kind);
     expect(met).toContain("newspaper");
     expect(t.events("paper_choice")).toHaveLength(1);
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: WINDOW_MS[n - 1] });
+  });
+
+  it("break 1: everybody gets Robin before the logbook, also who is slow (v3 PRD §3)", () => {
+    for (const ms of [500, 12_000, 60_000]) {
+      const t = sitDown(1, "seat");
+      choose(t, ms);
+      toEnd(t);
+      expect(t.robin, `${ms}`).toEqual([["install"]]);
+      expect(t.events("break_end")[0]!.payload).toMatchObject({ durationMs: BREAK_MS[0] });
+    }
+  });
+
+  it("break 2: the setup waits for the player, however long that takes, and the logbook window is whole after it", () => {
+    const t = sitDown(2, "seat");
+    t.time.advance(69_900);
+    expect(t.screen()).toBe("seat");
+    t.time.advance(200); // 40 s before the window it is Robin's turn, whatever has not been reached
+    expect(t.screen()).toBe("robin_setup");
+    expect(t.robin).toEqual([["shown", 2]]);
+    t.time.advance(90_000); // long after the break should have ended
+    expect(t.screen()).toBe("robin_setup");
+    t.b.setUp(MINIMAL);
+    expect(t.robin.at(-1)).toEqual(["confirm", MINIMAL]);
+    expect(t.screen()).toBe("closing");
+    t.time.advance(WINDOW_MS[1]! - 100);
+    expect(t.ended()).toBe(0);
+    t.time.advance(200);
+    expect(t.ended()).toBe(1);
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: WINDOW_MS[1] });
+  });
+
+  it("break 3: a look at the settings comes on top of the break, 20 s at most, and what is set then holds", () => {
+    const quick = sitDown(3, "robin_settings");
+    quick.time.advance(3000);
+    quick.b.settingsDone();
+    expect(quick.screen()).toBe("seat");
+    expect(quick.robin).toEqual([]);
+    const slow = sitDown(3, "robin_settings");
+    slow.b.openSettings();
+    const to = { ...MINIMAL, payments: "any" } as const;
+    slow.b.setSettings(to);
+    slow.time.advance(19_900);
+    expect(slow.screen()).toBe("robin_settings");
+    slow.time.advance(200);
+    expect(slow.screen()).toBe("seat");
+    expect(slow.robin).toEqual([
+      ["opened", 3],
+      ["change", 3, to],
+    ]);
+    for (const t of [quick, slow]) {
+      toEnd(t);
+      expect(t.events("break_end")[0]!.payload).toMatchObject({ durationMs: BREAK_MS[2] });
+    }
   });
 
   it("the logbook now: a page takes about 10 s, and the pinball machine stays closed for this break", () => {
@@ -280,7 +357,7 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
     expect(t.events("logbook_entry").map((e) => e.payload)).toEqual([
       { break: 1, when: "break", fields: 3, ms: 3 * FEEDBACK.writeMs },
     ]);
-    while (t.ended() === 0) t.time.advance(100);
+    toEnd(t);
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({
       break: 1,
       choice: "now",
@@ -298,7 +375,7 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
     t.b.planLogbook("later");
     t.b.write();
     expect(t.b.store.getState()).toMatchObject({ pastime: "pinball", writing: false });
-    while (t.ended() === 0) t.time.advance(100);
+    toEnd(t);
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({
       choice: "later",
       logbookDone: false,
@@ -308,7 +385,7 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
     expect(t.fields()).toBe(0);
 
     const quiet = sitDown(2, "seat");
-    while (quiet.ended() === 0) quiet.time.advance(100);
+    toEnd(quiet);
     expect(quiet.events("logbook_choice")).toHaveLength(0);
     expect(quiet.events("logbook_window")[0]!.payload).toMatchObject({ choice: null, fieldsConfirmed: 0 });
     expect(quiet.events("opportunity_encountered").at(-1)!.payload).toMatchObject({ kind: "logbook" });

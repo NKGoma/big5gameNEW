@@ -1,10 +1,11 @@
-import type { AnyGameEvent, EventType, KnownNew, TaxiConfig } from "@little-worlds/schema";
+import type { AnyGameEvent, EventType, KnownNew, RobinSettings, TaxiConfig } from "@little-worlds/schema";
 import { startedSession, testConfig } from "../../test/fixtures.ts";
 import { createAutopilot, type Habits } from "../debug/autopilot.ts";
 import { createBreak, type DinerBreak } from "../diner/break.ts";
 import { LOGBOOK_FIELDS } from "../diner/logbook.ts";
 import { DINER_DATA } from "../data.ts";
 import { createGame, type Game } from "../game.ts";
+import { breakRobin } from "../robin/robin.ts";
 import { breakScript } from "../script/script.ts";
 
 /** What a player of the tests does: the option coded 1 (`true`) or the other, by the fare or break. */
@@ -20,7 +21,17 @@ export interface TestPolicy {
   group: boolean;
   /** Gives the voucher away, and tips evenly. */
   kind: boolean;
+  /** What is set for Robin in break 2, and in break 3 if that is something else; and before the last fare. */
+  robin: { settings: RobinSettings; again?: RobinSettings; keep: boolean; at20: boolean };
 }
+export const MINIMAL: RobinSettings = { payments: "never", messages: "never", reports: "every", undo: "30s", noAnswer: "wait" };
+export const MAXIMAL: RobinSettings = {
+  payments: "any",
+  messages: "anyone",
+  reports: "wrong",
+  undo: "10s",
+  noAnswer: "decide",
+};
 export const LOW: TestPolicy = {
   pick: () => "known",
   habits: () => ({}),
@@ -29,15 +40,17 @@ export const LOW: TestPolicy = {
   thinkS: 2,
   group: false,
   kind: false,
+  robin: { settings: MINIMAL, keep: false, at20: false },
 };
 export const HIGH: TestPolicy = {
   pick: () => "new",
-  habits: () => ({ rules: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
+  habits: () => ({ robin: "go", rules: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
   open: () => true,
   logbook: () => true,
   thinkS: 2,
   group: true,
   kind: true,
+  robin: { settings: MAXIMAL, keep: true, at20: true },
 };
 
 const TICK = 1 / 40;
@@ -80,6 +93,7 @@ export function playShift(
         balance: game.balance,
         config,
         sounds: { tick() {}, open() {}, jukebox() {} },
+        robin: breakRobin(game),
         onVoucher: (r) => game.moments.money.voucher(r),
         onEnd() {
           at?.close();
@@ -109,7 +123,15 @@ export function playShift(
     }
     waited += TICK;
     if (waited < p.thinkS || waited - TICK >= p.thinkS) return;
-    if (s.screen === "seat") b.chooseSeat(open ? "counter" : "booth");
+    if (s.screen === "robin_install") b.installed();
+    else if (s.screen === "robin_setup") b.setUp(p.robin.settings);
+    else if (s.screen === "robin_settings") {
+      if (p.robin.again) {
+        b.openSettings();
+        b.setSettings(p.robin.again);
+      }
+      b.settingsDone();
+    } else if (s.screen === "seat") b.chooseSeat(open ? "counter" : "booth");
     else if (s.screen === "voucher") b.answerVoucher(p.kind ? "give" : "keep");
     else if (s.screen === "meal") b.eatMeal();
     else if (s.screen === "dish") b.chooseDish(open ? b.data.newDish! : DINER_DATA.firstDish);
@@ -127,6 +149,9 @@ export function playShift(
     game.tick(TICK);
     if (at) sit(at);
     if (game.moments.rides.store.getState().offer) game.moments.rides.choose(p.group ? "group" : "solo");
+    const { ask } = game.moments.robin.store.getState();
+    if (ask === "keep") game.moments.robin.keep(p.robin.keep);
+    else if (ask === "wtp") game.moments.robin.wtp(p.robin.at20);
     opts.onTick?.(game);
     if (opts.fares && game.shift.store.getState().delivered >= opts.fares) break;
   }

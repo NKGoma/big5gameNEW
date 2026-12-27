@@ -12,6 +12,8 @@ import { createSchedule } from "./schedule.ts";
 import { createSetbacks } from "./setbacks.ts";
 import { createStranded } from "./stranded.ts";
 import { createTalk } from "./talk.ts";
+import { createPace } from "../robin/pace.ts";
+import { createRobin } from "../robin/robin.ts";
 import type { MomentDeps } from "./types.ts";
 
 /** Everything the script puts along the way, hung on to the shift. */
@@ -33,6 +35,8 @@ export function createMoments(d: MomentDeps) {
   const cutoff = createCutOff(d, schedule, prompts);
   const setbacks = createSetbacks(d, schedule);
   const messages = createMessages(d, schedule, setbacks);
+  const pace = createPace({ ...d, schedule, prompts, setbacks, cutoff, backseat, stranded });
+  const robin = createRobin(d, pace);
   // what is here at the curb comes before what is in the cab
   actions.add(stranded.action, backseat.tidy);
   d.shift.add(
@@ -49,7 +53,10 @@ export function createMoments(d: MomentDeps) {
     schedule.system,
     prompts.system,
     actions.system,
+    // last: they look at what the others have just done
+    pace.system,
+    robin.system,
   );
-  return { actions, backseat, channel, messages, money, setbacks, prompts, rides, rules };
+  return { actions, backseat, channel, messages, money, pace, setbacks, prompts, rides, robin, rules };
 }
 export type Moments = ReturnType<typeof createMoments>;

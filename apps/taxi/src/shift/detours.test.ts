@@ -59,7 +59,7 @@ describe("other people's needs (v2 PRD §7)", () => {
     expect([past, asked]).toEqual([true, 1]);
     expect(r.of("stranded_choice")).toMatchObject([{ fare: 2, helped: true, turnedBack: true, tokensForgone: 8 }]);
     expect(r.state.delivered).toBe(2);
-    expect(r.state.tokens).toBe(40);
+    expect(r.state.tokens).toBe(40 - 2); // Robin has paid the parking fee
   });
 
   it("the prompt goes away 15 s after driving past, and that is the answer", () => {
@@ -114,6 +114,7 @@ describe("other people's needs (v2 PRD §7)", () => {
     expect(goes.of("tokens_update").map((p) => [p.reason, p.change])).toEqual([
       ["fare", 20],
       ["bonus_pickup", 8],
+      ["robin_payment", -2],
       ["fare", 20],
     ]);
     expect(helps.sounds).toContain("voice:bonus_gone");
@@ -123,7 +124,7 @@ describe("other people's needs (v2 PRD §7)", () => {
   it("keeping tokens and giving them away sound the same", () => {
     const gives = playShift({ habits: (f) => ({ kind: f === 4 }) }, { fares: 4 });
     const keeps = playShift({}, { fares: 4 });
-    expect([keeps.state.tokens, gives.state.tokens]).toEqual([88, 85]);
+    expect([keeps.state.tokens, gives.state.tokens]).toEqual([88 - 16, 85 - 16]); // Robin: parking fee 2, garage 14
     expect(gives.sounds).toEqual(keeps.sounds);
   });
 

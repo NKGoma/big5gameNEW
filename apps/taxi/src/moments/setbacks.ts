@@ -157,6 +157,8 @@ export function createSetbacks(d: MomentDeps, schedule: Schedule) {
   return {
     store,
     system,
+    /** The cab is on its way into one: the queue is ahead, but the cab still rolls. */
+    pending: () => due !== null,
     /** A driving key went down. While the cab stands still it is counted, second by second. */
     press() {
       if (!stuck) return;

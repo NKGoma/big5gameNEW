@@ -59,7 +59,7 @@ describe("the shift script (PRD §3)", () => {
     ["a threat that turns out well", (s) => void ((fare(s, 9).withPassenger[0] as { resolve: string }).resolve = "fast_lane"), /only a threat turns into/], // prettier-ignore
     ["a break without the logbook", (s) => void s.breaks[1]!.items.pop(), /closing: at 4 breaks, found 3/],
     ["the voucher after the airport", (s) => {
-      s.breaks[2]!.items.splice(1, 1);
+      s.breaks[2]!.items.splice(2, 1);
       s.breaks[3]!.items.splice(1, 0, "voucher");
     }, /voucher comes before the airport/], // prettier-ignore
     ["a missing fare", (s) => void s.fares.pop(), /fares 1 to 10/],

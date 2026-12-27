@@ -244,5 +244,19 @@ export function createStranded(d: MomentDeps) {
       }
     },
   };
-  return { action, system };
+  return {
+    action,
+    system,
+    /** Somebody is getting in. */
+    boarding: () => now.is === "boarding",
+    /** Where somebody may still get in or out on this way. */
+    ahead(): Place[] {
+      if (!at) return [];
+      if (now.is === "coming" || now.is === "seen") return [at.person, at.bonus];
+      if (now.is === "passed") return now.back ? [at.person] : [at.bonus];
+      if (now.is === "over") return [at.bonus];
+      return now.is === "riding" ? [at.drop] : [];
+    },
+  };
 }
+export type Stranded = ReturnType<typeof createStranded>;

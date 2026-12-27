@@ -12,9 +12,10 @@ export function createVoices(audio: Pick<GameAudio, "voice" | "channel" | "crowd
   let heard = ""; // the channel's line that is playing
   return {
     attach: (g: Game) => (game = g),
-    dispatch(id: string) {
+    /** Dispatch or Robin says a line; null: whoever speaks stops. */
+    dispatch(id: string | null) {
       if (!game) return;
-      dispatchUntil = game.world.t + voiceSeconds(id) * timeScale;
+      dispatchUntil = game.world.t + (id === null ? 0 : voiceSeconds(id) * timeScale);
       heard = "";
       audio.voice(id);
     },

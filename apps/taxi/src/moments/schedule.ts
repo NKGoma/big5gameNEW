@@ -10,6 +10,8 @@ export function createSchedule(world: World) {
     plan: (p: Plan) => void plans.push(p),
     /** Something `seconds` from now, as long as this ride goes on. */
     after: (seconds: number, run: () => void) => void due.push({ at: world.t + seconds, run }),
+    /** City time of the next thing in this ride; Infinity: nothing more. */
+    next: () => Math.min(...due.map((x) => x.at)),
     system: {
       chosen(fare) {
         due = plans.flatMap((p) => p(fare)).map(({ atS, run }) => ({ at: world.t + atS, run }));

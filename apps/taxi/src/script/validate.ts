@@ -1,4 +1,5 @@
-import type { BreakItem, FareMoment, FareScript, TaxiScript } from "@little-worlds/schema";
+import { BREAK_ITEMS, type BreakItem, type FareMoment, type FareScript, type TaxiScript } from "@little-worlds/schema";
+import { robinProblems } from "../robin/validate.ts";
 
 /**
  * How long each thing needs the player's attention, in seconds; none may overlap another. The cut-off:
@@ -35,8 +36,11 @@ const PER_BREAK: { item: BreakItem; breaks: number }[] = [
   { item: "dish", breaks: 3 },
   { item: "puzzle", breaks: 3 },
   { item: "voucher", breaks: 1 },
+  { item: "robin_install", breaks: 1 },
+  { item: "robin_setup", breaks: 1 },
+  { item: "robin_settings", breaks: 1 },
 ];
-const ORDER: BreakItem[] = ["seat", "voucher", "meal", "dish", "jukebox", "newspaper", "puzzle", "closing"];
+const ORDER: readonly BreakItem[] = BREAK_ITEMS;
 
 interface Span {
   what: string;
@@ -55,7 +59,7 @@ const spans = (script: TaxiScript, f: FareScript): Span[] => {
   return out.sort((a, b) => a.from - b.from);
 };
 
-/** Every scheduling rule of PRD §1 and §3 and the counts of §5–§9. An empty list means the script is fine. */
+/** Every scheduling rule of PRD §1 and §3, the counts of §5–§9, and Robin's rules (v3 PRD §6, §10). An empty list means the script is fine. */
 export function scriptProblems(script: TaxiScript): string[] {
   const bad: string[] = [];
   const need = (ok: boolean, text: string) => void (ok || bad.push(text));
@@ -127,7 +131,10 @@ export function scriptProblems(script: TaxiScript): string[] {
     need(found === breaks, `${item}: at ${breaks} breaks, found ${found}`);
   }
   for (const b of script.breaks) {
-    need(b.items[0] === "seat" && b.items.at(-1) === "closing", `break ${b.break}: seat first, logbook and pinball last`);
+    need(
+      b.items.find((x) => x !== "robin_settings") === "seat" && b.items.at(-1) === "closing",
+      `break ${b.break}: seat first, logbook and pinball last`,
+    );
     const sorted = [...b.items].sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y));
     need(sorted.join() === b.items.join() && new Set(b.items).size === b.items.length, `break ${b.break}: order of items`);
     need(b.items.includes("meal") !== b.items.includes("dish"), `break ${b.break}: a dish, or one on the house`);
@@ -144,5 +151,6 @@ export function scriptProblems(script: TaxiScript): string[] {
     "channel questions belong to a fare",
   );
   need(script.end.join() === "tip_pool,harbor", "the shift ends with the tip pool, then the harbor");
-  return bad;
+  // Robin's times are checked against the rest of the script, once that is in order
+  return bad.length > 0 ? bad : robinProblems(script);
 }

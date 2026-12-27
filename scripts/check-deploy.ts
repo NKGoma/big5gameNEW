@@ -248,6 +248,7 @@ const TAXI_DATA = [
   "messages.json",
   "smalltalk.json",
   "channel.json",
+  "robin.json",
   "voices.json",
 ];
 
@@ -283,6 +284,9 @@ export function checkTaxi(input: {
       errors.push(
         `startStationPolicy is "${c.startStationPolicy}": research builds counterbalance the first station ("counterbalanced")`,
       );
+    if (c.robin.script !== "counterbalanced")
+      errors.push(`robin.script is "${c.robin.script}": research builds draw version A or B per participant ("counterbalanced")`);
+    if (c.robin.answerMs === 8000) warnings.push("robin.answerMs is the PRD default (8000); confirm after the playtest");
     if (c.timeScale !== 1) errors.push(`timeScale is ${c.timeScale}: research builds run at 1 (the speed-up is for development)`);
     if (c.seedPolicy === "session")
       warnings.push('seedPolicy is "session": a reload would draw the counterbalancing again; confirm');

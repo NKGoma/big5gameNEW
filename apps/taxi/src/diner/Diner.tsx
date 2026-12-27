@@ -4,6 +4,7 @@ import { Cover } from "../art/Cover.tsx";
 import { CoffeePicture, PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
 import { DishPicture } from "../art/Dish.tsx";
 import { PuzzleBox } from "../art/PuzzleBox.tsx";
+import type { RobinSettings } from "@little-worlds/schema";
 import { COPY } from "../copy.ts";
 import { DINER_DATA, NEWSPAPER } from "../data.ts";
 import { Choice, useScreenFocus } from "../ui/Choice.tsx";
@@ -11,12 +12,24 @@ import { twoOptions, type BoxKind, type DinerBreak, type LogbookPlan, type Paper
 import type { LogbookPage } from "./logbook.ts";
 import { LogbookFields } from "./LogbookPages.tsx";
 import { PinballMachine } from "./PinballMachine.tsx";
+import type { OptionOrder } from "../robin/rules.ts";
+import { RobinInstalled, RobinSettingsAgain, RobinSetup } from "../robin/Setup.tsx";
 
 const dishName = (id: string) => DINER_DATA.dishes.find((d) => d.id === id)!.name;
 const SIDES = ["left", "right"] as const;
 
 /** The Blue Kettle: one thing on the counter at a time (PRD §4.4). Nobody comments on a choice. */
-export function Diner({ at, page, seed = 1 }: { at: DinerBreak; page: LogbookPage; seed?: number }) {
+export function Diner({
+  at,
+  page,
+  seed = 1,
+  robin,
+}: {
+  at: DinerBreak;
+  page: LogbookPage;
+  seed?: number;
+  robin?: { order: OptionOrder; settings: RobinSettings | null };
+}) {
   const s = useStore(at.store);
   useEffect(() => () => at.close(), [at]);
   return (
@@ -58,6 +71,11 @@ export function Diner({ at, page, seed = 1 }: { at: DinerBreak; page: LogbookPag
                 {COPY.opened}
               </p>
             </div>
+          )}
+          {s.screen === "robin_install" && <RobinInstalled at={at} />}
+          {s.screen === "robin_setup" && robin && <RobinSetup at={at} order={robin.order} />}
+          {s.screen === "robin_settings" && robin?.settings && (
+            <RobinSettingsAgain at={at} order={robin.order} now={robin.settings} />
           )}
           {s.screen === "coffee" && <Coffee at={at} />}
           {s.screen === "closing" && <Closing at={at} page={page} seed={seed} />}

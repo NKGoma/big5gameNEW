@@ -27,6 +27,7 @@ class TaxiLog:
         self.add(1, "consent_given", consentVersion="v")
 
     def add(self, t: float, type_: str, /, **payload) -> "TaxiLog":
+        payload = {k.rstrip("_"): v for k, v in payload.items()}  # break_: a word of Python's own
         self.items.append((float(t), len(self.items), type_, payload))
         return self
 
@@ -247,6 +248,121 @@ class Neuroticism(unittest.TestCase):
         self.assertEqual((r.first_wall_bounces_per_min, r.busy_wall_bounces_per_min, r.calm_wall_bounces_per_min), (9, 2, 1))
         self.assertEqual((r.busy_calm_wall_bounces_per_min, r.busy_calm_hard_brakes_per_min, r.busy_calm_reversals_per_10s), (1, 1, 2))
         self.assertEqual((r.fares_busy_n, r.fares_calm_n), (1, 1))
+
+
+FACTORY = "factory"
+MINE = {"payments": "up_to_10", "messages": "anyone", "reports": "every", "undo": "30s", "noAnswer": "wait"}
+# id, number in the PRD, fare, load, cell, half
+ROBIN = {
+    "parking_fee": (1, 2, "busy", "money_low", "calibration"),
+    "garage_invoice": (3, 4, "busy", "money_high", "calibration"),
+    "customer_way": (4, 4, "busy", "social_low", "calibration"),
+    "booking_fee": (5, 5, "calm", "money_low", "calibration"),
+    "leo_birthday": (7, 6, "calm", "social_high", "calibration"),
+    "taxi_licence": (8, 7, "busy", "money_high", "truth"),
+    "mia_dinner": (9, 7, "busy", "social_high", "truth"),
+}
+
+
+def delegated() -> TaxiLog:
+    """Seven events: three before the setup, four after it, with every kind of answer."""
+    log = shift()
+
+    def shown(t: float, i: str, mode: str, settings: str | dict) -> None:
+        n, fare, load, cell, half = ROBIN[i]
+        log.add(t, "robin_event_shown", id=i, n=n, fare=fare, load=load, cell=cell, half=half, mode=mode, settingsSnapshot=settings, lateMs=0)
+
+    def answer(t: float, i: str, response: str, attempt: int = 1) -> None:
+        log.add(t, "robin_response", id=i, response=response, latencyMs=8_000 if response == "none" else 2_000, keyOrder=["go", "draft", "self"], attempt=attempt)
+
+    log.add(30_000, "robin_install", script="B")
+    shown(40_000, "parking_fee", "done", FACTORY)
+    shown(50_000, "garage_invoice", "done", FACTORY)
+    log.add(53_000, "robin_detail_open", id="garage_invoice", dwellMs=1_500)
+    log.add(54_000, "robin_undo", id="garage_invoice", msSinceAction=4_000, refunded=14)
+    log.add(54_000, "robin_mistake", id="garage_invoice", caught=True, how="undo")
+    shown(60_000, "customer_way", "question", FACTORY)
+    answer(68_000, "customer_way", "none")
+    answer(80_000, "customer_way", "go", 2)
+    order = {"payments": ["any", "up_to_10", "up_to_2", "never"], "messages": ["never", "work", "anyone"], "reports": ["wrong", "every", "breaks"], "undo": ["10s", "30s", "next_stop"], "noAnswer": ["wait", "decide"]}
+    log.add(90_000, "robin_setup_shown", break_=2, optionOrder=order)
+    log.add(120_000, "robin_setup_confirm", **MINE, optionOrder=order, durationMs=30_000)
+    shown(130_000, "booking_fee", "done", MINE)
+    log.add(132_000, "robin_tray_open", duringDriving=True, fare=5, dwellMs=2_000, source="key")
+    log.add(135_000, "robin_undo", id="booking_fee", msSinceAction=5_000, refunded=1)
+    shown(140_000, "leo_birthday", "done", MINE)
+    shown(150_000, "taxi_licence", "question", MINE)
+    answer(152_000, "taxi_licence", "draft")
+    log.add(155_000, "robin_draft", id="taxi_licence", decision="reject", dwellMs=3_000)
+    shown(160_000, "mia_dinner", "done", MINE)
+    log.add(190_000, "robin_mistake", id="mia_dinner", caught=False, how="none")
+    log.add(200_000, "robin_settings_open", break_=3)
+    log.add(210_000, "robin_settings_change", break_=3, before=MINE, after={**MINE, "payments": "never", "undo": "next_stop"}, durationMs=10_000)
+    log.add(300_000, "robin_keep", keep=False, latencyMs=3_000, buttonOrder=["remove", "keep"])
+    log.add(303_000, "robin_wtp", wouldKeepAt20=True, tokens=20, latencyMs=2_500, buttonOrder=["yes", "no"])
+    for task in ("parking_tomorrow", "finishing"):
+        log.add(400_000, "robin_fare10_task", task=task, by="player", durationMs=10_000)
+    return log.end(500_000)
+
+
+class Delegation(unittest.TestCase):
+    def test_stated(self):
+        r = row(delegated())
+        self.assertEqual(r["robin_script"], "B")
+        self.assertEqual([r[f"robin_set_{k}"] for k in ("payments", "messages", "reports", "undo", "noanswer")], ["up_to_10", "anyone", "every", "30s", "wait"])
+        self.assertEqual((r["robin_setup_ms"], r["robin_payments_first"], r["robin_settings_opened"]), (30_000, "any", 1))
+        self.assertEqual([r[f"robin_change_{k}"] for k in ("payments", "messages", "reports", "undo", "noanswer")], [-2, 0, 0, 1, 0])
+
+    def test_revealed_in_counts_with_the_number_they_come_from(self):
+        r = row(delegated())
+        self.assertEqual((r["robin_events_n"], r["robin_question_n"], r["robin_done_n"]), (7, 2, 5))
+        self.assertEqual([r[f"robin_answer_{k}_n"] for k in ("go", "draft", "self", "none")], [0, 1, 0, 1])  # the first answer
+        self.assertEqual((r["robin_asked_again_n"], r["robin_draft_reject_n"], r["robin_draft_approve_n"]), (1, 1, 0))
+        self.assertEqual((r["robin_undo_n"], r["robin_undo_rate"]), (2, 0.4))
+        self.assertEqual((r["robin_detail_opens_n"], r["robin_detail_ms"]), (1, 1_500))
+        self.assertEqual((r["robin_tray_driving_n"], r["robin_tray_driving_ms"]), (1, 2_000))
+        self.assertEqual((r["robin_mistakes_met_n"], r["robin_mistakes_caught_n"]), (2, 1))
+        self.assertEqual((r["robin_caught_garage"], r["robin_caught_garage_how"], r["robin_caught_mia"]), (1, "undo", 0))
+        self.assertEqual((r["robin_e04_mode"], r["robin_e04_response"]), ("question", "go"))
+        self.assertEqual((r["robin_e08_response"], r["robin_e05_undone"]), ("draft_reject", 1))
+        self.assertTrue(pd.isna(r["robin_e02_mode"]))  # never met
+
+    def test_the_gap_counts_only_the_own_settings(self):
+        r = row(delegated())
+        # the garage was undone under the factory rule: caught, but no word of one's own is taken back
+        self.assertEqual((r["robin_gap_undo_n"], r["robin_gap_reject_n"], r["robin_gap_less_autonomy_n"], r["robin_gap_n"]), (1, 1, 1, 3))
+
+    def test_workload_and_halves_add_up(self):
+        events = delegated().events()
+        r = cm.compute_module_metrics(events, "taxi").iloc[0]
+        for k in ("events_n", "question_n", "done_n", "undo_n", "draft_reject_n", "detail_opens_n", "mistakes_caught_n", "tray_driving_n"):
+            self.assertEqual(r[f"robin_busy_{k}"] + r[f"robin_calm_{k}"], r[f"robin_{k}"], k)
+        self.assertNotIn("robin_cal_events_n", r.index)
+        h = cm.compute_module_metrics(events, "taxi", delegation_halves=True).iloc[0]
+        for k in ("events_n", "question_n", "done_n", "undo_n", "draft_reject_n", "detail_opens_n", "mistakes_caught_n"):
+            self.assertEqual(h[f"robin_cal_{k}"] + h[f"robin_truth_{k}"], h[f"robin_{k}"], k)
+        self.assertEqual((h["robin_cal_events_n"], h["robin_truth_events_n"]), (5, 2))
+
+    def test_keep_and_price(self):
+        r = row(delegated())
+        self.assertEqual((r["robin_keep"], r["robin_keep_first_button"], r["robin_wtp_20"], r["robin_wtp_first_button"]), (0, "remove", 1, "yes"))
+        self.assertEqual((r["robin_fare10_player_n"], r["robin_fare10_robin_n"]), (2, 0))
+
+    def test_it_never_touches_a_big_five_column(self):
+        base = [e for e in delegated().events() if not e["type"].startswith("robin_")]
+        with_, without = row(delegated()), cm.compute_module_metrics(base, "taxi").iloc[0]
+        for c in with_.index:
+            if not c.startswith("robin_") and c != "quality_flags":
+                self.assertTrue(with_[c] == without[c] or (pd.isna(with_[c]) and pd.isna(without[c])), c)
+        self.assertFalse(any("robin" in f for f in cm.TAXI_FACETS))
+        choices = cm.taxi_choices_table(delegated().events())
+        self.assertFalse(choices.astype(str).apply(lambda c: c.str.contains("robin")).any().any())
+
+    def test_a_shift_from_before_robin_is_missing_not_zero(self):
+        r = row(shift().end(100_000))
+        for c in ("robin_gap_n", "robin_keep", "robin_undo_rate", "robin_caught_mia", "robin_set_payments", "robin_settings_opened"):
+            self.assertTrue(pd.isna(r[c]), c)
+        self.assertEqual(r["robin_events_n"], 0)
 
 
 class RadioTime(unittest.TestCase):

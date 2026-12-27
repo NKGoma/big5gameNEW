@@ -10,7 +10,7 @@
  * and checks that the debug summary on the page and compute_metrics.py agree on all five traits.
  *
  * The accelerated run (default: 8 bots at 12×, so every row is `time_scaled`) and the real-time
- * run (`--realtime`: 2 bots, about 30 minutes, files named taxi_realtime_*) use debug=1 for the
+ * run (`--realtime`: 3 bots, about 30 minutes, files named taxi_realtime_*) use debug=1 for the
  * robot driver, which holds the arrow keys. The data is synthetic: it tests the pipeline, not the
  * game's psychometrics.
  */
@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import baseConfig from "../apps/taxi/public/research.config.json" with { type: "json" };
-import { playShift, startShift, type Policy } from "../apps/taxi/e2e/helpers.ts";
+import { ROBIN_BOTS, playShift, startShift, type Policy, type RobinPolicy } from "../apps/taxi/e2e/helpers.ts";
 import { ROOT, serverLines, start, stop, waitFor } from "./dry-run-lib.ts";
 
 const APP_PORT = 5189;
@@ -37,11 +37,25 @@ interface BotSpec {
 const even = (n: number) => n % 2 === 0;
 const later = (n: number) => n > 5;
 const mostly = (n: number) => n % 3 !== 0;
+/** Some of both: Robin asks about larger bills, the answers are looked at first, and break 3 takes a step back. */
+const HALFWAY: RobinPolicy = {
+  settings: { payments: "up_to_10", messages: "work", reports: "breaks", undo: "next_stop", noAnswer: "decide" },
+  again: { payments: "up_to_2", messages: "never", reports: "every", undo: "next_stop", noAnswer: "wait" },
+  answer: "draft",
+  checks: true,
+  keep: true,
+  at20: false,
+};
 const BOTS: BotSpec[] = [
-  { pid: "tdry01", policy: { open: false, boxes: "put_down" } },
+  { pid: "tdry01", policy: { open: false, boxes: "put_down", robin: ROBIN_BOTS.myself } },
   {
     pid: "tdry02",
-    policy: { open: true, traits: { conscientious: true, social: true, kind: true, worried: true }, radio: [[1, "3"]] },
+    policy: {
+      open: true,
+      traits: { conscientious: true, social: true, kind: true, worried: true },
+      radio: [[1, "3"]],
+      robin: ROBIN_BOTS.delegates,
+    },
   },
   {
     pid: "tdry03",
@@ -54,6 +68,7 @@ const BOTS: BotSpec[] = [
         [7, "6"],
       ],
       keyboard: true,
+      robin: ROBIN_BOTS.checks,
     },
   },
   {
@@ -66,15 +81,37 @@ const BOTS: BotSpec[] = [
         [6, "1"],
       ],
       boxes: "wait",
+      robin: ROBIN_BOTS.silent,
     },
   },
-  { pid: "tdry05", policy: { open: mostly, traits: { conscientious: even, social: mostly, worried: true }, radio: [[3, "7"]] } },
-  { pid: "tdry06", policy: { open: (n) => n === 2, traits: { social: true, kind: later } }, mute: true },
-  { pid: "tdry07", policy: { open: later, traits: { conscientious: true, kind: true } } },
-  { pid: "tdry08", policy: { open: even, traits: { conscientious: later, social: even, kind: even, worried: later } } },
+  {
+    pid: "tdry05",
+    policy: { open: mostly, traits: { conscientious: even, social: mostly, worried: true }, radio: [[3, "7"]], robin: HALFWAY },
+  },
+  {
+    pid: "tdry06",
+    policy: {
+      open: (n) => n === 2,
+      traits: { social: true, kind: later },
+      robin: { ...ROBIN_BOTS.delegates, checks: true, keep: false },
+    },
+    mute: true,
+  },
+  {
+    pid: "tdry07",
+    policy: { open: later, traits: { conscientious: true, kind: true }, robin: { ...ROBIN_BOTS.myself, keep: true, at20: true } },
+  },
+  {
+    pid: "tdry08",
+    policy: {
+      open: even,
+      traits: { conscientious: later, social: even, kind: even, worried: later },
+      robin: { ...HALFWAY, answer: "go" },
+    },
+  },
 ];
 const REALTIME_BOTS: BotSpec[] = [
-  { pid: "trt01", policy: { open: false, think: 2_500, boxes: "put_down" } },
+  { pid: "trt01", policy: { open: false, think: 2_500, boxes: "put_down", robin: ROBIN_BOTS.delegates } },
   {
     pid: "trt02",
     policy: {
@@ -82,6 +119,16 @@ const REALTIME_BOTS: BotSpec[] = [
       traits: { conscientious: true, social: true, kind: true, worried: true },
       think: 2_500,
       radio: [[1, "3"]],
+      robin: { ...ROBIN_BOTS.checks, again: { ...ROBIN_BOTS.checks.settings, reports: "breaks" } },
+    },
+  }, // the longest way through: everything there is to do, and all of Robin's tasks by hand
+  {
+    pid: "trt03",
+    policy: {
+      open: true,
+      traits: { conscientious: true, social: true, kind: true, worried: true },
+      think: 2_500,
+      robin: ROBIN_BOTS.myself,
     },
   },
 ];
@@ -95,7 +142,6 @@ const SHOWN = [
   ["facet-SelfDiscipline", "mean", "self_discipline_mean"],
   ["facet-Orderliness", "mean", "orderliness_mean"],
   ["facet-Dutifulness", "mean", "dutifulness_mean"],
-  ["facet-Deliberation", "mean", "deliberation_mean"],
   ["facet-Rules", "mean", "traffic_rules_mean"],
   ["facet-SharedRide", "mean", "shared_ride_mean"],
   ["facet-Seat", "mean", "diner_seat_mean"],
@@ -109,6 +155,18 @@ const SHOWN = [
   ["facet-CutOff", "mean", "cut_off_mean"],
   ["svo-angle", "share", "svo_angle"],
   ["map-checking", "share", "map_checking"],
+  // Robin, beside the traits
+  ["robin-questions", "share", "robin_question_n"],
+  ["robin-done", "share", "robin_done_n"],
+  ["robin-go-n", "share", "robin_answer_go_n"],
+  ["robin-draft-n", "share", "robin_answer_draft_n"],
+  ["robin-self-n", "share", "robin_answer_self_n"],
+  ["robin-none-n", "share", "robin_answer_none_n"],
+  ["robin-undone", "share", "robin_undo_n"],
+  ["robin-rejected", "share", "robin_draft_reject_n"],
+  ["robin-details-n", "share", "robin_detail_opens_n"],
+  ["robin-kept", "share", "robin_keep"],
+  ["robin-at20", "share", "robin_wtp_20"],
 ] as const;
 type PageSummary = Record<string, string | null>;
 
@@ -171,7 +229,7 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
   };
   const all = realtime ? REALTIME_BOTS : BOTS;
   const speed = arg("--speed", realtime ? 1 : 12);
-  const parallel = arg("--parallel", realtime ? 2 : 3);
+  const parallel = arg("--parallel", 3);
   const count = arg("--bots", all.length);
   if (!(speed >= 1 && speed <= 100)) throw new Error("--speed must be between 1 and 100");
   if (!(Number.isInteger(parallel) && parallel >= 1)) throw new Error("--parallel must be a whole number ≥ 1");
@@ -230,7 +288,17 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
     const file = (suffix: string) => join(OUT_DIR, `${name}_${suffix}`);
     await writeFile(file("dryrun.ndjson"), parsed.map((x) => x.line).join("\n") + "\n");
     const metrics = join(ROOT, "analysis", "compute_metrics.py");
-    python([metrics, file("dryrun.ndjson"), "--module", "taxi", "-o", file("metrics.csv"), "--choices", file("choices.csv")]);
+    python([
+      metrics,
+      file("dryrun.ndjson"),
+      "--module",
+      "taxi",
+      "-o",
+      file("metrics.csv"),
+      "--choices",
+      file("choices.csv"),
+      "--delegation-halves",
+    ]);
 
     // the page's debug summary against the analysis
     const rows = JSON.parse(
@@ -243,9 +311,10 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
         const same = computed == null ? !onPage : !!onPage && Math.abs(Number(onPage) - Number(computed)) < 0.01;
         if (!same) throw new Error(`${row.participant_id}: ${k} is ${onPage} on the page and ${computed} in the analysis`);
       }
-      // ten fares, the bonus pickups and the voucher, minus what was given away
-      if (Number(row.tokens_total) + Number(row.tokens_forgone) !== 234)
-        throw new Error(`${row.participant_id}: tokens ${row.tokens_total}, given away ${row.tokens_forgone}`);
+      // ten fares, the bonus pickups and the voucher, minus what was given away and the driver's bills
+      const bills = Number(row.tokens_paid_robin) + Number(row.tokens_paid_by_hand);
+      if (Number(row.tokens_total) + Number(row.tokens_forgone) + bills !== 234)
+        throw new Error(`${row.participant_id}: tokens ${row.tokens_total}, given away ${row.tokens_forgone}, bills ${bills}`);
       const show = [
         "adventurousness_mean",
         "self_discipline_mean",
@@ -254,6 +323,10 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
         "map_checking",
         "setback_presses_per_s",
         "tokens_with_pool",
+        "robin_script",
+        "robin_question_n",
+        "robin_mistakes_caught_n",
+        "robin_gap_n",
         "fare_ms_mean",
         "total_ms",
         "quality_flags",

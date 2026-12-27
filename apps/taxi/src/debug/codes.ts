@@ -1,4 +1,4 @@
-import type { AnyGameEvent, PayloadFor, RadioStation } from "@little-worlds/schema";
+import type { AnyGameEvent, PayloadFor, RadioStation, RobinSettings } from "@little-worlds/schema";
 import { KMH } from "../sim/car.ts";
 
 /**
@@ -235,6 +235,54 @@ const percent = (x: number | null) => (x === null ? "–" : `${Math.round(100 * 
 export const show = { percent, mean: (x: number | null) => (x === null ? "–" : x.toFixed(2)) };
 
 /** `windowMs`: how long before and after a message the map's openings count (config.messageWindowMs, in session time). */
+/** Delegation (v3 PRD §9, §11): a construct of its own, beside the five traits and never in them. */
+export interface Delegation {
+  script: string | null;
+  settings: RobinSettings | null;
+  changed: number;
+  /** Questions and done notices, and what was done about them. */
+  questions: number;
+  done: number;
+  answers: Record<"go" | "draft" | "self" | "none", number>;
+  undone: number;
+  rejected: number;
+  details: number;
+  mistakes: { id: string; caught: boolean; how: string }[];
+  keep: boolean | null;
+  at20: boolean | null;
+}
+export function delegation(events: readonly AnyGameEvent[]): Delegation {
+  const of = <T extends AnyGameEvent["type"]>(type: T) =>
+    events.filter((e) => e.type === type).map((e) => e.payload as PayloadFor<T>);
+  const shown = of("robin_event_shown");
+  const first = of("robin_response").filter((r) => r.attempt === 1 && shown.some((e) => e.id === r.id));
+  const count = (r: "go" | "draft" | "self" | "none") => first.filter((x) => x.response === r).length;
+  const setup = of("robin_setup_confirm")[0];
+  const ofDone = new Set(shown.filter((e) => e.mode === "done").map((e) => e.id));
+  return {
+    script: of("robin_install")[0]?.script ?? null,
+    settings: setup
+      ? {
+          payments: setup.payments,
+          messages: setup.messages,
+          reports: setup.reports,
+          undo: setup.undo,
+          noAnswer: setup.noAnswer,
+        }
+      : null,
+    changed: of("robin_settings_change").length,
+    questions: shown.length - ofDone.size,
+    done: ofDone.size,
+    answers: { go: count("go"), draft: count("draft"), self: count("self"), none: count("none") },
+    undone: of("robin_undo").filter((u) => ofDone.has(u.id)).length,
+    rejected: of("robin_draft").filter((x) => x.decision === "reject" && shown.some((e) => e.id === x.id)).length,
+    details: of("robin_detail_open").filter((x) => shown.some((e) => e.id === x.id)).length,
+    mistakes: of("robin_mistake"),
+    keep: of("robin_keep")[0]?.keep ?? null,
+    at20: of("robin_wtp")[0]?.wouldKeepAt20 ?? null,
+  };
+}
+
 export function summarize(events: readonly AnyGameEvent[], windowMs = 20_000): Summary {
   const choices = codeAll(events);
   const seen = new Map<FacetId, number>();

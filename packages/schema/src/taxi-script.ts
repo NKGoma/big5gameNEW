@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RobinScriptSchema } from "./taxi-robin.ts";
 import { TextId } from "./taxi.ts";
 
 /**
@@ -51,7 +52,19 @@ export const FareScriptSchema = z
   .strict();
 export type FareScript = z.infer<typeof FareScriptSchema>;
 
-export const BREAK_ITEMS = ["seat", "voucher", "meal", "dish", "jukebox", "newspaper", "puzzle", "closing"] as const;
+export const BREAK_ITEMS = [
+  "robin_settings",
+  "seat",
+  "voucher",
+  "meal",
+  "dish",
+  "jukebox",
+  "newspaper",
+  "puzzle",
+  "robin_install",
+  "robin_setup",
+  "closing",
+] as const;
 export const BreakScriptSchema = z
   .object({ break: z.number().int().min(1), afterFare: z.number().int().min(1), items: z.array(z.enum(BREAK_ITEMS)) })
   .strict();
@@ -64,6 +77,8 @@ export const TaxiScriptSchema = z
     breaks: z.array(BreakScriptSchema),
     /** A driver asks something on the drivers' channel while a passenger rides along. */
     channel: z.array(z.object({ question: TextId, fare: z.number().int().min(1), atS: AtS }).strict()),
+    /** Robin's events, their times and both versions of the script (v3 PRD §6, §7). */
+    robin: RobinScriptSchema,
     end: z.array(z.enum(["tip_pool", "harbor"])),
   })
   .strict();
