@@ -209,7 +209,8 @@ describe("a break at the diner", () => {
   });
 });
 
-describe("the frame of a break (v2 PRD §10)", () => {
+describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
+  const { breakMs: BREAK_MS, logbookWindowMs: WINDOW_MS } = testConfig();
   const choose = (t: ReturnType<typeof sitDown>, thinkMs: number) => {
     for (let i = 0; i < 12 && !["closing", "left"].includes(t.screen()); i++) {
       t.time.advance(thinkMs);
@@ -233,18 +234,18 @@ describe("the frame of a break (v2 PRD §10)", () => {
     [4, 9000],
     [4, 14_000], // so slow that the box is not reached
     [3, 60_000],
-  ])("break %i ends after exactly its time and keeps the last 30 s, thinking %i ms each time", (n, ms) => {
+  ])("break %i ends after exactly its time and keeps its last part, thinking %i ms each time", (n, ms) => {
     const t = sitDown(n, "seat");
     const t0 = 0;
     choose(t, ms);
     while (t.ended() === 0) t.time.advance(100);
     expect(t.ended()).toBe(1);
     const end = t.events("break_end")[0]!.payload as { durationMs: number };
-    expect(end.durationMs - t0).toBe(n === 1 ? 90_000 : 95_000);
+    expect(end.durationMs - t0).toBe(BREAK_MS[n - 1]);
     const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
-    expect(w.windowMs).toBe(30_000);
+    expect(w.windowMs).toBe(WINDOW_MS[n - 1]);
     if (ms <= 4000) expect(w.compressedMs).toBe(0);
-    if (ms === 9000) expect(w.compressedMs).toBeGreaterThan(0);
+    if (n === 4 && ms === 9000) expect(w.compressedMs).toBeGreaterThan(0);
     t.time.advance(60_000);
     expect(t.ended()).toBe(1);
   });
@@ -256,24 +257,21 @@ describe("the frame of a break (v2 PRD §10)", () => {
     const met = t.events("opportunity_encountered").map((e) => (e.payload as { kind: string }).kind);
     expect(met).toContain("newspaper");
     expect(t.events("paper_choice")).toHaveLength(1);
-    expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: 30_000 });
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: WINDOW_MS[n - 1] });
   });
 
-  it("the logbook now: a page takes about 10 s, the pinball machine is there all the while", () => {
+  it("the logbook now: a page takes about 10 s, and the pinball machine stays closed for this break", () => {
     const t = sitDown(1, "seat");
     t.time.advance(60_000);
     expect(t.screen()).toBe("closing");
     t.time.advance(1000);
-    t.b.take("pinball"); // first the answer
-    expect(t.b.store.getState().pastime).toBeNull();
+    t.b.write(); // first the answer
+    expect(t.b.store.getState()).toMatchObject({ pastime: null, writing: false });
     t.b.planLogbook("now");
     t.b.planLogbook("later"); // too late
     expect(t.events("logbook_choice").map((e) => e.payload)).toEqual([
       { break: 1, choice: "now", position: t.b.plans.left === "now" ? "left" : "right", latencyMs: 1000 },
     ]);
-    t.b.take("pinball");
-    t.time.advance(4000);
-    t.b.take("logbook");
     for (let i = 0; i < 5; i++) {
       t.b.write();
       t.b.write(); // already writing
@@ -282,29 +280,31 @@ describe("the frame of a break (v2 PRD §10)", () => {
     expect(t.events("logbook_entry").map((e) => e.payload)).toEqual([
       { break: 1, when: "break", fields: 3, ms: 3 * FEEDBACK.writeMs },
     ]);
-    t.b.take("pinball");
     while (t.ended() === 0) t.time.advance(100);
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({
       break: 1,
       choice: "now",
       logbookDone: true,
       fieldsConfirmed: 3,
-      logbookMs: 5 * FEEDBACK.writeMs,
-      pinballMs: 30_000 - 1000 - 5 * FEEDBACK.writeMs,
+      logbookMs: 29_000,
+      pinballMs: 0,
     });
     expect(t.fields()).toBe(3);
   });
 
-  it("the logbook later: no page in the break, the pinball machine for everybody; no answer, no choice", () => {
+  it("the logbook later: pinball straight away and no page in the break; no answer, no choice", () => {
     const t = sitDown(1, "seat");
     t.time.advance(60_000);
     t.b.planLogbook("later");
-    t.b.take("logbook");
     t.b.write();
-    expect(t.b.store.getState()).toMatchObject({ pastime: null, writing: false });
-    t.b.take("pinball");
+    expect(t.b.store.getState()).toMatchObject({ pastime: "pinball", writing: false });
     while (t.ended() === 0) t.time.advance(100);
-    expect(t.events("logbook_window")[0]!.payload).toMatchObject({ choice: "later", logbookDone: false, pinballMs: 30_000 });
+    expect(t.events("logbook_window")[0]!.payload).toMatchObject({
+      choice: "later",
+      logbookDone: false,
+      logbookMs: 0,
+      pinballMs: 30_000,
+    });
     expect(t.fields()).toBe(0);
 
     const quiet = sitDown(2, "seat");
@@ -374,7 +374,7 @@ describe("the frame of a break (v2 PRD §10)", () => {
 
   it("the voucher's two answers take the same time and lead to the same dish", () => {
     const after = (v: "give" | "keep") => {
-      const t = sitDown(2, "voucher");
+      const t = sitDown(3, "voucher");
       t.time.advance(1200);
       t.b.answerVoucher(v);
       return [t.wait(), t.screen(), t.vouchers.length, t.events("voucher_choice")[0]!.payload] as const;

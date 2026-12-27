@@ -1,7 +1,7 @@
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { useStore } from "zustand";
 import { Cover } from "../art/Cover.tsx";
-import { CoffeePicture, LogbookPicture, PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
+import { CoffeePicture, PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
 import { DishPicture } from "../art/Dish.tsx";
 import { PuzzleBox } from "../art/PuzzleBox.tsx";
 import { COPY } from "../copy.ts";
@@ -232,7 +232,7 @@ function Puzzle({ at }: { at: DinerBreak }) {
   );
 }
 
-/** Done early: a coffee with the page picked before, until the last half minute. Nothing here is logged. */
+/** Done early: a coffee with the page picked before, until the last part of the break. Nothing here is logged. */
 function Coffee({ at }: { at: DinerBreak }) {
   const { read } = useStore(at.store);
   return (
@@ -309,12 +309,17 @@ function WallClock({ at }: { at: DinerBreak }) {
 }
 
 /**
- * The last half minute (v2 PRD §6.1): this break's logbook page now, or at the end of the shift; then the
- * pinball machine is there for everybody, next to the page for whoever is writing.
+ * The last part of the break (v3 PRD §2), one or the other: this break's logbook page now, and the pinball
+ * machine stays closed; or pinball now, and the page at the end of the shift.
  */
 function Closing({ at, page, seed }: { at: DinerBreak; page: LogbookPage; seed: number }) {
-  const { plan } = useStore(at.store);
-  const option = (id: LogbookPlan) => ({ id, label: COPY.logbookWhen[id], picture: <LogbookPicture when={id} /> });
+  const { plan, fields, writing } = useStore(at.store);
+  const heading = useScreenFocus<HTMLHeadingElement>();
+  const option = (id: LogbookPlan) => ({
+    id,
+    label: COPY.logbookWhen[id],
+    picture: <PastimePicture of={id === "now" ? "logbook" : "pinball"} />,
+  });
   if (plan === null)
     return (
       <Choice
@@ -324,36 +329,18 @@ function Closing({ at, page, seed }: { at: DinerBreak; page: LogbookPage; seed: 
         testId="logbook-when"
       />
     );
-  return <Pastimes at={at} page={page} seed={seed} />;
-}
-
-function Pastimes({ at, page, seed }: { at: DinerBreak; page: LogbookPage; seed: number }) {
-  const { plan, pastime, fields, writing } = useStore(at.store);
-  const heading = useScreenFocus<HTMLHeadingElement>();
-  const card = (what: "logbook" | "pinball", inHand: ReactNode, take: string) => (
-    <section className="option pastime" data-testid={`pastime-${what}`}>
-      {pastime === what ? (
-        inHand
-      ) : (
-        <>
-          <PastimePicture of={what} />
-          <button type="button" className="btn btn--primary" onClick={() => at.take(what)}>
-            {take}
-          </button>
-        </>
-      )}
-    </section>
-  );
   return (
-    <div className="choice closing" data-testid="closing" data-plan={plan} data-pastime={pastime ?? ""} data-fields={fields}>
+    <div className="choice closing" data-testid="closing" data-plan={plan} data-fields={fields}>
       <h2 ref={heading} tabIndex={-1}>
         {COPY.closingPrompt}
       </h2>
-      <div className="choice-cards">
-        {plan === "now" &&
-          card("logbook", <LogbookFields page={page} fields={fields} writing={writing} onWrite={at.write} />, COPY.logbookTake)}
-        {card("pinball", <PinballMachine seed={seed + at.n} onBump={at.bump} />, COPY.pinballTake)}
-      </div>
+      <section className="option pastime" data-testid={`pastime-${plan === "now" ? "logbook" : "pinball"}`}>
+        {plan === "now" ? (
+          <LogbookFields page={page} fields={fields} writing={writing} onWrite={at.write} />
+        ) : (
+          <PinballMachine seed={seed + at.n} onBump={at.bump} />
+        )}
+      </section>
     </div>
   );
 }

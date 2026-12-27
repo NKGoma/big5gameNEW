@@ -1,6 +1,6 @@
 """Renders the spoken lines of First Shift to apps/taxi/public/audio/voice (v2 PRD 8, 9).
 
-    python3 scripts/music/voices.py
+    python3 scripts/music/voices.py [id ...]     # only these lines; no id: all of them
 
 Reads apps/taxi/data/messages.json and channel.json; needs pico2wave and ffmpeg (Debian packages).
 Dispatch and the four drivers each have their own voice, all through the same small radio speaker and
@@ -8,6 +8,7 @@ at the same loudness. crowd.mp3 is a murmur of many voices for the diner's count
 The length of every file goes to apps/taxi/data/voices.json.
 """
 import json
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -84,9 +85,14 @@ def main():
     jobs += [(x["id"], x["who"], x["text"]) for x in c["chatter"]]
     for q in c["questions"]:
         jobs += [(q["id"], q["who"], q["text"]), (q["id"] + "_answer", q["who"], q["answer"])]
+    only = set(sys.argv[1:])
+    if unknown := only - {j[0] for j in jobs}:
+        sys.exit(f"no such line: {', '.join(sorted(unknown))}")
+    done = json.loads((DATA / "voices.json").read_text())["files"] if only else {}
     with ThreadPoolExecutor(4) as pool:
-        done = dict(pool.map(lambda j: line(*j), jobs))
-    done.update([crowd([x["text"] for x in c["chatter"]])])
+        done.update(pool.map(lambda j: line(*j), [j for j in jobs if not only or j[0] in only]))
+    if not only:
+        done.update([crowd([x["text"] for x in c["chatter"]])])
     note = "Written by scripts/music/voices.py: seconds of every spoken line. The voices are synthesized; keep them or record people: TO VERIFY."
     (DATA / "voices.json").write_text(json.dumps({"note": note, "files": dict(sorted(done.items()))}, indent=2) + "\n")
     print(len(done), "files,", sum(f.stat().st_size for f in OUT.iterdir()) // 1024, "KB")

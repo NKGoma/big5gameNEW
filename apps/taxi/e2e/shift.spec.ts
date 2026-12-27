@@ -68,7 +68,7 @@ test("the conventional and the open bot get the same tokens, the same end screen
 
   // every facet of the four traits with choices: 0 for the one bot, 1 for the other
   const codes = (n: string) => Object.fromEntries(FACET_IDS.map((id) => [id, n]));
-  // (nobody replies on a channel that is off; the low bot drives past red lights, but some are green)
+  // (nobody replies on a channel that is off; a slow car ahead may keep the low bot at the speed of a school zone)
   expect({ ...plain.facets.all, Channel: "0", Rules: "0" }).toEqual(codes("0"));
   expect({ ...open.facets.all, SelfDiscipline: "1", Rules: "1" }).toEqual(codes("1"));
   expect(Number(plain.facets.all.Rules)).toBeLessThan(Number(open.facets.all.Rules));
@@ -100,10 +100,10 @@ test("the conventional and the open bot get the same tokens, the same end screen
     const met = (kinds: string[]) =>
       ofType(events, "opportunity_encountered").filter((e) => kinds.includes(e.payload.kind)).length;
     expect(met(["cab", "dash", "route", "dish", "jukebox", "newspaper", "puzzle"])).toBe(25);
-    expect(met(["logbook", "litter", "forgotten_item", "fuel"])).toBe(4 + 5 + 3 + 2);
+    expect(met(["logbook", "litter", "forgotten_item"])).toBe(4 + 5 + 3);
     const breaks = ofType(events, "break_end").map((e) => (e.payload.durationMs * SESSION_SPEED) / 1000);
     expect(breaks).toHaveLength(4);
-    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 95, 95, 95][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
+    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 135, 105, 95][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     // pages put off are filled in before the tip pool, and so are those a slow CI runner did not finish in a break
@@ -120,7 +120,6 @@ test("the conventional and the open bot get the same tokens, the same end screen
     ofType(events, "logbook_choice").filter((e) => e.payload.choice === "now").length,
     ofType(events, "litter_cleaned").length,
     ofType(events, "item_returned").length,
-    ofType(events, "fuel_refuel").filter((e) => e.payload.beforeWarning).length,
   ];
   const social = (events: AnyGameEvent[]) => [
     ofType(events, "shared_choice").filter((e) => e.payload.choice === "group").length,
@@ -150,8 +149,8 @@ test("the conventional and the open bot get the same tokens, the same end screen
     ).toEqual([1, 2, 3, 4, 5, 6]);
     expect(ofType(events, "svo_paid_item")).toHaveLength(1);
   }
-  expect(done(plain.events)).toEqual([0, 0, 0, 0]);
-  expect(done(open.events)).toEqual([4, 5, 3, 2]);
+  expect(done(plain.events)).toEqual([0, 0, 0]);
+  expect(done(open.events)).toEqual([4, 5, 3]);
   const pages = (events: AnyGameEvent[]) =>
     ofType(events, "logbook_entry").map((e) => [e.payload.break, e.payload.when, e.payload.fields]);
   expect(pages(plain.events)).toEqual([1, 2, 3, 4].map((n) => [n, "shift_end", 3]));

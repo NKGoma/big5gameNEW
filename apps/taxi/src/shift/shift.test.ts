@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { EDGES, FARES, LIGHTS, NEIGHBORS, OFFICES, edgeId, farePlan, placeAt } from "../city/plan.ts";
+import { EDGES, FARES, NEIGHBORS, OFFICES, edgeId, farePlan, placeAt } from "../city/plan.ts";
 import { FACETS, codeAll, summarize } from "../debug/codes.ts";
 import { BIN } from "./shift.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
@@ -14,7 +14,7 @@ describe("the shift", () => {
   it.each(["known", "new"] as const)("runs from the depot to the end on the %s streets", LONG, (side) => {
     const r = side === "known" ? low : high;
     expect(r.done).toBe(true);
-    expect(r.breakMs).toEqual([90_000, 95_000, 95_000, 95_000]);
+    expect(r.breakMs).toEqual([90_000, 135_000, 105_000, 95_000]);
     expect(r.of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
     expect(
       r
@@ -68,12 +68,12 @@ describe("along the way (v2 PRD §6)", () => {
     for (const r of [low, high]) {
       expect(r.done).toBe(true);
       expect(r.state.delivered).toBe(10);
-      expect(r.breakMs).toEqual([90_000, 95_000, 95_000, 95_000]);
+      expect(r.breakMs).toEqual([90_000, 135_000, 105_000, 95_000]);
     }
     console.info(`everything: ${high.minutes.toFixed(1)} min, nothing: ${low.minutes.toFixed(1)} min`);
   });
 
-  it("offers litter, forgotten items and fuel at the scripted fares to everybody", () => {
+  it("offers litter and forgotten items at the scripted fares to everybody", () => {
     for (const r of [low, high]) {
       expect(r.of("litter_offer").map((p) => p.fare)).toEqual([2, 4, 5, 7, 8]);
       expect(r.of("item_offer").map((p) => [p.fare, p.item])).toEqual([
@@ -81,31 +81,22 @@ describe("along the way (v2 PRD §6)", () => {
         [6, "phone"],
         [9, "scarf"],
       ]);
-      expect(r.of("fuel_offer").map((p) => p.fare)).toEqual([2, 4]);
-      expect(r.of("fuel_offer").every((p) => p.level > 0.4 && p.level <= 0.6)).toBe(true);
       expect(r.of("logbook_window").map((p) => p.break)).toEqual([1, 2, 3, 4]);
-      expect(r.of("logbook_window").every((p) => p.windowMs >= 29_900 && p.windowMs <= 30_100)).toBe(true);
+      expect(r.of("logbook_window").map((p) => Math.round(p.windowMs / 1000))).toEqual([30, 25, 25, 25]);
     }
   });
 
-  it("logs who tidied up, brought things back, refueled and filled in the logbook", () => {
+  it("logs who tidied up, brought things back and filled in the logbook", () => {
     expect(high.of("litter_cleaned").map((p) => p.fare)).toEqual([2, 4, 5, 7, 8]);
     expect(high.of("item_returned").map((p) => p.fare)).toEqual([3, 6, 9]);
-    expect(high.of("fuel_refuel").map((p) => [p.fare, p.beforeWarning])).toEqual([
-      [2, true],
-      [4, true],
-    ]);
-    expect(high.of("fuel_warning")).toHaveLength(0);
     expect(high.of("logbook_choice").map((p) => p.choice)).toEqual(["now", "now", "now", "now"]);
-    expect(high.of("logbook_window").every((p) => p.logbookDone && p.pinballMs > 0)).toBe(true);
-    for (const type of ["litter_cleaned", "item_returned", "fuel_refuel"] as const) expect(low.of(type)).toHaveLength(0);
-    expect(low.of("fuel_warning").map((p) => p.fare)).toEqual([5]);
-    expect(low.game.moments.fuel.store.getState().level).toBeGreaterThan(0.05); // never empty
+    expect(high.of("logbook_window").every((p) => p.logbookDone && p.pinballMs === 0)).toBe(true);
+    for (const type of ["litter_cleaned", "item_returned"] as const) expect(low.of(type)).toHaveLength(0);
     expect(low.of("logbook_choice").map((p) => p.choice)).toEqual(["later", "later", "later", "later"]);
-    expect(low.of("logbook_window").every((p) => !p.logbookDone && p.pinballMs > 29_000)).toBe(true);
+    expect(low.of("logbook_window").every((p) => !p.logbookDone && p.logbookMs === 0 && p.pinballMs > 24_000)).toBe(true);
   });
 
-  it("with traffic and red lights the way past the lost-and-found office costs less than half a minute", LONG, () => {
+  it("with traffic the way past the lost-and-found office costs less than half a minute", LONG, () => {
     const back = playShift({ habits: () => ({ returns: true }) });
     expect(back.of("item_line").map((p) => [p.fare, p.line])).toEqual([
       [3, "via_office"],
@@ -202,23 +193,10 @@ describe("along the way (v2 PRD §6)", () => {
     },
   );
 
-  it("the lights turn red as often on the way for everybody, and nothing happens to those who drive on", () => {
-    const reds = (r: typeof low) => r.of("traffic_light").filter((p) => p.red).length;
-    // whatever routes, lifts and detours were chosen
-    expect([reds(low), reds(high)]).toEqual([10, 10]);
-    expect(low.of("traffic_light").filter((p) => p.red && p.stopped).length).toBeLessThan(3);
-    const stops = high.of("traffic_light").filter((p) => p.red);
-    expect(stops.every((p) => p.color === "green")).toBe(true); // waited; now and then still rolling up when it changes
-    expect(stops.filter((p) => p.stopped).length).toBeGreaterThanOrEqual(8);
-    expect(new Set(low.of("traffic_light").map((p) => p.light)).size).toBeLessThanOrEqual(LIGHTS.size);
-    for (const r of [low, high]) {
-      const met = r.of("opportunity_encountered").filter((p) => p.kind === "traffic_light");
-      expect(met).toHaveLength(10);
-    }
+  it("school zones: the sign and nothing else, whatever the speed", () => {
     expect(low.of("school_zone").length).toBeGreaterThanOrEqual(2);
     expect(low.of("school_zone").some((p) => p.maxSpeed > p.limit)).toBe(true);
     for (const p of high.of("school_zone")) expect(p.maxSpeed).toBeLessThan(p.limit * 1.25);
-    console.info(`red lights: ${reds(low)} and ${reds(high)}`);
   });
 });
 
@@ -290,12 +268,12 @@ describe("other people's needs (v2 PRD §7)", () => {
     expect(low.sounds.filter((s) => s === "honk")).toHaveLength(2);
   });
 
-  it("fare 7 is the same with and without the voucher; its 10 tokens come at the drop-off, only if kept", () => {
-    const f7 = (r: typeof low) => r.of("fare_start")[6]!;
-    expect({ ...f7(high) }).toEqual(f7(low));
+  it("fare 9 is the same with and without the voucher; its 10 tokens come at the drop-off, only if kept", () => {
+    const f9 = ({ of }: typeof low) => ({ ...of("fare_start")[8]!, passengerGroup: null }); // solo or group: the shared ride
+    expect(f9(high)).toEqual(f9(low));
     const vouchers = (r: typeof low) => r.of("tokens_update").filter((p) => p.reason === "voucher");
     expect(vouchers(high)).toEqual([]);
-    expect(vouchers(low)).toMatchObject([{ fare: 7, change: 10 }]);
+    expect(vouchers(low)).toMatchObject([{ fare: 9, change: 10 }]);
   });
 
   it("the counter: 200 for the fares, less what was given; it never goes below zero", () => {
@@ -412,7 +390,7 @@ describe("messages, setbacks, busy fares (v2 PRD §8)", () => {
 
 describe("the researcher view of a whole shift (v2 PRD §11)", () => {
   it("codes every opportunity of the all-low and the all-high player as 0 and 1", () => {
-    const want = { SelfDiscipline: 4, Orderliness: 5, Dutifulness: 3, Deliberation: 2, SharedRide: 3, Seat: 4, SmallTalk: 4 };
+    const want = { SelfDiscipline: 4, Orderliness: 5, Dutifulness: 3, SharedRide: 3, Seat: 4, SmallTalk: 4 };
     const more = { Stranded: 3, Short: 3, Voucher: 1, CutOff: 2, Adv: 12, Intellect: 7, Artistic: 4 };
     for (const [r, code] of [
       [low, 0],

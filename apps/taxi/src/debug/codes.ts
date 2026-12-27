@@ -22,8 +22,7 @@ export const FACETS = {
   SelfDiscipline: { trait: "C", name: "Self-discipline (logbook now)", kinds: ["logbook"] },
   Orderliness: { trait: "C", name: "Orderliness (litter)", kinds: ["litter"] },
   Dutifulness: { trait: "C", name: "Dutifulness (lost items)", kinds: ["forgotten_item"] },
-  Deliberation: { trait: "C", name: "Deliberation (fuel)", kinds: ["fuel"] },
-  Rules: { trait: "C", name: "Traffic rules", kinds: [] },
+  Rules: { trait: "C", name: "Dutifulness (school zones)", kinds: [] },
   SharedRide: { trait: "E", name: "Shared rides", kinds: ["shared_ride"] },
   Seat: { trait: "E", name: "Diner seat", kinds: ["seat"] },
   Channel: { trait: "E", name: "Replies on the channel", kinds: ["channel_question"] },
@@ -54,7 +53,7 @@ const bit = (one: boolean) => (one ? 1 : 0) as 0 | 1;
 /** Every measured choice in the order it was settled; something left undone counts when its time is over. */
 export function codeAll(events: readonly AnyGameEvent[]): Coded[] {
   const out: Coded[] = [];
-  /** Offered and still possible: litter, items and fuel, until the next passenger gets in. */
+  /** Offered and still possible: litter and items, until the next passenger gets in. */
   let open: { where: string; what: string; facet: FacetId }[] = [];
   for (const e of events) {
     const row = (where: string, what: string, facet: Facet, code: 0 | 1 | null) =>
@@ -118,28 +117,10 @@ export function codeAll(events: readonly AnyGameEvent[]): Coded[] {
       case "item_returned":
         settle(`Item F${e.payload.fare}`, "returned", "Dutifulness");
         break;
-      case "fuel_offer":
-        open.push({ where: `Fuel F${e.payload.fare}`, what: "drove on", facet: "Deliberation" });
-        break;
-      case "fuel_refuel": {
-        const where = `Fuel F${e.payload.fare}`;
-        if (e.payload.beforeWarning && open.some((o) => o.where === where)) settle(where, "refueled", "Deliberation");
-        break;
-      }
       case "fare_start":
       case "session_end":
         for (const o of open) row(o.where, o.what, o.facet, 0);
         open = [];
-        break;
-      case "traffic_light":
-        if (e.payload.red)
-          row(
-            `Light F${e.payload.fare}`,
-            e.payload.stopped ? "stopped" : e.payload.color === "green" ? "waited rolling" : "drove through",
-            "Rules",
-            // it turned green while the cab was still rolling up behind the others: nothing was broken
-            bit(e.payload.stopped || e.payload.color === "green"),
-          );
         break;
       case "school_zone": {
         const { maxSpeed, limit } = e.payload;

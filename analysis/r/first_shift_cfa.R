@@ -49,7 +49,6 @@ d <- with(metrics, data.frame(
   c_logbook = self_discipline_mean,
   c_litter = orderliness_mean,
   c_items = dutifulness_mean,
-  c_fuel = deliberation_mean,
   c_rules = traffic_rules_mean,
   # Extraversion
   e_rides = shared_ride_mean,
@@ -78,7 +77,7 @@ d[] <- lapply(d, z)
 
 models <- list(
   O = list(indicators = c("o_music", "o_adventure", "o_ideas")), # three indicators: saturated, its fit says nothing
-  C = list(indicators = c("c_logbook", "c_litter", "c_items", "c_fuel", "c_rules")),
+  C = list(indicators = c("c_logbook", "c_litter", "c_items", "c_rules")),
   E = list(
     indicators = c("e_rides", "e_seat", "e_channel_time", "e_channel_replies", "e_talk", "e_harbor"),
     residual = c("e_channel_time", "e_channel_replies")

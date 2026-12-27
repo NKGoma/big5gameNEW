@@ -5,7 +5,7 @@
  * - the known route only uses streets that every player has driven by then, whatever they chose;
  * - the other route has exactly one street nobody has driven yet, offered on that fare only;
  * - the two lengths match (tested: ±5%), the sea and the way straight ahead are split evenly;
- * - both routes pass the same number of traffic lights, and no school zone (`LIGHTS`, `SCHOOL_ZONES`).
+ * - no route of a choice passes a school zone (`SCHOOL_ZONES`).
  * Pure data and geometry: the same city for every player.
  */
 export interface Pt {
@@ -277,7 +277,7 @@ export interface Roadside extends Place {
   id: string;
   side: 1 | -1;
 }
-/** Fuel stations on the way to the pickups of fares 2 and 4 (v2 PRD §6.4). */
+/** Fuel stations: buildings of the city, nothing to do there (v3 PRD §2). */
 export const FUEL_STATIONS: readonly Roadside[] = [
   { id: "fuel_1", from: "21", to: "11", f: 0.5, side: -1 },
   { id: "fuel_2", from: "04", to: "03", f: 0.5, side: 1 },
@@ -319,10 +319,7 @@ export const STRANDED: readonly { id: string; person: Place; bonus: Place; drop:
   },
 ];
 
-/**
- * Crossings with traffic lights (v2 PRD §6.5). Each one turns red whenever the cab comes near, and a
- * shift meets them ten times, whatever routes are chosen: both routes of a fare pass equally many (tested).
- */
+/** Crossings with traffic lights: scenery, always green (v3 PRD §2). */
 export const LIGHTS: ReadonlySet<NodeId> = new Set(["03", "15", "23", "51"]);
 
 /** School zones: on streets everybody drives between stops, never on a route of a choice (tested). */

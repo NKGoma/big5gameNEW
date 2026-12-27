@@ -32,7 +32,7 @@ export const LOW: TestPolicy = {
 };
 export const HIGH: TestPolicy = {
   pick: () => "new",
-  habits: () => ({ rules: true, fuel: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
+  habits: () => ({ rules: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
   open: () => true,
   logbook: () => true,
   thinkS: 2,
@@ -100,7 +100,6 @@ export function playShift(
     if (s.screen === "closing") {
       const book = p.logbook(b.n);
       if (s.plan === null) b.planLogbook(book ? "now" : "later");
-      else if (s.pastime === null || (book && s.fields === LOGBOOK_FIELDS)) b.take("pinball");
       else if (book && !s.writing && s.fields < LOGBOOK_FIELDS) b.write();
       return;
     }

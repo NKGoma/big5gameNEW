@@ -2,6 +2,8 @@ import { EDGES, NEIGHBORS, NODES, cumulative, dist, edge, nodePoint, pointAt, ty
 
 /** Every street has the same cross-section (PRD §4.3: same road types). Units: about 12 per meter. */
 export const ROAD_HALF = 78;
+/** The stop line at the entry of a crossing, from its middle. */
+export const LINE = ROAD_HALF + 62;
 export const PAVEMENT = 126;
 /** How far the cab's center can get from the center line before it meets a wall. */
 export const WALL = PAVEMENT - 15;

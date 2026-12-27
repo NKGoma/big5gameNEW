@@ -57,7 +57,7 @@ export interface ShiftState {
   group: PassengerGroup;
   delivered: number;
   tokens: number;
-  /** What the player is asked to do ("Pick up Leo: Lido"). */
+  /** What the player is asked to do ("Pick up Emil: Fish market"). */
   task: string;
   /** The passenger's line, as a subtitle. */
   line: { who: string; text: string } | null;

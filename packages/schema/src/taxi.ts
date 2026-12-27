@@ -47,11 +47,10 @@ export const TaxiConfigSchema = z.object({
   routeLengthTolerance: z.number().positive().max(0.05),
   /** First Shift v2 (docs/first-shift-big5-PRD.md §14). What happens when is in `script`, not here. */
   script: z.literal("data/shift-script.json"),
-  /** How long break 1 and breaks 2 to 4 last, whatever the player does. */
-  break1Ms: z.number().int().min(60_000),
-  breakMs: z.number().int().min(60_000),
-  /** The last part of every break: the logbook now or at the end of the shift, and the pinball machine. */
-  logbookWindowMs: z.number().int().positive(),
+  /** How long breaks 1 to 4 last, whatever the player chooses there (v3 PRD §2). */
+  breakMs: z.array(z.number().int().min(60_000)).length(TAXI_BREAKS),
+  /** The last part of breaks 1 to 4: the logbook now, or pinball now and the logbook at the end of the shift. */
+  logbookWindowMs: z.array(z.number().int().positive()).length(TAXI_BREAKS),
   tokensPerFare: z.number().int().positive(),
   /** What a token is worth in euros. TO VERIFY. */
   tokenEuro: z.number().positive(),

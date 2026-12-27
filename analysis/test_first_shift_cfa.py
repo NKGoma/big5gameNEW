@@ -16,7 +16,7 @@ import pandas as pd
 SCRIPT = Path(__file__).resolve().parent / "r" / "first_shift_cfa.R"
 INDICATORS = {
     "O": ["artistic_mean", "radio_complex_share", "adventurousness_mean", "intellect_mean"],
-    "C": ["self_discipline_mean", "orderliness_mean", "dutifulness_mean", "deliberation_mean", "traffic_rules_mean"],
+    "C": ["self_discipline_mean", "orderliness_mean", "dutifulness_mean", "traffic_rules_mean"],
     "E": ["shared_ride_mean", "diner_seat_mean", "channel_share", "channel_replies_mean", "small_talk_mean", "harbor_mean"],
     "A": ["svo_angle", "stranded_mean", "short_of_money_mean", "voucher_mean", "cut_off_mean"],
     "N": ["map_checking", "setback_presses_per_s", "setback_recovery_ms", "busy_calm_wall_bounces_per_min", "busy_calm_hard_brakes_per_min", "busy_calm_reversals_per_10s"],
@@ -73,9 +73,9 @@ class Models(unittest.TestCase):
         fit = out["cfa_fit"].set_index("model")
         self.assertEqual(list(fit.index), ["O", "C", "E", "A", "N", "C_without_rules", "E_without_small_talk"])
         self.assertEqual(set(fit.status), {"ok"})
-        self.assertEqual(dict(fit.indicators), {"O": 3, "C": 5, "E": 6, "A": 5, "N": 3, "C_without_rules": 4, "E_without_small_talk": 5})
-        # saturated; five free; the residual covariance of the two channel indicators takes one degree of freedom
-        self.assertEqual((fit.df["O"], fit.df["C"], fit.df["E"], fit.df["N"]), (0, 5, 8, 0))
+        self.assertEqual(dict(fit.indicators), {"O": 3, "C": 4, "E": 6, "A": 5, "N": 3, "C_without_rules": 3, "E_without_small_talk": 5})
+        # saturated; two free; the residual covariance of the two channel indicators takes one degree of freedom
+        self.assertEqual((fit.df["O"], fit.df["C"], fit.df["E"], fit.df["N"]), (0, 2, 8, 0))
         self.assertTrue(math.isnan(fit.cfi["O"]) and fit.cfi["C"] > 0.95)
         loadings = out["cfa_loadings"]
         plain = loadings[loadings.model.isin(["C", "E", "A"])]

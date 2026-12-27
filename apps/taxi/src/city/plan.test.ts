@@ -4,7 +4,6 @@ import {
   DINER,
   EDGES,
   FARES,
-  LIGHTS,
   NEIGHBORS,
   NODES,
   OFFICES,
@@ -156,17 +155,10 @@ describe("the route pairs (PRD §4.3, §10)", () => {
     expect([4, 5]).toContain(choices.filter((f) => straightSide(f) === "new").length);
   });
 
-  it("both pass as many traffic lights and no school zone: ten lights a shift for everybody", () => {
+  it("neither route passes a school zone", () => {
     const zones = SCHOOL_ZONES.map((z) => edgeId(...z.at));
-    const lit = (nodes: readonly string[] | null) => (nodes ?? []).filter((n) => LIGHTS.has(n)).length;
-    for (const f of choices) {
-      expect(lit(f.other), `fare ${f.fare}`).toBe(lit(f.known));
+    for (const f of choices)
       for (const r of [f.known, f.other!]) for (const e of ids(r)) expect(zones, `fare ${f.fare}`).not.toContain(e);
-    }
-    const each = FARES.map((f) => lit(f.approach) + lit(f.known) + lit(f.toDiner));
-    expect(each.reduce((a, b) => a + b, 0)).toBe(10);
-    expect(Math.max(...each)).toBeLessThanOrEqual(2);
-    for (const n of LIGHTS) expect(NEIGHBORS.get(n)!.length, `${n} is a real crossing`).toBeGreaterThan(2);
   });
 
   it("each route is shown with its own street name", () => {

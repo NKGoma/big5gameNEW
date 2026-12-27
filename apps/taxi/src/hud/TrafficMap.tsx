@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { BOUNDS } from "../city/geometry.ts";
-import { DINER, FARES, FUEL_STATIONS, OFFICES, placeAt, pointAt } from "../city/plan.ts";
+import { DINER, FARES, OFFICES, placeAt, pointAt } from "../city/plan.ts";
 import { COPY } from "../copy.ts";
 import { fareText } from "../data.ts";
 import type { Game } from "../game.ts";
@@ -60,7 +60,6 @@ export function TrafficMap({ game }: { game: Game }) {
       };
       const diner = placeAt(DINER);
       dot(diner.x, diner.y, 5, "#5b8fbe");
-      for (const f of FUEL_STATIONS) dot(placeAt(f).x, placeAt(f).y, 4.5, "#d08a2e");
       g.font = `600 ${13 * px}px Fredoka, sans-serif`;
       g.textAlign = "center";
       // the way there first; a name that would cover another one is left out

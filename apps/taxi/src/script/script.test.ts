@@ -26,9 +26,9 @@ describe("the shift script (PRD §3)", () => {
     };
     expect(SCRIPT.fares.map(row)).toEqual([
       "calm |  |  |  | small_talk",
-      "busy | fuel+stranded | threat |  | litter",
+      "busy | stranded | threat |  | litter",
       "calm | ride_offer |  | forgotten_item | ",
-      "busy | fuel | hope | short_of_money | litter",
+      "busy |  | hope | short_of_money | litter",
       "calm | stranded | jam |  | litter+small_talk",
       "calm | ride_offer | cut_off+threat | forgotten_item | ",
       "busy |  | hope | short_of_money | litter",
@@ -41,7 +41,14 @@ describe("the shift script (PRD §3)", () => {
   it.each<[string, (s: TaxiScript) => void, RegExp]>([
     ["a second moment on a busy fare", (s) => fare(s, 2).withPassenger.push({ kind: "cut_off", atS: 30 }), /fare 2: at most 1 moments with/], // prettier-ignore
     ["a third moment on a calm fare", (s) => fare(s, 8).withPassenger.push({ kind: "message", valence: "hope", pair: "x", atS: 14, resolve: "line" }), /fare 8: at most 2 moments with/], // prettier-ignore
-    ["four special moments", (s) => fare(s, 2).atDropOff.push({ kind: "short_of_money" }), /fare 2: at most 3 special/],
+    [
+      "four special moments",
+      (s) => (
+        fare(s, 2).atDropOff.push({ kind: "short_of_money" }),
+        fare(s, 2).atDropOff.push({ kind: "forgotten_item", item: "scarf", office: "x" })
+      ),
+      /fare 2: at most 3 special/,
+    ],
     ["a stranded person on a shared ride", (s) => fare(s, 3).beforePickup.push({ kind: "stranded", id: "x" }), /fare 3: no stranded/], // prettier-ignore
     ["litter on a shared ride", (s) => fare(s, 6).baseLoad.push({ kind: "litter" }), /fare 6: no litter/],
     ["small talk on a busy fare", (s) => fare(s, 7).baseLoad.push({ kind: "small_talk", id: "x", atS: 1 }), /fare 7: small talk/], // prettier-ignore
@@ -52,7 +59,7 @@ describe("the shift script (PRD §3)", () => {
     ["a threat that turns out well", (s) => void ((fare(s, 9).withPassenger[0] as { resolve: string }).resolve = "fast_lane"), /only a threat turns into/], // prettier-ignore
     ["a break without the logbook", (s) => void s.breaks[1]!.items.pop(), /closing: at 4 breaks, found 3/],
     ["the voucher after the airport", (s) => {
-      s.breaks[1]!.items.splice(1, 1);
+      s.breaks[2]!.items.splice(1, 1);
       s.breaks[3]!.items.splice(1, 0, "voucher");
     }, /voucher comes before the airport/], // prettier-ignore
     ["a missing fare", (s) => void s.fares.pop(), /fares 1 to 10/],

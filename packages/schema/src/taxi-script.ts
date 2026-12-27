@@ -10,7 +10,6 @@ import { TextId } from "./taxi.ts";
 const AtS = z.number().min(0).max(60);
 
 const Stranded = z.object({ kind: z.literal("stranded"), id: TextId }).strict();
-const Fuel = z.object({ kind: z.literal("fuel"), station: TextId }).strict();
 /** One passenger or a group of three. The offer decides who rides along, so it is part of the fare, not a moment in it. */
 const RideOffer = z.object({ kind: z.literal("ride_offer"), id: TextId }).strict();
 
@@ -42,7 +41,7 @@ export const FareScriptSchema = z
     /** The fare the voucher is worth its tokens on. */
     airport: z.literal(true).optional(),
     route: z.enum(["fixed", "choice"]),
-    beforePickup: z.array(z.discriminatedUnion("kind", [Stranded, Fuel, RideOffer])),
+    beforePickup: z.array(z.discriminatedUnion("kind", [Stranded, RideOffer])),
     withPassenger: z.array(z.discriminatedUnion("kind", [Message, Setback, CutOff])),
     atDropOff: z.array(z.discriminatedUnion("kind", [ForgottenItem, ShortOfMoney])),
     baseLoad: z.array(z.discriminatedUnion("kind", [SmallTalk, Litter])),

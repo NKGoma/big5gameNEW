@@ -3,10 +3,9 @@ import { Container, Graphics, Sprite, Text, type Application, type Texture } fro
 import { type City, type Mover } from "../city/build.ts";
 import { SHORE, isSea } from "../city/coast.ts";
 import { mix } from "../city/solids.ts";
-import { ROAD_HALF, nearestRoad, progressOn } from "../city/geometry.ts";
+import { LINE, ROAD_HALF, nearestRoad, progressOn } from "../city/geometry.ts";
 import { DINER, FARES, LIGHTS, NEIGHBORS, NODES, SCHOOL_ZONES, edge, placeAt, pointAt, type Path } from "../city/plan.ts";
 import { CAR, forwardSpeed } from "../sim/car.ts";
-import { LINE } from "../sim/lights.ts";
 import type { World } from "../sim/world.ts";
 import {
   PEOPLE,
@@ -348,9 +347,8 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     }),
   );
 
-  // ---- traffic lights (one lamp for every way into a crossing) and the school zones ----------------
-  const LAMP = { red: 0xf0402c, amber: 0xffb92e, green: 0x3fce74 } as const;
-  /** The heads are drawn larger than life: they have to be seen before the crossing is on the screen. */
+  // ---- traffic lights (one lamp for every way into a crossing; scenery, always green) and the school zones
+  const GREEN = 0x3fce74;
   const HEAD = 1.9;
   const bandTex = bake(new Graphics().roundRect(-9, -34, 18, 68, 7).fill(0xffffff), 2);
   const poolTex = bake(softSpot(70, 0xffffff, 10), 1);
@@ -360,24 +358,22 @@ export function createScene(app: Application, city: City, world: World, view: Sc
       const p = pointAt(e.pts, e.cum, e.a === n ? LINE - 14 : e.length - LINE + 14);
       const toward = e.a === n ? p.angle + Math.PI : p.angle;
       const node = new Container();
-      const bulbs = (["red", "amber", "green"] as const).map((c, i) => {
-        const off = new Graphics().circle(0, (i - 1) * 17, 6.6).fill({ color: 0x5b565f });
-        const on = new Graphics()
-          .circle(0, (i - 1) * 17, 20)
-          .fill({ color: LAMP[c], alpha: 0.22 })
-          .circle(0, (i - 1) * 17, 13)
-          .fill({ color: LAMP[c], alpha: 0.4 })
-          .circle(0, (i - 1) * 17, 8)
-          .fill(LAMP[c]);
-        return { c, off, on };
-      });
       node.addChild(
         new Graphics()
           .roundRect(-13, -29, 26, 58, 9)
           .fill(0x2f2b36)
           .roundRect(-13, -29, 26, 58, 9)
           .stroke({ color: 0xfffaf0, width: 2 }),
-        ...bulbs.flatMap((b) => [b.off, b.on]),
+        new Graphics()
+          .circle(0, -17, 6.6)
+          .circle(0, 0, 6.6)
+          .fill({ color: 0x5b565f })
+          .circle(0, 17, 20)
+          .fill({ color: GREEN, alpha: 0.22 })
+          .circle(0, 17, 13)
+          .fill({ color: GREEN, alpha: 0.4 })
+          .circle(0, 17, 8)
+          .fill(GREEN),
       );
       node.visible = false;
       high.addChild(node);
@@ -390,11 +386,12 @@ export function createScene(app: Application, city: City, world: World, view: Sc
         g.position.set(lx, ly);
         g.rotation = line.angle;
         g.visible = false;
+        g.tint = GREEN;
         marks.addChild(g);
       }
       pool.alpha = 0.5;
       band.alpha = 0.85;
-      return { n, from, node, bulbs, pool, band, x: p.x - Math.sin(toward) * 112, y: p.y + Math.cos(toward) * 112 };
+      return { node, pool, band, x: p.x - Math.sin(toward) * 112, y: p.y + Math.cos(toward) * 112 };
     }),
   );
   const zoneSigns = SCHOOL_ZONES.flatMap((z) => {
@@ -846,11 +843,7 @@ export function createScene(app: Application, city: City, world: World, view: Sc
     for (const q of lamps) {
       const on = inView(q.x, q.y, 160);
       q.node.visible = q.pool.visible = q.band.visible = on;
-      if (!on) continue;
-      project(q.node, q.x, q.y, 58, HEAD);
-      const color = world.lamp?.(q.n, q.from) ?? "green";
-      for (const b of q.bulbs) b.on.visible = b.c === color;
-      q.pool.tint = q.band.tint = LAMP[color];
+      if (on) project(q.node, q.x, q.y, 58, HEAD);
     }
     for (const q of zoneSigns) {
       q.node.visible = inView(q.x, q.y, 120);

@@ -37,35 +37,13 @@ export function ChannelButton({ game }: { game: Game }) {
   );
 }
 
-/** Speed and fuel, with the lamp that comes on in fare 5 if nobody filled up (v2 PRD §6.4). */
+/** The speedometer: a school zone has a sign with a number on it. */
 export function Gauges({ game }: { game: Game }) {
   const kmh = useStore(game.moments.rules.store, (s) => s.kmh);
-  const { level, warning } = useStore(game.moments.fuel.store);
   return (
-    <div className="gauges" data-testid="gauges" data-level={level.toFixed(2)} data-warning={warning}>
+    <div className="gauges" data-testid="gauges">
       <div className="gauge-speed">
         <b>{kmh}</b> {COPY.speed}
-      </div>
-      <div
-        className="gauge-fuel"
-        role="meter"
-        aria-label={COPY.fuel}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(level * 100)}
-      >
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <path
-            d="M4 21 V4 q0 -2 2 -2 h6 q2 0 2 2 V21 z M6.5 5 v5 h5 V5 z M15 11 q3 0 3 3 v3 q0 1.5 1.4 1.5 T20.800 17 V9 L18 6"
-            fill={warning ? "#ffb14a" : "#f3e6cd"}
-            fillRule="evenodd"
-            stroke={warning ? "#ffb14a" : "#f3e6cd"}
-            strokeWidth="1"
-          />
-        </svg>
-        <span className="gauge-bar">
-          <i style={{ width: `${Math.round(level * 100)}%` }} />
-        </span>
       </div>
     </div>
   );

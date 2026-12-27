@@ -912,9 +912,10 @@ export const PayloadSchemas = {
 
   // Conscientiousness (v2 PRD §6)
   /**
-   * The last part of every break: fill in the logbook now, or at the end of the shift. The scored choice:
-   * now is 1, later 0, whatever is written afterwards. No answer in time: no event, and the entry waits
-   * for the end of the shift.
+   * The last part of every break, either one thing or the other: fill in the logbook now (the pinball
+   * machine is closed for this break), or play pinball now and fill it in at the end of the shift. The
+   * scored choice: now is 1, later 0, whatever is written afterwards. No answer in time: no event, and
+   * the entry waits for the end of the shift.
    */
   logbook_choice: z.object({ break: BreakNo, choice: z.enum(["now", "later"]), position: SideSchema, latencyMs: Ms }).strict(),
   /** One page of the logbook is full. `ms`: since it was opened there; `fields`: how many were written there. */
@@ -950,24 +951,6 @@ export const PayloadSchemas = {
     .strict(),
   /** The cab passed the office with the item in it. `detourMs`: since the drop-off. */
   item_returned: z.object({ fare: FareNo, item: ItemSchema, office: TaxiIdSchema, detourMs: Ms }).strict(),
-  /** The station came into view on the way to the pickup. `level`: the gauge, 0 to 1. */
-  fuel_offer: z.object({ fare: FareNo, station: TaxiIdSchema, level: z.number().min(0).max(1) }).strict(),
-  fuel_refuel: z.object({ fare: FareNo, station: TaxiIdSchema, beforeWarning: z.boolean() }).strict(),
-  fuel_warning: z.object({ fare: FareNo }).strict(),
-  /** One crossing with lights, logged when the cab has passed it. `color`: when the cab drove over the line. */
-  traffic_light: z
-    .object({
-      fare: FareNo,
-      light: TaxiIdSchema,
-      /** The light turned red ahead of the cab (else it stayed green). */
-      red: z.boolean(),
-      color: z.enum(["green", "amber", "red"]),
-      approachSpeed: z.number().min(0),
-      stopped: z.boolean(),
-      /** The most cars that stood in front of the cab at the light: with one there, stopping is no choice. */
-      carsAhead: Count,
-    })
-    .strict(),
   school_zone: z.object({ fare: FareNo, zone: TaxiIdSchema, limit: z.number().positive(), maxSpeed: z.number().min(0) }).strict(),
 
   // Agreeableness (v2 PRD §7)
@@ -1069,7 +1052,7 @@ export const PayloadSchemas = {
     })
     .strict(),
   harbor_choice: z.object({ choice: z.enum(["join", "home"]), position: SideSchema, latencyMs: Ms }).strict(),
-  /** Break 1 lasts `config.break1Ms`, the others `config.breakMs`. `reached`: the last item on the counter before the window. */
+  /** The breaks last `config.breakMs`, one after the other. `reached`: the last item on the counter before the window. */
   break_end: z.object({ break: BreakNo, durationMs: Ms, reached: TaxiIdSchema }).strict(),
 
   // ---- shared
@@ -1252,10 +1235,6 @@ export const TAXI_EVENT_TYPES = [
   "item_offer",
   "item_line",
   "item_returned",
-  "fuel_offer",
-  "fuel_refuel",
-  "fuel_warning",
-  "traffic_light",
   "school_zone",
   "stranded_offer",
   "stranded_missed",

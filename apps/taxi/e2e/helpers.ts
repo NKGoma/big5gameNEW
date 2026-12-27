@@ -13,10 +13,10 @@ export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 /** The e2e clock: a whole shift in about a minute. Research builds always run at 1×. */
 export const SPEED = 12;
 /**
- * Whole shifts run slower on CI, not faster like the kite's trips: a break of 90 s must leave the bot the
- * time for every choice, also on a runner that needs half a second per click.
+ * Whole shifts run slower: a window of 25 s must leave the bot the time to write three lines, also on a
+ * busy machine that needs half a second per click.
  */
-export const SESSION_SPEED = process.env.CI ? 8 : SPEED;
+export const SESSION_SPEED = 8;
 
 /** Opens First Shift with research.config.json patched to log on the e2e server. `debug` gives the robot driver. */
 export async function openTaxi(
@@ -118,7 +118,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
   const habits = routes.map((_, fare) => {
     const c = is("conscientious", fare);
     const e = is("social", fare);
-    return { rules: c, fuel: c, tidy: c, returns: c, chats: e, channel: e, kind: is("kind", fare), worries: is("worried", fare) };
+    return { rules: c, tidy: c, returns: c, chats: e, channel: e, kind: is("kind", fare), worries: is("worried", fare) };
   });
   await page.evaluate(
     `window.__taxi.drive((fare) => ${JSON.stringify(routes)}[fare], (fare) => ${JSON.stringify(habits)}[fare] ?? {})`,
@@ -251,7 +251,6 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       await choose(page, p, shared.testId("logbook-when"), now ? "now" : "later");
       await p.onScreen?.(now ? "logbook" : "pinball");
       if (now) await fill(at);
-      await push(page, p, button(at, COPY.pinballTake));
     } else if (screen === "meal") await push(page, p, button(at, COPY.eat));
     else if (screen === "dish") {
       const dish = (await page

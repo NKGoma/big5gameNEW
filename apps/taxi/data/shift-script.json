@@ -14,10 +14,7 @@
       "fare": 2,
       "type": "busy",
       "route": "choice",
-      "beforePickup": [
-        { "kind": "stranded", "id": "stranded_1" },
-        { "kind": "fuel", "station": "fuel_1" }
-      ],
+      "beforePickup": [{ "kind": "stranded", "id": "stranded_1" }],
       "withPassenger": [{ "kind": "message", "valence": "threat", "pair": "pair_1", "atS": 14, "resolve": "line" }],
       "atDropOff": [],
       "baseLoad": [{ "kind": "litter" }],
@@ -36,7 +33,7 @@
       "fare": 4,
       "type": "busy",
       "route": "choice",
-      "beforePickup": [{ "kind": "fuel", "station": "fuel_2" }],
+      "beforePickup": [],
       "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_2", "atS": 14, "resolve": "line" }],
       "atDropOff": [{ "kind": "short_of_money" }],
       "baseLoad": [{ "kind": "litter" }],
@@ -66,7 +63,6 @@
     {
       "fare": 7,
       "type": "busy",
-      "airport": true,
       "route": "choice",
       "beforePickup": [],
       "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_1", "atS": 14, "resolve": "line" }],
@@ -89,6 +85,7 @@
     {
       "fare": 9,
       "type": "busy",
+      "airport": true,
       "route": "choice",
       "beforePickup": [{ "kind": "ride_offer", "id": "ride_3" }],
       "withPassenger": [{ "kind": "message", "valence": "threat", "pair": "pair_2", "atS": 14, "resolve": "slow_stretch" }],
@@ -108,8 +105,8 @@
   ],
   "breaks": [
     { "break": 1, "afterFare": 1, "items": ["seat", "meal", "jukebox", "newspaper", "closing"] },
-    { "break": 2, "afterFare": 4, "items": ["seat", "voucher", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
-    { "break": 3, "afterFare": 7, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
+    { "break": 2, "afterFare": 4, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
+    { "break": 3, "afterFare": 7, "items": ["seat", "voucher", "dish", "jukebox", "newspaper", "puzzle", "closing"] },
     { "break": 4, "afterFare": 10, "items": ["seat", "dish", "jukebox", "newspaper", "puzzle", "closing"] }
   ],
   "channel": [

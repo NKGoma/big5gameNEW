@@ -17,7 +17,6 @@ const FARES = 10;
 /** PRD §5–§9: opportunities per kind over the whole shift. */
 const COUNTS: Partial<Record<FareMoment["kind"], number>> = {
   stranded: 3,
-  fuel: 2,
   ride_offer: 3,
   message: 6,
   setback: 2,
@@ -111,7 +110,7 @@ export function scriptProblems(script: TaxiScript): string[] {
   need(setbacks.includes("jam") && setbacks.includes("flat"), "setbacks: one jam and one flat tire");
   const forgotten = items.filter((m) => m.kind === "forgotten_item").map((m) => m.item);
   need(new Set(forgotten).size === forgotten.length, "forgotten items: a different one each time");
-  const ids = items.flatMap((m) => ("id" in m ? [m.id] : m.kind === "fuel" ? [m.station] : []));
+  const ids = items.flatMap((m) => ("id" in m ? [m.id] : []));
   need(new Set(ids).size === ids.length, "every place, offer and small talk is used once");
 
   const airport = fares.filter((f) => f.airport);
@@ -135,6 +134,7 @@ export function scriptProblems(script: TaxiScript): string[] {
   }
   const voucher = script.breaks.find((b) => b.items.includes("voucher"));
   if (voucher && airport[0]) need(voucher.afterFare < airport[0].fare, "the voucher comes before the airport fare");
+  need(voucher?.break === 3 && airport[0]?.fare === 9 && airport[0].type === "busy", "the voucher at break 3, for fare 9 (busy)");
 
   need(script.channel.length === 3, "drivers' channel: 3 questions");
   need(new Set(script.channel.map((q) => q.question)).size === script.channel.length, "channel questions differ");

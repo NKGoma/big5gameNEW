@@ -1,9 +1,8 @@
 import type { KnownNew } from "@little-worlds/schema";
 import { WALL, nearestRoad } from "../city/geometry.ts";
-import { FUEL_STATIONS, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
+import { SCHOOL_ZONES, edgeId, type Path } from "../city/plan.ts";
 import { MESSAGES } from "../data.ts";
 import type { Moments } from "../moments/moments.ts";
-import { momentOf } from "../script/script.ts";
 import type { SceneView } from "../render/view.ts";
 import type { Shift } from "../shift/shift.ts";
 import { NO_INPUT, STEP_S, forwardSpeed, type Input } from "../sim/car.ts";
@@ -26,9 +25,8 @@ export function pressKeys(): (want: Input) => void {
 
 /** What a robot driver does along the way, by the fare's number. Nothing here: it drives past everything. */
 export interface Habits {
-  /** Stops at red lights and keeps to the speed in school zones. */
+  /** Keeps to the speed in school zones. */
   rules?: boolean;
-  fuel?: boolean;
   tidy?: boolean;
   returns?: boolean;
   /** Asks something back in small talk (else the other answer). */
@@ -66,15 +64,6 @@ export function createAutopilot(
   let heardAt = -1; // since when a question is open
   let message: { fare: number; at: number; looks: number } | null = null;
 
-  /** Distance to a place ahead on this street, else Infinity. */
-  const ahead = (p: Place) => {
-    if (world.road?.edge.id !== edgeId(p.from, p.to)) return Infinity;
-    const q = placeAt(p);
-    const { x, y, heading } = world.car;
-    const along = (q.x - x) * Math.cos(heading) + (q.y - y) * Math.sin(heading);
-    return along > -60 ? Math.max(0, along) : Infinity;
-  };
-
   /**
    * Cars in the cab's own lane: how far the nearest one is ahead (between the bumpers), the nearest one
    * that waits, and whether one is right beside, so that the cab cannot pull in yet.
@@ -100,7 +89,6 @@ export function createAutopilot(
   };
   let passing = false;
   let overtaking = false;
-  let queuedS = 0;
 
   return () => {
     const s = shift.store.getState();
@@ -115,30 +103,16 @@ export function createAutopilot(
       pilot = want ? createPilot(want) : null;
     }
     const { next, waits: queue, beside, squeezed } = lane();
-    // whoever does not mind the light passes the cars that wait; so does the other one after a long wait
-    const red = view.light !== null && view.light.color !== "green";
-    queuedS = queue < 60 && !world.hold && !world.stuck ? queuedS + STEP_S : 0;
-    passing = (queue < 330 && (!does.rules || queuedS > 12)) || (passing && beside);
+    passing = queue < 330 || (passing && beside);
     // everybody overtakes slow cars on the open road. Along the middle line there is room between the lanes
-    overtaking = !passing && !(red && does.rules) && (next < 260 || (overtaking && beside));
+    overtaking = !passing && (next < 260 || (overtaking && beside));
     const keys = pilot ? pilot(world.car, passing || overtaking ? -2 : undefined) : { ...NO_INPUT };
     const v = forwardSpeed(world.car);
     let cap = Infinity;
     if (moments) {
-      if (does.rules) {
-        const l = view.light;
-        if (l && l.color !== "green") stop = Math.min(stop, l.distance - 70);
-        if (!passing && !overtaking) stop = Math.min(stop, queue);
-        if (SCHOOL_ZONES.some((z) => edgeId(...z.at) === world.road?.edge.id)) cap = 195;
-      }
-      if (does.fuel && momentOf(s.fare, "fuel") && s.stage === "to_pickup" && moments.fuel.store.getState().level < 0.6)
-        for (const f of FUEL_STATIONS) stop = Math.min(stop, ahead(f));
+      if (does.rules && SCHOOL_ZONES.some((z) => edgeId(...z.at) === world.road?.edge.id)) cap = 195;
       const { ready } = moments.actions.store.getState();
-      const wanted =
-        ready &&
-        ((ready.id === "tidy" && does.tidy) ||
-          (ready.id === "refuel" && does.fuel && momentOf(s.fare, "fuel")) ||
-          (ready.id === "lift" && does.kind));
+      const wanted = ready && ((ready.id === "tidy" && does.tidy) || (ready.id === "lift" && does.kind));
       if (wanted && ["tidy", "lift"].includes(ready.id)) stop = 0;
       if (wanted && ready.stopped) moments.actions.use();
     }

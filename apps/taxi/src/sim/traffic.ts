@@ -1,16 +1,12 @@
 import { mulberry32 } from "@little-worlds/measurement";
-import { BLOCKS, LANE, onLoop, progressOn, ringAround, type Block, type Loop } from "../city/geometry.ts";
-import { LIGHTS, edge, pointAt, type NodeId } from "../city/plan.ts";
+import { BLOCKS, LANE, onLoop, ringAround, type Loop } from "../city/geometry.ts";
 import { turnTo, type Car } from "./car.ts";
-import { CARS_WAIT, type LampColor } from "./lights.ts";
 
 /**
  * Traffic: every vehicle circles its own block on the right, forever, at the same speed. Where it
  * is depends only on the time (the same for every player), except near the cab: a vehicle whose
- * way is blocked slows down, waits, and later catches up with its place in the loop. At a red light
- * they queue behind the line.
+ * way is blocked slows down, waits, and later catches up with its place in the loop.
  */
-export type Lamp = (node: NodeId, from: NodeId) => LampColor;
 export const TRAFFIC_SPEED = 150;
 const SPACING = 780;
 
@@ -33,30 +29,10 @@ export interface Vehicle {
   row: Vehicle[];
   /** Its own place in there. */
   nth: number;
-  /** The lines on this loop where a light can stop it. */
-  lines: readonly Line[];
   // written by step(), for drawing and for the next step
   x: number;
   y: number;
   angle: number;
-}
-
-/** Where the nose of a waiting car stands on the loop, and the light it looks at. */
-interface Line {
-  s: number;
-  node: NodeId;
-  from: NodeId;
-}
-function linesOf(b: Block, loop: Loop): Line[] {
-  return b.nodes.flatMap((node, i): Line[] => {
-    if (!LIGHTS.has(node)) return [];
-    const from = b.nodes[(i - 1 + b.nodes.length) % b.nodes.length]!;
-    const e = edge(from, node);
-    const toB = e.b === node;
-    const p = pointAt(e.pts, e.cum, toB ? e.length - CARS_WAIT : CARS_WAIT);
-    const a = toB ? p.angle : p.angle + Math.PI;
-    return [{ s: progressOn(loop, p.x - Math.sin(a) * LANE, p.y + Math.cos(a) * LANE).s, node, from }];
-  });
 }
 
 const COLORS = [0xe9c46a, 0x7fb7be, 0xf4f1e8, 0xd97b66, 0x8fae7e, 0x5f7fa3, 0xb9a6c9, 0xf0a868, 0x9aa3a8, 0xc85a54];
@@ -69,7 +45,6 @@ export function makeTraffic(): Vehicle[] {
   const extras: Vehicle[] = [];
   for (const b of BLOCKS) {
     const loop = ringAround(b, LANE);
-    const lines = linesOf(b, loop);
     const row: Vehicle[] = [];
     const n = Math.max(2, Math.round(loop.length / SPACING));
     const gap = loop.length / n;
@@ -93,7 +68,6 @@ export function makeTraffic(): Vehicle[] {
         on: true,
         row,
         nth: 0,
-        lines,
         x: 0,
         y: 0,
         angle: 0,
@@ -149,15 +123,7 @@ const around = (x: number, length: number) => ((x % length) + length) % length;
 /** From bumper to bumper if both were at their place in the loop. */
 const room = (v: Vehicle, a: Vehicle) => around(a.s0 - v.s0, v.loop.length) - v.halfLength - a.halfLength;
 
-export function stepTraffic(
-  all: readonly Vehicle[],
-  cab: Car,
-  t: number,
-  dt: number,
-  tick = 0,
-  busy = false,
-  lamp: Lamp | null = null,
-): void {
+export function stepTraffic(all: readonly Vehicle[], cab: Car, t: number, dt: number, tick = 0, busy = false): void {
   for (const v of all) {
     if (v.extra && v.on !== busy && Math.hypot(v.x - cab.x, v.y - cab.y) > UNSEEN) {
       v.on = busy;
@@ -181,17 +147,6 @@ export function stepTraffic(
         const beside = Math.abs(-dx * uy + dy * ux);
         const across = Math.abs(Math.sin(turnTo(v.angle, cab.heading)));
         if (ahead > -30 && ahead < 150 && beside < 26 + 16 * across) go = Math.min(go, Math.max(0, (ahead - 22) / 110));
-      }
-      if (lamp) {
-        const nose = v.s0 + t * TRAFFIC_SPEED - v.delay + v.halfLength;
-        const L = v.loop.length;
-        for (const line of v.lines) {
-          const d = around(line.s - nose + L / 2, L) - L / 2;
-          if (d < -16 || d > 170) continue;
-          const color = lamp(line.node, line.from);
-          // too close to stop: over the line while it is amber
-          if (color === "red" ? true : color === "amber" && d > 45) go = Math.min(go, Math.max(0, (d - 3) / 100));
-        }
       }
       // softly up to the car ahead
       const a = vehicleAhead(v);

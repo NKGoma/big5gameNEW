@@ -86,8 +86,6 @@ export const OPPORTUNITY_KINDS = [
   "logbook",
   "litter",
   "forgotten_item",
-  "fuel",
-  "traffic_light",
   "school_zone",
   "stranded",
   "short_of_money",

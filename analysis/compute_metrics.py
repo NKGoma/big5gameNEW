@@ -205,10 +205,6 @@ TAXI_TYPES = frozenset(
         "item_offer",
         "item_line",
         "item_returned",
-        "fuel_offer",
-        "fuel_refuel",
-        "fuel_warning",
-        "traffic_light",
         "school_zone",
         "stranded_offer",
         "stranded_missed",
@@ -246,8 +242,8 @@ LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_re
 # Wind Traveller events from before the photo journey (the travel journal and the Picture button):
 # still read, no longer in the schema
 LEGACY_KITE_TYPES = frozenset({"picture_capture", "journal_view"})
-# First Shift v1 (before the five-trait version): replaced by tokens_update
-LEGACY_TAXI_TYPES = frozenset({"earnings_update"})
+# First Shift v1 (before the five-trait version): replaced by tokens_update. v2: fuel and red lights (gone with v3)
+LEGACY_TAXI_TYPES = frozenset({"earnings_update", "fuel_offer", "fuel_refuel", "fuel_warning", "traffic_light"})
 
 KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | TAXI_TYPES | LEGACY_TAXI_TYPES | frozenset(
     {
@@ -2240,8 +2236,9 @@ FLAG_FEW_FARES = "few_fares"  # taxi: fewer than 8 of the 10 fares completed
 FLAG_LONG = "long_session"  # taxi: the session took more than 32 minutes
 FLAG_DEBUG = "debug"  # taxi: a session with debug=1 (never a participant)
 
-# facet -> (trait, the kinds of opportunity that count for it). Traffic rules are met at every red
-# light and school zone the cab passes, so their opportunities are counted from the rows.
+# facet -> (trait, the kinds of opportunity that count for it). Traffic rules are met in every
+# school zone the cab passes, so their opportunities are counted from the rows. Fuel and red lights left
+# the game with version 3: their columns are filled for older logs only.
 TAXI_FACETS: dict[str, tuple[str, tuple[str, ...]]] = {
     "artistic": ("O", ("cab", "jukebox")),
     "adventurousness": ("O", ("route", "dish")),

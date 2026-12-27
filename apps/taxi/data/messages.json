@@ -15,18 +15,18 @@
       "fare": 7,
       "pair": "pair_1",
       "valence": "hope",
-      "landmark": "airport",
-      "text": "The road by the airport might open a second lane.",
-      "resolved": "The road by the airport is open."
+      "landmark": "hotel",
+      "text": "The road by the Grand Hotel might open a second lane.",
+      "resolved": "The road by the Grand Hotel is open."
     },
     {
       "id": "msg_f9",
       "fare": 9,
       "pair": "pair_2",
       "valence": "threat",
-      "landmark": "hotel",
-      "text": "Traffic by the Grand Hotel might be about to stop.",
-      "resolved": "Traffic up to the Grand Hotel is slow."
+      "landmark": "airport",
+      "text": "Traffic by the airport might be about to stop.",
+      "resolved": "Traffic up to the airport is slow."
     },
     {
       "id": "msg_f4",

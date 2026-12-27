@@ -38,8 +38,6 @@ it("walks through a whole break with labels that only name the content", async (
   render(<Diner at={at} page={PAGE} />);
   await userEvent.click(screen.getByRole("radio", { name: COPY.seat.booth }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
-  await userEvent.click(screen.getByRole("button", { name: COPY.voucher.keep }));
-  act(() => time.advance(3000));
   expect(document.querySelector(".option-tag")).toBeNull();
   await userEvent.click(screen.getByRole("radio", { name: /Cactus/ }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
@@ -59,10 +57,11 @@ it("walks through a whole break with labels that only name the content", async (
   expect(screen.getByText(COPY.opened)).toBeInTheDocument();
   act(() => time.advance(3000));
   expect(screen.getByText(COPY.coffee)).toBeInTheDocument();
-  act(() => time.advance(75_000 - time.t));
+  act(() => time.advance(110_000 - time.t));
   await userEvent.click(screen.getByRole("radio", { name: COPY.logbookWhen.now }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
-  expect(screen.getByRole("button", { name: COPY.pinballTake })).toBeInTheDocument();
+  expect(screen.queryByTestId("pinball")).toBeNull();
+  expect(screen.getAllByRole("button", { name: COPY.confirm }).length).toBeGreaterThan(0);
   for (let i = 0; i < 3; i++) {
     await userEvent.click(screen.getAllByRole("button", { name: COPY.confirm })[0]!);
     act(() => time.advance(6000));

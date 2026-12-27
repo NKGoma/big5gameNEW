@@ -29,7 +29,7 @@
         "label": "Campsite"
       },
       "solo": {
-        "passenger": "Leo",
+        "passenger": "Emil",
         "look": 1,
         "pickupLines": ["To the campsite, please. I'm really late!", "The soup is on the stove, and I have the fish."],
         "dropoffLines": ["Thank you! I can smell the onions from here."]
@@ -86,7 +86,7 @@
         "label": "Beach huts"
       },
       "solo": {
-        "passenger": "Rosa and Biscuit",
+        "passenger": "Hana and Biscuit",
         "look": 6,
         "pickupLines": ["The beach huts, please.", "Biscuit has seen the otters. Now he wants to swim."],
         "dropoffLines": ["He's wagging. That means thank you."]
@@ -122,14 +122,14 @@
         "label": "Lighthouse"
       },
       "destination": {
-        "id": "airport",
-        "label": "Airport"
+        "id": "hotel",
+        "label": "Grand Hotel"
       },
       "solo": {
         "passenger": "Captain Duarte",
         "look": 9,
-        "pickupLines": ["The airport, please. I'm really late!", "Three weeks at sea, and now I'm flying home."],
-        "dropoffLines": ["There's my plane, white as a gull. Thank you!"]
+        "pickupLines": ["The Grand Hotel, please. I'm really late!", "Three weeks at sea, and tonight the bed stands still."],
+        "dropoffLines": ["Solid ground, and a doorman with an anchor. Thank you!"]
       }
     },
     {
@@ -156,22 +156,19 @@
         "label": "Tearoom"
       },
       "destination": {
-        "id": "hotel",
-        "label": "Grand Hotel"
+        "id": "airport",
+        "label": "Airport"
       },
       "solo": {
         "passenger": "Mr. Abara",
         "look": 3,
-        "pickupLines": ["The Grand Hotel, please. I'm really late!", "These scones are still warm, and they should stay so."],
+        "pickupLines": ["The airport, please. I'm really late!", "These scones are still warm, and they should stay so."],
         "dropoffLines": ["Now your whole cab smells of butter. Thank you!"]
       },
       "group": {
         "passenger": "The night cooks",
         "look": 11,
-        "pickupLines": [
-          "The Grand Hotel, please! We're really late!",
-          "Dinner is for ninety, and the three of us have the flour."
-        ],
+        "pickupLines": ["The airport, please! We're really late!", "The kitchen there bakes for ninety, and we have the flour."],
         "dropoffLines": ["Now your whole cab is a bit floury. Thank you!"]
       }
     },

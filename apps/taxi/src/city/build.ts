@@ -825,7 +825,7 @@ export function buildCity(): City {
     }
     // the airport: a terminal, a tower, a plane on the apron
     {
-      const f = stop({ from: "24", to: "25", f: 0.5 });
+      const f = stop(farePlan(9).destination);
       const m = meshAt(f.x, f.y);
       reserve(f, -480, 480, 560);
       poly(rect(f, -480, -4, 480, 560), 0xc9c6bf);
@@ -853,7 +853,7 @@ export function buildCity(): City {
     // four plainer halls, each with its own roof, front and name
     hall({ from: "15", to: "14", f: 0.5 }, "POTTERY", 0xe8a98f, 0xb9574a, 0xf2d58f);
     hall({ from: "14", to: "04", f: 0.7 }, "STABLES", 0xc99a68, 0x7b5c44, 0xf7ead0);
-    hall({ from: "40", to: "50", f: 0.7 }, "GRAND HOTEL", 0xf6efe0, 0x5fa8a0, 0xf2d58f);
+    hall(farePlan(7).destination, "GRAND HOTEL", 0xf6efe0, 0x5fa8a0, 0xf2d58f);
     hall({ from: "62", to: "63", f: 0.5 }, "CINEMA", 0xd97b66, 0x5b7fa6, 0xffe9a3);
     // the planetarium: a dark dome with a few stars
     {
@@ -890,7 +890,7 @@ export function buildCity(): City {
     for (const x of [-180, 180]) tree(...at(f, x, 34), 24);
   }
 
-  /** A roof over two pumps at the curb (v2 PRD §6.4). */
+  /** A roof over two pumps at the curb. */
   function fuelStation({ side, ...p }: Roadside) {
     const f = stop(p, side);
     const m = meshAt(f.x, f.y);

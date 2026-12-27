@@ -2,57 +2,23 @@ import { SCHOOL_ZONES, edgeId } from "../city/plan.ts";
 import { createStore } from "zustand/vanilla";
 import type { ShiftSystem } from "../shift/shift.ts";
 import { KMH, speedOf } from "../sim/car.ts";
-import { createLights } from "../sim/lights.ts";
 import type { MomentDeps } from "./types.ts";
 
 /** The school zones' sign says 30. */
 export const SCHOOL_KMH = 30;
 
 /**
- * Traffic lights and school zones (v2 PRD §6.5): the signs are there, and nothing follows from passing them.
- * No fine, no comment; only the log knows.
+ * School zones (v2 PRD §6.5): the signs are there, and nothing follows from passing them. No fine, no
+ * comment; only the log knows. Traffic lights are scenery and always green (v3 PRD §2).
  */
 export function createRules(d: MomentDeps) {
-  const lights = createLights();
-  d.world.lamp = lights.colorFor;
   /** The speedometer. */
   const store = createStore<{ kmh: number }>()(() => ({ kmh: 0 }));
-  let leg: "pickup" | "ride" = "pickup";
   let zone: { id: string; top: number } | null = null;
   const fare = () => Math.max(1, d.shift.store.getState().fare);
   const system: ShiftSystem = {
-    approach() {
-      leg = "pickup";
-      lights.leg();
-    },
-    aboard() {
-      leg = "ride";
-      lights.leg();
-    },
     step() {
       const { world: w } = d;
-      lights.step(
-        w,
-        (a) => {
-          if (a.red)
-            d.opportunities.encounter({
-              opportunityId: `traffic_light:${fare()}:${leg}:${a.node}`,
-              kind: "traffic_light",
-              context: { fare: fare(), light: `n${a.node}` },
-            });
-        },
-        (p) =>
-          d.logger.log("traffic_light", {
-            fare: fare(),
-            light: `n${p.node}`,
-            red: p.red,
-            color: p.color,
-            approachSpeed: p.approachSpeed,
-            stopped: p.stopped,
-            carsAhead: p.carsAhead,
-          }),
-      );
-      d.view.light = lights.ahead;
       if (w.tick % 15 === 0) {
         const kmh = Math.round(speedOf(w.car) * KMH);
         if (kmh !== store.getState().kmh) store.setState({ kmh });
@@ -81,6 +47,6 @@ export function createRules(d: MomentDeps) {
       }
     },
   };
-  return { lights, store, system };
+  return { store, system };
 }
 export type Rules = ReturnType<typeof createRules>;

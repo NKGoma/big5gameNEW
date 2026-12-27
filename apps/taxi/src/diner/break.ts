@@ -15,10 +15,11 @@ import { LOGBOOK_FIELDS } from "./logbook.ts";
 import { isOpen, press, startCells } from "./puzzles.ts";
 
 /**
- * One break at the diner (v2 PRD §10). The script says what lies on the counter, one thing at a time:
- * seat, [voucher], dish, jukebox, newspaper, [puzzle box]. The break lasts exactly `breakMs` (break 1: `break1Ms`), and its last
- * `logbookWindowMs` always belong to the logbook question (fill it in now, or at the end of the shift)
- * and the pinball machine: the puzzle gets shorter first, and whatever is not reached by then is left out. Who is done early has a coffee.
+ * One break at the diner (v2 PRD §10, v3 PRD §2). The script says what lies on the counter, one thing at
+ * a time: seat, [voucher], dish, jukebox, newspaper, [puzzle box]. A break lasts exactly its `breakMs`, and
+ * its last `logbookWindowMs` always belong to one question: fill in the logbook now, or play pinball now
+ * and fill it in at the end of the shift. The puzzle gets shorter first, and whatever is not reached by
+ * then is left out. Who is done early has a coffee.
  */
 export type Screen =
   | "seat"
@@ -90,7 +91,7 @@ export interface BreakDeps {
   now: () => number;
   timers: TimerApi;
   balance: Counterbalance;
-  config: Pick<TaxiConfig, "break1Ms" | "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "timeScale" | "voucherTokens">;
+  config: Pick<TaxiConfig, "breakMs" | "logbookWindowMs" | "puzzleMaxMs" | "timeScale" | "voucherTokens">;
   sounds: { tick(): void; open(): void; jukebox(file: string | null): void };
   onVoucher(reply: VoucherReply): void;
   /** Dispatch calls: back on the road. `fields`: how much of the logbook page is filled in. */
@@ -148,7 +149,8 @@ export function createBreak(d: BreakDeps) {
   const set = store.setState;
   const get = store.getState;
   const real = (ms: number) => ms / d.config.timeScale;
-  const breakMs = n === 1 ? d.config.break1Ms : d.config.breakMs;
+  const breakMs = d.config.breakMs[n - 1]!;
+  const windowMs = d.config.logbookWindowMs[n - 1]!;
   let index = -1;
   let openedAt = 0;
   let shownAt = 0;
@@ -313,8 +315,7 @@ export function createBreak(d: BreakDeps) {
     /** The player comes in. */
     open() {
       openedAt = d.now();
-      const { logbookWindowMs } = d.config;
-      clocks.push(d.timers.setTimeout(openWindow, real(breakMs - logbookWindowMs)), d.timers.setTimeout(finish, real(breakMs)));
+      clocks.push(d.timers.setTimeout(openWindow, real(breakMs - windowMs)), d.timers.setTimeout(finish, real(breakMs)));
       next();
     },
     chooseSeat(seat: Seat) {
@@ -417,7 +418,7 @@ export function createBreak(d: BreakDeps) {
       set({ box: choice, cells: startCells(type, data.boxes![choice], rnd) });
       show("puzzle");
       // the window keeps its full time: a late start shortens the puzzle, and that is logged
-      const left = breakMs - d.config.logbookWindowMs - (d.now() - openedAt) * d.config.timeScale - FEEDBACK.openedMs;
+      const left = breakMs - windowMs - (d.now() - openedAt) * d.config.timeScale - FEEDBACK.openedMs;
       puzzleMs = Math.max(0, Math.min(d.config.puzzleMaxMs, left));
       compressed = d.config.puzzleMaxMs - puzzleMs;
       after(puzzleMs, () => {
@@ -440,16 +441,7 @@ export function createBreak(d: BreakDeps) {
       d.logger.log("logbook_choice", { break: n, choice, position: sideOf(plans, choice), latencyMs: latency() });
       d.sounds.tick();
       since = d.now();
-      set({ plan: choice, pastime: choice === "now" ? "logbook" : null });
-    },
-    /** After that the pinball machine is there for everybody, and whoever is writing can come back to the page. */
-    take(pastime: Pastime) {
-      const s = get();
-      if (s.screen !== "closing" || s.plan === null || s.pastime === pastime) return;
-      if (pastime === "logbook" && s.plan === "later") return;
-      putAside();
-      d.sounds.tick();
-      set({ pastime, writing: false });
+      set({ plan: choice, pastime: choice === "now" ? "logbook" : "pinball" });
     },
     /** The pinball hit something. */
     bump: () => d.sounds.tick(),

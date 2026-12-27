@@ -1,5 +1,17 @@
 # Changelog
 
+## First Shift Robin R0 — Changes to the shift (PRD v3 §2)
+
+- `docs/first-shift-v3-robin-PRD.md` added. Work happens on `claude/taxi-robin`.
+- Traffic lights are scenery: always green, no queues, no `traffic_light` event. School zones stay and are the only traffic rule that is scored.
+- Fuel is gone: no gauge, no stops for fuel, no warning light. The two stations are still buildings of the city.
+- Logbook, one or the other in every break: fill it in now (the pinball machine stays closed for that break), or play pinball now and fill it in at the end of the shift. The score is as before: now = 1, later = 0.
+- Breaks last 90, 135, 105 and 95 seconds, the logbook part 30, 25, 25 and 25 (`breakMs` and `logbookWindowMs` are lists now). A slow player (12 s per step) still picks a newspaper page in every break (test).
+- The voucher moved to break 3 and belongs to fare 9, which goes to the airport. Fare 7 goes to the Grand Hotel. The two buildings changed places; no stop, route or fork moved. The messages of fares 7 and 9 name the other place and were spoken again.
+- Fare 1 passes the 10% rule since the last change (test: below 1%).
+- Two passengers have other names, Emil (fare 2) and Hana (fare 5), because Robin will know a Leo and a Rosa.
+- Analysis: Conscientiousness has four indicators (logbook, cleaning, forgotten items, school zones). Logs of version 2 with fuel and red lights can still be read.
+
 ## First Shift Shorter shift — Ten red lights, shorter breaks, fare 1
 
 - Traffic lights: a shift now meets exactly ten, every one of them red, whichever routes are chosen (before: about 60, of which 31 red). They stand at four crossings that are passed several times. Each turns red as the cab comes near and stays red for about 5 seconds; stop line and queue are as before. A light already passed stays green until the next leg of the shift, so a detour or a wrong turn adds none.

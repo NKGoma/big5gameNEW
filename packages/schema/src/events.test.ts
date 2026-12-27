@@ -327,7 +327,6 @@ describe("First Shift events (first shift PRD §7)", () => {
       ["wall_bounce", { fare: 0 }],
       ["tokens_update", { fare: 8, change: 8, reason: "bonus_pickup", total: 148 }],
       ["path_sample", { fare: 1, from: 1200, samples: [[0, 10.5, -3, 212, 90]] }],
-      ["traffic_light", { fare: 1, light: "n14", red: true, color: "green", approachSpeed: 300, stopped: true, carsAhead: 2 }],
       ["cutoff_choice", { fare: 6, choice: "none", position: null, latencyMs: null }],
       ["smalltalk_choice", { fare: 1, id: "talk_1", choice: "askBack", position: "left", latencyMs: 10 }],
       ["setback_end", { fare: 5, type: "jam", durationMs: 15000, keyPresses: 2, pressesPerS: [2, 0], recoveryMs: 0 }],

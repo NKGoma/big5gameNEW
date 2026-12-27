@@ -14,7 +14,7 @@ import {
   type Input,
 } from "./car.ts";
 import { makeWalkers, stepWalkers, type Walker } from "./people.ts";
-import { makeTraffic, stepTraffic, type Lamp, type Vehicle } from "./traffic.ts";
+import { makeTraffic, stepTraffic, type Vehicle } from "./traffic.ts";
 
 /**
  * The city as it runs: the cab, the traffic and the people, in fixed steps, outside the renderer
@@ -38,8 +38,6 @@ export interface World {
   /** Busy fares have more traffic (v2 PRD §8.3). */
   busy: boolean;
   road: OnRoad | null;
-  /** The traffic light at a crossing for whoever comes from another one (null: no lights work). */
-  lamp: Lamp | null;
   /** Called after every step. */
   onStep: ((w: World) => void) | null;
   /** The cab touched a wall (soft bounce), with the speed into it. */
@@ -63,7 +61,6 @@ export function createWorld(at: { x: number; y: number; angle: number }): World 
     pace: 1,
     busy: false,
     road: nearestRoad(at.x, at.y),
-    lamp: null,
     onStep: null,
     onBounce: null,
     onCurb: null,
@@ -79,7 +76,7 @@ export function stepWorld(w: World, dt = STEP_S): void {
   const hit = Math.max(wall, stepPosts(w, dt));
   if (hit > 55) w.onBounce?.(hit);
   if (climbed > 60) w.onCurb?.(climbed);
-  stepTraffic(w.traffic, w.car, w.t, dt, w.tick, w.busy, w.lamp);
+  stepTraffic(w.traffic, w.car, w.t, dt, w.tick, w.busy);
   let bump = 0;
   for (const v of w.traffic) {
     if (!v.on) continue;
