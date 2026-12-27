@@ -235,7 +235,17 @@ test("F2: the scene, the activity with a passer-by, and the invitation have no W
   await page.getByTestId("choose-solo").click();
   await expect(page.locator('[data-testid="invite-aki"]')).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-  await expect(page.getByTestId("invitation")).toBeVisible({ timeout: ciTimeout(30_000, 3) });
+  // the mouse moves meanwhile: the clock of the evening stands still for a player who is away
+  let moved = 0;
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(5 + (moved++ % 7), 5);
+        return page.getByTestId("invitation").isVisible();
+      },
+      { timeout: ciTimeout(30_000, 4), intervals: [500] },
+    )
+    .toBe(true);
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
   await page.getByTestId("invite-accept").click();
   await expect(page.getByTestId("companions")).toBeVisible();
