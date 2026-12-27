@@ -1,5 +1,17 @@
 # Changelog
 
+## First Shift Playtest 2 — Streets, lights, people at the roadside, logbook
+
+- Pavements are no longer a short cut. There are kerbs, bollards around every corner and planters across the pavement, and a cab that climbs a kerb slows down to a crawl. No crossing or route fork can be cut. The time on the pavement is logged with every fare (`offRoadMs`), not scored.
+- Traffic lights are about twice as large and glow, with a wide stop line and a colored band on the road in front of it. The other cars keep to the lights and queue at red; `traffic_light` says how many stood ahead (`carsAhead`).
+- People at the roadside are larger, wave with an arm and a hand sign, and the camera shows more of the street ahead of them. After driving past, E still works for 15 seconds, without stopping first; the GPS then leads back. Whoever never had the person on the screen has not met them (`stranded_missed`).
+- Map validator (`apps/taxi/src/city/validate.ts`): on no fork may another way be more than 10% shorter than either offered route, and no two pavements may touch. It runs in the unit tests and in `check-deploy`. It refused one fork of the old itinerary; the first drop-off (which is where fare 2 begins) moved 10% of a street. An office and the three waiting people moved a little too, away from corners and queues.
+- Diner: the dishes not tried yet are cactus pancakes, blue flower noodles and a black seaweed waffle, each with its own picture. "Today's pick" is gone.
+- Logbook: in the last half minute of a break the question is "Fill in the logbook now" or "at the end of the shift". The pinball machine is there in both cases. Pages put off are filled in before the tip pool, about 10 seconds each. The score is the choice: now = 1, later = 0 (`logbook_choice`).
+- Newspaper: clicks and page turns are logged as a side measure (`paper_click`, `paper_switch`).
+- A red light that turned green while the cab was still rolling up behind other cars counts as kept: no rule was broken.
+- Robots at research speed: 31.4 minutes for the one that does everything (was 28.4), 25.5 for the quick one (was 23.8). The first waits behind other cars at red lights, the second fills in four logbook pages at the end. Sample data regenerated.
+
 ## First Shift Forgotten items — The way to lost & found is on the GPS
 
 - Playtest: players did not know how to get to the lost-and-found office. After fares 3, 6 and 9, with an item on the back seat, the GPS now shows two lines to the next pickup, both alike: straight there, and past the office. The small map shows both to their end.
