@@ -1,12 +1,12 @@
 "trait","facet","n","choices","r_halves","spearman_brown"
 "O","artistic",8,5,0.719,0.836
-"C","traffic_rules",8,36,0.999,0.999
+"C","traffic_rules",8,15,0.987,0.994
 "E","small_talk",8,4,1,1
 "E","diner_seat",8,4,0.565,0.722
 "O","intellect",8,7,0.973,0.986
 "C","self_discipline",8,4,0.729,0.843
 "A","stranded",8,3,0.565,0.722
-"C","deliberation",8,2,0.775,0.873
+"C","deliberation",8,2,1,1
 "O","adventurousness",8,12,0.791,0.883
 "E","shared_ride",8,3,0.565,0.722
 "C","orderliness",8,5,0.526,0.689

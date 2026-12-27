@@ -6,6 +6,7 @@
 - Breaks 2 to 4 last 95 seconds (before 105). A slow player (12 s per step) still reaches the newspaper and picks a page in every break. For that the waits at the counter are shorter, for every option alike: eating 2.2 s (4.2), the driver's answer 1.8 s (2.6), after a pick 0.7 s (0.9).
 - Fare 1 ends before the corner of Hill Road and Mill Road instead of past it, so its route is the shortest way there is (before, 9.4% longer than one through streets nobody knows yet). The streets driven up to break 1 are the same. The map validator checks fare 1 like every other fare, and a test holds it below 1%. The railway station moved with it.
 - The robot driver overtakes slow cars along the middle line. Before, it kept bumping into them, which made the measured lengths too long. The careful one still waits in every queue at a red light.
+- Robots at research speed: 24.7 minutes for the one that does everything (was 31.4), 22.4 for the quick one (was 25.5). Part of the difference is the robot's better driving. Sample data regenerated.
 
 ## First Shift Playtest 2 — Streets, lights, people at the roadside, logbook
 
