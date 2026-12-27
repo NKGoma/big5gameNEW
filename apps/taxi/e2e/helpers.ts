@@ -220,21 +220,23 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
     }
     await page.getByTestId("harbor").waitFor();
   }
-  /** Confirms the three lines of a logbook page. */
-  async function fill(at: string, wait = 3) {
-    for (let i = 0; i < 3; i++) {
+  /** Confirms the open lines of a logbook page. */
+  async function fill(at: string, wait = 3, from = 0) {
+    for (let i = from; i < 3; i++) {
       await push(page, p, button(`${at} li:nth-child(${i + 1})`, COPY.confirm));
       if (i < wait) await page.locator(`${at} li:nth-child(${i + 1})[data-done="true"]`).waitFor({ timeout: 20_000 });
     }
   }
-  /** The pages put off, at the end of the shift: the last line of a page turns it. */
+  /** The open pages at the end of the shift, some perhaps begun in a break: the last line of a page turns it. */
   async function openPages() {
     const at = shared.testId("logbook-end");
     const pages = Number((await page.locator(`${at} p`).first().innerText()).match(/\d+$/)![0]);
     for (let k = 1; k <= pages; k++) {
-      await page.locator(`${at}[data-page="${k}"][data-fields="0"]`).waitFor({ timeout: 20_000 });
+      const open = page.locator(`${at}[data-page="${k}"]`);
+      await open.waitFor({ timeout: 20_000 });
+      const begun = Number(await open.getAttribute("data-fields"));
       await think();
-      await fill(at, 2);
+      await fill(at, 2, begun);
     }
     await page.locator(at).waitFor({ state: "detached", timeout: 20_000 });
   }
