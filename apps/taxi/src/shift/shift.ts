@@ -245,16 +245,25 @@ export function createShift(d: ShiftDeps) {
       ...go,
     }));
 
+  let waitUntil: number | null = null; // the cab stands, and the next passenger is not known yet
   function nextFare() {
     const fare = get().fare + 1;
     d.enterPhase("fare");
     d.logger.log("phase_start", { phase: "fare", index: fare });
-    legFrom = d.now();
     set({ fare, group: "solo", routes: null, task: "" });
     view.dayTime = (fare - 1) / (FARES.length - 1);
     w.busy = fareScript(fare).type === "busy";
     enter("offer");
     w.hold = true;
+    const { waitS } = fareScript(fare);
+    if (!waitS) return ready();
+    waitUntil = w.t + waitS;
+    set({ task: "Wait here for the next passenger." });
+  }
+  function ready() {
+    const { fare } = get();
+    waitUntil = null;
+    legFrom = d.now();
     if (!systems.map((s) => s.before?.(fare) ?? false).some(Boolean)) approach("solo");
   }
 
@@ -487,6 +496,9 @@ export function createShift(d: ShiftDeps) {
             d.onBreak(n);
           }
         }
+        break;
+      case "offer":
+        if (waitUntil !== null && w.t >= waitUntil) ready();
         break;
       case "boarding":
         moveGuests();

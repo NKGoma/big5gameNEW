@@ -38,7 +38,7 @@ function show(asks: boolean) {
     robin.install();
     game.shift.pay(40, "fare");
     if (asks) breakRobin(game).confirm(MINIMAL);
-    robin.system.chosen!(4); // the garage invoice comes, as soon as it can
+    robin.system.approach!(4); // the garage invoice comes, as soon as it can
     robin.system.stop!("pickup", 10);
   });
   return { game, robin, time, of: (type: string) => events().filter((e) => e.type === type).map((e) => e.payload) }; // prettier-ignore

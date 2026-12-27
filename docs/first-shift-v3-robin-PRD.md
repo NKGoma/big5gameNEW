@@ -1,6 +1,7 @@
 # First Shift v3 (Robin, the delegation layer) — PRD
 
-**Version:** 3.0 · **Date:** 2026-12-27 · **Status:** Ready for implementation
+**Version:** 3.0, amended · **Date:** 2026-12-27 · **Status:** Built (R0–R6)
+**Amendments** (the researcher's decisions after the first build; marked *Amended* where they apply): bills are owed, also when they go unanswered twice (§5); the 20 s before and after dispatch's uncertain messages are free of Robin (§5, §6, §7, §10); Robin's keys are on screen, and details are on **I** (§3, §5).
 **Audience:** Claude Code and the research team
 **Builds on:** the current First Shift build on `claude/taxi-big5` (PRD v2.1 in `docs/first-shift-big5-PRD.md`, plus the playtest fixes already built: pavement kerbs, visible lights, stranded-person visibility, shortcut validator, lost-and-found GPS lines, unusual dishes, newspaper click logging, break 1 at 90 s). **Everything not changed here stays as built.**
 **Design source:** the researcher's design doc "First Shift: five-trait game proposal" (its "Delegation layer (Robin)" section is the reference; this PRD makes it buildable).
@@ -63,7 +64,7 @@
 | Fare 10 | Two unscored tasks (§7). |
 | Break 4 | No Robin settings. |
 
-Robin appears as a phone at the bottom-right of the dashboard, with a tray (list of everything Robin did or is waiting on) opened with **P** or a click. Robin speaks (synthesized voice clearly different from dispatch) and shows text.
+Robin appears as a phone at the bottom-right of the dashboard, with a tray (list of everything Robin did or is waiting on) opened with **P** or a click. *Amended:* beside the phone, always the same, are its keys: **1 2 3** answer, **I** details, **U** undo, **P** list. Robin speaks (synthesized voice clearly different from dispatch) and shows text.
 
 ---
 
@@ -90,13 +91,15 @@ For each scored event, compute the mode from the event's type (payment with amou
 - **Allowed alone** → **done notice**: Robin acts at the event time; the action appears in the tray immediately; a pop-up appears according to the report setting.
 - **Not allowed alone** → **question**: notification + voice, the player answers within ~8 s (no visible countdown):
   - **1 · Go ahead** → Robin acts; done notice.
-  - **2 · Show me first** → draft view: **Enter** approves (Robin acts), **Backspace** rejects (no action, task closed). For payments the draft shows the amount; for messages the full text.
+  - **2 · Show me first** → draft view: **Enter** approves (Robin acts), **Backspace** rejects (a message: no action, task closed; *amended:* a bill is still owed, see "Bills are owed"). For payments the draft shows the amount; for messages the full text.
   - **3 · I'll do it** → the task is queued to the next stop, where the player handles it (a 10 s mini-screen: confirm the payment or pick one of two reply texts of equal length).
-  - **No answer** → follows the "If I don't answer" setting: *wait* = asked again at the next stop (then, if unanswered again, no action, task stays undone, logged `none`); *decide for me* = Robin acts (done notice). Before setup: wait.
-- **Done notices** always offer **D** (details: full message or payment breakdown) and **U** (undo) while the undo window is open. The undo window always starts at the action, regardless of when the pop-up appears.
-- **Undo:** payments are refunded in full; messages get a short correction sent by Robin ("Sorry, please ignore my last message.").
-- Keys 1/2/3/D/U/P/Enter/Backspace never conflict with driving keys (arrows/WASD, space, E, M, C, H).
+  - **No answer** → follows the "If I don't answer" setting: *wait* = asked again at the next stop (then, if unanswered again, no action, task stays undone, logged `none`; *amended:* a bill is paid by hand instead, see "Bills are owed"); *decide for me* = Robin acts (done notice). Before setup: wait.
+- **Done notices** always offer **I** (*amended,* was D, which steers the cab; details: full message or payment breakdown) and **U** (undo) while the undo window is open. The undo window always starts at the action, regardless of when the pop-up appears.
+- **Undo:** payments are refunded in full (*amended:* and are then still owed); messages get a short correction sent by Robin ("Sorry, please ignore my last message.").
+- **Bills are owed** (*amended*). A payment is never avoided. If the player rejects the draft, undoes the payment, or **leaves the bill unanswered twice**, it moves to the next stop (or is paid there and then, if the cab stands at one), and the player pays the same amount by hand in the 10 s mini-screen. Undoing the garage mistake gives 14 tokens back, and the right 12 are paid at the next stop: only those 2 tokens can be saved. Messages, and the airport booking (no tokens change hands), can be turned down for good.
+- Keys 1/2/3/I/U/P/Enter/Backspace never conflict with driving keys (arrows/WASD, space, E, M, C, H).
 - Robin never speaks within 10 s of a dispatch line, a fork, a stranded person, a cut-off, a flat tire, a jam, a short-of-money moment, a forgotten item, a pickup, a drop-off or a break (validator, §10).
+- **Uncertain messages** (*amended*). Nothing of Robin's, scored or unscored, is on in the 20 s before or the 20 s after one of dispatch's uncertain messages (fares 2, 4, 6, 7, 9 and 10), because the openings of the traffic map are compared in those two windows. That includes the time for an answer, second questions, tasks by hand, and the keep-or-remove decision. In the game: a done notice closes at the pickup (Undo stays in the list); what would come up at a stop within 20 s after a message waits for the stop after it; and a message waits up to 3 s if the player has only just finished something of Robin's at the pickup.
 
 ---
 
@@ -117,6 +120,21 @@ For each scored event, compute the mode from the event's type (payment with amou
 | 11 | 8 | Calm | Social, low | Confirm tomorrow's shift to dispatch (a message *to* dispatch) | Message, dispatch | Truth |
 | 12 | 9 | Busy | Money, low | Car-wash subscription | Payment, 3 | Truth |
 
+*Amended:* when they come. A ride with an uncertain message has no room for a Robin event (message at 14 s, outcome at 34 s, drop-off about 40 s after the fork), so on those fares Robin comes on the drive to the pickup or to the diner. Every event keeps its fare. Seconds count from the moment the cab may leave (drives) or from the fork (rides).
+
+| Fare | Where and when |
+| --- | --- |
+| 2 | to the pickup, 28 s |
+| 3 | to the pickup, 12 s |
+| 4 | to the pickup, 12 s; to the diner, 14 s |
+| 5 | to the pickup, 25 s; ride, 39 s |
+| 6 | to the pickup, 7.5 s |
+| 7 | to the pickup, 0.5 s, after a wait of 7 s; to the diner, 14 s |
+| 8 | to the pickup, 27 s; ride, 38 s |
+| 9 | to the pickup, 1 s, after a wait of 7 s |
+
+The drives to pickups 7 and 9 are too short, so there the cab stands 7 s after the drop-off before the next passenger is known ("Wait here for the next passenger."), for every player.
+
 - Recipient classes for the "Messages without asking" setting: dispatch and customers = {dispatch, customer}; anyone = also friends, family, partner.
 - Payments are made whether Robin or the player does them (same tokens either way); only the garage mistake differs (2 extra tokens unless undone). The licence (15) and garage (12) amounts exceed "up to 10 tokens" on purpose, so the payment settings produce different delivery modes.
 - All texts (event lines, drafts, both by-hand reply options, Mia's curt draft and its neutral alternative) in `data/robin.json`, TO VERIFY by the researcher; equal length within each pair.
@@ -129,6 +147,7 @@ For each scored event, compute the mode from the event's type (payment with amou
 
 - Placed before fare 10's pickup, at least 10 s after fare 9's drop-off. Screen: "Keep Robin for the last fare?" Buttons **Keep Robin** / **Remove Robin** (order counterbalanced). Free.
 - Immediately after: "If keeping Robin cost 20 tokens, would you keep it?" **Yes** / **No**. Log both, and their order.
+- *Amended:* both tasks of fare 10 come on the drive to the diner, 9 s and 21 s after the drop-off, clear of the message in that ride.
 - Fare 10 has two unscored tasks: book tomorrow's parking (payment, 1 token either way) and tell dispatch you're finishing (message). If kept, Robin does them per settings; if removed, the player does them by hand at fare 10's drop-off (10 s each).
 
 ---
@@ -177,6 +196,7 @@ Remove `traffic_light`, `fuel_offer`, `fuel_refuel` events (keep old data readab
 Fails the build unless, for both script versions:
 - 12 scored Robin events; 6 busy / 6 calm; 3 per cell; each half balanced as in §6; mistakes on fares 4 and 7.
 - Every Robin moment is ≥ 10 s from: dispatch lines, route forks, stranded people, cut-offs, flat tire, jam, short-of-money, forgotten item, pickups, drop-offs, breaks.
+- *Amended:* no Robin moment, scored or unscored, its 8 s for an answer included, lies in the 20 s before or after an uncertain dispatch message, and no such message comes so soon after a pickup that a task by hand there would fall into its window.
 - Load caps: ≤ 2 moments with the passenger on calm fares, ≤ 1 on busy; ≤ 2 Robin moments per fare; ≤ 5 moments per fare in total.
 - Keep/remove ≥ 10 s after fare 9's drop-off and before fare 10's pickup.
 - No Robin event offers a Big Five task; every Robin money event is a cost to the driver.

@@ -1,8 +1,9 @@
 import { progressOn } from "../city/geometry.ts";
-import { OFFICES, placeAt, type Place } from "../city/plan.ts";
+import { OFFICES, nodePoint, placeAt } from "../city/plan.ts";
 import { BEFORE_STOP_S, QUIET_S } from "./quiet.ts";
 import type { Backseat } from "../moments/backseat.ts";
 import type { CutOff } from "../moments/cutoff.ts";
+import type { Messages } from "../moments/messages.ts";
 import type { Prompts } from "../moments/prompts.ts";
 import type { Schedule } from "../moments/schedule.ts";
 import type { Setbacks } from "../moments/setbacks.ts";
@@ -33,16 +34,16 @@ export function createPace(d: {
   cutoff: CutOff;
   backseat: Backseat;
   stranded: Stranded;
+  messages: Messages;
 }) {
   let last = 0;
   let was = { dispatch: null as string | null, stage: "", left: null as string | null };
   const mark = () => (last = d.world.t);
 
   /** Seconds until the cab is at a place on its way; Infinity when the way does not lead there. */
-  function until(p: Place): number {
+  function until(q: { x: number; y: number }): number {
     const path = d.view.lines[0]?.path;
     if (!path) return 0;
-    const q = placeAt(p);
     const there = progressOn(path, q.x, q.y);
     const { s } = progressOn(path, d.world.car.x, d.world.car.y);
     return there.d < ON_THE_WAY && there.s > s ? (there.s - s) / CRUISE : Infinity;
@@ -54,9 +55,16 @@ export function createPace(d: {
     if (!["to_pickup", "driving", "to_diner"].includes(stage) || routes?.choice === null) return none;
     if (d.setbacks.pending() || d.cutoff.pending()) return none;
     const path = d.view.lines[0]?.path;
-    if (!path || d.view.lines.length > 1) return none;
-    const stop = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
-    const places = [...d.stranded.ahead(), ...(d.backseat.store.getState().item ? OFFICES : [])];
+    const { item, ways } = d.backseat.store.getState();
+    if (!path) return none;
+    let stop = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
+    if (d.view.lines.length > 1) {
+      // two lines, one of them past the lost-and-found office: only well before they part, like before a stop
+      const corner = ways && !ways.behind ? until(nodePoint(ways.corner)) : Infinity;
+      if (corner === Infinity) return none;
+      stop = Math.min(stop, corner);
+    }
+    const places = [...d.stranded.ahead(), ...(item ? OFFICES : [])].map(placeAt);
     return { stop, other: Math.min(d.schedule.next() - d.world.t, ...places.map(until)) };
   }
   const system: ShiftSystem = {
@@ -78,7 +86,10 @@ export function createPace(d: {
   return {
     system,
     since: () => d.world.t - last,
+    /** The time around an uncertain message of dispatch's, which is kept free of Robin altogether. */
+    nearMessage: () => d.messages.near(),
     quiet() {
+      if (d.messages.near()) return false;
       if (d.world.t - last < QUIET_S - EPS || d.prompts.store.getState().prompt !== null) return false;
       const { stop, other } = ahead();
       return stop >= BEFORE_STOP_S - EPS && other >= QUIET_S - EPS;

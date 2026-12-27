@@ -1,8 +1,21 @@
 import type { RobinLeg, RobinSlot, RobinTask, TaxiScript } from "@little-worlds/schema";
 import { progressOn } from "../city/geometry.ts";
-import { DINER, START, STRANDED, drivePath, farePlan, placeAt, routePath, type Path, type Place } from "../city/plan.ts";
+import {
+  DINER,
+  OFFICES,
+  START,
+  STRANDED,
+  drivePath,
+  farePlan,
+  itemWays,
+  nodePoint,
+  placeAt,
+  routePath,
+  type Path,
+  type Place,
+} from "../city/plan.ts";
 import { TASKS, ROBIN } from "./data.ts";
-import { QUIET_S } from "./quiet.ts";
+import { MESSAGE_S, QUIET_S } from "./quiet.ts";
 import { balanceProblems, findVersionB } from "./versions.ts";
 
 /** How the city is driven, fitted to the robot drivers: until it rolls, px/s with all turns, and a stop on the way. */
@@ -13,6 +26,12 @@ const TOLERANCE_S = 0.6;
 const SETBACK_S = { jam: 15, flat: 8 } as const;
 /** The cut-off: until the cab rolls, until the other car has pulled in, and the time for an answer. */
 const CUT_OFF_S = 10;
+/** As in src/shift/shift.ts (a test compares them): the passenger walks away, and the next one gets in. */
+export const STAND_S = { leaves: 2.6, boards: 1.4 } as const;
+/** A question is open this long (config.robin.answerMs). */
+const ANSWER_S = 8;
+/** What the message itself waits at most, after a task by hand or the decision at the pickup. */
+const MESSAGE_WAITS_S = 3;
 
 interface Mark {
   what: string;
@@ -35,14 +54,28 @@ export function marksOf(script: TaxiScript, fare: number, leg: RobinLeg): Mark[]
     const path = drivePath(before ? (before.toDiner ? DINER : before.destination) : START, plan.approach, plan.pickup);
     const stranded = f.beforePickup.find((m) => m.kind === "stranded");
     const place = STRANDED.find((s) => s.id === stranded?.id);
-    const out = [at(before?.toDiner ? "the break" : "the drop-off", 0)];
+    // the clock starts when the cab may leave: after a drop-off the passenger has walked away by then
+    const out = [at(before?.toDiner ? "the break" : "the drop-off", before?.toDiner === null ? -STAND_S.leaves - (f.waitS ?? 0) : 0)]; // prettier-ignore
+    const forgotten = script.fares[fare - 2]?.atDropOff.find((m) => m.kind === "forgotten_item");
+    if (forgotten && before) {
+      const office = OFFICES.find((o) => o.id === forgotten.office)!;
+      const ways = itemWays(before.destination, plan.approach, plan.pickup, office);
+      // where the way to the office turns off; if the cab has to turn round for it, that is at the drop-off
+      if (!ways.behind) {
+        const corner = nodePoint(ways.corner);
+        out.push(at("the way to the office", seconds(progressOn(path, corner.x, corner.y).s)));
+      }
+    }
     // offer, the person and the bonus passenger: until the later one of them has got in
     if (place) out.push(at("the stranded person", seconds(along(path, place.person)), (along(path, place.bonus) - along(path, place.person)) / NOMINAL.speed + NOMINAL.stopS)); // prettier-ignore
     out.push(at("the pickup", seconds(path.length) + (place ? 2 * NOMINAL.stopS : 0)));
     return out;
   }
   if (leg === "diner")
-    return [at("the drop-off", 0), at("the break", seconds(drivePath(plan.destination, plan.toDiner ?? [], DINER).length))];
+    return [
+      at("the drop-off", -STAND_S.leaves),
+      at("the break", seconds(drivePath(plan.destination, plan.toDiner ?? [], DINER).length)),
+    ];
   const path = routePath(plan, "known");
   // the ride's clock begins with the choice
   const fork = plan.other ? seconds(along(path, { from: plan.known[0]!, to: plan.known[1]!, f: 0 }) + ENTERED) : 0;
@@ -59,6 +92,37 @@ export function marksOf(script: TaxiScript, fare: number, leg: RobinLeg): Mark[]
   }
   out.push(at("the drop-off", seconds(path.length) - fork + held));
   return out;
+}
+
+/** Seconds from the start of a leg to dispatch's uncertain message on the same fare (below zero: it was before). */
+function messageAt(script: TaxiScript, fare: number, leg: RobinLeg): number | null {
+  const message = script.fares[fare - 1]!.withPassenger.find((m) => m.kind === "message");
+  if (!message) return null;
+  const plan = farePlan(fare);
+  const path = routePath(plan, "known");
+  const choice = seconds(along(path, { from: plan.known[0]!, to: plan.known[1]!, f: 0 }) + ENTERED);
+  if (leg === "approach") return marksOf(script, fare, leg).at(-1)!.from + STAND_S.boards + choice + message.atS;
+  if (leg === "ride") return message.atS;
+  return message.atS - marksOf(script, fare, "ride").at(-1)!.from - STAND_S.leaves;
+}
+/**
+ * The windows in which the openings of the map are compared are free of Robin: nothing of Robin's, scored
+ * or not, may be on in the 20 s before or after an uncertain message, the time for an answer included.
+ */
+function messageProblems(script: TaxiScript, moments: readonly (RobinSlot & { id: string })[]): string[] {
+  const bad = moments.flatMap((s) => {
+    const at = messageAt(script, s.fare, s.leg);
+    const free = at === null || s.atS + ANSWER_S <= at - MESSAGE_S || s.atS >= at + MESSAGE_S;
+    return free ? [] : [`fare ${s.fare}, ${s.id}: within ${MESSAGE_S} s of the message`];
+  });
+  // tasks by hand and the decision are at the pickup; the message waits for them, but not for long
+  for (const f of script.fares) {
+    const at = messageAt(script, f.fare, "approach");
+    const stop = marksOf(script, f.fare, "approach").at(-1)!.from;
+    if (at !== null && at - stop + MESSAGE_WAITS_S < MESSAGE_S)
+      bad.push(`fare ${f.fare}: the message comes too soon after the pickup`);
+  }
+  return bad;
 }
 
 /** What Robin must never offer (v3 PRD §1.3): anything that is a choice of the shift. */
@@ -97,6 +161,9 @@ export function robinProblems(script: TaxiScript, tasks: readonly RobinTask[] = 
         `fare ${s.fare}, ${s.leg} at ${s.atS} s: less than ${QUIET_S} s from ${m.what} (${m.from.toFixed(1)} to ${m.to.toFixed(1)} s)`,
       );
   }
+  for (const v of ["A", "B"] as const)
+    for (const p of messageProblems(script, [...slots.map((s, i) => ({ ...s, id: versions[v][i]! })), ...lastFare]))
+      need(false, `version ${v}: ${p}`);
   for (const f of script.fares) {
     const n = all.filter((s) => s.fare === f.fare).length;
     const own = [...f.beforePickup, ...f.withPassenger, ...f.atDropOff].filter((m) => m.kind !== "ride_offer").length;

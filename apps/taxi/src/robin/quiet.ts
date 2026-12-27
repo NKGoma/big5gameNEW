@@ -5,3 +5,8 @@ export const QUIET_S = 10;
  * answered on the way. Otherwise the event would slip into the next fare, with another workload.
  */
 export const BEFORE_STOP_S = 8;
+/**
+ * And nothing at all of Robin's within this time before and after one of dispatch's uncertain messages:
+ * the openings of the map are compared there (config.messageWindowMs, the same 20 s).
+ */
+export const MESSAGE_S = 20;

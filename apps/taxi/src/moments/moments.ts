@@ -13,7 +13,7 @@ import { createSetbacks } from "./setbacks.ts";
 import { createStranded } from "./stranded.ts";
 import { createTalk } from "./talk.ts";
 import { createPace } from "../robin/pace.ts";
-import { createRobin } from "../robin/robin.ts";
+import { createRobin, type Robin } from "../robin/robin.ts";
 import type { MomentDeps } from "./types.ts";
 
 /** Everything the script puts along the way, hung on to the shift. */
@@ -34,9 +34,9 @@ export function createMoments(d: MomentDeps) {
   const money = createMoney(d, prompts);
   const cutoff = createCutOff(d, schedule, prompts);
   const setbacks = createSetbacks(d, schedule);
-  const messages = createMessages(d, schedule, setbacks);
-  const pace = createPace({ ...d, schedule, prompts, setbacks, cutoff, backseat, stranded });
-  const robin = createRobin(d, pace);
+  const messages = createMessages(d, schedule, setbacks, () => robin.lastOn());
+  const pace = createPace({ ...d, schedule, prompts, setbacks, cutoff, backseat, stranded, messages });
+  const robin: Robin = createRobin(d, pace);
   // what is here at the curb comes before what is in the cab
   actions.add(stranded.action, backseat.tidy);
   d.shift.add(

@@ -199,6 +199,26 @@ export function RobinPhone({ game }: { game: Game }) {
   );
 }
 
+/** The keys, beside the phone. They are there all the time and never change, so they say nothing about what Robin does. */
+export function RobinKeys({ game }: { game: Game }) {
+  const here = useStore(game.moments.robin.store, (s) => s.here);
+  if (!here) return null;
+  return (
+    <ul className="robin-keys" data-testid="robin-keys" aria-label={T.keysTitle}>
+      {T.keys.map(([keys, does]) => (
+        <li key={does}>
+          <span>
+            {keys.map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}
+          </span>
+          {does}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Robin's sign: a small round bird, neither glad nor sorry. */
 export function RobinFace({ size }: { size: number }) {
   return (

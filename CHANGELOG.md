@@ -1,5 +1,13 @@
 # Changelog
 
+## First Shift — Robin keeps clear of dispatch's messages
+
+- Nothing of Robin's, scored or not, comes in the 20 seconds before or after an uncertain message of dispatch's, so both windows in which map checking is compared are free of it. The windows stay at 20 s and every event stays on its fare: on the fares with a message Robin now comes on the drive to the pickup or the diner. Fares 7 and 9 begin with a wait of 7 seconds. The last fare's two extra tasks come on the drive to the diner.
+- The validator enforces it for versions A and B, the unscored tasks and the time for an answer included. The game holds it for slow and fast drivers too: second questions and tasks by hand move on to a later stop, and a message waits a moment after a task by hand at the pickup.
+- `robin_near_message_n` in the analysis counts breaches; the dry run fails if it is not 0.
+- Robin's keys (1 2 3, I, U, P) are on screen beside the phone.
+- A bill unanswered twice is paid by hand: confirmed, and written into the PRD copy with the other amendments.
+
 ## First Shift Robin R6 — Real-time run
 
 - Length at research speed: 25.0 minutes for the thorough robot, 26.5 for one that also does all of Robin's tasks by hand, 23.5 for a quick one that leaves everything to Robin (target: 30 or less). Sample data regenerated.

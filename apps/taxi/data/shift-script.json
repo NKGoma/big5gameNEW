@@ -64,6 +64,7 @@
       "fare": 7,
       "type": "busy",
       "route": "choice",
+      "waitS": 7,
       "beforePickup": [],
       "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_1", "atS": 14, "resolve": "line" }],
       "atDropOff": [{ "kind": "short_of_money" }],
@@ -87,6 +88,7 @@
       "type": "busy",
       "airport": true,
       "route": "choice",
+      "waitS": 7,
       "beforePickup": [{ "kind": "ride_offer", "id": "ride_3" }],
       "withPassenger": [{ "kind": "message", "valence": "threat", "pair": "pair_2", "atS": 14, "resolve": "slow_stretch" }],
       "atDropOff": [{ "kind": "forgotten_item", "item": "scarf", "office": "office_2" }],
@@ -120,18 +122,18 @@
   ],
   "robin": {
     "slots": [
-      { "fare": 2, "leg": "ride", "atS": 24 },
+      { "fare": 2, "leg": "approach", "atS": 28 },
       { "fare": 3, "leg": "approach", "atS": 12 },
-      { "fare": 4, "leg": "ride", "atS": 24 },
+      { "fare": 4, "leg": "approach", "atS": 12 },
       { "fare": 4, "leg": "diner", "atS": 14 },
       { "fare": 5, "leg": "approach", "atS": 25 },
       { "fare": 5, "leg": "ride", "atS": 39 },
-      { "fare": 6, "leg": "ride", "atS": 24 },
-      { "fare": 7, "leg": "ride", "atS": 24 },
+      { "fare": 6, "leg": "approach", "atS": 7.5 },
+      { "fare": 7, "leg": "approach", "atS": 0.5 },
       { "fare": 7, "leg": "diner", "atS": 14 },
       { "fare": 8, "leg": "approach", "atS": 27 },
       { "fare": 8, "leg": "ride", "atS": 38 },
-      { "fare": 9, "leg": "ride", "atS": 24 }
+      { "fare": 9, "leg": "approach", "atS": 1 }
     ],
     "versions": {
       "A": [
@@ -165,8 +167,8 @@
     },
     "keep": { "beforePickupOf": 10 },
     "lastFare": [
-      { "id": "parking_tomorrow", "fare": 10, "leg": "ride", "atS": 24 },
-      { "id": "finishing", "fare": 10, "leg": "diner", "atS": 14 }
+      { "id": "parking_tomorrow", "fare": 10, "leg": "diner", "atS": 9 },
+      { "id": "finishing", "fare": 10, "leg": "diner", "atS": 21 }
     ]
   },
   "end": ["tip_pool", "harbor"]

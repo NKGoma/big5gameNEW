@@ -43,6 +43,8 @@ export const FareScriptSchema = z
     airport: z.literal(true).optional(),
     route: z.enum(["fixed", "choice"]),
     beforePickup: z.array(z.discriminatedUnion("kind", [Stranded, RideOffer])),
+    /** The cab stands this long after the last passenger has left, before the next one is known (none: 0). */
+    waitS: z.number().min(0).max(10).optional(),
     withPassenger: z.array(z.discriminatedUnion("kind", [Message, Setback, CutOff])),
     atDropOff: z.array(z.discriminatedUnion("kind", [ForgottenItem, ShortOfMoney])),
     baseLoad: z.array(z.discriminatedUnion("kind", [SmallTalk, Litter])),

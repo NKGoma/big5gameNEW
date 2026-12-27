@@ -105,6 +105,8 @@ export function createRobin(d: MomentDeps, pace: Pace) {
   const settled = new Set<string>(); // mistakes that are logged
   let unreported: string[] = [];
   let cardUntil = Infinity;
+  let cardAt = -Infinity;
+  let lastOn = -Infinity; // the last time anything of Robin's asked for attention
   let lastSpoke = -Infinity;
   let stop = ""; // where the cab stands now
   let shownAt = 0; // the event, or the screen, that is on
@@ -143,6 +145,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
   function showCard(card: Card | null, seconds = Infinity) {
     closeDetail();
     cardUntil = w.t + seconds;
+    cardAt = w.t;
     set({ card });
   }
   const popup = (id: string) => log("robin_report_popup", { id, delayMs: ms(actions.get(id)?.now ?? d.now()) });
@@ -371,6 +374,8 @@ export function createRobin(d: MomentDeps, pace: Pace) {
           for (const t of ROBIN.lastFare) atStops.push({ plan: { task: t, at: w.t, scored: false }, as: "self" });
       }
       if (open || hands || get().ask) return true;
+      // a notice at a pickup can be read before the next thing, and does not come along into the ride
+      if (where === "pickup" && get().card?.is === "done" && w.t - cardAt < NOTE_S) return true;
       // the diner is no pickup and no drop-off; only at the end of the last fare there is no later stop
       const last = where === "diner" && f === d.config.fares;
       const keep = where === "pickup" && f === SCRIPT.robin.keep.beforePickupOf;
@@ -384,7 +389,8 @@ export function createRobin(d: MomentDeps, pace: Pace) {
           return true;
         }
       }
-      if (where !== "diner" || last) {
+      // around a message of dispatch's nothing comes up: then the stop after this one is the next
+      if (last || (where !== "diner" && !pace.nearMessage())) {
         const next = atStops.shift();
         if (next) {
           if (next.as === "self") byHand(next.plan);
@@ -401,6 +407,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
         return true;
       }
       if (last) closeBills();
+      if (where === "pickup" && get().card) showCard(null);
       return false;
     },
     parked() {
@@ -411,6 +418,7 @@ export function createRobin(d: MomentDeps, pace: Pace) {
       unreported = [];
     },
     step() {
+      if (open || hands || get().ask || get().card?.is === "done") lastOn = w.t;
       if (!get().here && !hands && atStops.length === 0) return;
       for (const p of timers) if (w.t >= p.at) due.push(p);
       timers = timers.filter((p) => w.t < p.at);
@@ -443,6 +451,8 @@ export function createRobin(d: MomentDeps, pace: Pace) {
     store,
     system,
     version: b.version,
+    /** City time of Robin's last question, notice, task by hand or decision. */
+    lastOn: () => lastOn,
     /** Break 1: dispatch puts Robin on the phone. */
     install() {
       if (get().here || removed) return;

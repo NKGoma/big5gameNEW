@@ -145,6 +145,14 @@ export const COPY = {
     name: "Robin",
     installLine: "Robin is on your phone now.",
     installKeys: "P opens Robin's list.",
+    /** Beside the phone, always the same: which key does what. */
+    keysTitle: "Robin's keys",
+    keys: [
+      [["1", "2", "3"], "Answer"],
+      [["I"], "Details"],
+      [["U"], "Undo"],
+      [["P"], "List"],
+    ],
     ok: "OK",
     answers: { go: "Go ahead", draft: "Show me first", self: "I'll do it" },
     approve: "Approve",

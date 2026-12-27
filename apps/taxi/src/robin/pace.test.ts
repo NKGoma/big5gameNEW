@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { HIGH, playShift } from "../shift/testing.ts";
-import { BEFORE_STOP_S, QUIET_S } from "./quiet.ts";
+import dev from "../../public/research.config.json";
+import research from "../../deploy/research.config.json";
+import { TIMES } from "../shift/shift.ts";
+import { STAND_S } from "./validate.ts";
+import { HIGH, nearestToMessage, playShift } from "../shift/testing.ts";
+import { BEFORE_STOP_S, MESSAGE_S, QUIET_S } from "./quiet.ts";
 
 vi.setConfig({ testTimeout: 90_000 }); // whole shifts
 
@@ -21,13 +25,19 @@ describe("Robin's events and the driver's speed", () => {
         if (e.type !== "robin_event_shown") continue;
         seen.push(e.payload.id);
         expect(fare, e.payload.id).toBe(e.payload.fare);
-        expect(e.payload.lateMs, e.payload.id).toBeLessThan(6_000);
+        expect(e.payload.lateMs, e.payload.id).toBeLessThan(QUIET_S * 1000); // one quiet period at most
         const stop = r.events.find((x) => x.t >= e.t && (x.type === "fare_end" || x.type === "fare_start"))!;
         expect(stop.t - e.t, e.payload.id).toBeGreaterThanOrEqual(BEFORE_STOP_S * 1000 - 100);
       }
       expect(seen).toHaveLength(12);
+      expect(nearestToMessage(r.events)).toBeGreaterThanOrEqual(MESSAGE_S * 1000 - 50);
     },
   );
+
+  it("the free time around a message is the window in which the map's openings are compared", () => {
+    for (const config of [dev, research]) expect(config.messageWindowMs).toBe(MESSAGE_S * 1000);
+    expect(STAND_S).toEqual({ leaves: TIMES.walkOut, boards: TIMES.boarding });
+  });
 
   it("the question can be answered before the cab stops", () => {
     expect(BEFORE_STOP_S).toBeLessThan(QUIET_S);

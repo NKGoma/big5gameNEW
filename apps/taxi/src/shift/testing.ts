@@ -169,3 +169,19 @@ export function playShift(
   };
 }
 export type Played = ReturnType<typeof playShift>;
+
+/**
+ * The least time (ms) between any uncertain message of dispatch's and anything of Robin's: an event, the time
+ * a question or a draft was open, a task by hand, the decision before the last fare.
+ */
+export function nearestToMessage(events: readonly AnyGameEvent[]): number {
+  const messages = events.filter((e) => e.type === "message_shown").map((e) => e.t);
+  let nearest = Infinity;
+  for (const e of events) {
+    if (!/^robin_(event_shown|response|draft|selfhandle|keep|wtp|fare10_task)$/.test(e.type)) continue;
+    const { durationMs, latencyMs, dwellMs } = e.payload as { durationMs?: number; latencyMs?: number; dwellMs?: number };
+    const from = e.t - (durationMs ?? latencyMs ?? dwellMs ?? 0);
+    for (const t of messages) nearest = Math.min(nearest, Math.max(t - e.t, from - t));
+  }
+  return nearest;
+}

@@ -5,7 +5,7 @@ import type { Radio } from "../audio/radio.ts";
 import { COPY } from "../copy.ts";
 import { RADIO } from "../data.ts";
 import type { Game } from "../game.ts";
-import { RobinPhone } from "../robin/Phone.tsx";
+import { RobinKeys, RobinPhone } from "../robin/Phone.tsx";
 
 export const stationLabel = (id: RadioStation) => RADIO.stations.find((s) => s.id === id)!.label;
 
@@ -64,6 +64,7 @@ export function Dashboard({ radio, item, game }: { radio: Radio; item: DashItem 
         </div>
       )}
       {game && <RobinPhone game={game} />}
+      {game && <RobinKeys game={game} />}
       {game && <Gauges game={game} />}
       {game && <ChannelButton game={game} />}
       <div className="radio" role="group" aria-label="Radio" data-testid="radio" data-station={station}>

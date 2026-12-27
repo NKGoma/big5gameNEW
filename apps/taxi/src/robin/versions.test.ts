@@ -43,7 +43,15 @@ describe("the script of Robin's events (v3 PRD §6, §10)", () => {
     ["an event too few", (r) => void (r.versions.A[3] = r.versions.A[1]!), /12 scored events, each once/],
     ["the mistakes elsewhere", (r) => void ([r.versions.B[2], r.versions.B[9]] = [r.versions.B[9]!, r.versions.B[2]!]), /version B: the garage's mistake on fare 4/], // prettier-ignore
     ["another version B", (r) => void (r.versions.B = [...r.versions.A]), /not what the search finds/],
-    ["Robin on top of a message", (r) => void (r.slots[0]!.atS = 20), /fare 2, ride at 20 s: less than 10 s from the message/],
+    [
+      "Robin on top of a message",
+      (r) => void (r.slots[0] = { fare: 2, leg: "ride", atS: 20 }),
+      /version A: fare 2, parking_fee: within 20 s of the message[^]*version B: fare 2, booking_fee: within 20 s/,
+    ],
+    ["Robin 15 s after a message", (r) => void (r.slots[0] = { fare: 2, leg: "ride", atS: 29 }), /fare 2, parking_fee: within 20 s of the message/], // prettier-ignore
+    ["Robin 15 s before a message", (r) => void (r.slots[0]!.atS = 37), /fare 2, parking_fee: within 20 s of the message/],
+    ["an unscored task beside a message", (r) => void Object.assign(r.lastFare[0]!, { leg: "ride", atS: 24 }), /version B: fare 10, parking_tomorrow: within 20 s/], // prettier-ignore
+    ["Robin at the turn to the office", (r) => void (r.slots[7]!.atS = 5), /fare 7, approach at 5 s: .*the way to the office/],
     ["Robin beside the stranded person", (r) => void (r.slots[4]!.atS = 12), /fare 5, approach at 12 s: .*stranded person/],
     ["Robin in the jam", (r) => void (r.slots[5]!.atS = 30), /fare 5, ride at 30 s: .*the jam/],
     ["Robin at the drop-off", (r) => void (r.slots[3]!.atS = 5), /fare 4, diner at 5 s: .*the drop-off/],

@@ -318,7 +318,7 @@ test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop 
     `(() => { const { robin } = window.__taxi.game.moments; window.__taxi.game.shift.pay(50, "fare"); robin.install(); robin.setup.confirm(${JSON.stringify(ROBIN_BOTS.myself.settings)}); })()`,
   );
   const card = page.getByTestId("robin-card");
-  await event("chosen", 4);
+  await event("approach", 4);
   await expect(card).toHaveAttribute("data-is", "question");
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).exclude(".debug").exclude(".codes").analyze();
   expect(violations).toEqual([]);

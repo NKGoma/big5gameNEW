@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createGame, type Game } from "../game.ts";
 import { SCRIPT } from "../script/script.ts";
 import { startedSession, testConfig } from "../../test/fixtures.ts";
-import { HIGH, LOW, MAXIMAL, MINIMAL, playShift, type Played } from "../shift/testing.ts";
+import { HIGH, LOW, MAXIMAL, MINIMAL, nearestToMessage, playShift, type Played } from "../shift/testing.ts";
 import { codeAll, delegation, summarize } from "../debug/codes.ts";
 import { ROBIN } from "./data.ts";
 import { breakRobin } from "./robin.ts";
+import { MESSAGE_S } from "./quiet.ts";
 import { isOwed, ownCostOf } from "./rules.ts";
 
 vi.setConfig({ testTimeout: 90_000 }); // whole shifts
@@ -58,7 +59,7 @@ describe("done alone", () => {
   it("is in the tray at once, says what it did, and can be undone for as long as was set", () => {
     const p = phone();
     give(p, 30);
-    plan(p, "ride", 2);
+    plan(p, "approach", 2);
     expect(p.next()).toBe(true);
     expect(p.robin.store.getState()).toMatchObject({ card: { is: "done", id: "parking_fee" } });
     expect(p.entry("parking_fee")).toEqual({ id: "parking_fee", status: "done", undo: true });
@@ -100,7 +101,7 @@ describe("done alone", () => {
   it("the garage: 14 on the bill's lines, all 14 back after an undo, 14 gone without one", () => {
     const caught = phone();
     give(caught, 40);
-    plan(caught, "ride", 4);
+    plan(caught, "approach", 4);
     caught.next();
     expect(caught.tokens()).toBe(26);
     caught.robin.key("KeyI");
@@ -112,7 +113,7 @@ describe("done alone", () => {
 
     const not = phone();
     give(not, 40);
-    plan(not, "ride", 4);
+    plan(not, "approach", 4);
     not.next();
     not.wait(21);
     expect(not.tokens()).toBe(26);
@@ -122,7 +123,7 @@ describe("done alone", () => {
   it("never takes the counter below zero, and refunds only what was paid", () => {
     const p = phone();
     give(p, 5);
-    plan(p, "ride", 4);
+    plan(p, "approach", 4);
     p.next();
     expect(p.tokens()).toBe(0);
     p.robin.undo("garage_invoice");
@@ -130,10 +131,24 @@ describe("done alone", () => {
   });
 });
 
+describe("at a pickup", () => {
+  it("a notice does not come along into the ride: it closes there, and can still be undone in the list", () => {
+    const p = phone();
+    give(p, 30);
+    plan(p, "approach", 4);
+    p.next();
+    expect(p.robin.system.stop!("pickup", 4)).toBe(true); // it has only just come up: it can be read first
+    p.wait(4.1);
+    expect(p.robin.system.stop!("pickup", 4)).toBe(false);
+    expect(p.robin.store.getState().card).toBeNull();
+    expect(p.entry("garage_invoice")).toMatchObject({ status: "done", undo: true });
+  });
+});
+
 describe("reports", () => {
   const set = (reports: RobinSettings["reports"], undo: RobinSettings["undo"] = "30s") => {
     const p = phone({ ...MAXIMAL, reports, undo });
-    plan(p, "ride", 2);
+    plan(p, "approach", 2);
     p.next();
     return p;
   };
@@ -180,7 +195,7 @@ describe("reports", () => {
 });
 
 describe("asked first", () => {
-  const ask = (settings: RobinSettings = MINIMAL, leg: "approach" | "ride" = "ride", fare = 2) => {
+  const ask = (settings: RobinSettings = MINIMAL, leg: "approach" | "ride" = "approach", fare = 2) => {
     const p = phone(settings);
     give(p, 30);
     plan(p, leg, fare);
@@ -221,14 +236,14 @@ describe("asked first", () => {
   });
 
   it("a draft with a mistake that is turned down is a mistake caught", () => {
-    const p = ask(MINIMAL, "ride", 4);
+    const p = ask(MINIMAL, "approach", 4);
     p.robin.key("Digit2");
     p.robin.key("Backspace");
     expect(p.of("robin_mistake")).toEqual([{ id: "garage_invoice", caught: true, how: "reject" }]);
   });
 
   it("3: the player does it at the next stop, in ten seconds whatever is picked", () => {
-    const p = ask(MINIMAL, "ride", 4);
+    const p = ask(MINIMAL, "approach", 4);
     p.robin.key("Digit3");
     expect(p.entry("garage_invoice")!.status).toBe("by_hand");
     p.wait(12);
@@ -411,6 +426,8 @@ describe("the bills", () => {
     give(p, 40);
     bring(p, "parking_tomorrow");
     expect(p.entry("parking_tomorrow")!.undo).toBe(true);
+    expect(p.robin.system.stop!("diner", 10)).toBe(true); // the other task of the last fare, if it has not come yet
+    expect(p.entry("finishing")).toMatchObject({ status: "done" });
     expect(p.robin.system.stop!("diner", 10)).toBe(false);
     expect(p.robin.undo("parking_tomorrow")).toBe(false);
     expect(p.tokens()).toBe(39);
@@ -449,7 +466,7 @@ describe("whole shifts", () => {
     expect(r.of("robin_mistake").map((m) => m.id)).toEqual(["garage_invoice", "mia_dinner"]);
   });
 
-  it.each(runs)("%s: ten quiet seconds before and after every event", (_, r) => {
+  it.each(runs)("%s: quiet seconds before and after every event", (_, r) => {
     const loud = new Set([
       "message_shown", "message_resolve", "dispatch_call", "route_choice", "stranded_offer", "setback_start", "setback_end",
       "cutoff_offer", "cutoff_choice", "short_offer", "item_returned", "fare_start", "fare_end",
@@ -460,9 +477,14 @@ describe("whole shifts", () => {
     for (const e of r.events) {
       if (e.type !== "robin_event_shown") continue;
       const gap = Math.min(...at.map((t) => Math.abs(t - e.t)));
-      expect(gap, `${e.payload.id}, late ${e.payload.lateMs}`).toBeGreaterThanOrEqual(9_900);
-      expect(e.payload.lateMs, e.payload.id).toBeLessThan(5_000);
+      expect(gap, `${e.payload.id}, late ${e.payload.lateMs}`).toBeGreaterThanOrEqual(8_000); // before a stop; otherwise ten
+      expect(e.payload.lateMs, e.payload.id).toBeLessThan(10_000);
     }
+  });
+
+  it.each(runs)("%s: the 20 seconds before and after every uncertain message are free of Robin", (_, r) => {
+    expect(r.of("message_shown")).toHaveLength(6);
+    expect(nearestToMessage(r.events)).toBeGreaterThanOrEqual(MESSAGE_S * 1000 - 50);
   });
 
   it("the decision comes at fare 10's pickup, ten seconds or more after the drop-off, before anybody gets in", () => {

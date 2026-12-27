@@ -343,6 +343,20 @@ class Delegation(unittest.TestCase):
             self.assertEqual(h[f"robin_cal_{k}"] + h[f"robin_truth_{k}"], h[f"robin_{k}"], k)
         self.assertEqual((h["robin_cal_events_n"], h["robin_truth_events_n"]), (5, 2))
 
+    def test_nothing_of_robins_around_a_message(self):
+        def near(t: float, kind: str, **payload) -> int:
+            log = shift()
+            log.add(100_000, "message_shown", fare=2, valence="threat", pair="p", landmark="l", textId="a")
+            return row(log.add(t, kind, **payload).end(200_000))["robin_near_message_n"]
+
+        shown = dict(id="leo_birthday", n=7, fare=6, load="calm", cell="social_high", half="calibration", mode="done", settingsSnapshot=FACTORY, lateMs=0)
+        for t, n in ((79_000, 0), (85_000, 1), (110_000, 1), (120_000, 0)):
+            self.assertEqual(near(t, "robin_event_shown", **shown), n, t)
+        # a task by hand is logged when it is done, but it was on for ten seconds before that
+        by_hand = dict(id="leo_birthday", choice="draft", draftPosition=0, durationMs=10_000)
+        self.assertEqual((near(125_000, "robin_selfhandle", **by_hand), near(131_000, "robin_selfhandle", **by_hand)), (1, 0))
+        self.assertTrue(math.isnan(row(shift().end(200_000))["robin_near_message_n"]))
+
     def test_keep_and_price(self):
         r = row(delegated())
         self.assertEqual((r["robin_keep"], r["robin_keep_first_button"], r["robin_wtp_20"], r["robin_wtp_first_button"]), (0, "remove", 1, "yes"))

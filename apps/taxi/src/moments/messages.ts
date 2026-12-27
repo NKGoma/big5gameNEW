@@ -21,10 +21,13 @@ export interface TrafficMapState {
  * of them after 20 s, and the unrelated calls of the busy fares. And the traffic map, which shows how
  * the streets are now and nothing about what may come.
  */
-export function createMessages(d: MomentDeps, schedule: Schedule, setbacks: Setbacks) {
+export function createMessages(d: MomentDeps, schedule: Schedule, setbacks: Setbacks, robinWas: () => number) {
+  const windowS = d.config.messageWindowMs / 1000;
   const map = createStore<TrafficMapState>()(() => ({ open: false, report: null }));
   let openedAt = 0;
   let mapFare = 0;
+  let shownAt = -Infinity;
+  let coming = false;
   let waiting: { fare: number; id: string; resolve(early: boolean): void } | null = null;
 
   schedule.plan((fare) => {
@@ -43,9 +46,14 @@ export function createMessages(d: MomentDeps, schedule: Schedule, setbacks: Setb
     }
     if (m) {
       const text = MESSAGES.messages.find((x) => x.fare === fare)!;
-      plan.push({
+      const show = {
         atS: m.atS,
         run() {
+          // the window before the message is free of Robin too: after a task by hand at the pickup it waits a moment
+          const rest = robinWas() + windowS - d.world.t;
+          if (rest > 0) return schedule.after(rest, show.run);
+          coming = false;
+          shownAt = d.world.t;
           d.shift.dispatch(text.text, text.id);
           d.logger.log("message_shown", {
             fare,
@@ -75,9 +83,10 @@ export function createMessages(d: MomentDeps, schedule: Schedule, setbacks: Setb
               schedule.after(STRETCH_S, () => map.setState({ report: null }));
             },
           };
-          schedule.after(d.config.messageWindowMs / 1000, () => waiting?.resolve(false));
+          schedule.after(windowS, () => waiting?.resolve(false));
         },
-      });
+      };
+      plan.push(show);
     }
     return plan;
   });
@@ -88,7 +97,9 @@ export function createMessages(d: MomentDeps, schedule: Schedule, setbacks: Setb
     d.logger.log("traffic_map_close", { fare: mapFare, source, openMs: Math.round(d.now() - openedAt) });
   };
   const system: ShiftSystem = {
+    aboard: (fare) => void (coming = momentOf(fare, "message") !== undefined),
     arrived() {
+      coming = false;
       waiting?.resolve(true);
       map.setState({ report: null });
     },
@@ -97,6 +108,8 @@ export function createMessages(d: MomentDeps, schedule: Schedule, setbacks: Setb
   return {
     map,
     system,
+    /** One is still to come in this ride, or the last one's window is open. */
+    near: () => coming || d.world.t - shownAt < windowS,
     /** M, or a click on the small map. */
     toggle(source: "key" | "click") {
       if (map.getState().open) return close(source);

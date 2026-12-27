@@ -317,6 +317,8 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
         throw new Error(`${row.participant_id}: tokens ${row.tokens_total}, given away ${row.tokens_forgone}, bills ${bills}`);
       // the bills are owed however they were handled; only the garage's two tokens too many can be saved
       if (bills !== (row.robin_caught_garage ? 34 : 36)) throw new Error(`${row.participant_id}: bills ${bills}`);
+      if (row.robin_near_message_n !== 0)
+        throw new Error(`${row.participant_id}: ${row.robin_near_message_n} of Robin's moments within 20 s of a message`);
       const show = [
         "adventurousness_mean",
         "self_discipline_mean",

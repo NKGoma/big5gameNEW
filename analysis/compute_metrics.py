@@ -2578,6 +2578,37 @@ def taxi_checking(built: list[TaxiSession]) -> dict[str, Any]:
     return row
 
 
+# whatever of Robin's asks for attention, and how long it had been on when it was logged
+ROBIN_ON = {
+    "robin_event_shown": None,
+    "robin_response": "latencyMs",
+    "robin_draft": "dwellMs",
+    "robin_selfhandle": "durationMs",
+    "robin_keep": "latencyMs",
+    "robin_wtp": "latencyMs",
+    "robin_fare10_task": "durationMs",
+}
+FRAME_MS = 100.0  # the game's clock moves frame by frame
+
+
+def taxi_robin_near(built: list[TaxiSession]) -> dict[str, Any]:
+    """Moments of Robin's inside the windows in which the map's openings are compared. The script keeps them free: 0."""
+    near = met = 0
+    for b in built:
+        config = next((e["payload"].get("config") or {} for e in b.s.events if e["type"] == "session_start"), {})
+        window = float(config.get("messageWindowMs", 20_000)) / float(config.get("timeScale", 1)) - FRAME_MS
+        messages = [b.played(float(e["t"])) for e in b.s.events if e["type"] == "message_shown"]
+        for e in b.s.events:
+            if e["type"] not in ROBIN_ON:
+                continue
+            met += 1
+            key = ROBIN_ON[e["type"]]
+            to = b.played(float(e["t"]))
+            since = to - float((key and e["payload"].get(key)) or 0)
+            near += any(since < m + window and to > m - window for m in messages)
+    return {"robin_near_message_n": near if met else nan()}
+
+
 def taxi_setbacks(of) -> dict[str, Any]:  # noqa: ANN001
     """Driving keys per second while the cab cannot move, and the time to the next driving input."""
     row: dict[str, Any] = {}
@@ -2850,6 +2881,7 @@ def taxi_row(events: list[dict[str, Any]], delegation_halves: bool = False) -> d
 
     # ---- Neuroticism
     row.update(taxi_checking(built))
+    row.update(taxi_robin_near(built))  # a check of the script, not a measure
     row.update(taxi_setbacks(of))
     row.update(taxi_driving(of))
 
