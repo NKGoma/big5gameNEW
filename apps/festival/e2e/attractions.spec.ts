@@ -74,7 +74,11 @@ test('R-F2: a quiet spot gives its piece once: the note, the HUD, then "You alre
   await expect(hud).toHaveAttribute("data-pieces", "1");
   await expect(hud).toContainText("1 of 4 pieces");
   expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
-  await page.getByTestId("again").click();
+  // on a slow runner the scheduled invitation can come before the click: it is declined first, like in playThrough
+  await expect(async () => {
+    if (await page.getByTestId("invitation").isVisible()) await page.getByTestId("invite-decline").click();
+    await page.getByTestId("again").click({ timeout: ciTimeout(2_000) });
+  }).toPass({ timeout: ciTimeout(20_000, 3) });
   await playThrough();
   await expect(page.getByTestId("piece-note")).toHaveText("You already have this piece.");
   await expect(hud).toHaveAttribute("data-pieces", "1");

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import type { AnyGameEvent } from "@little-worlds/schema";
+import type { AnyGameEvent, TaxiConfig } from "@little-worlds/schema";
+import baseConfig from "../public/research.config.json" with { type: "json" };
 import { FACETS, type FacetId } from "../src/debug/codes.ts";
 import { ciTimeout, sideBySide } from "../../../scripts/e2e/shared.ts";
 import {
@@ -218,7 +219,9 @@ test("a whole session with the keyboard alone, every menu accessible; another on
     await ctx.close();
     return events;
   };
-  const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk" });
+  // the scan of break 3's settings takes longer than the seconds they stay open at this speed
+  const slow = { robin: { ...baseConfig.robin, settingsMaxMs: 120_000 } } as Partial<TaxiConfig>;
+  const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk", config: slow });
   const checked = new Set<string>();
   const onScreen = async (screen: string) => {
     if (checked.has(screen) || ["eating", "coffee", "reply"].includes(screen) || screen === "opened") return;
@@ -230,12 +233,13 @@ test("a whole session with the keyboard alone, every menu accessible; another on
   const [, quiet] = await sideBySide(async () => {
     await startShift(page, { keyboard: true, onScreen });
     await playShift(page, {
-      ...{ open: (n) => n % 2 === 0, traits: { conscientious: (n) => n === 1 }, keyboard: true, onScreen, robin },
+      ...{ open: (n) => n % 2 === 0, traits: { conscientious: (n) => n <= 2 }, keyboard: true, onScreen, robin },
     });
     await expect(page.getByTestId("end")).toHaveAttribute("data-state", "saved", { timeout: 20_000 });
   }, silent);
-  expect([...checked]).toEqual(
-    expect.arrayContaining([
+  // the page is asked for in two breaks: a slow runner's scan of the first question may take up its half minute
+  expect(
+    [
       "cab",
       "dash",
       "seat",
@@ -259,8 +263,9 @@ test("a whole session with the keyboard alone, every menu accessible; another on
       "robin_settings_open",
       "keep",
       "wtp",
-    ]),
-  );
+    ].filter((screen) => !checked.has(screen)),
+    "screens never seen",
+  ).toEqual([]);
   const events = await waitForServerEvent(study, (e) => e.type === "session_end");
   expectCleanLog(events);
   expect(ofType(events, "route_choice").map((e) => e.payload.choice)).toEqual([
@@ -292,7 +297,9 @@ test("a whole session with the keyboard alone, every menu accessible; another on
 test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop in the middle of it", async ({
   page,
 }, testInfo) => {
-  const { study } = await openTaxi(page, testInfo, { speed: 1, station: "pop" });
+  const answerMs = ciTimeout(8_000, 4); // a slow runner needs the time for the scan of the question
+  const config = { robin: { ...baseConfig.robin, answerMs, draftMs: ciTimeout(20_000) } } as Partial<TaxiConfig>;
+  const { study } = await openTaxi(page, testInfo, { speed: 1, station: "pop", config });
   await startShift(page);
   for (const option of ["plain", "dice"]) {
     await page.getByTestId(`option-${option}`).click();
@@ -313,7 +320,7 @@ test("Robin asks: every answer by key, the list, a task by hand; Pause and Stop 
   // a pause stops Robin's clock too: the question is still there after longer than its eight seconds
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("pause-menu")).toBeVisible();
-  await page.waitForTimeout(9_000);
+  await page.waitForTimeout(answerMs + 1_000);
   await page.keyboard.press("Escape");
   await expect(card).toHaveAttribute("data-is", "question");
   await page.keyboard.press("2");

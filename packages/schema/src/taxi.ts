@@ -83,7 +83,7 @@ export const TaxiConfigSchema = z.object({
       installReserveMs: z.number().int().positive(),
       setupReserveMs: z.number().int().positive(),
       /** Break 3 becomes longer by the settings, but not by more than this. */
-      settingsMaxMs: z.number().int().positive().max(20_000),
+      settingsMaxMs: z.number().int().positive(),
       wtpTokens: z.number().int().positive(),
       /** "counterbalanced": half of the participants get version A, half B (seeded). */
       script: z.enum(["counterbalanced", "A", "B"]),

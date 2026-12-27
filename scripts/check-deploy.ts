@@ -286,6 +286,8 @@ export function checkTaxi(input: {
       );
     if (c.robin.script !== "counterbalanced")
       errors.push(`robin.script is "${c.robin.script}": research builds draw version A or B per participant ("counterbalanced")`);
+    if (c.robin.settingsMaxMs > 20000)
+      errors.push(`robin.settingsMaxMs is ${c.robin.settingsMaxMs}: break 3 grows by 20 s at most (v3 PRD §4)`);
     if (c.robin.answerMs === 8000) warnings.push("robin.answerMs is the PRD default (8000); confirm after the playtest");
     if (c.timeScale !== 1) errors.push(`timeScale is ${c.timeScale}: research builds run at 1 (the speed-up is for development)`);
     if (c.seedPolicy === "session")

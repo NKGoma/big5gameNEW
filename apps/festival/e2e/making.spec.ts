@@ -226,7 +226,8 @@ test("F2: the scene, the activity with a passer-by, and the invitation have no W
   page,
 }, testInfo) => {
   test.setTimeout(ciTimeout(120_000, 3));
-  await openFestival(page, testInfo, { speed: SPEED });
+  // the invitation comes by the clock: on a slow runner the scans before it take longer than that at the usual speed
+  await openFestival(page, testInfo, { speed: process.env.CI ? 1 : SPEED });
   await startMaking(page);
   await page.getByTestId("dock-lanterns").click();
   await expect(page.getByTestId("spots")).toBeVisible({ timeout: ciTimeout(10_000, 3) });
