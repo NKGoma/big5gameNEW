@@ -8,6 +8,7 @@
 - Every event of Robin's logs whether a passenger was in the cab and how many vehicles were near. The analysis gives the delegation counts for heavy and light traffic and with and without a passenger, beside the fare's label; `--events` writes one row per event.
 - `robin_near_message_n` and `robin_before_office_n` in the analysis count breaches; the dry run fails if one is not 0.
 - Robin's keys (1 2 3, I, U, P) are on screen beside the phone.
+- Measured again at research speed: 25.0 minutes for the thorough robot, 26.6 for the one that also does all of Robin's tasks by hand, 23.7 for the quick one. Every event on its own fare, 7 seconds late at most, both windows free. Sample data regenerated.
 - A bill unanswered twice is paid by hand: confirmed, and written into the PRD copy with the other amendments.
 
 ## First Shift Robin R6 — Real-time run

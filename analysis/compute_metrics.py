@@ -2588,7 +2588,9 @@ ROBIN_ON = {
     "robin_wtp": "latencyMs",
     "robin_fare10_task": "durationMs",
 }
-FRAME_MS = 100.0  # the game's clock moves frame by frame
+# The game's clock moves frame by frame, so a gap can look one slow frame shorter than it was. Real time: at the
+# speed of a study this is 0.25 s of the 20, at 12x (dry run) it is 3 s of the game's.
+FRAME_MS = 250.0
 
 
 def robin_on(b: TaxiSession) -> list[tuple[float, float]]:
