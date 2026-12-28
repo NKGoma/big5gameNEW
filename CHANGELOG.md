@@ -6,6 +6,7 @@
 - **Short of money** (fares 4, 7, 10): each passenger gives one short reason: the card got declined, the wallet is at work, only took bus cash. Same length, same tone, nothing about the driver or about before. Texts in `apps/taxi/data/short-of-money.json`, TO VERIFY.
 - **Breaks:** the page picked in the newspaper stays open until the player puts the paper down. A break moves on as soon as its items are done, and the logbook-or-pinball window always has its full 30 or 25 seconds at the end. 90, 135, 105 and 95 seconds are now the longest the breaks can take. The slow-player test (12 seconds per step) still passes. The coffee that filled the wait is gone.
 - New event `paper_read`; `short_offer` has a `reason`.
+- Length at research speed: 22.5 minutes for the thorough robot (before: 25.0), 24.1 for the one that also does all of Robin's tasks by hand (26.6), 19.9 for the quick one (23.7). The breaks took 48 to 68 seconds. Every event of Robin's on its own fare, at most 6.3 seconds late. Sample data regenerated.
 
 ## First Shift — Robin keeps clear of dispatch's messages
 

@@ -1,8 +1,8 @@
 "model","n","indicators","dropped","status","chisq","df","pvalue","cfi","tli","rmsea","srmr","omega"
 "O",8,3,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",,0,,,,,,
-"C",8,4,"","improper solution",9.52,2,0.009,1,1.01,0,0.083,
-"E",8,5,"e_channel_replies","improper solution",62.763,5,0,0.402,-0.196,1.264,0.082,
+"C",8,5,"","did not converge",,,,,,,,
+"E",8,5,"e_channel_replies","improper solution",74.847,5,0,0.367,-0.266,1.339,0.084,
 "A",8,5,"","improper solution",12.316,5,0.031,0.842,0.684,0.441,0.064,
 "N",8,3,"","improper solution",,0,,,,,,
-"C_without_rules",8,3,"","lavaan WARNING: The variance-covariance matrix of the estimated parameters (vcov) does not appear to be positive definite! The smallest eige",,0,,,,,,
-"E_without_small_talk",8,4,"e_channel_replies","improper solution",6.119,2,0.047,0.862,0.587,0.661,0.365,
+"C_without_rules",8,4,"","improper solution",0.882,2,0.644,1,1.012,0,0.012,
+"E_without_small_talk",8,4,"e_channel_replies","improper solution",6.089,2,0.048,0.864,0.592,0.659,0.365,
