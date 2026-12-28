@@ -1,0 +1,19 @@
+{
+  "mode": "C",
+  "studyId": "dev",
+  "consentVersion": "TO_VERIFY",
+  "showConsent": true,
+  "idleThresholdMs": 15000,
+  "seedPolicy": "participant",
+  "ratingScale": {
+    "points": 7,
+    "question": "How much do you like this painting?",
+    "anchors": { "1": "Dislike very much", "4": "Neither like nor dislike", "7": "Like very much" },
+    "showCounter": true
+  },
+  "showPlaquesInWalkthrough": true,
+  "allowedDevices": ["desktop"],
+  "logEndpoint": "",
+  "allowedOrigins": [],
+  "completionRedirectUrl": ""
+}

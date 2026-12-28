@@ -1,0 +1,9 @@
+study_id,participant_id,session_id,choice_index,menu_id,choice,chosen_position,latency_ms,chosen_beneficiary,chosen_distance,chosen_tokens,near_beneficiary,near_tokens,near_position,canal_beneficiary,canal_tokens,canal_position,far_beneficiary,far_tokens,far_position
+dryrun_festival,fdry01,16c4965e-d215-4db3-a243-203438e7f349,1,1,m01-near,1,230,self,near,5,self,5,1,other,5,2,other,5,0
+dryrun_festival,fdry01,16c4965e-d215-4db3-a243-203438e7f349,2,2,m02-canal,2,4695,self,canal,12,other,5,1,self,12,2,other,12,0
+dryrun_festival,fdry02,2d1f8321-649e-41ce-b03e-b1d1900f3b39,1,1,m01-canal,2,276,other,canal,5,self,5,0,other,5,2,other,5,1
+dryrun_festival,fdry02,2d1f8321-649e-41ce-b03e-b1d1900f3b39,2,2,m02-near,0,1776,other,near,5,other,5,0,self,12,2,other,12,1
+dryrun_festival,fdry02,2d1f8321-649e-41ce-b03e-b1d1900f3b39,3,3,m03-canal,0,958,other,canal,8,self,8,1,other,8,0,self,8,2
+dryrun_festival,fdry02,2d1f8321-649e-41ce-b03e-b1d1900f3b39,4,4,m04-near,2,936,other,near,8,other,8,2,self,5,1,other,8,0
+dryrun_festival,fdry02,2d1f8321-649e-41ce-b03e-b1d1900f3b39,5,5,m05-near,0,1613,other,near,12,other,12,0,self,8,1,self,12,2
+dryrun_festival,fdry02,2d1f8321-649e-41ce-b03e-b1d1900f3b39,6,6,m06-canal,2,5400,other,canal,12,self,12,0,other,12,2,self,5,1

@@ -1,0 +1,38 @@
+{
+  "note": "TO VERIFY with the research team (festival PRD §5.3; Lantern Night spec §2.3). Each decision: two villagers ask at `atMs` of the phase A clock (active time). They suggest the first two attractions of `priority` whose lantern piece the player does not have yet, never the attraction the player is at; if fewer than two remain, the first `fallbacks` pair without the player's attraction (logged `bothUseful: false`). Times 2:00, 5:15 and 7:30 from the spec; the priorities start with the PRD's pairs (Boat pond/Picnic, Lanterns/Painting, Music/Miniature railway) and rotate through the others.",
+  "decisions": [
+    {
+      "decisionId": 1,
+      "atMs": 120000,
+      "villagers": ["cal", "dina"],
+      "priority": ["boat_pond", "picnic", "lanterns", "painting", "music", "railway"],
+      "fallbacks": [
+        ["boat_pond", "picnic"],
+        ["lanterns", "painting"],
+        ["music", "railway"]
+      ]
+    },
+    {
+      "decisionId": 2,
+      "atMs": 315000,
+      "villagers": ["fen", "hal"],
+      "priority": ["lanterns", "painting", "music", "railway", "boat_pond", "picnic"],
+      "fallbacks": [
+        ["lanterns", "painting"],
+        ["music", "railway"],
+        ["boat_pond", "picnic"]
+      ]
+    },
+    {
+      "decisionId": 3,
+      "atMs": 450000,
+      "villagers": ["aki", "emil"],
+      "priority": ["music", "railway", "boat_pond", "picnic", "lanterns", "painting"],
+      "fallbacks": [
+        ["music", "railway"],
+        ["boat_pond", "picnic"],
+        ["lanterns", "painting"]
+      ]
+    }
+  ]
+}

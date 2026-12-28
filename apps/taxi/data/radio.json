@@ -1,0 +1,154 @@
+{
+  "note": "First Shift radio (PRD 4.2, 13.2). Tracks rendered for the game with one synthesizer and one mastering chain, so the stations match in production quality and loudness; selection and quality pre-rating: TO VERIFY.",
+  "stations": [
+    {
+      "id": "pop",
+      "label": "Pop",
+      "tracks": [
+        {
+          "id": "pop_1",
+          "file": "pop_1.mp3",
+          "seconds": 77.2,
+          "source": "Paper Boats"
+        },
+        {
+          "id": "pop_2",
+          "file": "pop_2.mp3",
+          "seconds": 73.4,
+          "source": "Summer on Repeat"
+        },
+        {
+          "id": "pop_3",
+          "file": "pop_3.mp3",
+          "seconds": 91.2,
+          "source": "Hold the Door"
+        }
+      ]
+    },
+    {
+      "id": "rock",
+      "label": "Rock",
+      "tracks": [
+        {
+          "id": "rock_1",
+          "file": "rock_1.mp3",
+          "seconds": 89.5,
+          "source": "Engine Room"
+        },
+        {
+          "id": "rock_2",
+          "file": "rock_2.mp3",
+          "seconds": 81.4,
+          "source": "Loud Weather"
+        },
+        {
+          "id": "rock_3",
+          "file": "rock_3.mp3",
+          "seconds": 93.0,
+          "source": "Gravel"
+        }
+      ]
+    },
+    {
+      "id": "jazz",
+      "label": "Jazz",
+      "tracks": [
+        {
+          "id": "jazz_1",
+          "file": "jazz_1.mp3",
+          "seconds": 89.4,
+          "source": "Corner Table"
+        },
+        {
+          "id": "jazz_2",
+          "file": "jazz_2.mp3",
+          "seconds": 69.6,
+          "source": "Slow Tram"
+        },
+        {
+          "id": "jazz_3",
+          "file": "jazz_3.mp3",
+          "seconds": 97.5,
+          "source": "Brush Work"
+        }
+      ]
+    },
+    {
+      "id": "classical",
+      "label": "Classical",
+      "tracks": [
+        {
+          "id": "classical_1",
+          "file": "classical_1.mp3",
+          "seconds": 90.6,
+          "source": "Prelude"
+        },
+        {
+          "id": "classical_2",
+          "file": "classical_2.mp3",
+          "seconds": 75.9,
+          "source": "Minuet"
+        },
+        {
+          "id": "classical_3",
+          "file": "classical_3.mp3",
+          "seconds": 78.8,
+          "source": "Aria"
+        }
+      ]
+    },
+    {
+      "id": "folk",
+      "label": "Folk",
+      "tracks": [
+        {
+          "id": "folk_1",
+          "file": "folk_1.mp3",
+          "seconds": 93.5,
+          "source": "The Tide Song"
+        },
+        {
+          "id": "folk_2",
+          "file": "folk_2.mp3",
+          "seconds": 88.1,
+          "source": "Hill Road"
+        },
+        {
+          "id": "folk_3",
+          "file": "folk_3.mp3",
+          "seconds": 91.5,
+          "source": "Four Swans"
+        }
+      ]
+    },
+    {
+      "id": "talk",
+      "label": "Talk",
+      "tracks": [
+        {
+          "id": "talk_1",
+          "file": "talk_1.mp3",
+          "seconds": 47.7,
+          "source": "Weather"
+        },
+        {
+          "id": "talk_2",
+          "file": "talk_2.mp3",
+          "seconds": 47.2,
+          "source": "Harbor news"
+        },
+        {
+          "id": "talk_3",
+          "file": "talk_3.mp3",
+          "seconds": 44.9,
+          "source": "Town diary"
+        }
+      ]
+    },
+    {
+      "id": "off",
+      "label": "Off",
+      "tracks": []
+    }
+  ]
+}

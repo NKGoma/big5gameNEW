@@ -1,0 +1,132 @@
+{
+  "note": "The drivers' channel (v2 PRD 9): a loop of chatter on top of the radio, and three questions with three replies each. What is said depends on nobody's replies: the driver answers every reply with the same line. Written for the game: TO VERIFY.",
+  "gapS": 4,
+  "chatter": [
+    {
+      "id": "cb_line_01",
+      "who": "Marge",
+      "text": "Morning, everyone. The harbor is full of gulls again."
+    },
+    {
+      "id": "cb_line_02",
+      "who": "Teo",
+      "text": "I had a man with a double bass. He sat in the front, the bass had the back."
+    },
+    {
+      "id": "cb_line_03",
+      "who": "Bibi",
+      "text": "Does anyone know a word for rain with five letters?"
+    },
+    {
+      "id": "cb_line_04",
+      "who": "Olu",
+      "text": "Shower has six. Sorry, Bibi."
+    },
+    {
+      "id": "cb_line_05",
+      "who": "Marge",
+      "text": "My cab smells of fish. It was a wedding, don't ask."
+    },
+    {
+      "id": "cb_line_06",
+      "who": "Teo",
+      "text": "The ferry is in. It is a big one today."
+    },
+    {
+      "id": "cb_line_07",
+      "who": "Bibi",
+      "text": "I am eating a pear at the lighthouse. Best pear of the week."
+    },
+    {
+      "id": "cb_line_08",
+      "who": "Olu",
+      "text": "My granddaughter drew me a cab with wings. It is on the dashboard now."
+    },
+    {
+      "id": "cb_line_09",
+      "who": "Marge",
+      "text": "There is a seal on the slipway. He looks comfortable."
+    },
+    {
+      "id": "cb_line_10",
+      "who": "Teo",
+      "text": "I have been humming the same song since seven."
+    },
+    {
+      "id": "cb_line_11",
+      "who": "Bibi",
+      "text": "It was drizzle I was looking for. No, that has seven."
+    },
+    {
+      "id": "cb_line_12",
+      "who": "Olu",
+      "text": "The bakery put raisins in the cheese rolls. I have questions."
+    },
+    {
+      "id": "cb_line_13",
+      "who": "Marge",
+      "text": "A lady paid me in coins. All of them shiny."
+    },
+    {
+      "id": "cb_line_14",
+      "who": "Teo",
+      "text": "The clock on the town hall is two minutes behind. I like it that way."
+    },
+    {
+      "id": "cb_line_15",
+      "who": "Bibi",
+      "text": "Somebody painted a whale on the sea wall. A blue one, with a hat."
+    },
+    {
+      "id": "cb_line_16",
+      "who": "Olu",
+      "text": "I saw it. I think the hat is a boat."
+    },
+    {
+      "id": "cb_line_17",
+      "who": "Marge",
+      "text": "My window squeaks in F sharp, says my passenger. He plays the oboe."
+    },
+    {
+      "id": "cb_line_18",
+      "who": "Teo",
+      "text": "The sun is on the water now. Look left when you pass the pier."
+    },
+    {
+      "id": "cb_line_19",
+      "who": "Bibi",
+      "text": "I gave a ride to a cat today. And to the lady who owns it."
+    },
+    {
+      "id": "cb_line_20",
+      "who": "Olu",
+      "text": "Tea is on at the depot for whoever comes by."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cb_1",
+      "fare": 3,
+      "who": "Teo",
+      "text": "Anyone near the harbor?",
+      "replies": ["I'm not far from it.", "I was there just now.", "On my rounds, yes."],
+      "answer": "Good to know. Say hello to the gulls."
+    },
+    {
+      "id": "cb_2",
+      "fare": 5,
+      "who": "Bibi",
+      "text": "What are you all having for lunch today?",
+      "replies": ["A sandwich, I think.", "Whatever the diner has.", "Soup, if there is any."],
+      "answer": "That sounds good. I still have half a pear."
+    },
+    {
+      "id": "cb_3",
+      "fare": 8,
+      "who": "Olu",
+      "text": "Did anyone see the lights on the pier?",
+      "replies": ["They look fine tonight.", "I passed them earlier.", "I'll look out for them."],
+      "answer": "Thank you. They switched them on for the boats."
+    }
+  ]
+}

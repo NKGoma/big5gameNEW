@@ -1,0 +1,21 @@
+{
+  "note": "Why a passenger is a few tokens short (fares 4, 7 and 10; v2 PRD 7). One short reason each, all equally sympathetic: same length, same tone, nothing about who the passenger is to the driver and nothing that happened before. {tokens}: what the passenger has. A test checks the lengths. Written for the game: TO VERIFY.",
+  "line": "{reason}, sorry. I have {tokens} on me.",
+  "reasons": [
+    {
+      "id": "card_declined",
+      "fare": 4,
+      "text": "My card got declined"
+    },
+    {
+      "id": "wallet_at_work",
+      "fare": 7,
+      "text": "My wallet is at work"
+    },
+    {
+      "id": "bus_cash",
+      "fare": 10,
+      "text": "I only took bus cash"
+    }
+  ]
+}

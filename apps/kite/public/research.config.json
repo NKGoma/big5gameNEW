@@ -1,0 +1,23 @@
+{
+  "mode": "K",
+  "studyId": "dev",
+  "version": "A",
+  "sequencePolicy": "counterbalanced",
+  "retest": false,
+  "consentVersion": "TO_VERIFY",
+  "showConsent": true,
+  "idleThresholdMs": 15000,
+  "kiteIdleMs": 45000,
+  "seedPolicy": "participant",
+  "landscapeMs": 300000,
+  "baselineMs": 30000,
+  "resolutionMs": 20000,
+  "interruptionMs": 8000,
+  "recoveryMs": 45000,
+  "cursorHz": 30,
+  "timeScale": 1,
+  "allowedDevices": ["desktop"],
+  "logEndpoint": "",
+  "allowedOrigins": [],
+  "completionRedirectUrl": ""
+}

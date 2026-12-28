@@ -1,0 +1,137 @@
+{
+  "id": "S1",
+  "note": "Main sequence S1 (PRD §6.3): meadow NU/SU+BI/NU, coast SU/NU/SU+BI, summit NU/BI/SU/BI. Onsets in landscape active ms; windows never overlap (OPEN_QUESTIONS K2). TO VERIFY with the research team. Photo journey (R-K2): each NU/SU event targets a wonder of its landscape; its captions and card lines are the `_wonder` templates, filled with the target's name.",
+  "presentation": {
+    "visual": "clouds",
+    "size": 0.35,
+    "fadeInMs": 3000,
+    "captionMs": 6000
+  },
+  "landscapeCard": {
+    "meadow": "card_meadow",
+    "coast": "card_coast",
+    "summit": "card_summit"
+  },
+  "events": [
+    {
+      "eventId": "e01",
+      "landscape": "meadow",
+      "onsetMs": 35000,
+      "type": "NU",
+      "outcome": "pleasant",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_gold",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_gold",
+      "endCard": null
+    },
+    {
+      "eventId": "e02",
+      "landscape": "meadow",
+      "onsetMs": 130000,
+      "type": "SU",
+      "outcome": "interruption",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_pause",
+      "cueCard": "su_card_wonder",
+      "resolveCard": "card_res_interruption",
+      "endCard": "card_res_calm"
+    },
+    {
+      "eventId": "e03",
+      "landscape": "meadow",
+      "onsetMs": 233000,
+      "type": "NU",
+      "outcome": "none",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_none",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_none",
+      "endCard": null
+    },
+    {
+      "eventId": "e04",
+      "landscape": "coast",
+      "onsetMs": 35000,
+      "type": "SU",
+      "outcome": "calm",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_calm",
+      "cueCard": "su_card_wonder",
+      "resolveCard": "card_res_wonder_calm",
+      "endCard": null
+    },
+    {
+      "eventId": "e05",
+      "landscape": "coast",
+      "onsetMs": 130000,
+      "type": "NU",
+      "outcome": "pleasant",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_gold",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_gold",
+      "endCard": null
+    },
+    {
+      "eventId": "e06",
+      "landscape": "coast",
+      "onsetMs": 225000,
+      "type": "SU",
+      "outcome": "interruption",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_pause",
+      "cueCard": "su_card_wonder",
+      "resolveCard": "card_res_interruption",
+      "endCard": "card_res_calm"
+    },
+    {
+      "eventId": "e07",
+      "landscape": "summit",
+      "onsetMs": 35000,
+      "type": "NU",
+      "outcome": "none",
+      "cueText": "nu_cue_wonder",
+      "resolveText": "nu_res_wonder_none",
+      "cueCard": "nu_card_wonder",
+      "resolveCard": "card_res_wonder_none",
+      "endCard": null
+    },
+    {
+      "eventId": "e08",
+      "landscape": "summit",
+      "onsetMs": 130000,
+      "type": "BI",
+      "outcome": "interruption",
+      "cueText": null,
+      "resolveText": null,
+      "cueCard": null,
+      "resolveCard": null,
+      "endCard": null
+    },
+    {
+      "eventId": "e09",
+      "landscape": "summit",
+      "onsetMs": 213000,
+      "type": "SU",
+      "outcome": "calm",
+      "cueText": "su_cue_wonder",
+      "resolveText": "su_res_wonder_calm",
+      "cueCard": "su_card_wonder",
+      "resolveCard": "card_res_wonder_calm",
+      "endCard": null
+    },
+    {
+      "eventId": "e10",
+      "landscape": "summit",
+      "onsetMs": 308000,
+      "type": "BI",
+      "outcome": "interruption",
+      "cueText": null,
+      "resolveText": null,
+      "cueCard": null,
+      "resolveCard": null,
+      "endCard": null
+    }
+  ]
+}

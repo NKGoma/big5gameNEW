@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.base.json",
+  // DOM: dry-run.ts reuses the game's seeded rng (rng.ts), which references Web Crypto types
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022", "DOM"] },
+  "include": ["**/*.ts"]
+}
