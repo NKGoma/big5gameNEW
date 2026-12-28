@@ -184,9 +184,8 @@ Remove `traffic_light`, `fuel_offer`, `fuel_refuel` events (keep old data readab
 
 - **Stated:** the five setup values (and break 3 changes).
 - **Revealed:** per event the mode and response; counts per player of question events and done-notice events (never a proportion over a hidden denominator); undo rate among done notices; draft rejections; detail opens and dwell; tray opens while driving; mistakes caught (garage, Mia).
-- *Amended:* busy and calm are compared by the situation at the moment, not only by the fare's label: the same counts for heavy and light traffic (from 7 vehicles nearby; TO VERIFY) and with and without a passenger, and one row per event for multilevel models.
 - **Say–do gap:** count of overrides of own settings: undos of actions the player allowed, rejected drafts, and settings changes toward less autonomy at break 3 (logged with direction).
-- **Workload:** all revealed measures split busy vs calm.
+- **Workload:** all revealed measures split busy vs calm. *Amended:* **exploratory, not a planned comparison.** It is analyzed by the actual traffic at each event (vehicles nearby), with the presence of a passenger as a covariate, not by the fare's label. Heavy traffic: 7 or more vehicles within 700 px (both numbers TO VERIFY).
 - **Keep/remove** and **stated WTP**.
 - Halves: compute every revealed measure separately for the calibration and the truth half (`--delegation-halves`).
 - README: delegation section; state that delegation never enters the Big Five CFA. Update the R script's Conscientiousness model (logbook, cleaning, forgotten items, school zones: 4 indicators) and remove traffic lights and fuel.
