@@ -400,6 +400,18 @@ class Delegation(unittest.TestCase):
             self.assertEqual(before(t, "robin_selfhandle", **by_hand), n, t)
         self.assertTrue(math.isnan(row(shift().end(200_000))["robin_before_office_n"]))
 
+    def test_nothing_of_robins_near_a_fuel_station(self):
+        def near(t: float, kind: str, **payload) -> int:
+            log = shift()
+            log.add(100_000, "fuel_offer", fare=7, station="fuel_2", level=0.5)
+            log.add(106_000, "fuel_refuel", fare=7, station="fuel_2", beforeWarning=True)
+            return row(log.add(t, kind, **payload).end(200_000))["robin_near_fuel_n"]
+
+        by_hand = dict(id="leo_birthday", choice="draft", draftPosition=0, durationMs=10_000)
+        for t, n in ((90_000, 0), (91_000, 1), (125_000, 1), (126_000, 0)):
+            self.assertEqual(near(t, "robin_selfhandle", **by_hand), n, t)
+        self.assertTrue(math.isnan(row(shift().end(200_000))["robin_near_fuel_n"]))
+
     def test_keep_and_price(self):
         r = row(delegated())
         self.assertEqual((r["robin_keep"], r["robin_keep_first_button"], r["robin_wtp_20"], r["robin_wtp_first_button"]), (0, "remove", 1, "yes"))

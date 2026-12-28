@@ -36,9 +36,9 @@
 | Change | Detail |
 | --- | --- |
 | Traffic lights | No longer a measure. Lights stay as scenery and are always green for the player; remove their red phases, queues and `traffic_light` scoring. School zones stay (speed logging, Dutifulness candidate). |
-| Fuel | Remove the fuel gauge, the two refuel opportunities and the warning light. |
+| Fuel | *Amended (researcher's decision after R6):* fuel is back as a Conscientiousness measure (Deliberation), with **three** refuel opportunities on drives without a passenger that also have nothing of Robin's: to the diner after fare 1, and to the pickups of fares 7 and 10. The tank is about half full on each. Score per opportunity = refueled before the warning light. Whoever never refuels sees the light at the last drop-off; the tank never runs empty. (Before: gauge, two opportunities and light removed.) |
 | Logbook | Make it either/or in every break: "Fill in the logbook now" (pinball closed for this break) or "Play pinball now, fill in at the end of the shift". Postponed entries (about 10 s each) are filled in after fare 10. Score = now (1) / later (0). |
-| Breaks | Fixed lengths (see table). The slow-player test (12 s per step reaches the newspaper in every break) must still pass. |
+| Breaks | *Amended (researcher's decision after R6):* the lengths in the table are the longest a break can take. A break moves on as soon as its items are done; the logbook-or-pinball window always keeps its full time at the end. After the newspaper choice the picked page stays open until the player presses "Put the paper down". The slow-player test (12 s per step reaches the newspaper in every break) must still pass. |
 | Voucher | Moves to break 3. It now belongs to fare 9, which becomes the airport fare (busy). Fare 7 stays busy, not airport. |
 | Shortcut validator | If not already done: fare 1 must pass the 10% rule (it sets the known streets for everyone). |
 
@@ -174,7 +174,7 @@ The drive to pickup 9 is too short, so there the cab stands 7 s after the drop-o
 | `robin_fare10_task` | `{ task, by: "robin" \| "player", durationMs }` |
 | `opportunity_encountered` | for every scored event |
 
-Remove `traffic_light`, `fuel_offer`, `fuel_refuel` events (keep old data readable in analysis).
+Remove `traffic_light` events (keep old data readable in analysis). *Amended:* `fuel_offer`, `fuel_refuel` and `fuel_warning` stay, for the three opportunities of §2; `paper_read` is new.
 
 ---
 
@@ -188,7 +188,7 @@ Remove `traffic_light`, `fuel_offer`, `fuel_refuel` events (keep old data readab
 - **Workload:** all revealed measures split busy vs calm. *Amended:* **exploratory, not a planned comparison.** It is analyzed by the actual traffic at each event (vehicles nearby), with the presence of a passenger as a covariate, not by the fare's label. Heavy traffic: 7 or more vehicles within 700 px (both numbers TO VERIFY).
 - **Keep/remove** and **stated WTP**.
 - Halves: compute every revealed measure separately for the calibration and the truth half (`--delegation-halves`).
-- README: delegation section; state that delegation never enters the Big Five CFA. Update the R script's Conscientiousness model (logbook, cleaning, forgotten items, school zones: 4 indicators) and remove traffic lights and fuel.
+- README: delegation section; state that delegation never enters the Big Five CFA. Update the R script's Conscientiousness model (logbook, cleaning, forgotten items, fuel, school zones: 5 indicators; *amended,* it was 4 without fuel) and remove traffic lights.
 
 ---
 

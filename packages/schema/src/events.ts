@@ -893,6 +893,8 @@ export const PayloadSchemas = {
       latencyMs: Ms,
     })
     .strict(),
+  /** How long the picked page was read: until the player put the paper down, or the time for the items was over. */
+  paper_read: z.object({ break: BreakNo, page: z.enum(["light", "ideas"]), ms: Ms, end: z.enum(["put_down", "time"]) }).strict(),
   puzzle_choice: z
     .object({
       break: BreakNo,
@@ -976,6 +978,14 @@ export const PayloadSchemas = {
     .strict(),
   /** The cab passed the office with the item in it. `detourMs`: since the drop-off. */
   item_returned: z.object({ fare: FareNo, item: ItemSchema, office: TaxiIdSchema, detourMs: Ms }).strict(),
+  /**
+   * The station came into view on a drive without a passenger, the tank about half full. `level`: the gauge,
+   * 0 to 1. `fare`: the next one, or the one just delivered on the way to the diner.
+   */
+  fuel_offer: z.object({ fare: FareNo, station: TaxiIdSchema, level: z.number().min(0).max(1) }).strict(),
+  fuel_refuel: z.object({ fare: FareNo, station: TaxiIdSchema, beforeWarning: z.boolean() }).strict(),
+  /** Never refueled by the last drop-off. Nothing else comes of it. */
+  fuel_warning: z.object({ fare: FareNo }).strict(),
   school_zone: z.object({ fare: FareNo, zone: TaxiIdSchema, limit: z.number().positive(), maxSpeed: z.number().min(0) }).strict(),
 
   // Agreeableness (v2 PRD §7)
@@ -993,7 +1003,8 @@ export const PayloadSchemas = {
       latencyMs: Ms,
     })
     .strict(),
-  short_offer: z.object({ fare: FareNo, short: Tokens, acceptPosition: SideSchema }).strict(),
+  /** `reason`: why the passenger is short, one of three (data/short-of-money.json). */
+  short_offer: z.object({ fare: FareNo, short: Tokens, reason: TaxiIdSchema, acceptPosition: SideSchema }).strict(),
   short_choice: z
     .object({ fare: FareNo, choice: z.enum(["accept", "insist"]), tokensForgone: Tokens, position: SideSchema, latencyMs: Ms })
     .strict(),
@@ -1077,7 +1088,7 @@ export const PayloadSchemas = {
     })
     .strict(),
   harbor_choice: z.object({ choice: z.enum(["join", "home"]), position: SideSchema, latencyMs: Ms }).strict(),
-  /** The breaks last `config.breakMs`, one after the other. `reached`: the last item on the counter before the window. */
+  /** A break ends when its items are done and the last window is over: after `config.breakMs` at most (break 2 waits for Robin's setup). `reached`: the last item on the counter before the window. */
   break_end: z.object({ break: BreakNo, durationMs: Ms, reached: TaxiIdSchema }).strict(),
 
   // Robin, the delegation layer (v3 PRD §8). A construct of its own: nothing here is a Big Five measure.
@@ -1328,6 +1339,7 @@ export const TAXI_EVENT_TYPES = [
   "paper_click",
   "paper_switch",
   "paper_choice",
+  "paper_read",
   "puzzle_choice",
   "puzzle_end",
   "wall_bounce",
@@ -1342,6 +1354,9 @@ export const TAXI_EVENT_TYPES = [
   "item_offer",
   "item_line",
   "item_returned",
+  "fuel_offer",
+  "fuel_refuel",
+  "fuel_warning",
   "school_zone",
   "stranded_offer",
   "stranded_missed",

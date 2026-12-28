@@ -118,7 +118,7 @@ apps/taxi/               First Shift (Vite + React 18, PixiJS 8, zustand): five 
   src/shift              fares, passengers, route offers and choices, breaks, tokens (shift.ts); testing.ts: a whole
                          shift without a screen for the unit tests
   src/moments            what the script puts along the way, one system each (stranded, money, cutoff, messages, setbacks, path, backseat,
-                         rules, rides, talk, channel); prompts.ts: questions with J/K/L; schedule.ts: `atS`
+                         rules, fuel, rides, talk, channel); prompts.ts: questions with J/K/L; schedule.ts: `atS`
   src/robin              Robin, the delegation layer (separate from the Big Five): rules.ts (question or done), robin.ts (events, list, undo,
                          by hand, keep/remove), quiet.ts and pace.ts (ten quiet seconds), validate.ts (PRD v3 §6, §10 for scripts A and B),
                          versions.ts (search for script B), Phone.tsx, Setup.tsx

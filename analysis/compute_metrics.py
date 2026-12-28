@@ -191,6 +191,7 @@ TAXI_TYPES = frozenset(
         "paper_click",
         "paper_switch",
         "paper_choice",
+        "paper_read",
         "puzzle_choice",
         "puzzle_end",
         "wall_bounce",
@@ -209,6 +210,9 @@ TAXI_TYPES = frozenset(
         "stranded_offer",
         "stranded_missed",
         "stranded_choice",
+        "fuel_offer",
+        "fuel_refuel",
+        "fuel_warning",
         "short_offer",
         "short_choice",
         "voucher_offer",
@@ -260,8 +264,8 @@ LEGACY_FESTIVAL_TYPES = frozenset({"day_start", "gathering_offer", "gathering_re
 # Wind Traveller events from before the photo journey (the travel journal and the Picture button):
 # still read, no longer in the schema
 LEGACY_KITE_TYPES = frozenset({"picture_capture", "journal_view"})
-# First Shift v1 (before the five-trait version): replaced by tokens_update. v2: fuel and red lights (gone with v3)
-LEGACY_TAXI_TYPES = frozenset({"earnings_update", "fuel_offer", "fuel_refuel", "fuel_warning", "traffic_light"})
+# First Shift v1 (before the five-trait version): replaced by tokens_update. v2: red lights (gone with v3)
+LEGACY_TAXI_TYPES = frozenset({"earnings_update", "traffic_light"})
 
 KNOWN_TYPES = WORKSHOP_TYPES | FESTIVAL_TYPES | LEGACY_FESTIVAL_TYPES | KITE_TYPES | LEGACY_KITE_TYPES | TAXI_TYPES | LEGACY_TAXI_TYPES | frozenset(
     {
@@ -2636,6 +2640,18 @@ def taxi_robin_before_office(built: list[TaxiSession]) -> dict[str, Any]:
     return {"robin_before_office_n": near if lines else nan()}
 
 
+def taxi_robin_near_fuel(built: list[TaxiSession]) -> dict[str, Any]:
+    """Moments of Robin's within 10 s of a fuel station in view, or of refueling. The game keeps them free: 0."""
+    near = met = 0
+    for b in built:
+        config = next((e["payload"].get("config") or {} for e in b.s.events if e["type"] == "session_start"), {})
+        ten = 10_000 / float(config.get("timeScale", 1)) - FRAME_MS
+        fuel = [b.played(float(e["t"])) for e in b.s.events if e["type"] in ("fuel_offer", "fuel_refuel")]
+        met += len(fuel)
+        near += sum(1 for since, to in robin_on(b) if any(since < m + ten and to > m - ten for m in fuel))
+    return {"robin_near_fuel_n": near if met else nan()}
+
+
 def taxi_setbacks(of) -> dict[str, Any]:  # noqa: ANN001
     """Driving keys per second while the cab cannot move, and the time to the next driving input."""
     row: dict[str, Any] = {}
@@ -2965,9 +2981,10 @@ def taxi_row(events: list[dict[str, Any]], delegation_halves: bool = False) -> d
 
     # ---- Neuroticism
     row.update(taxi_checking(built))
-    # two checks of the script, not measures
+    # three checks of the script, not measures
     row.update(taxi_robin_near(built))
     row.update(taxi_robin_before_office(built))
+    row.update(taxi_robin_near_fuel(built))
     row.update(taxi_setbacks(of))
     row.update(taxi_driving(of))
 

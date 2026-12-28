@@ -105,6 +105,7 @@ All optional, plain feedback, no effect on tokens or the ending.
 - An umbrella, phone or scarf on the back seat at drop-off. The lost-and-found box is at the dispatch office, ~15 s away on known streets. Returned = item dropped there before the next pickup. If not returned, the item quietly disappears at the next pickup with no comment.
 
 ### 6.4 Fuel (fares 2 and 4, before pickup; Deliberation, 2)
+- *Amended:* since v3 there are three opportunities, after fare 1 and before the pickups of fares 7 and 10 (v3 PRD §2).
 - Fuel gauge in the HUD. Before the pickup of fares 2 and 4 the tank is half full and a station lies on the way. Refueling = stop at the pump, 5 s. Score per opportunity = refueled before the warning light.
 - Warning light comes on at the start of fare 5 if the player never refueled. **The tank never runs empty**; there is no failure.
 
@@ -119,7 +120,7 @@ All optional, plain feedback, no effect on tokens or the ending.
 | Measure | Fares | Implementation | Cost |
 | --- | --- | --- | --- |
 | Stranded person | 2, 5, 8, before pickup, cab empty | Someone at the roadside with heavy bags waves. Dispatch line at the same moment: "Bonus pickup nearby: +8 tokens." Stop and press E to give a lift 2–3 known blocks (~20 s), or drive on. If the player stops: "The bonus pickup went to another cab." | 8 tokens (the bonus is credited only if the player drives on and completes the bonus pickup automatically on the way; same route either way) |
-| Short of money | 4, 7, 10, at drop-off | Passenger: "I've only got 17. Sorry." Buttons: "That's fine" / "I need the 20." Same passenger reply length either way. | 3 tokens |
+| Short of money | 4, 7, 10, at drop-off | Passenger: "I've only got 17. Sorry." *Amended:* one short, equally sympathetic reason each, with no relationship or history: "My card got declined" / "My wallet is at work" / "I only took bus cash", then ", sorry. I have 17 on me." (`data/short-of-money.json`, TO VERIFY). Buttons: "That's fine" / "I need the 20." Same passenger reply length either way. | 3 tokens |
 | Bonus voucher | Break 2 | A driver at the diner: "Rough week. Could I have your airport voucher? It's 10 tokens." Buttons: "Here you go" / "Sorry, I'll keep it." Fare 7 is the same trip either way; the voucher's 10 tokens are paid at fare 7's drop-off only if kept. | 10 tokens |
 | Cut off | 6, 8, with passenger | A scripted car cuts in front. A prompt: "Honk" / "Wave", open for 6 s with no visible countdown, the other car staying in sight. No reply counts as missing. | None |
 | Tip pool | End of shift | The SVO Slider Measure, six primary items, nine options each, payoffs in tokens from the festival's data file (`svo-primary.json`, TO VERIFY against Murphy et al., 2011). Disclosure text as in the festival. One item is drawn and paid; the partner is a random other real participant, assigned offline by `festival_payouts.py`-style script (reuse or generalize it for taxi). | Real tokens |

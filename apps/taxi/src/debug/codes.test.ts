@@ -55,6 +55,12 @@ describe("the researcher view", () => {
     expect(said()).toEqual([]);
     logger.log("fare_start", { fare: 4, type: "busy", passengerGroup: "solo", pickupId: "a", destinationId: "b" });
     expect(said()).toEqual(["C Litter F4: left 0", "C Item F3: kept in the cab (direct) 0"]);
+    logger.log("fuel_offer", { fare: 7, station: "fuel_2", level: 0.5 });
+    logger.log("fuel_refuel", { fare: 7, station: "fuel_2", beforeWarning: true });
+    expect(said().slice(2)).toEqual(["C Fuel F7: refueled 1"]);
+    logger.log("fuel_offer", { fare: 10, station: "fuel_2", level: 0.5 });
+    logger.log("fare_start", { fare: 10, type: "calm", passengerGroup: "solo", pickupId: "a", destinationId: "b" });
+    expect(said().slice(3)).toEqual(["C Fuel F10: drove on 0"]);
   });
 
   it("counts map openings 20 s before and after each message, threatening against hopeful", () => {

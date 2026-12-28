@@ -1,5 +1,12 @@
 # Changelog
 
+## First Shift — Fuel is back, reasons for being short of money, breaks that move on
+
+- **Fuel** is a Conscientiousness measure again (Deliberation), with three opportunities instead of two: on the drive to the diner after fare 1 and on the drives to the pickups of fares 7 and 10 the tank is about half full and a station lies on the way. Refueling takes 5 seconds and costs nothing. Whoever never refuels sees a warning light at the last drop-off; the tank never runs empty. These are the drives without anything of Robin's, so none of Robin's times changed. The validator checks it for versions A and B, `robin_near_fuel_n` counts breaches in the analysis, and the dry run fails if it is not 0. Gauge, pump, map dots and sound are back, and so are the debug view's facet and the fifth indicator of the Conscientiousness model.
+- **Short of money** (fares 4, 7, 10): each passenger gives one short reason: the card got declined, the wallet is at work, only took bus cash. Same length, same tone, nothing about the driver or about before. Texts in `apps/taxi/data/short-of-money.json`, TO VERIFY.
+- **Breaks:** the page picked in the newspaper stays open until the player puts the paper down. A break moves on as soon as its items are done, and the logbook-or-pinball window always has its full 30 or 25 seconds at the end. 90, 135, 105 and 95 seconds are now the longest the breaks can take. The slow-player test (12 seconds per step) still passes. The coffee that filled the wait is gone.
+- New event `paper_read`; `short_offer` has a `reason`.
+
 ## First Shift — Robin keeps clear of dispatch's messages
 
 - Nothing of Robin's, scored or not, comes in the 20 seconds before or after an uncertain message of dispatch's, so both windows in which map checking is compared are free of it. The windows stay at 20 s and every event stays on its fare: on the fares with a message Robin now comes on the drive to the pickup or the diner. Fare 9 begins with a wait of 7 seconds. The last fare's two extra tasks come on the drive to the diner.

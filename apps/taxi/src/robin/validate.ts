@@ -2,6 +2,7 @@ import type { RobinLeg, RobinSlot, RobinTask, TaxiScript } from "@little-worlds/
 import { progressOn } from "../city/geometry.ts";
 import {
   DINER,
+  FUEL_STATIONS,
   OFFICES,
   START,
   STRANDED,
@@ -24,6 +25,8 @@ const ENTERED = 170;
 /** The estimate's own error. While it is played, src/robin/pace.ts waits for the real gap. */
 const TOLERANCE_S = 0.6;
 const SETBACK_S = { jam: 15, flat: 8 } as const;
+/** A fuel station: from where it is on the screen until the cab is past it. Refueling moves all that follows. */
+const STATION_S = 900 / NOMINAL.speed;
 /** The cut-off: until the cab rolls, until the other car has pulled in, and the time for an answer. */
 const CUT_OFF_S = 10;
 /** As in src/shift/shift.ts (a test compares them): the passenger walks away, and the next one gets in. */
@@ -45,6 +48,12 @@ const along = (path: Path, p: Place) => {
   const q = placeAt(p);
   return progressOn(path, q.x, q.y).s;
 };
+
+const stationOn = (id: string | undefined, path: Path): Mark[] =>
+  FUEL_STATIONS.filter((s) => s.id === id).map((s) => {
+    const to = seconds(along(path, s));
+    return { what: "the fuel station", from: Math.max(0, to - STATION_S), to };
+  });
 
 /** Everything of v3 PRD §10 on one leg of a fare, in the clock of that leg (`atS`). */
 export function marksOf(script: TaxiScript, fare: number, leg: RobinLeg): Mark[] {
@@ -70,14 +79,15 @@ export function marksOf(script: TaxiScript, fare: number, leg: RobinLeg): Mark[]
     }
     // offer, the person and the bonus passenger: until the later one of them has got in
     if (place) out.push(at("the stranded person", seconds(along(path, place.person)), (along(path, place.bonus) - along(path, place.person)) / NOMINAL.speed + NOMINAL.stopS)); // prettier-ignore
+    out.push(...stationOn(f.beforePickup.find((m) => m.kind === "fuel")?.station, path));
     out.push(at("the pickup", seconds(path.length) + (place ? 2 * NOMINAL.stopS : 0)));
     return out;
   }
-  if (leg === "diner")
-    return [
-      at("the drop-off", -STAND_S.leaves),
-      at("the break", seconds(drivePath(plan.destination, plan.toDiner ?? [], DINER).length)),
-    ];
+  if (leg === "diner") {
+    const path = drivePath(plan.destination, plan.toDiner ?? [], DINER);
+    const station = stationOn(f.toDiner?.[0]?.station, path);
+    return [at("the drop-off", -STAND_S.leaves), ...station, at("the break", seconds(path.length))];
+  }
   const path = routePath(plan, "known");
   // the ride's clock begins with the choice
   const fork = plan.other ? seconds(along(path, { from: plan.known[0]!, to: plan.known[1]!, f: 0 }) + ENTERED) : 0;
@@ -151,6 +161,40 @@ function turnProblems(script: TaxiScript, moments: readonly (RobinSlot & { id: s
   });
 }
 
+/**
+ * The fuel stations lie on the way of the drives the script says, and nothing of Robin's is on within 10 s of
+ * one: no event on such a drive at all, and the decision before the last pickup far enough after it.
+ */
+function fuelProblems(script: TaxiScript, moments: readonly RobinSlot[]): string[] {
+  const bad: string[] = [];
+  for (const f of script.fares)
+    for (const [leg, m] of [
+      ["approach", f.beforePickup.find((x) => x.kind === "fuel")],
+      ["diner", f.toDiner?.[0]],
+    ] as const) {
+      if (!m) continue;
+      const what = `fare ${f.fare}, ${m.station}`;
+      const from = f.fare > 1 ? farePlan(f.fare - 1) : null;
+      const plan = farePlan(f.fare);
+      const path =
+        leg === "diner"
+          ? drivePath(plan.destination, plan.toDiner ?? [], DINER)
+          : drivePath(from ? (from.toDiner ? DINER : from.destination) : START, plan.approach, plan.pickup);
+      const station = FUEL_STATIONS.find((s) => s.id === m.station);
+      const q = station && placeAt(station);
+      if (!q || progressOn(path, q.x, q.y).d > 1) {
+        bad.push(`${what}: not on the way`);
+        continue;
+      }
+      if (moments.some((s) => s.fare === f.fare && s.leg === leg)) bad.push(`${what}: Robin has something on the same drive`);
+      const marks = marksOf(script, f.fare, leg);
+      const { to } = marks.find((x) => x.what === "the fuel station")!;
+      if (leg === "approach" && f.fare === script.robin.keep.beforePickupOf && marks.at(-1)!.from - to < QUIET_S)
+        bad.push(`${what}: less than ${QUIET_S} s before keep or remove`);
+    }
+  return bad;
+}
+
 /** What Robin must never offer (v3 PRD §1.3): anything that is a choice of the shift. */
 const BIG_FIVE =
   /\b(logbook|lost|found|umbrella|phone|scarf|tip|tips|route|way there|bags|a lift|litter|tidy|clean|voucher|seat)\b/i;
@@ -191,9 +235,12 @@ export function robinProblems(script: TaxiScript, tasks: readonly RobinTask[] = 
     const moments = [...slots.map((s, i) => ({ ...s, id: versions[v][i]! })), ...lastFare];
     for (const p of [...messageProblems(script, moments), ...turnProblems(script, moments)]) need(false, `version ${v}: ${p}`);
   }
+  for (const p of fuelProblems(script, all)) need(false, p);
   for (const f of script.fares) {
     const n = all.filter((s) => s.fare === f.fare).length;
-    const own = [...f.beforePickup, ...f.withPassenger, ...f.atDropOff].filter((m) => m.kind !== "ride_offer").length;
+    const own = [...f.beforePickup, ...f.withPassenger, ...f.atDropOff, ...(f.toDiner ?? [])].filter(
+      (m) => m.kind !== "ride_offer",
+    ).length;
     need(n <= 2, `fare ${f.fare}: at most 2 of Robin's`);
     need(own + n <= 5, `fare ${f.fare}: at most 5 moments in all`);
   }

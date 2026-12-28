@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { HARBOR_RING, landOutline } from "../city/coast.ts";
 import { BOUNDS } from "../city/geometry.ts";
-import { DINER, EDGES, OFFICES, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
+import { DINER, EDGES, FUEL_STATIONS, OFFICES, edgesOf, farePlan, placeAt, pointAt, type Path } from "../city/plan.ts";
 import { COPY } from "../copy.ts";
 import type { Game } from "../game.ts";
 import { BIN } from "../shift/shift.ts";
@@ -171,6 +171,7 @@ export function Minimap({ game, onDraw }: { game: Game; onDraw: (draw: (() => vo
       };
       const d = placeAt(DINER);
       dot(d.x, d.y, 4.6, "#5b8fbe");
+      for (const f of FUEL_STATIONS) dot(placeAt(f).x, placeAt(f).y, 4.6, "#d08a2e");
       for (const o of OFFICES) officePin(g, placeAt(o), px);
       if (game.view.target) dot(game.view.target.x, game.view.target.y, 7.5, "#20a98c");
       g.save();

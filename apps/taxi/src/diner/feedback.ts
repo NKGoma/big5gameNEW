@@ -2,7 +2,7 @@
  * What happens after a choice, in ms: one table for all options, so that nothing the player picks
  * looks better, sounds better or takes longer (PRD §5.1). `diner.test.ts` runs both options of
  * every choice against it. The waits are short enough for a slow player (12 s per step) to reach the
- * newspaper in the 65 s before the logbook, also in break 2 with its voucher (tested).
+ * newspaper before the time for the items is over, in every break (tested).
  */
 export const FEEDBACK = {
   /** The dish is eaten: the same bites in the same time. */

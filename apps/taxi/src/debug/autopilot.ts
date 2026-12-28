@@ -1,8 +1,9 @@
 import type { KnownNew } from "@little-worlds/schema";
 import { WALL, nearestRoad } from "../city/geometry.ts";
-import { SCHOOL_ZONES, edgeId, type Path } from "../city/plan.ts";
+import { FUEL_STATIONS, SCHOOL_ZONES, edgeId, placeAt, type Path, type Place } from "../city/plan.ts";
 import { MESSAGES } from "../data.ts";
 import type { Moments } from "../moments/moments.ts";
+import { momentOf } from "../script/script.ts";
 import type { SceneView } from "../render/view.ts";
 import { robinTask } from "../robin/data.ts";
 import { isMistake } from "../robin/rules.ts";
@@ -29,6 +30,8 @@ export function pressKeys(): (want: Input) => void {
 export interface Habits {
   /** Keeps to the speed in school zones. */
   rules?: boolean;
+  /** Refuels wherever a station is on the way of a drive without a passenger. */
+  fuel?: boolean;
   tidy?: boolean;
   returns?: boolean;
   /** Asks something back in small talk (else the other answer). */
@@ -72,6 +75,15 @@ export function createAutopilot(
   let heardAt = -1; // since when a question is open
   let robinCard = { key: "", at: 0, looked: false };
   let message: { fare: number; at: number; looks: number } | null = null;
+
+  /** Distance to a place ahead on this street, else Infinity. */
+  const ahead = (p: Place) => {
+    if (world.road?.edge.id !== edgeId(p.from, p.to)) return Infinity;
+    const q = placeAt(p);
+    const { x, y, heading } = world.car;
+    const along = (q.x - x) * Math.cos(heading) + (q.y - y) * Math.sin(heading);
+    return along > -60 ? Math.max(0, along) : Infinity;
+  };
 
   /**
    * Cars in the cab's own lane: how far the nearest one is ahead (between the bumpers), the nearest one
@@ -121,7 +133,14 @@ export function createAutopilot(
     if (moments) {
       if (does.rules && SCHOOL_ZONES.some((z) => edgeId(...z.at) === world.road?.edge.id)) cap = 195;
       const { ready } = moments.actions.store.getState();
-      const wanted = ready && ((ready.id === "tidy" && does.tidy) || (ready.id === "lift" && does.kind));
+      const refuels =
+        does.fuel === true &&
+        momentOf(s.fare, "fuel") !== undefined &&
+        ["to_pickup", "to_diner"].includes(s.stage) &&
+        moments.fuel.store.getState().level < 0.65;
+      if (refuels) for (const f of FUEL_STATIONS) stop = Math.min(stop, ahead(f));
+      const wanted =
+        ready && ((ready.id === "tidy" && does.tidy) || (ready.id === "refuel" && refuels) || (ready.id === "lift" && does.kind));
       if (wanted && ["tidy", "lift"].includes(ready.id)) stop = 0;
       if (wanted && ready.stopped) moments.actions.use();
     }

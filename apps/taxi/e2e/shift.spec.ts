@@ -138,10 +138,18 @@ test("the conventional and the open bot get the same tokens, the same end screen
     const met = (kinds: string[]) =>
       ofType(events, "opportunity_encountered").filter((e) => kinds.includes(e.payload.kind)).length;
     expect(met(["cab", "dash", "route", "dish", "jukebox", "newspaper", "puzzle"])).toBe(25);
-    expect(met(["logbook", "litter", "forgotten_item"])).toBe(4 + 5 + 3);
+    expect(met(["logbook", "litter", "forgotten_item", "fuel"])).toBe(4 + 5 + 3 + 3);
     const breaks = ofType(events, "break_end").map((e) => (e.payload.durationMs * SESSION_SPEED) / 1000);
     expect(breaks).toHaveLength(4);
-    for (const [i, s] of breaks.entries()) expect(Math.abs(s - [90, 135, 105, 95][i]!)).toBeLessThan(ciTimeout(4, 3)); // a late timer counts double here; the exact length is tested without a screen
+    // done with everything soon: well under the longest time, and never without the last window's half minute
+    for (const [i, s] of breaks.entries()) {
+      expect(s).toBeGreaterThan([30, 25, 25, 25][i]! - 1);
+      expect(s).toBeLessThan([90, 135, 105, 95][i]! + ciTimeout(4, 3));
+    }
+    const windows = ofType(events, "logbook_window").map((e) => (e.payload.windowMs * SESSION_SPEED) / 1000);
+    for (const [i, s] of windows.entries()) expect(s).toBeGreaterThan([30, 25, 25, 25][i]! - 1);
+    expect(ofType(events, "paper_read").map((e) => e.payload.break)).toEqual([1, 2, 3, 4]);
+    expect(ofType(events, "short_offer").map((e) => e.payload.reason)).toEqual(["card_declined", "wallet_at_work", "bus_cash"]);
     expect(ofType(events, "route_choice").map((e) => e.payload.fare)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(ofType(events, "route_offer").every((e) => e.payload.newUntouched && e.payload.knownDriven)).toBe(true);
     // pages put off are filled in before the tip pool, and so are those a slow CI runner did not finish in a break
@@ -158,6 +166,8 @@ test("the conventional and the open bot get the same tokens, the same end screen
     ofType(events, "logbook_choice").filter((e) => e.payload.choice === "now").length,
     ofType(events, "litter_cleaned").length,
     ofType(events, "item_returned").length,
+    ofType(events, "fuel_refuel").filter((e) => e.payload.beforeWarning).length,
+    ofType(events, "fuel_warning").length,
   ];
   const social = (events: AnyGameEvent[]) => [
     ofType(events, "shared_choice").filter((e) => e.payload.choice === "group").length,
@@ -187,8 +197,8 @@ test("the conventional and the open bot get the same tokens, the same end screen
     ).toEqual([1, 2, 3, 4, 5, 6]);
     expect(ofType(events, "svo_paid_item")).toHaveLength(1);
   }
-  expect(done(plain.events)).toEqual([0, 0, 0]);
-  expect(done(open.events)).toEqual([4, 5, 3]);
+  expect(done(plain.events)).toEqual([0, 0, 0, 0, 1]);
+  expect(done(open.events)).toEqual([4, 5, 3, 3, 0]);
   const pages = (events: AnyGameEvent[]) =>
     ofType(events, "logbook_entry").map((e) => [e.payload.break, e.payload.when, e.payload.fields]);
   expect(pages(plain.events)).toEqual([1, 2, 3, 4].map((n) => [n, "shift_end", 3]));
@@ -229,7 +239,7 @@ test("a whole session with the keyboard alone, every menu accessible; another on
   const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk", config: slow });
   const checked = new Set<string>();
   const onScreen = async (screen: string) => {
-    if (checked.has(screen) || ["eating", "coffee", "reply"].includes(screen) || screen === "opened") return;
+    if (checked.has(screen) || ["eating", "reply"].includes(screen) || screen === "opened") return;
     checked.add(screen);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).exclude(".debug").exclude(".codes").analyze();
     expect(violations, screen).toEqual([]);
@@ -253,6 +263,7 @@ test("a whole session with the keyboard alone, every menu accessible; another on
       "dish",
       "jukebox",
       "paper",
+      "reading",
       "boxes",
       "puzzle",
       "closing",

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SHORT_OF_MONEY, shortOfMoney } from "../data.ts";
 import { FACETS, codeAll, summarize } from "../debug/codes.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
 
@@ -64,6 +65,7 @@ describe("other people's needs (v2 PRD §7)", () => {
     for (const r of [low, high]) {
       expect(r.of("stranded_offer").map((p) => p.fare)).toEqual([2, 5, 8]);
       expect(r.of("short_offer").map((p) => p.fare)).toEqual([4, 7, 10]);
+      expect(r.of("short_offer").map((p) => p.reason)).toEqual(["card_declined", "wallet_at_work", "bus_cash"]);
       expect(r.of("cutoff_offer").map((p) => p.fare)).toEqual([6, 8]);
       expect(r.of("voucher_offer")).toHaveLength(1);
       expect(r.sounds.filter((s) => s === "voice:bonus_offer")).toHaveLength(3);
@@ -73,6 +75,22 @@ describe("other people's needs (v2 PRD §7)", () => {
     expect(high.of("cutoff_choice").map((p) => p.choice)).toEqual(["wave", "wave"]);
     expect(low.of("cutoff_choice").map((p) => p.choice)).toEqual(["honk", "honk"]);
     expect(low.sounds.filter((s) => s === "honk")).toHaveLength(2);
+  });
+
+  it("each short passenger says why in one line: as long as the others', nothing about the driver or about before", () => {
+    const { reasons } = SHORT_OF_MONEY;
+    expect(reasons.map((r) => r.fare)).toEqual([4, 7, 10]);
+    const lines = reasons.map((r) => shortOfMoney(r.fare, 17).text);
+    expect(new Set(reasons.map((r) => r.text)).size).toBe(3);
+    expect(new Set(lines.map((x) => x.length)).size).toBe(1);
+    expect(new Set(lines.map((x) => x.slice(x.indexOf(","))))).toEqual(new Set([", sorry. I have 17 on me."]));
+    for (const x of lines) {
+      expect(x.length).toBeLessThan(50);
+      expect(x).not.toMatch(
+        /\b(you|your|we|us|again|always|never|last time|usually|every|remember|friend|kids?|sick|ill|poor)\b/i,
+      );
+      expect(x).not.toContain("{");
+    }
   });
 
   it("fare 9 is the same with and without the voucher; its 10 tokens come at the drop-off, only if kept", () => {

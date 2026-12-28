@@ -13,7 +13,7 @@ import { programAt, type Radio } from "./radio.ts";
  */
 const LEVEL = { music: 0.62, engine: 0.055, tires: 0.1, wind: 0.05, sea: 0.09, sfx: 0.3, voice: 0.95, crowd: 0.32 } as const;
 
-export type Work = "tidy" | "flat";
+export type Work = "tidy" | "refuel" | "flat";
 export interface GameAudio {
   /** From a click: browsers start sound only after one. */
   unlock(): void;
@@ -398,7 +398,11 @@ export function createAudio(base: string): GameAudio {
     },
     work(kind) {
       if (kind === "tidy") for (let i = 0; i < 6; i++) hiss(2400 + (i % 2) * 700, i * 0.72 + 0.15, 0.34, 0.3, "bandpass", 1.2);
-      else {
+      else if (kind === "refuel") {
+        tone(210, 0.1, 0.09, 0.4, "square");
+        for (let i = 0; i < 18; i++) tone(150 + (i % 3) * 14 + i * 5, 0.4 + i * 0.24, 0.13, 0.3, "sine", 205 + i * 7);
+        tone(320, 4.75, 0.08, 0.4, "square");
+      } else {
         hiss(1500, 0, 0.9, 0.4, "highpass");
         for (let i = 0; i < 5; i++) tone(84, 0.12 + i * 0.13, 0.1, 0.55 - i * 0.08, "sine", 58);
       }

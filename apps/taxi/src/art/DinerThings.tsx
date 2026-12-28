@@ -61,18 +61,6 @@ export function VoucherPicture() {
   );
 }
 
-export function CoffeePicture() {
-  return (
-    <svg viewBox="0 0 200 150" width="200" height="150" aria-hidden="true">
-      <ellipse cx="96" cy="130" rx="78" ry="12" fill="#e8dcc0" />
-      <path d="M44 56 h100 v38 q0 34 -34 34 h-32 q-34 0 -34 -34 z" fill="#5b8fbe" />
-      <path d="M144 66 q28 0 28 20 q0 20 -32 20" fill="none" stroke="#5b8fbe" strokeWidth="10" />
-      <ellipse cx="94" cy="57" rx="50" ry="9" fill="#5a3a1c" />
-      <path d="M76 40 q-8 -12 0 -22 M100 40 q-8 -12 0 -22" stroke="#cfc3a6" strokeWidth="5" strokeLinecap="round" fill="none" />
-    </svg>
-  );
-}
-
 export function PastimePicture({ of }: { of: "logbook" | "pinball" }) {
   return (
     <svg viewBox="0 0 220 190" width="220" height="190" aria-hidden="true">

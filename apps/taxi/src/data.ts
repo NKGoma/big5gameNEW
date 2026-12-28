@@ -6,6 +6,7 @@ import newspaperRaw from "../data/newspaper.json";
 import channelRaw from "../data/channel.json";
 import messagesRaw from "../data/messages.json";
 import radioRaw from "../data/radio.json";
+import shortRaw from "../data/short-of-money.json";
 import smalltalkRaw from "../data/smalltalk.json";
 import voicesRaw from "../data/voices.json";
 
@@ -102,6 +103,22 @@ export const SMALLTALK = z
   })
   .strict()
   .parse(smalltalkRaw);
+
+/** Why a passenger is short of money, one reason for each fare where that happens (v2 PRD §7). */
+export const SHORT_OF_MONEY = z
+  .object({
+    note: Text,
+    line: Text,
+    reasons: z.array(z.object({ id: Id, fare: z.number().int(), text: Text }).strict()).length(3),
+  })
+  .strict()
+  .parse(shortRaw);
+/** What the passenger says who has only `tokens` of the fare. */
+export function shortOfMoney(fare: number, tokens: number): { id: string; text: string } {
+  const r = SHORT_OF_MONEY.reasons.find((x) => x.fare === fare);
+  if (!r) throw new Error(`no reason for fare ${fare}`);
+  return { id: r.id, text: SHORT_OF_MONEY.line.replace("{reason}", r.text).replace("{tokens}", String(tokens)) };
+}
 
 export const CHANNEL = z
   .object({

@@ -1,4 +1,4 @@
-import { passengersOf } from "../data.ts";
+import { passengersOf, shortOfMoney } from "../data.ts";
 import type { VoucherReply } from "../diner/break.ts";
 import { COPY } from "../copy.ts";
 import { momentOf, fareScript } from "../script/script.ts";
@@ -10,7 +10,7 @@ import type { MomentDeps } from "./types.ts";
 const VOUCHER_AFTER = 1.2;
 
 /**
- * A passenger who is a few tokens short (v2 PRD §7): both answers are fine, both get a line of the same
+ * A passenger who is a few tokens short and says why (v2 PRD §7, data/short-of-money.json): both answers are fine, both get a line of the same
  * length. And the airport voucher, paid at the airport's drop-off if it was kept.
  */
 export function createMoney(d: MomentDeps, prompts: Prompts) {
@@ -29,14 +29,15 @@ export function createMoney(d: MomentDeps, prompts: Prompts) {
       const short = d.config.shortOfMoney;
       const acceptPosition = d.balance.sides.short[met++]!;
       const who = passengersOf(fare, "solo").passenger;
-      d.logger.log("short_offer", { fare, short, acceptPosition });
+      const { id: reason, text } = shortOfMoney(fare, full - short);
+      d.logger.log("short_offer", { fare, short, reason, acceptPosition });
       d.opportunities.encounter({ opportunityId: `short:${fare}`, kind: "short_of_money", context: { fare } });
       const accept = { id: "accept", label: COPY.short.accept };
       const insist = { id: "insist", label: COPY.short.insist(full) };
       prompts.ask({
         id: "short",
         who,
-        text: COPY.short.line(full - short),
+        text,
         options: acceptPosition === "left" ? [accept, insist] : [insist, accept],
         seconds: null,
         done(answer, position, latencyMs) {

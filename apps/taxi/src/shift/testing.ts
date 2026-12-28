@@ -44,7 +44,7 @@ export const LOW: TestPolicy = {
 };
 export const HIGH: TestPolicy = {
   pick: () => "new",
-  habits: () => ({ robin: "go", rules: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
+  habits: () => ({ robin: "go", rules: true, fuel: true, tidy: true, returns: true, chats: true, channel: true, kind: true }),
   open: () => true,
   logbook: () => true,
   thinkS: 2,
@@ -137,6 +137,7 @@ export function playShift(
     else if (s.screen === "dish") b.chooseDish(open ? b.data.newDish! : DINER_DATA.firstDish);
     else if (s.screen === "jukebox") b.chooseSong(open ? "complex" : "conventional");
     else if (s.screen === "paper") b.choosePage(open ? "ideas" : "light");
+    else if (s.screen === "reading") b.putPaperDown();
     else if (s.screen === "boxes") b.chooseBox(open ? "intricate" : "simple");
   }
 
@@ -147,7 +148,7 @@ export function playShift(
   while (!done && time.t / 1000 < limit) {
     time.advance(TICK * 1000);
     game.tick(TICK);
-    if (at) sit(at);
+    if (at && !game.clock.paused) sit(at);
     if (game.moments.rides.store.getState().offer) game.moments.rides.choose(p.group ? "group" : "solo");
     const { ask } = game.moments.robin.store.getState();
     if (ask === "keep") game.moments.robin.keep(p.robin.keep);
@@ -185,6 +186,11 @@ const robinOn = (events: readonly AnyGameEvent[]) =>
       const p = e.payload as { durationMs?: number; latencyMs?: number; dwellMs?: number };
       return { from: e.t - (p.durationMs ?? p.latencyMs ?? p.dwellMs ?? 0), to: e.t };
     });
+/** The least time (ms) between a fuel station in view, or refueling, and anything of Robin's. */
+export function nearestToFuel(events: readonly AnyGameEvent[]): number {
+  const fuel = events.filter((e) => e.type === "fuel_offer" || e.type === "fuel_refuel").map((e) => e.t);
+  return Math.min(...robinOn(events).flatMap((r) => fuel.map((t) => Math.max(t - r.to, r.from - t))));
+}
 /**
  * How long nothing of Robin's was on before each choice between the direct way and the lost-and-found office (ms),
  * by the fare of the forgotten item. The choice is logged when the cab is on one of the two streets.

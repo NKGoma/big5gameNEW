@@ -3,8 +3,9 @@ import { EDGES, FARES, NEIGHBORS, OFFICES, edgeId, farePlan, placeAt } from "../
 import { BIN } from "./shift.ts";
 import { HIGH, LOW, playShift } from "./testing.ts";
 
-/** The third break is 2 s longer: the player's look at Robin's settings comes on top of it (v3 PRD §2). */
+/** At most this long; the third one with the player's 2 s look at Robin's settings on top (v3 PRD §2). */
 const BREAKS = [90_000, 135_000, 107_000, 95_000];
+const WINDOWS = [30_000, 25_000, 25_000, 25_000];
 const LONG = { timeout: 60_000 };
 vi.setConfig({ testTimeout: 60_000 }); // whole shifts
 
@@ -15,7 +16,8 @@ describe("the shift", () => {
   it.each(["known", "new"] as const)("runs from the depot to the end on the %s streets", LONG, (side) => {
     const r = side === "known" ? low : high;
     expect(r.done).toBe(true);
-    expect(r.breakMs).toEqual(BREAKS);
+    expect(r.breakMs).toHaveLength(4);
+    for (const [i, ms] of r.breakMs.entries()) expect(ms > WINDOWS[i]! && ms <= BREAKS[i]!, `break ${i + 1}: ${ms}`).toBe(true);
     expect(r.of("route_choice").map((p) => p.choice)).toEqual(Array(9).fill(side));
     expect(
       r
@@ -69,12 +71,13 @@ describe("along the way (v2 PRD §6)", () => {
     for (const r of [low, high]) {
       expect(r.done).toBe(true);
       expect(r.state.delivered).toBe(10);
-      expect(r.breakMs).toEqual(BREAKS);
+      expect(r.breakMs).toHaveLength(4);
+      for (const [i, ms] of r.breakMs.entries()) expect(ms > WINDOWS[i]! && ms <= BREAKS[i]!, `break ${i + 1}: ${ms}`).toBe(true);
     }
     console.info(`everything: ${high.minutes.toFixed(1)} min, nothing: ${low.minutes.toFixed(1)} min`);
   });
 
-  it("offers litter and forgotten items at the scripted fares to everybody", () => {
+  it("offers litter, forgotten items and fuel at the scripted fares to everybody", () => {
     for (const r of [low, high]) {
       expect(r.of("litter_offer").map((p) => p.fare)).toEqual([2, 4, 5, 7, 8]);
       expect(r.of("item_offer").map((p) => [p.fare, p.item])).toEqual([
@@ -82,17 +85,33 @@ describe("along the way (v2 PRD §6)", () => {
         [6, "phone"],
         [9, "scarf"],
       ]);
+      expect(r.of("fuel_offer").map((p) => [p.fare, p.station])).toEqual([
+        [1, "fuel_1"],
+        [7, "fuel_2"],
+        [10, "fuel_2"],
+      ]);
+      // about half full every time, whether it was refueled before or not
+      expect(r.of("fuel_offer").every((p) => p.level > 0.44 && p.level < 0.6)).toBe(true);
       expect(r.of("logbook_window").map((p) => p.break)).toEqual([1, 2, 3, 4]);
       expect(r.of("logbook_window").map((p) => Math.round(p.windowMs / 1000))).toEqual([30, 25, 25, 25]);
     }
   });
 
-  it("logs who tidied up, brought things back and filled in the logbook", () => {
+  it("logs who tidied up, brought things back, refueled and filled in the logbook", () => {
     expect(high.of("litter_cleaned").map((p) => p.fare)).toEqual([2, 4, 5, 7, 8]);
     expect(high.of("item_returned").map((p) => p.fare)).toEqual([3, 6, 9]);
+    expect(high.of("fuel_refuel").map((p) => [p.fare, p.station, p.beforeWarning])).toEqual([
+      [1, "fuel_1", true],
+      [7, "fuel_2", true],
+      [10, "fuel_2", true],
+    ]);
+    expect(high.of("fuel_warning")).toHaveLength(0);
+    expect(low.of("fuel_warning").map((p) => p.fare)).toEqual([10]);
+    expect(low.game.moments.fuel.store.getState()).toMatchObject({ warning: true });
+    expect(low.game.moments.fuel.store.getState().level).toBeGreaterThan(0.05); // never empty
     expect(high.of("logbook_choice").map((p) => p.choice)).toEqual(["now", "now", "now", "now"]);
     expect(high.of("logbook_window").every((p) => p.logbookDone && p.pinballMs === 0)).toBe(true);
-    for (const type of ["litter_cleaned", "item_returned"] as const) expect(low.of(type)).toHaveLength(0);
+    for (const type of ["litter_cleaned", "item_returned", "fuel_refuel"] as const) expect(low.of(type)).toHaveLength(0);
     expect(low.of("logbook_choice").map((p) => p.choice)).toEqual(["later", "later", "later", "later"]);
     expect(low.of("logbook_window").every((p) => !p.logbookDone && p.logbookMs === 0 && p.pinballMs > 24_000)).toBe(true);
   });

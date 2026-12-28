@@ -9,9 +9,15 @@ export const SPAN_S = { small_talk: 10, cut_off: 10, jam: 15, flat: 8, message: 
 
 /** PRD §3: moments of a fare. The litter and small talk are its base load, the ride offer decides who rides. */
 export const moments = (f: FareScript): FareMoment[] =>
-  [...f.beforePickup, ...f.withPassenger, ...f.atDropOff].filter((m) => m.kind !== "ride_offer");
+  [...f.beforePickup, ...f.withPassenger, ...f.atDropOff, ...(f.toDiner ?? [])].filter((m) => m.kind !== "ride_offer");
 
-const all = (f: FareScript): FareMoment[] => [...f.beforePickup, ...f.withPassenger, ...f.atDropOff, ...f.baseLoad];
+const all = (f: FareScript): FareMoment[] => [
+  ...f.beforePickup,
+  ...f.withPassenger,
+  ...f.atDropOff,
+  ...(f.toDiner ?? []),
+  ...f.baseLoad,
+];
 const has = (f: FareScript, kind: FareMoment["kind"]) => all(f).some((m) => m.kind === kind);
 
 const FARES = 10;
@@ -23,6 +29,7 @@ const COUNTS: Partial<Record<FareMoment["kind"], number>> = {
   setback: 2,
   cut_off: 2,
   forgotten_item: 3,
+  fuel: 3,
   short_of_money: 3,
   small_talk: 4,
   litter: 5,

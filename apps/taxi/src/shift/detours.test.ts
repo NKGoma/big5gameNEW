@@ -185,7 +185,10 @@ describe("the pause menu (v2 PRD §1.8)", () => {
     expect([...pausedAt].sort()).toEqual(["at_diner", "jam", "short"]);
     expect(r.of("pause_close").every((p) => Math.abs(p.pausedMs - 20_000) < 100)).toBe(true);
     expect(Math.abs(r.of("setback_end")[0]!.durationMs - 15_000)).toBeLessThanOrEqual(25);
-    expect(r.breakMs).toEqual([90_000, 135_000]);
+    // the pause is not part of the break
+    const { breakMs } = playShift({}, { fares: 5 });
+    expect(r.breakMs).toHaveLength(2);
+    for (const [i, ms] of r.breakMs.entries()) expect(Math.abs(ms - breakMs[i]!)).toBeLessThanOrEqual(50);
     expect(r.of("short_choice")[0]!.latencyMs).toBeLessThan(3_000);
   });
 });

@@ -37,7 +37,7 @@ export interface GameHooks {
   bump(speed: number): void;
   tick(): void;
   honk(): void;
-  work(kind: "tidy" | "flat"): void;
+  work(kind: "tidy" | "refuel" | "flat"): void;
   voice(id: string | null): void;
   onBreak(n: number): void;
   onDone(): void;

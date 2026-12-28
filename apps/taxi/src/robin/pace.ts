@@ -2,6 +2,7 @@ import { progressOn } from "../city/geometry.ts";
 import { OFFICES, placeAt } from "../city/plan.ts";
 import { BEFORE_STOP_S, QUIET_S } from "./quiet.ts";
 import type { Backseat } from "../moments/backseat.ts";
+import type { createFuel } from "../moments/fuel.ts";
 import type { CutOff } from "../moments/cutoff.ts";
 import type { Messages } from "../moments/messages.ts";
 import type { Prompts } from "../moments/prompts.ts";
@@ -21,7 +22,7 @@ const ON_THE_WAY = 160;
 
 /**
  * When Robin may speak: at least `QUIET_S` after the last dispatch line, fork, stranded person, cut-off,
- * setback, passenger short of money, forgotten item, pickup, drop-off or break, and before the next one.
+ * setback, passenger short of money, forgotten item, fuel station, pickup, drop-off or break, and before the next one.
  * What lies ahead is estimated from the way that is left. It only looks; it changes nothing.
  */
 export function createPace(d: {
@@ -34,6 +35,7 @@ export function createPace(d: {
   cutoff: CutOff;
   backseat: Backseat;
   stranded: Stranded;
+  fuel: ReturnType<typeof createFuel>;
   messages: Messages;
 }) {
   let last = 0;
@@ -58,7 +60,7 @@ export function createPace(d: {
     // two lines, one of them past the lost-and-found office: nothing until the driver has decided
     if (!path || d.view.lines.length > 1) return none;
     const stop = (path.length - progressOn(path, d.world.car.x, d.world.car.y).s) / CRUISE;
-    const places = [...d.stranded.ahead(), ...(d.backseat.store.getState().item ? OFFICES : [])].map(placeAt);
+    const places = [...d.stranded.ahead(), ...d.fuel.ahead(), ...(d.backseat.store.getState().item ? OFFICES : [])].map(placeAt);
     return { stop, other: Math.min(d.schedule.next() - d.world.t, ...places.map(until)) };
   }
   const system: ShiftSystem = {
@@ -74,7 +76,7 @@ export function createPace(d: {
       was = { dispatch: s.dispatch, stage: s.stage, left };
       const asked = d.prompts.store.getState().prompt?.id;
       if (asked === "cutoff" || asked === "short") mark();
-      if (d.setbacks.store.getState().now !== null || d.stranded.boarding()) mark();
+      if (d.setbacks.store.getState().now !== null || d.stranded.boarding() || d.fuel.near()) mark();
     },
   };
   return {

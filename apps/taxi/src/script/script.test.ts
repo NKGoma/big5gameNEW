@@ -21,20 +21,20 @@ describe("the shift script (PRD §3)", () => {
       const name = (m: { kind: string; valence?: string; setback?: string }) => m.valence ?? m.setback ?? m.kind;
       return [
         f.type,
-        ...[f.beforePickup, f.withPassenger, f.atDropOff, f.baseLoad].map((g) => g.map(name).sort().join("+")),
+        ...[f.beforePickup, f.withPassenger, f.atDropOff, f.toDiner ?? [], f.baseLoad].map((g) => g.map(name).sort().join("+")),
       ].join(" | ");
     };
     expect(SCRIPT.fares.map(row)).toEqual([
-      "calm |  |  |  | small_talk",
-      "busy | stranded | threat |  | litter",
-      "calm | ride_offer |  | forgotten_item | ",
-      "busy |  | hope | short_of_money | litter",
-      "calm | stranded | jam |  | litter+small_talk",
-      "calm | ride_offer | cut_off+threat | forgotten_item | ",
-      "busy |  | hope | short_of_money | litter",
-      "calm | stranded | cut_off+flat |  | litter+small_talk",
-      "busy | ride_offer | threat | forgotten_item | ",
-      "calm |  | hope | short_of_money | small_talk",
+      "calm |  |  |  | fuel | small_talk",
+      "busy | stranded | threat |  |  | litter",
+      "calm | ride_offer |  | forgotten_item |  | ",
+      "busy |  | hope | short_of_money |  | litter",
+      "calm | stranded | jam |  |  | litter+small_talk",
+      "calm | ride_offer | cut_off+threat | forgotten_item |  | ",
+      "busy | fuel | hope | short_of_money |  | litter",
+      "calm | stranded | cut_off+flat |  |  | litter+small_talk",
+      "busy | ride_offer | threat | forgotten_item |  | ",
+      "calm | fuel | hope | short_of_money |  | small_talk",
     ]);
   });
 
@@ -54,6 +54,9 @@ describe("the shift script (PRD §3)", () => {
     ["small talk on a busy fare", (s) => fare(s, 7).baseLoad.push({ kind: "small_talk", id: "x", atS: 1 }), /fare 7: small talk/], // prettier-ignore
     ["small talk on a shared ride", (s) => fare(s, 3).baseLoad.push({ kind: "small_talk", id: "x", atS: 1 }), /fare 3: small talk/], // prettier-ignore
     ["a missing stranded person", (s) => void fare(s, 5).beforePickup.pop(), /stranded: 3 in the shift, found 2/],
+    ["a missing fuel station", (s) => void (fare(s, 1).toDiner = []), /fuel: 3 in the shift, found 2/],
+    ["a fuel station that is not on the way", (s) => void (fare(s, 7).beforePickup = [{ kind: "fuel", station: "fuel_1" }]), /fare 7, fuel_1: not on the way/], // prettier-ignore
+    ["something of Robin's on the drive past a station", (s) => { fare(s, 7).beforePickup = []; fare(s, 3).beforePickup.push({ kind: "fuel", station: "fuel_2" }); }, /fare 3, fuel_2: (not on the way|Robin)/], // prettier-ignore
     ["two moments at once", (s) => void (s.channel[1]!.atS = 20), /fare 5: jam and channel question overlap/],
     ["a call on a calm fare", (s) => void (fare(s, 5).call = { id: "x", atS: 0 }), /fare 5: one dispatch call/],
     ["a threat that turns out well", (s) => void ((fare(s, 9).withPassenger[0] as { resolve: string }).resolve = "fast_lane"), /only a threat turns into/], // prettier-ignore

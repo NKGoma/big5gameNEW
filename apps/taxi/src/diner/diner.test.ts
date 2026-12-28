@@ -107,6 +107,8 @@ function wholeBreak(n: number, open: boolean) {
   step();
   t.b.choosePage(open ? "ideas" : "light");
   step();
+  path.push([t.screen(), 0]);
+  t.b.putPaperDown();
   if (n > 1) {
     t.b.chooseBox(open ? "intricate" : "simple");
     step();
@@ -121,7 +123,7 @@ describe("a break at the diner", () => {
     const b = wholeBreak(n, false);
     expect(a.path).toEqual(b.path);
     expect(a.sounds).toEqual(b.sounds);
-    expect(a.end).toBe(n === 1 ? "robin_install" : n === 2 ? "robin_setup" : "coffee");
+    expect(a.end).toBe(n === 1 ? "robin_install" : n === 2 ? "robin_setup" : "closing");
     expect(a.path[0]).toEqual(["eating", FEEDBACK.eatMs]);
   });
 
@@ -200,6 +202,7 @@ describe("a break at the diner", () => {
     t.wait();
     t.b.choosePage("light");
     t.wait();
+    t.b.putPaperDown();
     t.b.chooseBox(box);
     expect(t.wait()).toBe(30_000);
     expect(t.screen()).toBe("opened");
@@ -215,6 +218,7 @@ describe("a break at the diner", () => {
       t.wait();
       t.b.choosePage("ideas");
       t.wait();
+      t.b.putPaperDown();
       t.b.chooseBox("intricate");
       if (how === "solve") {
         const { type, intricate } = t.b.data.boxes!;
@@ -224,7 +228,7 @@ describe("a break at the diner", () => {
         solved: how === "solve",
         end: how === "solve" ? "solved" : "put_down",
       });
-      expect(t.screen()).toBe(how === "solve" ? "opened" : "coffee");
+      expect(t.screen()).toBe(how === "solve" ? "opened" : "closing");
       t.time.advance(70_000);
       expect(t.events("puzzle_end")).toHaveLength(1);
     }
@@ -234,7 +238,7 @@ describe("a break at the diner", () => {
 describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
   const { breakMs: BREAK_MS, logbookWindowMs: WINDOW_MS } = testConfig();
   const choose = (t: ReturnType<typeof sitDown>, thinkMs: number) => {
-    for (let i = 0; i < 12 && !["closing", "left"].includes(t.screen()); i++) {
+    for (let i = 0; i < 14 && !["closing", "left"].includes(t.screen()); i++) {
       t.time.advance(thinkMs);
       const s = t.screen();
       if (s === "robin_install") t.b.installed();
@@ -245,27 +249,33 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
       else if (s === "dish") t.b.chooseDish("eggs_on_toast");
       else if (s === "jukebox") t.b.chooseSong("complex");
       else if (s === "paper") t.b.choosePage("ideas");
+      else if (s === "reading") t.b.putPaperDown();
       else if (s === "boxes") t.b.chooseBox("intricate");
       if (["reply", "eating", "puzzle"].includes(t.screen()) || t.b.store.getState().picked) t.wait();
       if (t.screen() === "opened") t.wait();
     }
   };
   it.each([
-    [1, 500],
-    [2, 500],
-    [2, 4000],
-    [2, 9000],
-    [4, 9000],
-    [4, 14_000], // so slow that the box is not reached
-    [3, 60_000],
-  ])("break %i ends after exactly its time and keeps its last part, thinking %i ms each time", (n, ms) => {
+    [1, 500, true],
+    [2, 500, true],
+    [2, 4000, true],
+    [2, 9000, true],
+    [4, 9000, false],
+    [4, 14_000, false], // so slow that the box is not reached
+    [3, 60_000, false],
+  ])("break %i keeps its last part and is over right after it, thinking %i ms each time", (n, ms, early) => {
     const t = sitDown(n, "seat");
-    const t0 = 0;
     choose(t, ms);
+    const left = t.screen() === "closing"; // done with everything: nothing to wait for before the last part
     toEnd(t);
     expect(t.ended()).toBe(1);
     const end = t.events("break_end")[0]!.payload as { durationMs: number };
-    expect(end.durationMs - t0).toBe(BREAK_MS[n - 1]);
+    if (early) {
+      expect(left).toBe(true);
+      expect(end.durationMs).toBeLessThan(BREAK_MS[n - 1]!);
+    } else expect(end.durationMs).toBe(BREAK_MS[n - 1]);
+    const at = t.events("opportunity_encountered").find((e) => (e.payload as { kind: string }).kind === "logbook")!.t;
+    expect(t.events("break_end")[0]!.t - at).toBe(WINDOW_MS[n - 1]);
     const w = t.events("logbook_window")[0]!.payload as { windowMs: number; compressedMs: number };
     expect(w.windowMs).toBe(WINDOW_MS[n - 1]);
     if (ms <= 4000) expect(w.compressedMs).toBe(0);
@@ -284,13 +294,53 @@ describe("the frame of a break (v2 PRD §10, v3 PRD §2)", () => {
     expect(t.events("logbook_window")[0]!.payload).toMatchObject({ windowMs: WINDOW_MS[n - 1] });
   });
 
+  it("the paper stays open until the player puts it down, and at most until the time for it is over", () => {
+    const read = (ms: number) => {
+      const t = sitDown(1);
+      for (const f of [() => t.b.eatMeal(), () => t.b.chooseSong("complex"), () => t.b.choosePage("ideas")]) {
+        f();
+        t.wait();
+      }
+      expect(t.screen()).toBe("reading");
+      expect(t.b.store.getState().read).toBe("ideas");
+      t.time.advance(ms);
+      t.b.putPaperDown();
+      t.b.putPaperDown(); // too late
+      expect(t.screen()).toBe("robin_install");
+      return t.events("paper_read").map((e) => e.payload as { page: string; ms: number; end: string });
+    };
+    expect(read(8000)).toEqual([{ break: 1, page: "ideas", ms: 8000, end: "put_down" }]);
+    const [slow, ...more] = read(54_000);
+    expect(more).toEqual([]);
+    expect(slow).toMatchObject({ page: "ideas", end: "time" });
+    expect(slow!.ms).toBeLessThan(60_000);
+  });
+
+  it("the clock on the wall only goes forward and is round when the break is over", () => {
+    for (const think of [500, 9000]) {
+      const t = sitDown(4, "seat");
+      let was = 0;
+      const look = () => {
+        expect(t.b.passed()).toBeGreaterThanOrEqual(was);
+        was = t.b.passed();
+      };
+      choose(t, think);
+      look();
+      while (t.ended() === 0) {
+        t.time.advance(1000);
+        look();
+      }
+      expect(was).toBe(1);
+    }
+  });
+
   it("break 1: everybody gets Robin before the logbook, also who is slow (v3 PRD §3)", () => {
     for (const ms of [500, 12_000, 60_000]) {
       const t = sitDown(1, "seat");
       choose(t, ms);
       toEnd(t);
       expect(t.robin, `${ms}`).toEqual([["install"]]);
-      expect(t.events("break_end")[0]!.payload).toMatchObject({ durationMs: BREAK_MS[0] });
+      expect((t.events("break_end")[0]!.payload as { durationMs: number }).durationMs).toBeLessThanOrEqual(BREAK_MS[0]!);
     }
   });
 

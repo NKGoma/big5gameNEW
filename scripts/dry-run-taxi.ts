@@ -119,6 +119,7 @@ const REALTIME_BOTS: BotSpec[] = [
       open: true,
       traits: { conscientious: true, social: true, kind: true, worried: true },
       think: 2_500,
+      read: 15_000, // sixty words, unhurried
       radio: [[1, "3"]],
       robin: { ...ROBIN_BOTS.checks, again: { ...ROBIN_BOTS.checks.settings, reports: "breaks" } },
     },
@@ -129,6 +130,7 @@ const REALTIME_BOTS: BotSpec[] = [
       open: true,
       traits: { conscientious: true, social: true, kind: true, worried: true },
       think: 2_500,
+      read: 15_000, // sixty words, unhurried
       robin: ROBIN_BOTS.myself,
     },
   },
@@ -143,6 +145,7 @@ const SHOWN = [
   ["facet-SelfDiscipline", "mean", "self_discipline_mean"],
   ["facet-Orderliness", "mean", "orderliness_mean"],
   ["facet-Dutifulness", "mean", "dutifulness_mean"],
+  ["facet-Deliberation", "mean", "deliberation_mean"],
   ["facet-Rules", "mean", "traffic_rules_mean"],
   ["facet-SharedRide", "mean", "shared_ride_mean"],
   ["facet-Seat", "mean", "diner_seat_mean"],
@@ -322,6 +325,8 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
       if (bills !== (row.robin_caught_garage ? 34 : 36)) throw new Error(`${row.participant_id}: bills ${bills}`);
       if (row.robin_near_message_n !== 0)
         throw new Error(`${row.participant_id}: ${row.robin_near_message_n} of Robin's moments within 20 s of a message`);
+      if (row.robin_near_fuel_n !== 0)
+        throw new Error(`${row.participant_id}: ${row.robin_near_fuel_n} of Robin's moments within 10 s of a fuel station`);
       if (row.robin_before_office_n !== 0)
         throw new Error(
           `${row.participant_id}: ${row.robin_before_office_n} of Robin's moments before the turn-off to the office`,
@@ -329,6 +334,7 @@ export async function taxiDryRun(argv: readonly string[] = process.argv.slice(2)
       const show = [
         "adventurousness_mean",
         "self_discipline_mean",
+        "deliberation_mean",
         "channel_share",
         "svo_angle",
         "map_checking",

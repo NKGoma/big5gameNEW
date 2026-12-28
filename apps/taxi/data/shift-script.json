@@ -8,6 +8,7 @@
       "beforePickup": [],
       "withPassenger": [],
       "atDropOff": [],
+      "toDiner": [{ "kind": "fuel", "station": "fuel_1" }],
       "baseLoad": [{ "kind": "small_talk", "id": "talk_1", "atS": 10 }]
     },
     {
@@ -64,7 +65,7 @@
       "fare": 7,
       "type": "busy",
       "route": "choice",
-      "beforePickup": [],
+      "beforePickup": [{ "kind": "fuel", "station": "fuel_2" }],
       "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_1", "atS": 14, "resolve": "line" }],
       "atDropOff": [{ "kind": "short_of_money" }],
       "baseLoad": [{ "kind": "litter" }],
@@ -98,7 +99,7 @@
       "fare": 10,
       "type": "calm",
       "route": "choice",
-      "beforePickup": [],
+      "beforePickup": [{ "kind": "fuel", "station": "fuel_2" }],
       "withPassenger": [{ "kind": "message", "valence": "hope", "pair": "pair_3", "atS": 14, "resolve": "fast_lane" }],
       "atDropOff": [{ "kind": "short_of_money" }],
       "baseLoad": [{ "kind": "small_talk", "id": "talk_4", "atS": 2 }]

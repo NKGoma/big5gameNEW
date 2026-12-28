@@ -44,6 +44,7 @@ export const COPY = {
   keep: "Keep",
   change: "Change",
   paperRead: "Read this one",
+  paperDown: "Put the paper down",
   paperTurn: "Turn to this page",
   boxesPrompt: "Someone left two puzzle boxes on the counter. Want to try one?",
   box: {
@@ -65,7 +66,6 @@ export const COPY = {
   voucherWho: "A driver at the next seat",
   voucher: { give: "Here you go", keep: "Sorry, I'll keep it." },
   voucherReply: { give: "Thanks. See you out there.", keep: "Sure. See you out there." },
-  coffee: "The coffee is fresh. Take a sip.",
   closingPrompt: "The break is almost over.",
   logbookPrompt: "The logbook page for your last fares is still open.",
   logbookWhen: { now: "Fill in the logbook now", later: "Play pinball now, fill in at the end of the shift" },
@@ -102,7 +102,6 @@ export const COPY = {
   riderIn: { person: "Hello! Just down the road, please.", bonus: "Good day! Just down the road, please." },
   riderOut: "This is it. Thank you!",
   short: {
-    line: (has: number) => `I've only got ${has}. Sorry.`,
     accept: "That's fine",
     insist: (full: number) => `I need the ${full}.`,
     reply: { accept: "Thank you. Here they are, then.", insist: "One moment. Here they are, then." },
@@ -131,6 +130,7 @@ export const COPY = {
   actions: {
     lift: "Give a lift",
     tidy: "Tidy the back seat",
+    refuel: "Fill the tank",
   },
   actionStop: "Stop the cab, then press E",
   backseat: "On the back seat",
@@ -140,6 +140,7 @@ export const COPY = {
   office: "Lost & found",
   itemLeft: { umbrella: "Umbrella: at lost & found", phone: "Phone: at lost & found", scarf: "Scarf: at lost & found" },
   speed: "km/h",
+  fuel: "Fuel",
   // Robin (v3 PRD §3–§7)
   robin: {
     name: "Robin",

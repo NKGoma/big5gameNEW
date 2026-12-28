@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createGame, type Game } from "../game.ts";
 import { SCRIPT } from "../script/script.ts";
 import { startedSession, testConfig } from "../../test/fixtures.ts";
-import { HIGH, LOW, MAXIMAL, MINIMAL, nearestToMessage, playShift, type Played } from "../shift/testing.ts";
+import { HIGH, LOW, MAXIMAL, MINIMAL, nearestToFuel, nearestToMessage, playShift, type Played } from "../shift/testing.ts";
 import { codeAll, delegation, summarize } from "../debug/codes.ts";
 import { ROBIN } from "./data.ts";
 import { breakRobin } from "./robin.ts";
@@ -514,6 +514,11 @@ describe("whole shifts", () => {
   it.each(runs)("%s: the 20 seconds before and after every uncertain message are free of Robin", (_, r) => {
     expect(r.of("message_shown")).toHaveLength(6);
     expect(nearestToMessage(r.events)).toBeGreaterThanOrEqual(MESSAGE_S * 1000 - 50);
+  });
+
+  it.each(runs)("%s: ten seconds around every fuel station are free of Robin", (_, r) => {
+    expect(r.of("fuel_offer")).toHaveLength(3);
+    expect(nearestToFuel(r.events)).toBeGreaterThanOrEqual(10_000);
   });
 
   it("the decision comes at fare 10's pickup, ten seconds or more after the drop-off, before anybody gets in", () => {

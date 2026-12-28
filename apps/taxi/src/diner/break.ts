@@ -16,10 +16,10 @@ import { isOpen, press, startCells } from "./puzzles.ts";
 
 /**
  * One break at the diner (v2 PRD §10, v3 PRD §2). The script says what lies on the counter, one thing at
- * a time: seat, [voucher], dish, jukebox, newspaper, [puzzle box]. A break lasts exactly its `breakMs`, and
- * its last `logbookWindowMs` always belong to one question: fill in the logbook now, or play pinball now
- * and fill it in at the end of the shift. The puzzle gets shorter first, and whatever is not reached by
- * then is left out. Who is done early has a coffee.
+ * a time: seat, [voucher], dish, jukebox, newspaper, [puzzle box]. As soon as they are done, the last part
+ * begins, and it always has its full `logbookWindowMs`: fill in the logbook now, or play pinball now and fill
+ * it in at the end of the shift. So a break is as long as the player takes, and `breakMs` at most: whoever is
+ * slow gets a shorter puzzle first, and whatever is not reached by then is left out.
  *
  * Robin (v3 PRD §2–§4) is on nobody's list of choices: installed in break 1 and set up in break 2 before the
  * window, by everyone. The setup waits for the player, so the window may begin later there. Break 3 starts
@@ -34,13 +34,13 @@ export type Screen =
   | "eating"
   | "jukebox"
   | "paper"
+  | "reading"
   | "boxes"
   | "puzzle"
   | "opened"
   | "robin_install"
   | "robin_setup"
   | "robin_settings"
-  | "coffee"
   | "closing"
   | "left";
 export type SongKind = "conventional" | "complex";
@@ -183,6 +183,7 @@ export function createBreak(d: BreakDeps) {
   let draft: RobinSettings | null = null; // break 3: what is set on the open screen
   let index = -1;
   let openedAt: number | null = null;
+  let windowAt: number | null = null;
   let shownAt = 0;
   let pageAt = 0;
   let puzzleMs = 0; // what the box in hand may take at most
@@ -211,8 +212,7 @@ export function createBreak(d: BreakDeps) {
   function next() {
     index++;
     const item = d.items[index];
-    // early: a coffee until the window opens
-    if (!item || item === "closing") return show("coffee");
+    if (!item || item === "closing") return openWindow();
     show(FIRST_SCREEN[item]);
   }
 
@@ -305,19 +305,30 @@ export function createBreak(d: BreakDeps) {
     pen = null;
     since = d.now();
   }
+  /** The page that was picked is put away: by the player, or because the time for it is over. */
+  function putPaperDown(end: "put_down" | "time") {
+    d.logger.log("paper_read", { break: n, page: get().read!, ms: latency(), end });
+  }
   /** Whatever is on the counter goes away. */
   function clearCounter() {
     const { screen } = get();
     if (screen === "paper" && !get().picked) leavePage();
+    if (screen === "reading") putPaperDown("time");
     endPuzzle("opened_itself", false);
     cancel();
   }
+  /** The items are done, or their time is over: the last part, with its full time. */
   function openWindow() {
-    // the setup waits for the player; the window has its full time afterwards
-    if (get().screen === "robin_setup") return;
-    clearCounter();
+    if (windowAt !== null) return;
     show("closing");
+    windowAt = d.now();
     clocks.push(d.timers.setTimeout(finish, real(windowMs)));
+  }
+  function itemsOver() {
+    // the setup waits for the player
+    if (windowAt !== null || get().screen === "robin_setup") return;
+    clearCounter();
+    openWindow();
   }
   const left = () => breakMs - windowMs - (d.now() - openedAt!) * d.config.timeScale;
   /** Robin's part is next now, whatever has not been reached yet. */
@@ -330,7 +341,7 @@ export function createBreak(d: BreakDeps) {
   }
   function startClock() {
     openedAt = d.now();
-    clocks.push(d.timers.setTimeout(openWindow, real(breakMs - windowMs)));
+    clocks.push(d.timers.setTimeout(itemsOver, real(breakMs - windowMs)));
     if (reserveMs > 0) clocks.push(d.timers.setTimeout(robinNow, real(breakMs - windowMs - reserveMs)));
     next();
   }
@@ -375,8 +386,12 @@ export function createBreak(d: BreakDeps) {
     boxes,
     plans,
     preset,
-    /** Which part of the break has passed, 0 to 1 (the clock on the wall). */
-    passed: () => (openedAt === null ? 0 : Math.min(1, (d.now() - openedAt) / real(breakMs))),
+    /** Which part of the break has passed, 0 to 1 (the clock on the wall): in the last part, always on to the full hour. */
+    passed() {
+      if (openedAt === null) return 0;
+      const at = Math.min(1, ((windowAt ?? d.now()) - openedAt) / real(breakMs));
+      return windowAt === null ? at : Math.min(1, at + ((1 - at) * (d.now() - windowAt)) / real(windowMs));
+    },
     /** The player comes in. */
     open() {
       if (d.items[0] !== "robin_settings") return startClock();
@@ -396,10 +411,7 @@ export function createBreak(d: BreakDeps) {
       d.sounds.tick();
       d.robin.confirm(settings);
       if (left() > 0) next();
-      else {
-        set({ screen: "coffee" });
-        openWindow();
-      }
+      else openWindow();
     },
     /** Break 3: a look at the settings, or not. */
     openSettings() {
@@ -497,7 +509,14 @@ export function createBreak(d: BreakDeps) {
       });
       d.sounds.tick();
       set({ picked: choice, read: choice });
-      after(FEEDBACK.settleMs, next);
+      after(FEEDBACK.settleMs, () => show("reading"));
+    },
+    /** The page that was picked has been read. */
+    putPaperDown() {
+      if (get().screen !== "reading") return;
+      d.sounds.tick();
+      putPaperDown("put_down");
+      next();
     },
     chooseBox(choice: BoxKind) {
       if (get().screen !== "boxes" || !boxes) return;

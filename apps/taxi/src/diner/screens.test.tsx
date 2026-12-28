@@ -53,6 +53,10 @@ it("walks through a whole break with labels that only name the content", async (
   await userEvent.click(screen.getByRole("button", { name: COPY.paperTurn }));
   await userEvent.click(screen.getAllByRole("button", { name: COPY.paperRead })[0]!);
   act(() => time.advance(1000));
+  // the page that was picked, until the paper is put down; the other one is gone
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(at.data.paper[at.store.getState().read!].headline);
+  act(() => time.advance(10_000));
+  await userEvent.click(screen.getByRole("button", { name: COPY.paperDown }));
   await userEvent.click(screen.getByRole("radio", { name: COPY.box.rotation.simple }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
   const { type, simple } = at.data.boxes!;
@@ -71,8 +75,7 @@ it("walks through a whole break with labels that only name the content", async (
   }
   await userEvent.click(confirm);
   expect(confirmed).toHaveBeenCalledWith({ payments: "any", messages: "work", reports: "breaks", undo: "next_stop", noAnswer: "wait" }); // prettier-ignore
-  expect(screen.getByText(COPY.coffee)).toBeInTheDocument();
-  act(() => time.advance(110_000 - time.t));
+  // nothing is left to do: the last part begins at once
   await userEvent.click(screen.getByRole("radio", { name: COPY.logbookWhen.now }));
   await userEvent.click(screen.getByRole("button", { name: COPY.choose }));
   expect(screen.queryByTestId("pinball")).toBeNull();

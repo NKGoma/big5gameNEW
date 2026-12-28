@@ -23,7 +23,7 @@ type Kind = FareMoment["kind"];
 export function momentOf<K extends Kind>(fare: number, kind: K): Extract<FareMoment, { kind: K }> | undefined {
   const f = SCRIPT.fares[fare - 1];
   if (!f) return undefined;
-  const every: FareMoment[] = [...f.beforePickup, ...f.withPassenger, ...f.atDropOff, ...f.baseLoad];
+  const every: FareMoment[] = [...f.beforePickup, ...f.withPassenger, ...f.atDropOff, ...(f.toDiner ?? []), ...f.baseLoad];
   return every.find((m): m is Extract<FareMoment, { kind: K }> => m.kind === kind);
 }
 

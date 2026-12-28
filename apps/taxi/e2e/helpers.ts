@@ -91,6 +91,8 @@ export interface Policy {
   radio?: readonly (readonly [number, string])[];
   /** Milliseconds before every choice (a real-time run). */
   think?: number;
+  /** Milliseconds over the page picked at the diner, before the paper is put down (none: like every choice). */
+  read?: number;
   /** Puzzle boxes: solve them (default), put them down, or wait until they open by themselves. */
   boxes?: "solve" | "put_down" | "wait";
   /** Called on every screen, before the bot acts. */
@@ -162,6 +164,7 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
     return {
       ...robin,
       rules: c,
+      fuel: c,
       tidy: c,
       returns: c,
       chats: e,
@@ -344,6 +347,9 @@ export async function playShift(page: Page, p: Policy): Promise<string> {
       if ((await page.locator(page_).getAttribute("data-open")) === "false") await push(page, p, `${page_} button.paper-turn`);
       await think();
       await push(page, p, button(page_, COPY.paperRead));
+    } else if (screen === "reading") {
+      await page.waitForTimeout(p.read ?? p.think ?? 0);
+      await push(page, p, button(at, COPY.paperDown));
     } else if (screen === "boxes") await choose(page, p, at, open(n) ? "intricate" : "simple");
     else if (screen === "puzzle") {
       if (p.boxes === "put_down") await push(page, p, button(at, COPY.putDown));

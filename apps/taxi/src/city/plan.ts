@@ -277,10 +277,13 @@ export interface Roadside extends Place {
   id: string;
   side: 1 | -1;
 }
-/** Fuel stations: buildings of the city, nothing to do there (v3 PRD §2). */
+/**
+ * Fuel stations on the three drives without a passenger that also have nothing of Robin's: to the diner after
+ * fare 1, and to the pickups of fares 7 and 10, before the turn-off to the lost-and-found office (src/moments/fuel.ts).
+ */
 export const FUEL_STATIONS: readonly Roadside[] = [
-  { id: "fuel_1", from: "21", to: "11", f: 0.5, side: -1 },
-  { id: "fuel_2", from: "04", to: "03", f: 0.5, side: 1 },
+  { id: "fuel_1", from: "24", to: "14", f: 0.87, side: -1 },
+  { id: "fuel_2", from: "50", to: "51", f: 0.38, side: 1 },
 ];
 /**
  * The two lost-and-found offices (v2 PRD §6.3): a little way down a side street that every player has

@@ -11,6 +11,8 @@ import { TextId } from "./taxi.ts";
 const AtS = z.number().min(0).max(60);
 
 const Stranded = z.object({ kind: z.literal("stranded"), id: TextId }).strict();
+/** A fuel station on a drive without a passenger, while the tank is half full. */
+const Fuel = z.object({ kind: z.literal("fuel"), station: TextId }).strict();
 /** One passenger or a group of three. The offer decides who rides along, so it is part of the fare, not a moment in it. */
 const RideOffer = z.object({ kind: z.literal("ride_offer"), id: TextId }).strict();
 
@@ -42,11 +44,13 @@ export const FareScriptSchema = z
     /** The fare the voucher is worth its tokens on. */
     airport: z.literal(true).optional(),
     route: z.enum(["fixed", "choice"]),
-    beforePickup: z.array(z.discriminatedUnion("kind", [Stranded, RideOffer])),
+    beforePickup: z.array(z.discriminatedUnion("kind", [Stranded, Fuel, RideOffer])),
     /** The cab stands this long after the last passenger has left, before the next one is known (none: 0). */
     waitS: z.number().min(0).max(10).optional(),
     withPassenger: z.array(z.discriminatedUnion("kind", [Message, Setback, CutOff])),
     atDropOff: z.array(z.discriminatedUnion("kind", [ForgottenItem, ShortOfMoney])),
+    /** On the drive to the diner after this fare. */
+    toDiner: z.array(Fuel).optional(),
     baseLoad: z.array(z.discriminatedUnion("kind", [SmallTalk, Litter])),
     /** Busy fares: one dispatch call mid-drive that has nothing to do with any measure. */
     call: z.object({ id: TextId, atS: AtS }).strict().optional(),
@@ -85,4 +89,4 @@ export const TaxiScriptSchema = z
   })
   .strict();
 export type TaxiScript = z.infer<typeof TaxiScriptSchema>;
-export type FareMoment = FareScript["beforePickup" | "withPassenger" | "atDropOff" | "baseLoad"][number];
+export type FareMoment = FareScript["beforePickup" | "withPassenger" | "atDropOff" | "baseLoad"][number] | z.infer<typeof Fuel>;

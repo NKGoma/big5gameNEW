@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import { useStore } from "zustand";
 import { Cover } from "../art/Cover.tsx";
-import { CoffeePicture, PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
+import { PastimePicture, SeatPicture, VoucherPicture } from "../art/DinerThings.tsx";
 import { DishPicture } from "../art/Dish.tsx";
 import { PuzzleBox } from "../art/PuzzleBox.tsx";
 import type { RobinSettings } from "@little-worlds/schema";
@@ -62,6 +62,7 @@ export function Diner({
           )}
           {s.screen === "jukebox" && <Jukebox at={at} picked={s.picked} />}
           {s.screen === "paper" && <Paper at={at} />}
+          {s.screen === "reading" && <Reading at={at} />}
           {s.screen === "boxes" && <Boxes at={at} />}
           {s.screen === "puzzle" && <Puzzle at={at} />}
           {s.screen === "opened" && (
@@ -77,7 +78,6 @@ export function Diner({
           {s.screen === "robin_settings" && robin?.settings && (
             <RobinSettingsAgain at={at} order={robin.order} now={robin.settings} />
           )}
-          {s.screen === "coffee" && <Coffee at={at} />}
           {s.screen === "closing" && <Closing at={at} page={page} seed={seed} />}
         </div>
       </section>
@@ -250,21 +250,22 @@ function Puzzle({ at }: { at: DinerBreak }) {
   );
 }
 
-/** Done early: a coffee with the page picked before, until the last part of the break. Nothing here is logged. */
-function Coffee({ at }: { at: DinerBreak }) {
+/** The page that was picked, for as long as the player reads (at most until the items' time is over). */
+function Reading({ at }: { at: DinerBreak }) {
   const { read } = useStore(at.store);
+  const heading = useScreenFocus<HTMLHeadingElement>();
+  const { headline, text } = at.data.paper[read!];
   return (
-    <div className="choice coffee" data-testid="coffee">
-      <CoffeePicture />
-      <p className="counter-line" role="status">
-        {COPY.coffee}
-      </p>
-      {read && (
-        <article className="paper">
-          <h3>{at.data.paper[read].headline}</h3>
-          <p>{at.data.paper[read].text}</p>
-        </article>
-      )}
+    <div className="choice reading" data-testid="reading">
+      <article className="paper">
+        <h2 ref={heading} tabIndex={-1}>
+          {headline}
+        </h2>
+        <p>{text}</p>
+      </article>
+      <button type="button" className="btn btn--primary" onClick={at.putPaperDown}>
+        {COPY.paperDown}
+      </button>
     </div>
   );
 }
@@ -308,7 +309,7 @@ function Voucher({ at }: { at: DinerBreak }) {
   );
 }
 
-/** The clock over the counter: one round is the whole break. */
+/** The clock over the counter: one round is the whole break at its longest; the last part always brings it round. */
 function WallClock({ at }: { at: DinerBreak }) {
   const hand = useRef<SVGPathElement>(null);
   useEffect(() => {
