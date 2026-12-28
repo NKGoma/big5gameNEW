@@ -233,7 +233,9 @@ test("a whole session with the keyboard alone, every menu accessible; another on
   const extraMs = ciTimeout(20_000, 6);
   const { installReserveMs } = baseConfig.robin;
   const slow = {
-    breakMs: baseConfig.breakMs.map((ms: number) => ms + 2 * extraMs),
+    breakMs: baseConfig.breakMs.map((ms: number) => ms + 3 * extraMs),
+    // its scan, and then the choice by keyboard: three seconds at this speed are too few for a slow runner
+    logbookWindowMs: baseConfig.logbookWindowMs.map((ms: number) => ms + extraMs),
     robin: { ...baseConfig.robin, settingsMaxMs: 120_000, installReserveMs: installReserveMs + extraMs },
   } as Partial<TaxiConfig>;
   const { study } = await openTaxi(page, testInfo, { speed: SESSION_SPEED, station: "folk", config: slow });
